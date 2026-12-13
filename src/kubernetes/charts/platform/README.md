@@ -32,7 +32,8 @@ actually live.
 which only the tailnet reaches, with TLS from Traefik's default TLSStore;
 `public: true` puts it on the `tunnel` entrypoint, which only cloudflared
 reaches, with no TLS of ours, and external-dns writes its record. Both
-entrypoints apply the rate-limit, compress and security-headers chain.
+entrypoints apply compress and security headers; only `tunnel` applies the
+rate limit, since the tailnet shares one bucket.
 
 ## `storage:`, the hostPath volumes
 
