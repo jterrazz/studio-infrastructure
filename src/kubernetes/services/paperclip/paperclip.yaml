@@ -13,6 +13,9 @@ spec:
 
   env:
     PAPERCLIP_PUBLIC_URL: "https://paperclip.internal.jterrazz.com"
+    # hazard: unset, the agents call the public URL, which resolves to the node's tailnet address and
+    # is unreachable from the pod; the in-pod CLIs reach the server on loopback instead.
+    PAPERCLIP_API_URL: "http://127.0.0.1:3100"
     PAPERCLIP_DEPLOYMENT_MODE: "authenticated"
     PAPERCLIP_DEPLOYMENT_EXPOSURE: "private"
     # value: one hop, Traefik's; the rate limits then key on the browser, not on Traefik.
