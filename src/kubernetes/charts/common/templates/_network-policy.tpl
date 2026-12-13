@@ -64,6 +64,15 @@ spec:
 {{- else if eq $peer "anywhere" }}
     - ipBlock:
         cidr: 0.0.0.0/0
+{{- else if hasPrefix "ip:" $peer }}
+{{- /* invariant: one address, never a range: an exception to `internet` names the single host it
+       opens, such as a tailnet machine, so the policy says exactly what the pod may dial. */}}
+{{- $ip := trimPrefix "ip:" $peer }}
+{{- if not (regexMatch "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$" $ip) }}
+{{- fail (printf "network: peer %q is not one IPv4 address (ip:<a.b.c.d>, no prefix length)" $peer) }}
+{{- end }}
+    - ipBlock:
+        cidr: {{ $ip }}/32
 {{- else if hasPrefix "namespace:" $peer }}
     - namespaceSelector:
         matchLabels:
@@ -86,7 +95,7 @@ spec:
         matchLabels:
           {{ $pair._0 }}: {{ $pair._1 | quote }}
 {{- else }}
-{{- fail (printf "network: unknown peer %q (valid: traefik, any-namespace, internet, anywhere, namespace:<ns>, pods:<key>=<value>, namespace-label:<key>=<value>[,<value>...])" $peer) }}
+{{- fail (printf "network: unknown peer %q (valid: traefik, any-namespace, internet, anywhere, ip:<IPv4>, namespace:<ns>, pods:<key>=<value>, namespace-label:<key>=<value>[,<value>...])" $peer) }}
 {{- end }}
 {{- if $rule.ports }}
   ports:

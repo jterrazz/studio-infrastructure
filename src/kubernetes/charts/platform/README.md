@@ -178,6 +178,7 @@ denying it.
 | `any-namespace`                   | every namespace, which is what DNS egress needs     |
 | `pods:<key>=<value>`              | pods carrying a label, in **this** namespace        |
 | `namespace-label:<key>=<v>[,<v>]` | every namespace whose label is one of the values    |
+| `ip:<a.b.c.d>`                    | one address as `/32`, such as a tailnet machine     |
 | `internet`                        | `0.0.0.0/0` **except** RFC1918                      |
 | `anywhere`                        | `0.0.0.0/0`, no exception                           |
 
