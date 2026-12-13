@@ -1,0 +1,26 @@
+# invariant: no `host`: each route lives with its release (plan-api, plan-web).
+name: plan
+
+storage:
+  # hazard: changing a pathSuffix moves live data.
+  postgres:
+    size: 2Gi
+    pathSuffix: postgres
+  objects:
+    size: 5Gi
+    pathSuffix: objects
+  # invariant: plan-api's migrate step dumps the database here before it applies a release's
+  # migrations, kept 30 days, so a downgrade has something to restore.
+  backups:
+    size: 1Gi
+    pathSuffix: backups
+
+# invariant: the operator's template, not Helm's: RustFS reads its root credential from files, and
+# this Secret holds the two keys alone, never the folder's database or auth secrets.
+secrets:
+  path: /studio-infrastructure/plan
+  secretName: plan-objects-credentials
+  template:
+    data:
+      access-key: "{{ .S3_ACCESS_KEY_ID.Value }}"
+      secret-key: "{{ .S3_SECRET_ACCESS_KEY.Value }}"

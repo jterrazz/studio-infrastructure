@@ -16,6 +16,7 @@ service with several moving parts keeps a README beside its values.
 | Grafana                                       | `platform-telemetry`  | `grafana.internal.jterrazz.com`; dashboards and alerts provisioned, apps ship their own ([ADR-013](../decisions/013-grafana-gets-768mi-and-configmap-only-reach.md)) |
 | kube-state-metrics, node-exporter             | `platform-telemetry`  | the `kube_*` and `node_*` series, scraped by annotation                                                                                                              |
 | OpenPanel                                     | `platform-analytics`  | product analytics, six app-chart releases ([README](../../src/kubernetes/services/openpanel/README.md))                                                              |
+| It's a Plan                                   | `platform-planning`   | the project tracker, `plan.internal.jterrazz.com`, five app-chart releases ([README](../../src/kubernetes/services/plan/README.md))                                  |
 | Traefik                                       | `kube-system`         | k3s' bundled ingress, shaped by its HelmChartConfig ([ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md))                                            |
 
 An app other workloads call, such as the model gateway `studio-intelligence`,

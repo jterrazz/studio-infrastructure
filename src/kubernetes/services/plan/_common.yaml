@@ -1,0 +1,26 @@
+# invariant: the env plan-api and plan-worker load before their own values.
+
+environment: prod
+
+spec:
+  env:
+    NODE_ENV: "production"
+    S3_ENDPOINT: "http://plan-objects:9000"
+    S3_BUCKET: "planner-attachments"
+    S3_REGION: "us-east-1"
+    # outside: upstream's anonymous usage telemetry (TELEMETRY.md); off.
+    TELEMETRY_DISABLED: "1"
+
+  # invariant: the releases share one folder; a platform release may name it (ADR-029). A list
+  # replaces across values files, so each release names its own keys.
+  secrets:
+    path: /studio-infrastructure/plan
+
+  network:
+    egress:
+      # invariant: plan-postgres and plan-objects; the internet (LLM providers, webhooks, imports)
+      # is the chart's derived egress.
+      - to: namespace:platform-planning
+
+environments:
+  prod: {}

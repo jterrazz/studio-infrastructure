@@ -261,13 +261,13 @@ matches the recorded render:
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
-      name: platform-registry
+      name: platform-planning
   13: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
       name: default-deny-ingress
-      namespace: platform-registry
+      namespace: platform-planning
     spec:
       podSelector: {}
       policyTypes:
@@ -277,13 +277,13 @@ matches the recorded render:
     kind: NetworkPolicy
     metadata:
       name: allow-same-namespace
-      namespace: platform-registry
+      namespace: platform-planning
     spec:
       ingress:
         - from:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-registry
+                  kubernetes.io/metadata.name: platform-planning
       podSelector: {}
       policyTypes:
         - Ingress
@@ -292,7 +292,7 @@ matches the recorded render:
     kind: NetworkPolicy
     metadata:
       name: allow-egress
-      namespace: platform-registry
+      namespace: platform-planning
     spec:
       egress:
         - ports:
@@ -316,8 +316,63 @@ matches the recorded render:
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
-      name: platform-secrets
+      name: platform-registry
   17: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: default-deny-ingress
+      namespace: platform-registry
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+  18: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: allow-same-namespace
+      namespace: platform-registry
+    spec:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-registry
+      podSelector: {}
+      policyTypes:
+        - Ingress
+  19: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: allow-egress
+      namespace: platform-registry
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  20: |
+    apiVersion: v1
+    kind: Namespace
+    metadata:
+      annotations:
+        helm.sh/resource-policy: keep
+      labels:
+        pod-security.kubernetes.io/audit: restricted
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/warn: restricted
+        studio.jterrazz.com/tier: platform
+      name: platform-secrets
+  21: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -327,7 +382,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Ingress
-  18: |
+  22: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -353,7 +408,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Egress
-  19: |
+  23: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -365,7 +420,7 @@ matches the recorded render:
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-telemetry
-  20: |
+  24: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -375,7 +430,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Ingress
-  21: |
+  25: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -390,7 +445,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Ingress
-  22: |
+  26: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -420,7 +475,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Egress
-  23: |
+  27: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -430,7 +485,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Ingress
-  24: |
+  28: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -450,7 +505,7 @@ matches the recorded render:
           k8s-app: kube-dns
       policyTypes:
         - Ingress
-  25: |
+  29: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -488,7 +543,7 @@ matches the recorded render:
           app.kubernetes.io/name: traefik
       policyTypes:
         - Ingress
-  26: |
+  30: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -511,7 +566,7 @@ matches the recorded render:
           svccontroller.k3s.cattle.io/svcname: traefik
       policyTypes:
         - Ingress
-  27: |
+  31: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -530,7 +585,7 @@ matches the recorded render:
           k8s-app: metrics-server
       policyTypes:
         - Ingress
-  28: |
+  32: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -550,7 +605,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Ingress
-  29: |
+  33: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -568,7 +623,7 @@ matches the recorded render:
           app.kubernetes.io/instance: cert-manager
       policyTypes:
         - Ingress
-  30: |
+  34: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -614,7 +669,7 @@ matches the recorded render:
               - external-dns
       policyTypes:
         - Egress
-  31: |
+  35: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -658,7 +713,7 @@ matches the recorded render:
           - clusterroles
         verbs:
           - bind
-  32: |
+  36: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -671,7 +726,7 @@ matches the recorded render:
       - apiGroup: rbac.authorization.k8s.io
         kind: Group
         name: github-actions:jterrazz
-  33: |
+  37: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -785,7 +840,7 @@ matches the recorded render:
           - update
           - patch
           - delete
-  34: |
+  38: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -866,7 +921,7 @@ matches the recorded render:
           - subjectaccessreviews
         verbs:
           - create
-  35: |
+  39: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -879,7 +934,7 @@ matches the recorded render:
       - apiGroup: rbac.authorization.k8s.io
         kind: User
         name: github:jterrazz/studio-infrastructure
-  36: |
+  40: |
     apiVersion: storage.k8s.io/v1
     kind: StorageClass
     metadata:
@@ -887,7 +942,7 @@ matches the recorded render:
     provisioner: kubernetes.io/no-provisioner
     reclaimPolicy: Retain
     volumeBindingMode: WaitForFirstConsumer
-  37: |
+  41: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -902,7 +957,7 @@ matches the recorded render:
         burst: 200
         sourceCriterion:
           requestHeaderName: Cf-Connecting-Ip
-  38: |
+  42: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -921,7 +976,7 @@ matches the recorded render:
           - application/json
           - application/xml
           - image/svg+xml
-  39: |
+  43: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -940,7 +995,7 @@ matches the recorded render:
         stsIncludeSubdomains: true
         stsPreload: true
         stsSeconds: 31536000
-  40: |
+  44: |
     apiVersion: traefik.io/v1alpha1
     kind: TLSOption
     metadata:
@@ -948,7 +1003,7 @@ matches the recorded render:
       namespace: kube-system
     spec:
       minVersion: VersionTLS13
-  41: |
+  45: |
     apiVersion: traefik.io/v1alpha1
     kind: TLSStore
     metadata:
