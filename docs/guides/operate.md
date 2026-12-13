@@ -164,6 +164,7 @@ data/
 ├── registry/zot/        Zot's OCI store
 ├── openpanel/           postgres/ · clickhouse/ · redis/
 ├── plan/                postgres/ · objects/ · backups/
+├── paperclip/           postgres/ · home/
 └── <app>-<env>/         one per app volume, from the app chart (<app>/ when shared)
 ```
 

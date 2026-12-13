@@ -26,3 +26,6 @@ namespaces:
   platform-planning:
     podSecurity: baseline
     sameNamespace: true
+  platform-agents:
+    podSecurity: baseline
+    sameNamespace: true

@@ -17,6 +17,7 @@ service with several moving parts keeps a README beside its values.
 | kube-state-metrics, node-exporter             | `platform-telemetry`  | the `kube_*` and `node_*` series, scraped by annotation                                                                                                              |
 | OpenPanel                                     | `platform-analytics`  | product analytics, six app-chart releases ([README](../../src/kubernetes/services/openpanel/README.md))                                                              |
 | It's a Plan                                   | `platform-planning`   | the project tracker, `plan.internal.jterrazz.com`, five app-chart releases ([README](../../src/kubernetes/services/plan/README.md))                                  |
+| Paperclip                                     | `platform-agents`     | the agents' control plane, `paperclip.internal.jterrazz.com` ([README](../../src/kubernetes/services/paperclip/README.md))                                           |
 | Traefik                                       | `kube-system`         | k3s' bundled ingress, shaped by its HelmChartConfig ([ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md))                                            |
 
 An app other workloads call, such as the model gateway `studio-intelligence`,

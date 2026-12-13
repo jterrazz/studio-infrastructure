@@ -1,0 +1,44 @@
+# hazard: a major is a dump and restore (docs/guides/operate.md), never an image swap.
+metadata:
+  name: paperclip-postgres
+
+environment: prod
+
+spec:
+  image: postgres:17-alpine
+  port: 5432
+  servicePort: 5432
+
+  # outside: the alpine image's `postgres` user.
+  securityContext:
+    runAsUser: 70
+    runAsGroup: 70
+
+  env:
+    POSTGRES_USER: paperclip
+    POSTGRES_DB: paperclip
+    # invariant: a subdirectory, so initdb's empty-directory check never sees the mount root.
+    PGDATA: /var/lib/postgresql/data/pgdata
+
+  secrets:
+    path: /studio-infrastructure/paperclip
+    env:
+      - POSTGRES_PASSWORD
+
+  storage:
+    mountPath: /var/lib/postgresql/data
+    claimName: paperclip-postgres
+
+  health:
+    exec: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+
+  resources:
+    cpu: 25m
+    memory: 96Mi
+    memoryLimit: 384Mi
+
+  network:
+    isolated: true
+
+environments:
+  prod: {}

@@ -1,0 +1,59 @@
+# invariant: one Node server, the UI and the API, which migrates its database on boot and, until an
+# SSH environment takes them elsewhere, runs the agents' CLIs in its own container.
+metadata:
+  name: paperclip
+
+environment: prod
+
+spec:
+  # hazard: 3.4 GB, the agent CLIs included; a bump is a long first pull.
+  image: ghcr.io/paperclipai/paperclip:2026.1207.0
+  port: 3100
+  servicePort: 3100
+
+  env:
+    PAPERCLIP_PUBLIC_URL: "https://paperclip.internal.jterrazz.com"
+    PAPERCLIP_DEPLOYMENT_MODE: "authenticated"
+    PAPERCLIP_DEPLOYMENT_EXPOSURE: "private"
+    # value: one hop, Traefik's; the rate limits then key on the browser, not on Traefik.
+    TRUST_PROXY: "1"
+    PAPERCLIP_TELEMETRY_DISABLED: "1"
+    # value: the server's heap only; the agents' processes share the rest of the limit.
+    NODE_OPTIONS: "--max-old-space-size=1024"
+
+  secrets:
+    path: /studio-infrastructure/paperclip
+    env:
+      - DATABASE_URL
+      - BETTER_AUTH_SECRET
+      - PAPERCLIP_AGENT_JWT_SECRET
+      - PAPERCLIP_TOOL_ACTION_SIGNING_SECRET
+
+  storage:
+    mountPath: /paperclip
+    claimName: paperclip-home
+
+  resources:
+    cpu: 100m
+    memory: 768Mi
+    # value: the server and two or three agent runs at once; agents moved to an SSH environment
+    # bring it back to the server's own size.
+    memoryLimit: 2560Mi
+
+  # invariant: probed from inside: the hostname guard refuses an httpGet on the pod's address (403).
+  health:
+    exec: ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3100/api/health"]
+
+  ingress:
+    - host: paperclip.internal.jterrazz.com
+      public: false
+
+  network:
+    exposeTo:
+      - traefik
+    # invariant: paperclip-postgres; LLM providers and git hosts are the chart's derived egress.
+    egress:
+      - to: namespace:platform-agents
+
+environments:
+  prod: {}
