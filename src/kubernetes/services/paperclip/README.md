@@ -7,7 +7,7 @@ every user signs in.
 
 ```text
 tailnet ─► paperclip.internal.jterrazz.com ─► Traefik ─► paperclip ─► paperclip-postgres
-                                                            └─► agent CLIs ─► LLM providers, git hosts
+                                                            └─► ssh ─► agent-mac ─► agent CLIs
 ```
 
 | Release              | Role                                                              |
@@ -16,10 +16,13 @@ tailnet ─► paperclip.internal.jterrazz.com ─► Traefik ─► paperclip �
 | `paperclip-postgres` | PostgreSQL 17, `isolated`                                         |
 | `paperclip-platform` | the two volumes (`service.yaml`)                                  |
 
-The agents' CLIs (Claude Code, Codex, Gemini, opencode) run inside the
-`paperclip` pod, as uid 1000, under its 2560Mi limit, with the chart's egress:
-the internet, never a private address. An SSH environment, set in the UI, moves
-them to another machine and leaves the pod the server alone.
+The agents run on **agent-mac** (`jterrazz-mac-mini-new`, user `jterrazz.ops`,
+`100.101.233.46`) through a Paperclip SSH environment set in the UI: the server
+opens ssh across the tailnet, bundles the workspace over, runs the agent's CLI
+there, and relays the agent's API calls back through its callback bridge. The
+pod's egress opens that one address on port 22 and nothing else private; the
+tailnet policy grants `tag:cluster` the same host and port. An agent with no
+environment still runs inside the pod, as uid 1000, under its 2560Mi limit.
 
 ## Data
 

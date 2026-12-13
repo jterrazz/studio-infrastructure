@@ -1,5 +1,5 @@
-# invariant: one Node server, the UI and the API, which migrates its database on boot and, until an
-# SSH environment takes them elsewhere, runs the agents' CLIs in its own container.
+# invariant: one Node server, the UI and the API, which migrates its database on boot; the agents'
+# CLIs run on agent-mac through its SSH environment, or in this container for an agent without one.
 metadata:
   name: paperclip
 
@@ -59,6 +59,10 @@ spec:
     # invariant: paperclip-postgres; LLM providers and git hosts are the chart's derived egress.
     egress:
       - to: namespace:platform-agents
+      # value: agent-mac, jterrazz-mac-mini-new on the tailnet, where the SSH environment runs the
+      # agents; ssh only. The tailnet policy grants tag:cluster this one host and port (ADR-006).
+      - to: ip:100.101.233.46
+        ports: [22]
 
 environments:
   prod: {}

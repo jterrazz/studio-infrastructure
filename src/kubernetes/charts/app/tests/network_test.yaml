@@ -44,7 +44,7 @@ tests:
         prod: {}
     asserts:
       - failedTemplate:
-          errorMessage: 'network: unknown peer "namesapce:platform-telemetry" (valid: traefik, any-namespace, internet, anywhere, namespace:<ns>, pods:<key>=<value>, namespace-label:<key>=<value>[,<value>...])'
+          errorMessage: 'network: unknown peer "namesapce:platform-telemetry" (valid: traefik, any-namespace, internet, anywhere, ip:<IPv4>, namespace:<ns>, pods:<key>=<value>, namespace-label:<key>=<value>[,<value>...])'
 
   - it: isolated drops the Traefik ingress rule and the internet egress rule
     values:

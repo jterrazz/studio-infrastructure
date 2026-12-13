@@ -633,7 +633,8 @@ spec:
 `egress` extra destinations it may dial; both are appended to the rules the
 chart already writes. Each peer is a `src/kubernetes/charts/common` NetworkPolicy
 peer: `namespace:<ns>`, `namespace-label:<key>=<value>[,<value>...]`,
-`pods:<key>=<value>`, `traefik`, `any-namespace`, `internet`, `anywhere`; an
+`pods:<key>=<value>`, `ip:<a.b.c.d>` (one address, `/32`), `traefik`, `any-namespace`,
+`internet`, `anywhere`; an
 unknown one **hard-fails the render** with the valid list. Ports
 are **pod** ports, never Service ports.
 

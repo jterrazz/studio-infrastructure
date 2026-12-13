@@ -111,7 +111,30 @@ tests:
         - to: namespcae:platform-telemetry
     asserts:
       - failedTemplate:
-          errorMessage: 'network: unknown peer "namespcae:platform-telemetry" (valid: traefik, any-namespace, internet, anywhere, namespace:<ns>, pods:<key>=<value>, namespace-label:<key>=<value>[,<value>...])'
+          errorMessage: 'network: unknown peer "namespcae:platform-telemetry" (valid: traefik, any-namespace, internet, anywhere, ip:<IPv4>, namespace:<ns>, pods:<key>=<value>, namespace-label:<key>=<value>[,<value>...])'
+
+  - it: renders an ip peer as that one address, /32
+    set:
+      network.egress:
+        - to: ip:100.101.233.46
+          ports: [22]
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 100.101.233.46/32
+            ports:
+              - port: 22
+
+  - it: hard-fails an ip peer that is a range or not an address
+    set:
+      network.egress:
+        - to: ip:100.64.0.0/10
+    asserts:
+      - failedTemplate:
+          errorMessage: 'network: peer "ip:100.64.0.0/10" is not one IPv4 address (ip:<a.b.c.d>, no prefix length)'
 
   - it: hard-fails a network block with no podSelector
     set:
