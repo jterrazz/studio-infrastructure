@@ -23,3 +23,6 @@ namespaces:
   platform-analytics:
     podSecurity: baseline
     sameNamespace: true
+  platform-planning:
+    podSecurity: baseline
+    sameNamespace: true

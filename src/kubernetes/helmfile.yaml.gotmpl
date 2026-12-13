@@ -290,6 +290,60 @@ releases:
       - services/openpanel/_common.yaml
       - services/openpanel/op-dashboard.yaml
 
+  # invariant: It's a Plan, the project tracker, is five app-chart releases; plan-platform owns their
+  # storage and the object store's credential files (services/plan/README.md).
+  - name: plan-platform
+    namespace: platform-planning
+    inherit:
+      - template: platform
+    values:
+      - services/plan/service.yaml
+
+  - name: plan-postgres
+    namespace: platform-planning
+    chart: ./charts/app
+    needs:
+      - platform-planning/plan-platform
+    values:
+      - services/plan/plan-postgres.yaml
+
+  - name: plan-objects
+    namespace: platform-planning
+    chart: ./charts/app
+    needs:
+      - platform-planning/plan-platform
+    values:
+      - services/plan/plan-objects.yaml
+
+  # value: 10m, not 5m: a first boot applies every migration.
+  - name: plan-api
+    namespace: platform-planning
+    chart: ./charts/app
+    timeout: 600
+    needs:
+      - platform-planning/plan-postgres
+      - platform-planning/plan-objects
+    values:
+      - services/plan/_common.yaml
+      - services/plan/plan-api.yaml
+
+  - name: plan-worker
+    namespace: platform-planning
+    chart: ./charts/app
+    needs:
+      - platform-planning/plan-api
+    values:
+      - services/plan/_common.yaml
+      - services/plan/plan-worker.yaml
+
+  - name: plan-web
+    namespace: platform-planning
+    chart: ./charts/app
+    needs:
+      - platform-planning/plan-api
+    values:
+      - services/plan/plan-web.yaml
+
   - name: registry-platform
     namespace: platform-registry
     inherit:
