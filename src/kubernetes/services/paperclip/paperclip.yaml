@@ -20,6 +20,11 @@ spec:
     PAPERCLIP_TELEMETRY_DISABLED: "1"
     # value: the server's heap only; the agents' processes share the rest of the limit.
     NODE_OPTIONS: "--max-old-space-size=1024"
+    # hazard: upstream's #18557, open in 2026.1207.0: unset, the server verifies the Claude ACP
+    # engine against its own pnpm store, which resolves outside the root it allows, and every
+    # Claude agent fails its environment test. Drop both once #20710 ships in the image.
+    PAPERCLIP_ACPX_PROVIDER_PACKAGE_ROOT: "/opt/paperclip-runner/provider-pack"
+    PAPERCLIP_ACPX_PROVIDER_PACKAGE_MANIFEST: "/opt/paperclip-runner/provider-pack/package.json"
 
   secrets:
     path: /studio-infrastructure/paperclip
