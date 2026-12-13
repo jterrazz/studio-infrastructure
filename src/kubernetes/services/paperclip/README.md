@@ -12,7 +12,7 @@ tailnet ─► paperclip.internal.jterrazz.com ─► Traefik ─► paperclip �
 
 | Release              | Role                                                              |
 | -------------------- | ----------------------------------------------------------------- |
-| `paperclip`          | the server, UI and API; migrates on boot; runs the agents for now |
+| `paperclip`          | the server, UI and API; migrates on boot; drives the agents over ssh |
 | `paperclip-postgres` | PostgreSQL 17, `isolated`                                         |
 | `paperclip-platform` | the two volumes (`service.yaml`)                                  |
 
@@ -22,7 +22,108 @@ opens ssh across the tailnet, bundles the workspace over, runs the agent's CLI
 there, and relays the agent's API calls back through its callback bridge. The
 pod's egress opens that one address on port 22 and nothing else private; the
 tailnet policy grants `tag:cluster` the same host and port. An agent with no
-environment still runs inside the pod, as uid 1000, under its 2560Mi limit.
+environment would run inside the pod, as uid 1000, under its 2560Mi limit; every
+agent of the company is bound to agent-mac.
+
+## The agent company
+
+One company, `JTE`, holds every brand: the founder talks to one agent and never
+switches spaces, so a company per brand was rejected. Its org (v4.1, applied
+2026-12-13) is by focus, drawn from what the founder keeps correcting, not by trade:
+
+```text
+Chief of Staff (Fable)            the founder's one interlocutor, the sync bus to the owners
+├─ Vision                         one for every brand
+├─ Architecture (Fable)           thinking: boundaries
+│  ├─ State of the Art
+│  └─ Design
+├─ Release (Opus)                 doing
+│  ├─ Platform
+│  └─ Builder                     a pool of 3 (channel build-product, maxConcurrency 3)
+├─ Proof (Opus)                   keeping: tests and gates
+│  ├─ Structure & Naming
+│  └─ Simplicity
+└─ Memory
+```
+
+- **No per-brand roles.** What a brand is (its users, its tone, its product)
+  is information, not a role: the `studio-brands` skill holds one dossier per
+  project, every agent reads the dossier of the project it works on first, and
+  only Vision amends one.
+- **No Dispatch.** The Chief of Staff puts the owner on the ticket.
+- **Terminated:** the CPO, the SigNews, Soon and Spwn Visions, Dispatch.
+- **State:** all 12 agents are paused, on `claude_local`. Nothing runs until
+  the founder validates the setup end to end. JTE-2, the CEO strategy, is
+  parked in backlog; the Chief of Staff redoes it. JTE-3 is the setup check
+  that proved a run on agent-mac.
+- **Spwn is out of bounds** (spwn, spwn-web, spwn-motion, studio-fleet):
+  another agent builds it on the Mac.
+- **Agents never push or merge** without the founder.
+
+The company package (agents' `AGENTS.md`, `SOUL.md`, skills, `COMPANY.md`
+0.4.1) is not versioned yet; the live instance is its home.
+
+## agent-mac
+
+The host the agents run on, set up 2026-12-13. None of it is in this repository:
+
+| What                     | Where, and why                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Paperclip environment    | `agent-mac` (`cbe911f3-…`), driver ssh, `jterrazz.ops@100.101.233.46:22`, strict host key, network `direct`               |
+| Key                      | ed25519 `paperclip-environment`, stored in the environment; its public half in `~jterrazz.ops/.ssh/authorized_keys`      |
+| Workspaces               | `/Users/jterrazz.ops/paperclip-workspaces`; each run gets `.paperclip-runtime/runs/<id>/workspace`                       |
+| Claude                   | the CLI in `~/.local/bin`; no login on the host: Paperclip injects the subscription's `CLAUDE_CODE_OAUTH_TOKEN`          |
+| Engine                   | every agent is `engine: cli`; the default ACP lane needs Paperclip's patched `claude-agent-acp` on the host              |
+| Node 24                  | `brew install node@24`: Paperclip runs a Node script on the host before each run, to keep its files out of the task's git |
+| gh                       | logged in with `--insecure-storage` (`~/.config/gh/hosts.yml`): the macOS keychain is locked in an ssh session           |
+| `~/.zprofile`            | the runner sources it with a temporary `HOME`, so every path is absolute (below)                                         |
+
+```sh
+eval "$(/opt/homebrew/bin/brew shellenv)"
+export PATH="/Users/jterrazz.ops/.local/bin:$PATH"
+export PATH="/opt/homebrew/opt/node@24/bin:$PATH"
+export GIT_CONFIG_GLOBAL=/Users/jterrazz.ops/.gitconfig   # gh as git's credential helper
+export GH_CONFIG_DIR=/Users/jterrazz.ops/.config/gh
+```
+
+`gh` has the founder's full access for now; a narrower token is a later step.
+Each run prints `/proc/self/oom_score_adj: No such file or directory`, a
+Linux-only path in Paperclip's shell prefix, harmless on macOS.
+
+### Why ssh, and not Paperclip on the tailnet
+
+The node is already on the tailnet as `tag:cluster`, so Paperclip reaches the
+Mac through it. Paperclip's own Tailscale connection was tried and dropped: it
+joined as an untagged device with the founder's rights. Remote agents need no
+API URL either: the server relays their API calls through its bridge, which is
+why the `PAPERCLIP_API_URL` change (PR #13) was closed.
+
+### The tailnet policy
+
+The source of truth is the Tailscale admin console; this is the part Paperclip
+needs, and the tests that guard it:
+
+```jsonc
+"hosts": { "agent-mac": "100.101.233.46" },
+// The cluster's one outbound exception: ssh to agent-mac.
+{"src": ["tag:cluster"], "dst": ["agent-mac"], "ip": ["tcp:22"]},
+// tests
+{"src": "tag:cluster", "accept": ["agent-mac:22"],
+ "deny": ["agent-mac:443", "agent-mac:5900", "100.122.88.89:22", "100.98.133.14:22"]},
+{"src": "tag:ci", "deny": ["agent-mac:22"]},
+```
+
+A new address for the Mac means three edits: the policy's `hosts` line, this
+service's egress `ip:` peer, and the environment's host in the UI.
+
+### Working on the instance from outside
+
+The import API matches agents by the slug of their name: a `&` changes the slug,
+so `Structure & Naming` is renamed `Structure and Naming` around an import. An
+import never overwrites an existing `AGENTS.md`; PUT
+`/agents/:id/instructions-bundle/file` with its `baseHash` does. New agents
+arrive as `paperclip_runner` and are patched to `claude_local`. A channel is
+updated by POST to the same path; PATCH answers 404.
 
 ## Data
 
