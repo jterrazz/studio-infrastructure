@@ -40,6 +40,7 @@ tests:
         platform-secrets: null
         platform-telemetry: null
         platform-planning: null
+        platform-agents: null
     asserts:
       - hasDocuments:
           count: 4 # Namespace, default-deny-ingress, allow-same-namespace, allow-egress
@@ -63,6 +64,7 @@ tests:
         platform-secrets: null
         platform-analytics: null
         platform-planning: null
+        platform-agents: null
     documentSelector:
       path: metadata.name
       value: allow-egress

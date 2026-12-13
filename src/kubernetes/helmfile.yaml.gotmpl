@@ -344,6 +344,33 @@ releases:
     values:
       - services/plan/plan-web.yaml
 
+  # invariant: Paperclip, the agents' control plane, is two app-chart releases; paperclip-platform
+  # owns their storage (services/paperclip/README.md).
+  - name: paperclip-platform
+    namespace: platform-agents
+    inherit:
+      - template: platform
+    values:
+      - services/paperclip/service.yaml
+
+  - name: paperclip-postgres
+    namespace: platform-agents
+    chart: ./charts/app
+    needs:
+      - platform-agents/paperclip-platform
+    values:
+      - services/paperclip/paperclip-postgres.yaml
+
+  # value: 10m, not 5m: the first pull is 3.4 GB and the first boot applies every migration.
+  - name: paperclip
+    namespace: platform-agents
+    chart: ./charts/app
+    timeout: 600
+    needs:
+      - platform-agents/paperclip-postgres
+    values:
+      - services/paperclip/paperclip.yaml
+
   - name: registry-platform
     namespace: platform-registry
     inherit:
