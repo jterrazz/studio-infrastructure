@@ -106,7 +106,9 @@ the HelmChartConfig, applied before Traefik's install job is awaited.
 - A NodePort on any Service would bypass it, which is why the host guard
   drops the range and the Service allocates none.
 - Tailnet clients cannot be rate-limited per client; they are few and
-  authenticated by the tailnet.
+  authenticated by the tailnet. Revised 2026-12-14: `websecure` carries no
+  rate limit at all, since the shared bucket (100/s, burst 200) answered 429
+  to a single page loading ~350 modules (OpenKnowledge), which rendered blank.
 - tailscaled must not masquerade forwarded traffic
   (`--snat-subnet-routes=false`, see [the host record](006-the-host-has-no-public-inbound-path.md)),
   or klipper-lb sees 10.42.0.1 instead of a tailnet source and drops every

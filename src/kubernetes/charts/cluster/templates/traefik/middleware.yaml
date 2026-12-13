@@ -12,7 +12,7 @@ spec:
   rateLimit:
     average: 100
     burst: 200
-    # invariant: the edge always overwrites Cf-Connecting-Ip; tailnet traffic shares one bucket.
+    # invariant: the edge always overwrites Cf-Connecting-Ip; only the public tunnel applies this.
     sourceCriterion:
       requestHeaderName: Cf-Connecting-Ip
 

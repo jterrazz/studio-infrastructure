@@ -37,9 +37,11 @@ spec:
         transport:
           respondingTimeouts:
             readTimeout: 10m
+        # invariant: no rate limit here: the tailnet shares one bucket (no Cf-Connecting-Ip), so a
+        # page that loads hundreds of modules (OpenKnowledge, ~350) would 429 itself blank; tailnet
+        # clients are few and authenticated (ADR-003). The public tunnel keeps it.
         http:
           middlewares:
-            - platform-networking-rate-limit@kubernetescrd
             - platform-networking-compress@kubernetescrd
             - platform-networking-security-headers@kubernetescrd
         http3:
