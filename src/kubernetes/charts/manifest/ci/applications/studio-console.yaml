@@ -1,0 +1,69 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+# hazard: the fleet-unique name: it names the namespace, every object, the image in the registry
+# and the Grafana folder. Renaming it is a delete-and-recreate of live storage, so it is fixed.
+identity:
+  name: studio-console
+  title: Studio console
+  description: The founder's console over the studio.
+  owner: studio
+  links:
+    - name: Console
+      url: https://console.internal.jterrazz.com
+    - name: Repository
+      url: https://github.com/jterrazz/studio-os
+
+runtime:
+  studio-console:
+    # invariant: the composition root's default (apps/console/src/main.ts); the chart injects PORT
+    # with this value and the Service listens on it.
+    port: 3000
+    # invariant: every migration applied before the server starts, as the chart's init container:
+    # same image, env and volume, no shell (the runtime is distroless).
+    migrate:
+      - /usr/local/bin/bun
+      - node_modules/prisma/build/index.js
+      - --config
+      - apps/console/prisma.config.ts
+      - migrate
+      - deploy
+    # value: a personal console: one reader, a handful of rows. Under the chart's 512Mi threshold,
+    # so no NODE_OPTIONS heap cap is injected; Bun ignores it anyway.
+    resources:
+      cpu: 50m
+      memory: 256Mi
+      memoryLimit: 512Mi
+    env:
+      DATABASE_URL: file:/data/database/main.sqlite
+    mounts:
+      data: /data
+
+# hazard: `.` is /var/lib/k8s-data/studio-console-prod, where the SQLite database is.
+storage:
+  data:
+    size: 1Gi
+    path: .
+
+# outside: the app chart let every application reach the internet without saying so; this chart
+# opens it only when asked. Kept as it was; drop `internet` once the application is known not to
+# call out.
+connections:
+  consumes: [internet]
+
+health:
+  probes:
+    studio-console:
+      ready: /health
+
+environments:
+  prod:
+    deploy: push
+    connections:
+      exposes:
+        # hazard: tailnet-only. The console has no authentication of its own, so the websecure
+        # entrypoint, which only the tailnet reaches, IS the auth.
+        - name: web
+          kind: http
+          host: console.internal.jterrazz.com
+          to: [tailnet]

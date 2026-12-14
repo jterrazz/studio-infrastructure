@@ -1,0 +1,105 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: signews-api
+  title: Signews API
+  description: The news pipeline and its API, which the mobile app, the site and MCP clients read.
+  owner: studio
+  links:
+    - name: Repository
+      url: https://github.com/jterrazz/signews-api
+
+runtime:
+  signews-api:
+    port: 3000
+    # invariant: every migration applied before the server starts, as the chart's init container:
+    # same image, env and volume, no shell (the runtime is distroless), so the image starts the app only.
+    migrate: ["/nodejs/bin/node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+    resources:
+      cpu: 100m
+      memory: 768Mi
+      memoryLimit: 1536Mi
+    env:
+      DATABASE_URL: file:/data/database/main.sqlite
+    secrets: [WORLD_NEWS_API_KEY, MAPBOX_ACCESS_TOKEN]
+    mounts:
+      data: /data
+
+# hazard: `.` is /var/lib/k8s-data/signews-api-<environment>, where each environment's database is.
+storage:
+  data:
+    size: 1Gi
+    path: .
+
+connections:
+  # outside: each injects its env (OTEL_EXPORTER_OTLP_ENDPOINT, STUDIO_INTELLIGENCE_BASE_URL) and its
+  # egress; cli-proxy-api admits signews-api by its own `exposes ... to:`.
+  # outside: `internet` is what the app chart granted without being asked: the news and map
+  # providers are called from here.
+  consumes: [telemetry, intelligence, internet]
+
+health:
+  probes:
+    # invariant: startup and liveness ask `/`, which fails only once a read of the database has failed
+    # for two minutes straight; readiness asks `/ready`, the database and the scheduler.
+    signews-api:
+      ready: /ready
+      alive: /
+
+environments:
+  staging:
+    # value: every push to main lands here first, so a release is tagged on what staging ran.
+    deploy: push
+    runtime:
+      signews-api:
+        env:
+          # invariant: /internal/* answers only on this host; staging's one host is the tailnet's.
+          INTERNAL_HOSTS: '["signews.staging.jterrazz.com"]'
+          AGENTS_MODEL_OVERRIDE: haiku-latest
+          SOURCE_SELECTION_FORCE_COUNT: "1"
+          # value: nobody reads staging's articles: every 6h exercises the pipeline at a fraction of the LLM spend.
+          REPORT_REFRESH_INTERVAL_MINUTES: "360"
+    connections:
+      exposes:
+        # outside: *.staging.jterrazz.com is reachable only from the tailnet; staging is never public.
+        - name: api
+          kind: http
+          host: signews.staging.jterrazz.com
+          path: /api
+          to: [tailnet]
+
+  prod:
+    # invariant: only a v* tag deploys prod, with the image built for that tag; a push never does.
+    deploy: release
+    runtime:
+      signews-api:
+        env:
+          # invariant: /internal/* answers only on the tailnet host below; the public hosts reach /api/internal too.
+          INTERNAL_HOSTS: '["signews.internal.jterrazz.com"]'
+          AGENTS_MODEL_OVERRIDE: haiku-latest
+    connections:
+      exposes:
+        - name: api
+          kind: http
+          host: signews.jterrazz.com
+          path: /api
+          to: [internet]
+        # outside: installed 3.x mobile builds call signews-next.jterrazz.com, the host of a retired deployment.
+        - name: api-next
+          kind: http
+          host: signews-next.jterrazz.com
+          path: /api
+          to: [internet]
+        # invariant: the app mounts the MCP server at the literal `/mcp`, so the prefix is kept.
+        - name: mcp
+          kind: mcp
+          host: signews.jterrazz.com
+          path: /mcp
+          stripPrefix: false
+          to: [internet]
+        # outside: *.internal.jterrazz.com is reachable only from the tailnet.
+        - name: internal
+          kind: http
+          host: signews.internal.jterrazz.com
+          to: [tailnet]

@@ -1,0 +1,2579 @@
+jterrazz-web in prod:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: jterrazz-web
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: jterrazz-web
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+          ports:
+            - port: 3000
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: jterrazz-web
+          studio.jterrazz.com/environment: prod
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: v1
+    data:
+      unit.yaml: |
+        capability: ""
+        chart: {}
+        consumes:
+        - internet
+        description: The founder's own site and its articles.
+        environment: prod
+        exposes:
+        - address: jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000
+          host: www.jterrazz.com
+          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: www
+          to:
+          - internet
+          url: https://www.jterrazz.com/
+        - address: jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000
+          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: apex
+          redirectTo: https://www.jterrazz.com
+          to:
+          - internet
+        - address: jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000
+          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: blog
+          redirectTo: https://www.jterrazz.com/articles
+          to:
+          - internet
+        kind: Application
+        links:
+        - name: Site
+          url: https://www.jterrazz.com
+        - name: Repository
+          url: https://github.com/jterrazz/jterrazz-web
+        name: jterrazz-web
+        namespace: jterrazz-web-prod
+        owner: studio
+        repository: jterrazz/jterrazz-web
+        title: jterrazz.com
+        volumes: []
+        workloads:
+        - image: registry.internal.jterrazz.com/jterrazz-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: jterrazz-web
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/record: catalog
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web-catalog
+  3: |
+    apiVersion: v1
+    data:
+      checks.yaml: |
+        capability: application
+        checks:
+        - connection: www
+          expect: "200"
+          for: 5m
+          host: www.jterrazz.com
+          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
+          level: service
+          name: www
+          severity: warning
+          type: http
+          url: https://www.jterrazz.com/
+        environment: prod
+        namespace: jterrazz-web-prod
+        unit: jterrazz-web
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/record: checks
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web-checks
+  4: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web-www
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`www.jterrazz.com`)
+          services:
+            - name: jterrazz-web
+              port: 3000
+  5: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web-apex-redirect
+    spec:
+      redirectRegex:
+        permanent: true
+        regex: ^https?://jterrazz\.com/(.*)
+        replacement: https://www.jterrazz.com/${1}
+  6: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "301"
+        studio.jterrazz.com/smoke-location: https://www.jterrazz.com/
+        studio.jterrazz.com/smoke-path: /
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web-apex
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`jterrazz.com`)
+          middlewares:
+            - name: jterrazz-web-apex-redirect
+          services:
+            - name: jterrazz-web
+              port: 3000
+  7: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web-blog-redirect
+    spec:
+      redirectRegex:
+        permanent: true
+        regex: ^https?://blog\.jterrazz\.com/(.*)
+        replacement: https://www.jterrazz.com/articles
+  8: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "301"
+        studio.jterrazz.com/smoke-location: https://www.jterrazz.com/articles
+        studio.jterrazz.com/smoke-path: /
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web-blog
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`blog.jterrazz.com`)
+          middlewares:
+            - name: jterrazz-web-blog-redirect
+          services:
+            - name: jterrazz-web
+              port: 3000
+  9: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: jterrazz-web-prod
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  10: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        studio.jterrazz.com/repository: jterrazz/jterrazz-web
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: jterrazz-web
+          studio.jterrazz.com/environment: prod
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: jterrazz-web-prod
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: jterrazz-web
+            app.kubernetes.io/part-of: jterrazz-web
+            studio.jterrazz.com/environment: prod
+            studio.jterrazz.com/unit: jterrazz-web
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "3000"
+                - name: VIPS_CONCURRENCY
+                  value: "1"
+                - name: OTEL_SERVICE_NAME
+                  value: jterrazz-web
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=384
+              image: registry.internal.jterrazz.com/jterrazz-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              name: jterrazz-web
+              ports:
+                - containerPort: 3000
+              readinessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 1Gi
+                requests:
+                  cpu: 50m
+                  memory: 512Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+          imagePullSecrets:
+            - name: registry-credentials
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+  11: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: jterrazz-web
+    spec:
+      ports:
+        - name: port-3000
+          port: 3000
+          targetPort: 3000
+      selector:
+        app.kubernetes.io/name: jterrazz-web
+        studio.jterrazz.com/environment: prod
+signews-api in prod:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: signews-api
+        - ports:
+            - port: 4318
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports:
+            - port: 4317
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports:
+            - port: 8317
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-ai
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: cli-proxy-api
+                  studio.jterrazz.com/unit: cli-proxy-api
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: signews-api
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+          ports:
+            - port: 3000
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: signews-api
+          studio.jterrazz.com/environment: prod
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: v1
+    data:
+      unit.yaml: |
+        capability: ""
+        chart: {}
+        consumes:
+        - telemetry
+        - intelligence
+        - internet
+        description: The news pipeline and its API, which the mobile app, the site and MCP
+          clients read.
+        environment: prod
+        exposes:
+        - address: signews-api.signews-api-prod.svc.cluster.local:3000
+          host: signews.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/
+          kind: http
+          name: api
+          to:
+          - internet
+          url: https://signews.jterrazz.com/api
+        - address: signews-api.signews-api-prod.svc.cluster.local:3000
+          host: signews-next.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/
+          kind: http
+          name: api-next
+          to:
+          - internet
+          url: https://signews-next.jterrazz.com/api
+        - address: signews-api.signews-api-prod.svc.cluster.local:3000
+          host: signews.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/mcp
+          kind: mcp
+          name: mcp
+          to:
+          - internet
+          url: https://signews.jterrazz.com/mcp
+        - address: signews-api.signews-api-prod.svc.cluster.local:3000
+          host: signews.internal.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/
+          kind: http
+          name: internal
+          to:
+          - tailnet
+          url: https://signews.internal.jterrazz.com/
+        kind: Application
+        links:
+        - name: Repository
+          url: https://github.com/jterrazz/signews-api
+        name: signews-api
+        namespace: signews-api-prod
+        owner: studio
+        repository: jterrazz/signews-api
+        title: Signews API
+        volumes:
+        - data
+        workloads:
+        - image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: signews-api
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/record: catalog
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-catalog
+  3: |
+    apiVersion: v1
+    data:
+      checks.yaml: |
+        capability: application
+        checks:
+        - connection: api
+          expect: "200"
+          for: 5m
+          host: signews.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/ready
+          level: service
+          name: api
+          severity: warning
+          type: http
+          url: https://signews.jterrazz.com/api
+        - connection: api-next
+          expect: "200"
+          for: 5m
+          host: signews-next.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/ready
+          level: service
+          name: api-next
+          severity: warning
+          type: http
+          url: https://signews-next.jterrazz.com/api
+        - connection: mcp
+          for: 5m
+          host: signews.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/mcp
+          level: service
+          name: mcp-mcp
+          severity: warning
+          type: mcp
+          url: https://signews.jterrazz.com/mcp
+        - connection: internal
+          expect: "200"
+          for: 5m
+          host: signews.internal.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/ready
+          level: service
+          name: internal
+          severity: warning
+          type: http
+          url: https://signews.internal.jterrazz.com/
+        environment: prod
+        namespace: signews-api-prod
+        unit: signews-api
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/record: checks
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-checks
+  4: |
+    apiVersion: v1
+    data:
+      servers.yaml: |
+        namespace: signews-api-prod
+        servers:
+        - host: signews.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/mcp
+          name: mcp
+          to:
+          - internet
+          url: https://signews.jterrazz.com/mcp
+        unit: signews-api
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/record: mcp
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-mcp
+  5: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-api-strip-prefix
+    spec:
+      stripPrefix:
+        prefixes:
+          - /api
+  6: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /api/ready
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-api
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`signews.jterrazz.com`) && PathPrefix(`/api`)
+          middlewares:
+            - name: signews-api-api-strip-prefix
+          services:
+            - name: signews-api
+              port: 3000
+  7: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-api-next-strip-prefix
+    spec:
+      stripPrefix:
+        prefixes:
+          - /api
+  8: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /api/ready
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-api-next
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`signews-next.jterrazz.com`) && PathPrefix(`/api`)
+          middlewares:
+            - name: signews-api-api-next-strip-prefix
+          services:
+            - name: signews-api
+              port: 3000
+  9: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-probe: "false"
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-mcp
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`signews.jterrazz.com`) && PathPrefix(`/mcp`)
+          services:
+            - name: signews-api
+              port: 3000
+  10: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /ready
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-internal
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`signews.internal.jterrazz.com`)
+          services:
+            - name: signews-api
+              port: 3000
+      tls: {}
+  11: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-infrastructure
+            secretsPath: /signews-api
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: signews-api-secrets
+          secretNamespace: signews-api-prod
+          secretType: Opaque
+          template:
+            data:
+              MAPBOX_ACCESS_TOKEN: '{{ .MAPBOX_ACCESS_TOKEN.Value }}'
+              WORLD_NEWS_API_KEY: '{{ .WORLD_NEWS_API_KEY.Value }}'
+      syncConfig:
+        resyncInterval: 5m
+  12: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: signews-api-prod
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  13: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/repository: signews-api
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-prod-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 1Gi
+      claimRef:
+        name: signews-api-data
+        namespace: signews-api-prod
+      hostPath:
+        path: /var/lib/k8s-data/signews-api-prod
+        type: DirectoryOrCreate
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  14: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      storageClassName: manual
+      volumeName: signews-api-prod-data
+  15: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
+        studio.jterrazz.com/repository: jterrazz/signews-api
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: signews-api
+          studio.jterrazz.com/environment: prod
+      strategy:
+        type: Recreate
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: signews-api-prod
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: signews-api
+            app.kubernetes.io/part-of: signews-api
+            studio.jterrazz.com/environment: prod
+            studio.jterrazz.com/unit: signews-api
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "3000"
+                - name: AGENTS_MODEL_OVERRIDE
+                  value: haiku-latest
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: INTERNAL_HOSTS
+                  value: '["signews.internal.jterrazz.com"]'
+                - name: OTEL_SERVICE_NAME
+                  value: signews-api
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: STUDIO_INTELLIGENCE_BASE_URL
+                  value: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=576
+                - name: WORLD_NEWS_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: WORLD_NEWS_API_KEY
+                      name: signews-api-secrets
+                - name: MAPBOX_ACCESS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: MAPBOX_ACCESS_TOKEN
+                      name: signews-api-secrets
+              image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              name: signews-api
+              ports:
+                - containerPort: 3000
+              readinessProbe:
+                httpGet:
+                  path: /ready
+                  port: 3000
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 1536Mi
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          imagePullSecrets:
+            - name: registry-credentials
+          initContainers:
+            - command:
+                - /nodejs/bin/node
+                - node_modules/prisma/build/index.js
+                - migrate
+                - deploy
+              env:
+                - name: PORT
+                  value: "3000"
+                - name: AGENTS_MODEL_OVERRIDE
+                  value: haiku-latest
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: INTERNAL_HOSTS
+                  value: '["signews.internal.jterrazz.com"]'
+                - name: OTEL_SERVICE_NAME
+                  value: signews-api
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: STUDIO_INTELLIGENCE_BASE_URL
+                  value: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=576
+                - name: WORLD_NEWS_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: WORLD_NEWS_API_KEY
+                      name: signews-api-secrets
+                - name: MAPBOX_ACCESS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: MAPBOX_ACCESS_TOKEN
+                      name: signews-api-secrets
+              image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              name: migrate
+              resources:
+                limits:
+                  memory: 1536Mi
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: signews-api-data
+  16: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api
+    spec:
+      ports:
+        - name: port-3000
+          port: 3000
+          targetPort: 3000
+      selector:
+        app.kubernetes.io/name: signews-api
+        studio.jterrazz.com/environment: prod
+signews-api in staging:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: signews-api
+        - ports:
+            - port: 4318
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports:
+            - port: 4317
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports:
+            - port: 8317
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-ai
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: cli-proxy-api
+                  studio.jterrazz.com/unit: cli-proxy-api
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: signews-api
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+          ports:
+            - port: 3000
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: signews-api
+          studio.jterrazz.com/environment: staging
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: v1
+    data:
+      unit.yaml: |
+        capability: ""
+        chart: {}
+        consumes:
+        - telemetry
+        - intelligence
+        - internet
+        description: The news pipeline and its API, which the mobile app, the site and MCP
+          clients read.
+        environment: staging
+        exposes:
+        - address: signews-api.signews-api-staging.svc.cluster.local:3000
+          host: signews.staging.jterrazz.com
+          internal: http://signews-api.signews-api-staging.svc.cluster.local:3000/
+          kind: http
+          name: api
+          to:
+          - tailnet
+          url: https://signews.staging.jterrazz.com/api
+        kind: Application
+        links:
+        - name: Repository
+          url: https://github.com/jterrazz/signews-api
+        name: signews-api
+        namespace: signews-api-staging
+        owner: studio
+        repository: jterrazz/signews-api
+        title: Signews API
+        volumes:
+        - data
+        workloads:
+        - image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: signews-api
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/record: catalog
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-catalog
+  3: |
+    apiVersion: v1
+    data:
+      checks.yaml: |
+        capability: application
+        checks:
+        - connection: api
+          expect: "200"
+          for: 5m
+          host: signews.staging.jterrazz.com
+          internal: http://signews-api.signews-api-staging.svc.cluster.local:3000/ready
+          level: service
+          name: api
+          severity: warning
+          type: http
+          url: https://signews.staging.jterrazz.com/api
+        environment: staging
+        namespace: signews-api-staging
+        unit: signews-api
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/record: checks
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-checks
+  4: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-api-strip-prefix
+    spec:
+      stripPrefix:
+        prefixes:
+          - /api
+  5: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /api/ready
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-api
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`signews.staging.jterrazz.com`) && PathPrefix(`/api`)
+          middlewares:
+            - name: signews-api-api-strip-prefix
+          services:
+            - name: signews-api
+              port: 3000
+      tls: {}
+  6: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: staging
+            projectSlug: studio-infrastructure
+            secretsPath: /signews-api
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: signews-api-secrets
+          secretNamespace: signews-api-staging
+          secretType: Opaque
+          template:
+            data:
+              MAPBOX_ACCESS_TOKEN: '{{ .MAPBOX_ACCESS_TOKEN.Value }}'
+              WORLD_NEWS_API_KEY: '{{ .WORLD_NEWS_API_KEY.Value }}'
+      syncConfig:
+        resyncInterval: 5m
+  7: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: signews-api-staging
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  8: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/repository: signews-api
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-staging-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 1Gi
+      claimRef:
+        name: signews-api-data
+        namespace: signews-api-staging
+      hostPath:
+        path: /var/lib/k8s-data/signews-api-staging
+        type: DirectoryOrCreate
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  9: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      storageClassName: manual
+      volumeName: signews-api-staging-data
+  10: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
+        studio.jterrazz.com/repository: jterrazz/signews-api
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: signews-api
+          studio.jterrazz.com/environment: staging
+      strategy:
+        type: Recreate
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: signews-api-staging
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: signews-api
+            app.kubernetes.io/part-of: signews-api
+            studio.jterrazz.com/environment: staging
+            studio.jterrazz.com/unit: signews-api
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "3000"
+                - name: AGENTS_MODEL_OVERRIDE
+                  value: haiku-latest
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: INTERNAL_HOSTS
+                  value: '["signews.staging.jterrazz.com"]'
+                - name: REPORT_REFRESH_INTERVAL_MINUTES
+                  value: "360"
+                - name: SOURCE_SELECTION_FORCE_COUNT
+                  value: "1"
+                - name: OTEL_SERVICE_NAME
+                  value: signews-api
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=staging,deployment.environment.name=staging
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: STUDIO_INTELLIGENCE_BASE_URL
+                  value: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=576
+                - name: WORLD_NEWS_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: WORLD_NEWS_API_KEY
+                      name: signews-api-secrets
+                - name: MAPBOX_ACCESS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: MAPBOX_ACCESS_TOKEN
+                      name: signews-api-secrets
+              image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              name: signews-api
+              ports:
+                - containerPort: 3000
+              readinessProbe:
+                httpGet:
+                  path: /ready
+                  port: 3000
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 1536Mi
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          imagePullSecrets:
+            - name: registry-credentials
+          initContainers:
+            - command:
+                - /nodejs/bin/node
+                - node_modules/prisma/build/index.js
+                - migrate
+                - deploy
+              env:
+                - name: PORT
+                  value: "3000"
+                - name: AGENTS_MODEL_OVERRIDE
+                  value: haiku-latest
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: INTERNAL_HOSTS
+                  value: '["signews.staging.jterrazz.com"]'
+                - name: REPORT_REFRESH_INTERVAL_MINUTES
+                  value: "360"
+                - name: SOURCE_SELECTION_FORCE_COUNT
+                  value: "1"
+                - name: OTEL_SERVICE_NAME
+                  value: signews-api
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=staging,deployment.environment.name=staging
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: STUDIO_INTELLIGENCE_BASE_URL
+                  value: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=576
+                - name: WORLD_NEWS_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: WORLD_NEWS_API_KEY
+                      name: signews-api-secrets
+                - name: MAPBOX_ACCESS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: MAPBOX_ACCESS_TOKEN
+                      name: signews-api-secrets
+              image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              name: migrate
+              resources:
+                limits:
+                  memory: 1536Mi
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: signews-api-data
+  11: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: signews-api
+    spec:
+      ports:
+        - name: port-3000
+          port: 3000
+          targetPort: 3000
+      selector:
+        app.kubernetes.io/name: signews-api
+        studio.jterrazz.com/environment: staging
+signews-web in prod:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-web
+        app.kubernetes.io/part-of: signews-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-web
+      name: signews-web
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: signews-web
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: signews-web
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+          ports:
+            - port: 3000
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: signews-web
+          studio.jterrazz.com/environment: prod
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: v1
+    data:
+      unit.yaml: |
+        capability: ""
+        chart: {}
+        consumes:
+        - internet
+        description: The public site of Signews, sig.news.
+        environment: prod
+        exposes:
+        - address: signews-web.signews-web-prod.svc.cluster.local:3000
+          host: sig.news
+          internal: http://signews-web.signews-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: web
+          to:
+          - internet
+          url: https://sig.news/
+        kind: Application
+        links:
+        - name: Site
+          url: https://sig.news
+        - name: Repository
+          url: https://github.com/jterrazz/signews-web
+        name: signews-web
+        namespace: signews-web-prod
+        owner: studio
+        repository: jterrazz/signews-web
+        title: Signews web
+        volumes: []
+        workloads:
+        - image: registry.internal.jterrazz.com/signews-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: signews-web
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-web
+        app.kubernetes.io/part-of: signews-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/record: catalog
+        studio.jterrazz.com/unit: signews-web
+      name: signews-web-catalog
+  3: |
+    apiVersion: v1
+    data:
+      checks.yaml: |
+        capability: application
+        checks:
+        - connection: web
+          expect: "200"
+          for: 5m
+          host: sig.news
+          internal: http://signews-web.signews-web-prod.svc.cluster.local:3000/
+          level: service
+          name: web
+          severity: warning
+          type: http
+          url: https://sig.news/
+        environment: prod
+        namespace: signews-web-prod
+        unit: signews-web
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-web
+        app.kubernetes.io/part-of: signews-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/record: checks
+        studio.jterrazz.com/unit: signews-web
+      name: signews-web-checks
+  4: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /
+      labels:
+        app.kubernetes.io/instance: signews-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-web
+        app.kubernetes.io/part-of: signews-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-web
+      name: signews-web-web
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`sig.news`)
+          services:
+            - name: signews-web
+              port: 3000
+  5: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-web
+        app.kubernetes.io/part-of: signews-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-web
+      name: signews-web-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: signews-web-prod
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  6: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        studio.jterrazz.com/repository: jterrazz/signews-web
+      labels:
+        app.kubernetes.io/instance: signews-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-web
+        app.kubernetes.io/part-of: signews-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-web
+      name: signews-web
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: signews-web
+          studio.jterrazz.com/environment: prod
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: signews-web-prod
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: signews-web
+            app.kubernetes.io/part-of: signews-web
+            studio.jterrazz.com/environment: prod
+            studio.jterrazz.com/unit: signews-web
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "3000"
+                - name: OTEL_SERVICE_NAME
+                  value: signews-web
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+              image: registry.internal.jterrazz.com/signews-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              name: signews-web
+              ports:
+                - containerPort: 3000
+              readinessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 256Mi
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+          imagePullSecrets:
+            - name: registry-credentials
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+  7: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-web
+        app.kubernetes.io/part-of: signews-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-web
+      name: signews-web
+    spec:
+      ports:
+        - name: port-3000
+          port: 3000
+          targetPort: 3000
+      selector:
+        app.kubernetes.io/name: signews-web
+        studio.jterrazz.com/environment: prod
+studio-alerts in shared:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-alerts
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-alerts
+        app.kubernetes.io/part-of: studio-alerts
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: studio-alerts
+      name: studio-alerts
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-alerts
+        - ports:
+            - port: 4318
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports:
+            - port: 4317
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-alerts
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: grafana
+          ports:
+            - port: 8080
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: studio-alerts
+          studio.jterrazz.com/environment: shared
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: v1
+    data:
+      unit.yaml: |
+        capability: ""
+        chart: {}
+        consumes:
+        - telemetry
+        - internet
+        description: The relay that turns Grafana's notifications into one Slack message per
+          incident.
+        environment: shared
+        exposes:
+        - address: studio-alerts.studio-alerts.svc.cluster.local:8080
+          internal: http://studio-alerts.studio-alerts.svc.cluster.local:8080/
+          kind: http
+          name: relay
+          to:
+          - grafana
+        kind: Application
+        links:
+        - name: Repository
+          url: https://github.com/jterrazz/studio-alerts
+        name: studio-alerts
+        namespace: studio-alerts
+        owner: studio
+        repository: jterrazz/studio-alerts
+        title: Studio alerts
+        volumes: []
+        workloads:
+        - image: registry.internal.jterrazz.com/studio-alerts@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: studio-alerts
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-alerts
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-alerts
+        app.kubernetes.io/part-of: studio-alerts
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/record: catalog
+        studio.jterrazz.com/unit: studio-alerts
+      name: studio-alerts-catalog
+  3: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-alerts
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-alerts
+        app.kubernetes.io/part-of: studio-alerts
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: studio-alerts
+      name: studio-alerts-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-infrastructure
+            secretsPath: /studio-alerts
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: studio-alerts-secrets
+          secretNamespace: studio-alerts
+          secretType: Opaque
+          template:
+            data:
+              SLACK_BOT_TOKEN: '{{ .SLACK_BOT_TOKEN.Value }}'
+              SLACK_CHANNEL_CRITICAL: '{{ .SLACK_CHANNEL_CRITICAL.Value }}'
+              SLACK_CHANNEL_WARNING: '{{ .SLACK_CHANNEL_WARNING.Value }}'
+      syncConfig:
+        resyncInterval: 5m
+  4: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-alerts
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-alerts
+        app.kubernetes.io/part-of: studio-alerts
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: studio-alerts
+      name: studio-alerts-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: studio-alerts
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  5: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
+        studio.jterrazz.com/repository: jterrazz/studio-alerts
+      labels:
+        app.kubernetes.io/instance: studio-alerts
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-alerts
+        app.kubernetes.io/part-of: studio-alerts
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: studio-alerts
+      name: studio-alerts
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: studio-alerts
+          studio.jterrazz.com/environment: shared
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: studio-alerts
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: studio-alerts
+            app.kubernetes.io/part-of: studio-alerts
+            studio.jterrazz.com/environment: shared
+            studio.jterrazz.com/unit: studio-alerts
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "8080"
+                - name: OTEL_SERVICE_NAME
+                  value: studio-alerts
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=shared,deployment.environment.name=shared
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: SLACK_BOT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: SLACK_BOT_TOKEN
+                      name: studio-alerts-secrets
+                - name: SLACK_CHANNEL_CRITICAL
+                  valueFrom:
+                    secretKeyRef:
+                      key: SLACK_CHANNEL_CRITICAL
+                      name: studio-alerts-secrets
+                - name: SLACK_CHANNEL_WARNING
+                  valueFrom:
+                    secretKeyRef:
+                      key: SLACK_CHANNEL_WARNING
+                      name: studio-alerts-secrets
+              image: registry.internal.jterrazz.com/studio-alerts@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /health
+                  port: 8080
+                timeoutSeconds: 5
+              name: studio-alerts
+              ports:
+                - containerPort: 8080
+              readinessProbe:
+                httpGet:
+                  path: /health
+                  port: 8080
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 128Mi
+                requests:
+                  cpu: 10m
+                  memory: 48Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /health
+                  port: 8080
+                timeoutSeconds: 5
+          imagePullSecrets:
+            - name: registry-credentials
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+  6: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-alerts
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-alerts
+        app.kubernetes.io/part-of: studio-alerts
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: studio-alerts
+      name: studio-alerts
+    spec:
+      ports:
+        - name: port-8080
+          port: 8080
+          targetPort: 8080
+      selector:
+        app.kubernetes.io/name: studio-alerts
+        studio.jterrazz.com/environment: shared
+studio-console in prod:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: studio-console
+      name: studio-console
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-console
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-console
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+          ports:
+            - port: 3000
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: studio-console
+          studio.jterrazz.com/environment: prod
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: v1
+    data:
+      unit.yaml: |
+        capability: ""
+        chart: {}
+        consumes:
+        - internet
+        description: The founder's console over the studio.
+        environment: prod
+        exposes:
+        - address: studio-console.studio-console-prod.svc.cluster.local:3000
+          host: console.internal.jterrazz.com
+          internal: http://studio-console.studio-console-prod.svc.cluster.local:3000/
+          kind: http
+          name: web
+          to:
+          - tailnet
+          url: https://console.internal.jterrazz.com/
+        kind: Application
+        links:
+        - name: Console
+          url: https://console.internal.jterrazz.com
+        - name: Repository
+          url: https://github.com/jterrazz/studio-os
+        name: studio-console
+        namespace: studio-console-prod
+        owner: studio
+        repository: jterrazz/studio-os
+        title: Studio console
+        volumes:
+        - data
+        workloads:
+        - image: registry.internal.jterrazz.com/studio-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: studio-console
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/record: catalog
+        studio.jterrazz.com/unit: studio-console
+      name: studio-console-catalog
+  3: |
+    apiVersion: v1
+    data:
+      checks.yaml: |
+        capability: application
+        checks:
+        - connection: web
+          expect: "200"
+          for: 5m
+          host: console.internal.jterrazz.com
+          internal: http://studio-console.studio-console-prod.svc.cluster.local:3000/health
+          level: service
+          name: web
+          severity: warning
+          type: http
+          url: https://console.internal.jterrazz.com/
+        environment: prod
+        namespace: studio-console-prod
+        unit: studio-console
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/record: checks
+        studio.jterrazz.com/unit: studio-console
+      name: studio-console-checks
+  4: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /health
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: studio-console
+      name: studio-console-web
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`console.internal.jterrazz.com`)
+          services:
+            - name: studio-console
+              port: 3000
+      tls: {}
+  5: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: studio-console
+      name: studio-console-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: studio-console-prod
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  6: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/repository: studio-os
+        studio.jterrazz.com/unit: studio-console
+      name: studio-console-prod-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 1Gi
+      claimRef:
+        name: studio-console-data
+        namespace: studio-console-prod
+      hostPath:
+        path: /var/lib/k8s-data/studio-console-prod
+        type: DirectoryOrCreate
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  7: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: studio-console
+      name: studio-console-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      storageClassName: manual
+      volumeName: studio-console-prod-data
+  8: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        studio.jterrazz.com/repository: jterrazz/studio-os
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: studio-console
+      name: studio-console
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: studio-console
+          studio.jterrazz.com/environment: prod
+      strategy:
+        type: Recreate
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: studio-console-prod
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: studio-console
+            app.kubernetes.io/part-of: studio-console
+            studio.jterrazz.com/environment: prod
+            studio.jterrazz.com/unit: studio-console
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "3000"
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: OTEL_SERVICE_NAME
+                  value: studio-console
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+              image: registry.internal.jterrazz.com/studio-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /health
+                  port: 3000
+                timeoutSeconds: 5
+              name: studio-console
+              ports:
+                - containerPort: 3000
+              readinessProbe:
+                httpGet:
+                  path: /health
+                  port: 3000
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 512Mi
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /health
+                  port: 3000
+                timeoutSeconds: 5
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          imagePullSecrets:
+            - name: registry-credentials
+          initContainers:
+            - command:
+                - /usr/local/bin/bun
+                - node_modules/prisma/build/index.js
+                - --config
+                - apps/console/prisma.config.ts
+                - migrate
+                - deploy
+              env:
+                - name: PORT
+                  value: "3000"
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: OTEL_SERVICE_NAME
+                  value: studio-console
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+              image: registry.internal.jterrazz.com/studio-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              name: migrate
+              resources:
+                limits:
+                  memory: 512Mi
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: studio-console-data
+  9: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: studio-console
+      name: studio-console
+    spec:
+      ports:
+        - name: port-3000
+          port: 3000
+          targetPort: 3000
+      selector:
+        app.kubernetes.io/name: studio-console
+        studio.jterrazz.com/environment: prod
