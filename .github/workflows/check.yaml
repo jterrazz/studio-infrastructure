@@ -255,6 +255,7 @@ jobs:
           # renders while units are pending, which is where a dangling `needs:` would hide.
           PLATFORM_CUTOVER_PENDING=none helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
             | kubeconform -strict -skip CustomResourceDefinition $KUBECONFORM_SCHEMA_ARGS -summary -
+          # shellcheck disable=SC2086
           helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
             | kubeconform -strict -skip CustomResourceDefinition $KUBECONFORM_SCHEMA_ARGS -summary -
 
@@ -405,7 +406,8 @@ jobs:
         working-directory: specs
         env:
           KUBECONFIG: ${{ runner.temp }}/kubeconfig
-        run: npx vitest --run specs/cluster specs/admission
+        # hazard: one file at a time: the ownership files share their fixtures, and each removes them.
+        run: npx vitest --run --no-file-parallelism specs/cluster specs/admission
 
       - name: What the cluster holds
         if: always()

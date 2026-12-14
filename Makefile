@@ -81,9 +81,10 @@ test: smoke test-host ## Everything this Mac can prove of the live platform
 
 # hazard: the admission specs create namespaces and impersonate app identities: a throwaway
 # cluster only, so CLUSTER_KUBECTL is cleared and KUBECONFIG must name it.
+# hazard: one file at a time: the ownership files share their fixtures, and each removes them.
 test-admission: specs/node_modules/.install ## The admission policies' cases: app-deployer ownership, host access (KUBECONFIG=<k3d kubeconfig>)
 	@test -n "$(KUBECONFIG)" || { echo "✗ KUBECONFIG must name a throwaway cluster"; exit 1; }
-	cd specs && CLUSTER_KUBECTL= npx vitest --run specs/admission
+	cd specs && CLUSTER_KUBECTL= npx vitest --run --no-file-parallelism specs/admission
 
 check-tools: ## Check the required tools are installed
 	@for tool in ansible ansible-lint kubectl orbctl helm helmfile shellcheck node jq sqlite3 age; do \
