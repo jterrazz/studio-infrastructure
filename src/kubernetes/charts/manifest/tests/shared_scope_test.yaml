@@ -54,7 +54,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["ci-shared-service.json"]
-          pattern: /d/studio-infrastructure-workload\?var-namespace=ci-shared\\u0026var-container=ci-shared
+          pattern: /d/platform-workload\?var-namespace=ci-shared\\u0026var-container=ci-shared
 
   - it: provisions the alert rules
     template: templates/observability.yaml
@@ -133,3 +133,12 @@ tests:
       storage.data.path: /var/lib/k8s-data/another-app
     asserts:
       - failedTemplate: {}
+
+  - it: leaves the command to the image, and runs no init container, when the manifest declares neither
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].command
+      - notExists:
+          path: spec.template.spec.initContainers

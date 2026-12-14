@@ -34,6 +34,9 @@ record that names another (charts/cluster). */ -}}
 {{- end }}
 {{- if and $entry.host (not $entry.redirectTo) }}
 {{- $_ := set $record "url" (printf "https://%s%s" $entry.host $path) }}
+{{- /* invariant: the Host a caller inside the cluster sends: a server that guards its hostname
+       (OpenKnowledge, Paperclip) answers 403 to its Service's name. */}}
+{{- $_ := set $record "host" $entry.host }}
 {{- end }}
 {{- with $entry.redirectTo }}{{ $_ := set $record "redirectTo" . }}{{ end }}
 {{- end }}
@@ -77,44 +80,12 @@ data:
           "consumes" ($consumes | uniq)
         | toYaml | nindent 4 }}
 
-{{- /* invariant: every check resolved to what the prober dials; an `mcp` connection is checked by default. */}}
-{{- $checks := list }}
-{{- $named := list }}
-{{- range $check := $unit.checks }}
-{{- $resolved := dict "name" $check.name "level" ($check.level | default "service") "severity" ($check.severity | default "warning") }}
-{{- range $type := list "http" "tcp" "mcp" }}
-{{- with index $check $type }}
-{{- if not (hasKey $byName .connection) }}
-{{- fail (printf "health.checks.%s: no connection %q in `exposes` (declared: %s)" $check.name .connection (keys $byName | sortAlpha | join ", ")) }}
-{{- end }}
-{{- $target := index $byName .connection }}
-{{- $_ := set $resolved "type" $type }}
-{{- $_ := set $resolved "connection" .connection }}
-{{- if eq $type "tcp" }}
-{{- $_ := set $resolved "address" $target.address }}
-{{- else }}
-{{- $_ := set $resolved "internal" (ternary (printf "http://%s%s" $target.address .path) $target.internal (not (empty .path))) }}
-{{- $path := .path | default "" }}
-{{- with $target.url }}{{ $_ := set $resolved "url" (printf "%s%s" (trimSuffix "/" .) ($path | default "/")) }}{{ end }}
-{{- with .expect }}{{ $_ := set $resolved "expect" . }}{{ end }}
-{{- end }}
-{{- if eq $type "mcp" }}{{ $named = append $named .connection }}{{ end }}
-{{- end }}
-{{- end }}
-{{- with $check.metric }}
-{{- $_ := set $resolved "type" "metric" }}
-{{- $_ := set $resolved "metric" . }}
-{{- end }}
-{{- $checks = append $checks $resolved }}
-{{- end }}
+{{- $health := fromYaml (include "manifest.checks" (dict "root" . "unit" $unit "connections" $byName)) }}
+{{- $checks := $health.checks }}
 {{- $mcp := list }}
 {{- range $entry := $unit.exposes }}
 {{- if eq $entry.kind "mcp" }}
-{{- $target := index $byName $entry.name }}
-{{- $mcp = append $mcp (pick $target "name" "internal" "url" "to") }}
-{{- if not (has $entry.name $named) }}
-{{- $checks = append $checks (merge (dict "name" (printf "%s-mcp" $entry.name) "level" "service" "severity" "warning" "type" "mcp" "connection" $entry.name) (pick $target "internal" "url")) }}
-{{- end }}
+{{- $mcp = append $mcp (pick (index $byName $entry.name) "name" "internal" "host" "url" "to") }}
 {{- end }}
 {{- end }}
 {{- if $checks }}
@@ -128,7 +99,13 @@ metadata:
     studio.jterrazz.com/record: checks
 data:
   checks.yaml: |
-    {{- dict "unit" $unit.name "namespace" $namespace "checks" $checks | toYaml | nindent 4 }}
+    {{- dict
+          "unit" $unit.name
+          "namespace" $namespace
+          "capability" ($unit.capability | default "application")
+          "environment" ($unit.environment | default "prod")
+          "checks" $checks
+        | toYaml | nindent 4 }}
 {{- end }}
 {{- if $mcp }}
 ---

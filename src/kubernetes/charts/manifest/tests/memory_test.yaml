@@ -83,3 +83,16 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: { name: NODE_OPTIONS, value: "--max-old-space-size=768" }
+
+  - it: leaves a request it cannot read as written, and derives nothing from it
+    set:
+      runtime.ci-test-app.resources: { memory: 1G, memoryLimit: "" }
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: 1G
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS }
+          any: true

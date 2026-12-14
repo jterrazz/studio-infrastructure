@@ -20,14 +20,22 @@ let any workload in the cluster claim the identity (ADR-029). */}}
 {{- $dns := dict "to" (list (dict "namespaceSelector" dict)) "ports" (list (dict "port" 53 "protocol" "UDP") (dict "port" 53)) -}}
 {{- $traefik := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) -}}
 {{- $everywhere := dict "ipBlock" (dict "cidr" "0.0.0.0/0") -}}
-{{- /* invariant: the prober, a unit of platform-telemetry, is admitted on what `health.checks` names,
-once it exists (context.prober.enabled): a peer that matches no pod is a rule nobody can prove. */ -}}
+{{- /* invariant: the prober, a unit of platform-telemetry, is admitted on everything it checks (a
+routed entry, an mcp entry, what `health.checks` names) once it exists (context.prober.enabled): a
+peer that matches no pod is a rule nobody can prove. */ -}}
 {{- $prober := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "platform-telemetry")) "podSelector" (dict "matchLabels" (dict "studio.jterrazz.com/unit" "prober")) -}}
 {{- $checked := list -}}
-{{- range $unit.checks -}}
-{{- with .http }}{{ $checked = append $checked .connection }}{{ end -}}
-{{- with .tcp }}{{ $checked = append $checked .connection }}{{ end -}}
-{{- with .mcp }}{{ $checked = append $checked .connection }}{{ end -}}
+{{- $listeners := list -}}
+{{- range $check := $unit.checks -}}
+{{- range $type := list "http" "tcp" "mcp" -}}
+{{- with index $check $type -}}
+{{- if .connection -}}
+{{- $checked = append $checked .connection -}}
+{{- else -}}
+{{- $listeners = append $listeners (dict "check" $check.name "target" (ternary $unit.name (.workload | default $unit.name) (not (not $external))) "port" (int .port)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{- $ingress := dict -}}
@@ -70,11 +78,20 @@ once it exists (context.prober.enabled): a peer that matches no pod is a rule no
 {{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "studio.jterrazz.com/app" $to))) -}}
 {{- end -}}
 {{- end -}}
-{{- if and $.Values.context.prober.enabled (or (has $entry.name $checked) (eq $entry.kind "mcp")) -}}
+{{- if and $.Values.context.prober.enabled (or (has $entry.name $checked) (eq $entry.kind "mcp") $entry.host) -}}
 {{- $peers = append $peers $prober -}}
 {{- end -}}
 {{- $byPort := index $admitted $target -}}
 {{- $_ := set $byPort (toString $port) (concat (index $byPort (toString $port) | default list) $peers | uniq) -}}
+{{- end -}}
+{{- end -}}
+{{- range $listener := $listeners -}}
+{{- if not (hasKey $admitted $listener.target) -}}
+{{- fail (printf "health.checks.%s: no workload %q in runtime (declared: %s)" $listener.check $listener.target (join ", " $targets)) -}}
+{{- end -}}
+{{- if $.Values.context.prober.enabled -}}
+{{- $byPort := index $admitted $listener.target -}}
+{{- $_ := set $byPort (toString $listener.port) (append (index $byPort (toString $listener.port) | default list) $prober | uniq) -}}
 {{- end -}}
 {{- end -}}
 {{- /* invariant: one rule per port, so two routes to one port never repeat their peers. */ -}}

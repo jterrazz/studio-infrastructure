@@ -127,18 +127,32 @@ health:
     ci-test-app:
       ready: /health
       alive: /healthz
+  # invariant: one check of each type and every key the prober judges by.
   checks:
     - name: api
       level: service
       severity: critical
-      http: { connection: api, path: /health }
+      for: 2m
+      http:
+        connection: api
+        path: /health
+        expect: "200,204"
+        contentType: application/json
+        match: { status: ok, database.ready: true }
+        maxAge: { lastRunAt: 15m }
     - name: rpc
       level: detail
       severity: warning
       tcp: { connection: rpc }
+    # invariant: a listener `exposes` does not name, found by the pods' labels.
+    - name: admin
+      level: detail
+      http: { workload: ci-test-app, port: 9100, path: /metrics }
+    - name: tools
+      mcp: { connection: mcp, minTools: 3 }
     - name: backlog
       level: detail
-      metric: { query: "ci_test_backlog", above: 100 }
+      metric: { query: "ci_test_backlog", above: 100, absent: ok }
 
 environments:
   prod:

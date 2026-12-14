@@ -52,7 +52,7 @@ tests:
           path: data["unit.yaml"]
           pattern: "(?m)^consumes:\n- telemetry\n- ci-provider\n- internet\n- ci-host\n- ci-test-other$"
 
-  - it: gives the prober each check's target, in the cluster and from outside
+  - it: gives the prober each check's target through the Service, the Host to send and the public URL
     documentSelector: { path: metadata.name, value: ci-test-app-checks }
     asserts:
       - matchRegex:
@@ -60,20 +60,93 @@ tests:
           pattern: "internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/health"
       - matchRegex:
           path: data["checks.yaml"]
-          pattern: "url: https://ci-test-app.jterrazz.com/api/health"
+          pattern: "host: ci-test-app.jterrazz.com"
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: "url: https://ci-test-app.jterrazz.com/api"
       - matchRegex:
           path: data["checks.yaml"]
           pattern: "address: ci-test-app.ci-test-app-prod.svc.cluster.local:9000"
-      - matchRegex:
-          path: data["checks.yaml"]
-          pattern: "query: ci_test_backlog"
 
-  - it: "checks every `kind: mcp` entry without being asked, at the warning level"
+  - it: labels the record with what the prober's metric carries
     documentSelector: { path: metadata.name, value: ci-test-app-checks }
     asserts:
       - matchRegex:
           path: data["checks.yaml"]
-          pattern: "name: mcp-mcp\n  severity: warning\n  type: mcp"
+          pattern: "(?m)^unit: ci-test-app$"
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: "(?m)^capability: application$"
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: "(?m)^environment: prod$"
+
+  - it: hands the prober what an http check judges by, beyond the status
+    documentSelector: { path: metadata.name, value: ci-test-app-checks }
+    asserts:
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: 'expect: 200,204\n  for: 2m'
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: "contentType: application/json"
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: 'match:\n    database.ready: true\n    status: ok'
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: 'maxAge:\n    lastRunAt: 15m'
+
+  - it: finds a listener `exposes` does not name by its pods' labels
+    documentSelector: { path: metadata.name, value: ci-test-app-checks }
+    asserts:
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: 'name: admin\n  path: /metrics\n  pods:\n    port: 9100\n    selector:\n      app.kubernetes.io/name: ci-test-app\n      studio.jterrazz.com/environment: prod'
+
+  - it: states a metric check's threshold and what no series means
+    documentSelector: { path: metadata.name, value: ci-test-app-checks }
+    asserts:
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: '- above: 100\n  absent: ok\n  for: 5m\n  level: detail\n  name: backlog\n  query: ci_test_backlog'
+
+  - it: states the fewest tools an mcp check accepts
+    documentSelector: { path: metadata.name, value: ci-test-app-checks }
+    asserts:
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: 'minTools: 3\n  name: tools\n  severity: warning\n  type: mcp'
+      - notMatchRegex:
+          path: data["checks.yaml"]
+          pattern: "name: mcp-mcp"
+
+  - it: "checks every `kind: mcp` entry without being asked, at the warning level"
+    set:
+      health.checks: []
+    documentSelector: { path: metadata.name, value: ci-test-app-checks }
+    asserts:
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: 'name: mcp-mcp\n  severity: warning\n  type: mcp'
+
+  - it: checks every route by its smoke contract unless the manifest checks it itself
+    documentSelector: { path: metadata.name, value: ci-test-app-checks }
+    asserts:
+      # invariant: the route's prefix is stripped before the workload, so the inside path has none.
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: 'connection: ingest\n  expect: "401"\n  for: 5m\n  host: ci-test-app-ingest.jterrazz.com\n  internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/track\n  level: service\n  method: POST'
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: 'connection: probe\n  expect: 204,200'
+      # invariant: `api` has its own check; a redirect is Traefik's answer, asserted from outside.
+      - notMatchRegex:
+          path: data["checks.yaml"]
+          pattern: "connection: (old|legacy)"
+      - notMatchRegex:
+          path: data["checks.yaml"]
+          pattern: 'name: api\n  severity: warning'
 
   - it: hard-fails a check that names no declared connection
     set:
@@ -93,9 +166,35 @@ tests:
           path: data["servers.yaml"]
           pattern: "(?m)^unit: ci-test-app$"
 
-  - it: renders no checks and no mcp record for a unit that declares neither
+  - it: hard-fails two checks of one name, which would be one series
+    set:
+      health.checks:
+        - { name: api, http: { connection: api } }
+        - { name: api, tcp: { connection: rpc } }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'two checks are named "api"'
+
+  - it: hard-fails an mcp check on a connection that is not one
+    set:
+      health.checks:
+        - { name: tools, mcp: { connection: api } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "an mcp check names a `kind: mcp` connection"
+
+  - it: hard-fails a check on a listener of a workload the unit does not run
+    set:
+      health.checks:
+        - { name: admin, http: { workload: nowhere, port: 9100 } }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'health.checks.admin: no workload "nowhere" in runtime'
+
+  - it: renders no checks and no mcp record for a unit with no route, no mcp entry and no check
     set:
       context.environment: staging
+      environments.staging.connections.exposes: []
     asserts:
       - hasDocuments:
           count: 1
