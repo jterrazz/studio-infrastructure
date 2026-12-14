@@ -35,10 +35,11 @@ broken query green forever. */ -}}
 {{- $_ := set $doc "title" (printf "%s / %s" $owner (title (replace "-" " " $kind))) }}
 {{- $_ := set $doc "tags" (list $owner $kind) }}
 {{- $links := list (dict "type" "dashboards" "tags" (list $owner) "asDropdown" false "includeVars" true "keepTime" true "title" $owner) }}
-{{- /* invariant: the generic workload dashboard, so a unit's own never copies its CPU, memory and log panels. */}}
-{{- if and $unit.workloads (ne $uid "studio-infrastructure-workload") }}
+{{- /* invariant: the generic workload dashboard, so a unit's own never copies its CPU, memory and log panels.
+       outside: services/telemetry/platform/observability/dashboards/workload.json, by its derived uid. */}}
+{{- if and $unit.workloads (ne $uid "platform-workload") }}
 {{- $links = append $links (dict "type" "link" "title" "workload" "icon" "dashboard" "keepTime" true "targetBlank" false
-      "url" (printf "/d/studio-infrastructure-workload?var-namespace=%s%s" $.Release.Namespace (ternary (printf "&var-container=%s" (keys $unit.workloads | first)) "" (eq (len $unit.workloads) 1)))) }}
+      "url" (printf "/d/platform-workload?var-namespace=%s%s" $.Release.Namespace (ternary (printf "&var-container=%s" (keys $unit.workloads | first)) "" (eq (len $unit.workloads) 1)))) }}
 {{- end }}
 {{- $_ := set $doc "links" $links }}
 ---

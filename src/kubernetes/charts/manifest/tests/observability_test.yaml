@@ -33,7 +33,7 @@ tests:
           pattern: '"id": 7'
       - matchRegex:
           path: data["ci-test-app-service.json"]
-          pattern: /d/studio-infrastructure-workload\?var-namespace=ci-test-app-prod"
+          pattern: /d/platform-workload\?var-namespace=ci-test-app-prod"
 
   - it: titles a kebab-case kind word by word
     set:
