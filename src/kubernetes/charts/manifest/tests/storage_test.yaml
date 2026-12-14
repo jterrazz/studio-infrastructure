@@ -1,6 +1,6 @@
-suite: a volume is a directory of the node, and its address never moves
+suite: a volume is a directory of the node, always written and never moved
 # hazard: a name or a path that changes is a volume that starts empty (tests/storage_paths_test.yaml
-# pins every directory of the tree).
+# pins every directory of the tree and of the five applications).
 values:
   - ../ci/service-workloads.yaml
 templates:
@@ -14,12 +14,12 @@ tests:
       - hasDocuments:
           count: 8
 
-  - it: derives <instance>-<volume> at /var/lib/k8s-data/<instance>/<volume>, kept when released
+  - it: names the PV <unit>-<volume> at the directory the manifest writes, kept when released
     documentSelector: { path: metadata.name, value: ci-unit-postgres, matchMany: true }
     asserts:
       - equal:
-          path: spec.hostPath
-          value: { path: /var/lib/k8s-data/ci-unit/postgres, type: DirectoryOrCreate }
+          path: spec.hostPath.path
+          value: /var/lib/k8s-data/ci-unit/postgres
         documentSelector: { path: spec.capacity.storage, value: 2Gi }
       - equal:
           path: spec.persistentVolumeReclaimPolicy
@@ -29,14 +29,7 @@ tests:
           path: spec.storageClassName
           value: manual
 
-  - it: "takes the unit's own directory for `path: .`"
-    documentSelector: { path: spec.capacity.storage, value: 5Gi }
-    asserts:
-      - equal:
-          path: spec.hostPath.path
-          value: /var/lib/k8s-data/ci-unit
-
-  - it: takes a Service's absolute path verbatim, where a directory predates its name
+  - it: takes a directory verbatim, whatever the unit and the volume are called
     documentSelector: { path: spec.capacity.storage, value: 20Gi }
     asserts:
       - equal:
@@ -45,6 +38,29 @@ tests:
       - equal:
           path: metadata.name
           value: ci-unit-legacy
+
+  - it: requires a Service's directory to exist, so a wrong path holds the pod instead of starting it empty
+    documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+    asserts:
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+
+  - it: creates a Service's directory on a first install alone, which the deployer states
+    set:
+      context.createVolumes: true
+    documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+    asserts:
+      - equal:
+          path: spec.hostPath.type
+          value: DirectoryOrCreate
+
+  - it: reserves the volume for its own claim, so a released one is never bound from another namespace
+    documentSelector: { path: spec.capacity.storage, value: 2Gi }
+    asserts:
+      - equal:
+          path: spec.claimRef
+          value: { namespace: platform-workspace, name: ci-unit-postgres }
 
   - it: names the claim <unit>-<volume> and binds it to its volume by name
     documentSelector: { path: spec.volumeName, value: ci-unit-backups }
@@ -78,7 +94,47 @@ tests:
 
   - it: hard-fails a volume declared without a size
     set:
-      storage.cache: { path: cache }
+      storage.cache: { path: /var/lib/k8s-data/ci-unit/cache }
     asserts:
       - failedTemplate:
-          errorPattern: "storage.cache.size is required"
+          errorPattern: "size"
+
+  - it: hard-fails a volume declared without a directory, which is never derived
+    set:
+      storage.cache: { size: 1Gi }
+    asserts:
+      - failedTemplate:
+          errorPattern: "path"
+
+  - it: hard-fails a Service's relative directory, which would hang off the unit's name
+    set:
+      storage.cache: { size: 1Gi, path: cache }
+    asserts:
+      - failedTemplate: {}
+
+  - it: hard-fails a directory outside /var/lib
+    set:
+      storage.cache: { size: 1Gi, path: /etc/ci-unit }
+    asserts:
+      - failedTemplate: {}
+
+  - it: hard-fails two volumes of one unit on one directory
+    set:
+      storage.cache: { size: 1Gi, path: /var/lib/k8s-data/ci-unit/postgres }
+    asserts:
+      - failedTemplate:
+          errorPattern: "storage.postgres and storage.cache share a directory"
+
+  - it: hard-fails a volume nested in another of the unit
+    set:
+      storage.cache: { size: 1Gi, path: /var/lib/k8s-data/ci-unit/postgres/cache }
+    asserts:
+      - failedTemplate:
+          errorPattern: "share a directory"
+
+  - it: hard-fails a Service's volume inside another unit's directory
+    set:
+      context.catalog.units.ci-scraper.volumes: [/var/lib/k8s-data/ci-unit]
+    asserts:
+      - failedTemplate:
+          errorPattern: "is inside the directory of ci-scraper"

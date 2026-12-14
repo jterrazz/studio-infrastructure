@@ -64,6 +64,9 @@ context:
   capability: ""
   # invariant: the PV's nodeAffinity target; empty renders none.
   nodeName: ""
+  # hazard: true on a first install alone: a Service's volume directory is then created where it is
+  # missing, which on a machine that holds data is how a wrong path starts a datastore empty.
+  createVolumes: false
   # invariant: source path -> content, for every `files` and `secretTemplates` entry.
   files: {}
   # invariant: file name -> content, from observability/{dashboards/*.json,alerts/*.yaml}.

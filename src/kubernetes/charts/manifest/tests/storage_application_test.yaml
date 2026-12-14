@@ -1,0 +1,68 @@
+suite: an Application's volume stays inside its own directory
+# invariant: /var/lib/k8s-data/<app>[-<environment>], the one directory the ownership policy admits
+# an Application (charts/cluster); `.` is that directory, where every application's data is today.
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/storage.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+set:
+  context.environment: prod
+tests:
+  - it: "names the volume <app>-<environment>-<volume> at the environment's own directory for `path: .`"
+    documentSelector: { path: kind, value: PersistentVolume }
+    asserts:
+      - equal:
+          path: metadata.name
+          value: ci-test-app-prod-data
+      - equal:
+          path: spec.hostPath
+          value: { path: /var/lib/k8s-data/ci-test-app-prod, type: DirectoryOrCreate }
+      - equal:
+          path: spec.claimRef
+          value: { namespace: ci-test-app-prod, name: ci-test-app-data }
+
+  - it: creates the directory even where a Service's must exist, since its deployer cannot reach the node
+    set:
+      context.createVolumes: false
+    documentSelector: { path: kind, value: PersistentVolume }
+    asserts:
+      - equal:
+          path: spec.hostPath.type
+          value: DirectoryOrCreate
+
+  - it: puts a named directory inside the environment's own
+    set:
+      context.environment: staging
+      storage.data.path: database
+    release:
+      name: ci-test-app-staging
+      namespace: ci-test-app-staging
+    documentSelector: { path: kind, value: PersistentVolume }
+    asserts:
+      - equal:
+          path: spec.hostPath.path
+          value: /var/lib/k8s-data/ci-test-app-staging/database
+
+  - it: hard-fails a volume declared without a directory, which is never derived
+    set:
+      storage.data: { size: 2Gi, path: null }
+    asserts:
+      - failedTemplate:
+          errorPattern: "path"
+
+  - it: hard-fails an absolute directory, in an environment's override too
+    set:
+      environments.prod.storage.data.path: /var/lib/k8s-data/another-app
+    asserts:
+      - failedTemplate:
+          errorPattern: "an Application's volume stays under its own directory"
+
+  - it: hard-fails an Application whose own directory holds a Service's data
+    set:
+      context.catalog.units.ci-provider.volumes: [/var/lib/k8s-data/ci-test-app-prod/postgres]
+    asserts:
+      - failedTemplate:
+          errorPattern: "is inside the directory of ci-provider"

@@ -53,8 +53,7 @@ runtime:
 storage:
   data:
     size: 2Gi
-    # hazard: the clone's directory is the unit's own, as the application it was wrote it.
-    path: .
+    path: /var/lib/k8s-data/openknowledge
 
 connections:
   exposes:

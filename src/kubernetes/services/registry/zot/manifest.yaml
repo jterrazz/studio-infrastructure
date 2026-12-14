@@ -32,7 +32,7 @@ runtime:
 storage:
   data:
     size: 20Gi
-    # hazard: the directory the registry has always written; the unit was named `registry`.
+    # outside: the directory keeps the name the unit had, `registry`.
     path: /var/lib/k8s-data/registry/zot
 
 connections:

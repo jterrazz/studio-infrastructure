@@ -125,12 +125,15 @@ runtime:
 storage:
   postgres:
     size: 2Gi
+    path: /var/lib/k8s-data/plan/postgres
   objects:
     size: 5Gi
+    path: /var/lib/k8s-data/plan/objects
   # invariant: plan-api's startup task dumps the database here before it applies a release's
   # migrations, kept 30 days, so a downgrade has something to restore.
   backups:
     size: 1Gi
+    path: /var/lib/k8s-data/plan/backups
 
 connections:
   exposes:

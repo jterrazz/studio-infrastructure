@@ -147,10 +147,13 @@ runtime:
 storage:
   postgres:
     size: 3Gi
+    path: /var/lib/k8s-data/openpanel/postgres
   redis:
     size: 1Gi
+    path: /var/lib/k8s-data/openpanel/redis
   clickhouse:
     size: 10Gi
+    path: /var/lib/k8s-data/openpanel/clickhouse
 
 connections:
   exposes:

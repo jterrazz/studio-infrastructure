@@ -67,14 +67,15 @@ runtime:
       memory: 96Mi
       memoryLimit: 384Mi
 
-# hazard: a renamed volume is a new, empty directory.
 storage:
   postgres:
     size: 2Gi
+    path: /var/lib/k8s-data/paperclip/postgres
   # invariant: PAPERCLIP_HOME: the secrets master key, uploads, the hourly database dumps and the
   # agents' workspaces. Losing the master key loses every credential stored in the UI.
   home:
     size: 20Gi
+    path: /var/lib/k8s-data/paperclip/home
 
 connections:
   exposes:

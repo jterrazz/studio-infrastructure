@@ -52,16 +52,17 @@ runtime:
       objects: /data
       legacy: /legacy
 
+# invariant: every directory in full; `legacy` is one that keeps a name the unit no longer has.
 storage:
   postgres:
     size: 2Gi
+    path: /var/lib/k8s-data/ci-unit/postgres
   backups:
     size: 1Gi
-  # invariant: the unit's own directory.
+    path: /var/lib/k8s-data/ci-unit/backups
   objects:
     size: 5Gi
-    path: .
-  # invariant: a directory that predates the unit's name.
+    path: /var/lib/k8s-data/ci-unit/objects
   legacy:
     size: 20Gi
     path: /var/lib/k8s-data/registry/zot

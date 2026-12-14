@@ -20,8 +20,7 @@ storage:
   data:
     # value: nominal; the Mac disk is the cap.
     size: 10Gi
-    # hazard: the store's directory is the unit's own, not a `data` directory under it.
-    path: .
+    path: /var/lib/k8s-data/victoria-traces
 
 connections:
   exposes:

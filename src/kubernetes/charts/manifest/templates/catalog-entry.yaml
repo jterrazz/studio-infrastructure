@@ -19,7 +19,9 @@ the tree and merges the results into files/catalog.yaml. Rendered alone, so it r
 {{- end }}
 {{- end }}
 {{- end }}
-{{- $entry := dict "capability" $unit.capability "namespace" ($unit.bundled.namespace | default (printf "platform-%s" $unit.capability)) "selector" $unit.selector "exposes" $exposes }}
+{{- $volumes := list }}
+{{- range $volume := keys $unit.storage | sortAlpha }}{{ $volumes = append $volumes (index $unit.storage $volume).path }}{{ end }}
+{{- $entry := dict "capability" $unit.capability "namespace" ($unit.bundled.namespace | default (printf "platform-%s" $unit.capability)) "selector" $unit.selector "exposes" $exposes "volumes" $volumes }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

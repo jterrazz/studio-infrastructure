@@ -11,7 +11,7 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: states a workload unit's namespace, its pods, and each entry's pod port and consumers
+  - it: states a workload unit's namespace, its pods, each entry's pod port and consumers, and its volumes' directories
     values:
       - ../ci/service-workloads.yaml
     set:
@@ -50,6 +50,11 @@ tests:
                 namespace: platform-workspace
                 selector:
                   studio.jterrazz.com/unit: ci-unit
+                volumes:
+                - /var/lib/k8s-data/ci-unit/backups
+                - /var/lib/k8s-data/registry/zot
+                - /var/lib/k8s-data/ci-unit/objects
+                - /var/lib/k8s-data/ci-unit/postgres
 
   - it: reads no catalog to render one, so a new unit never needs itself
     values:

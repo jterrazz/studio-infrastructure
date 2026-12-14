@@ -1,10 +1,32 @@
 {{- if not .Values.context.emit }}
-{{- /* hazard: a hostPath directory addresses live data, and hostPath.type and nodeAffinity are
-immutable: PV <instance>-<volume> at /var/lib/k8s-data/<instance>/<volume>, or where `path:` pins
-it (tests/storage_paths_test.yaml pins every directory of the tree). `Retain`, always.
-invariant: nodeAffinity renders only for a node name, which the helmfile passes and app CI does
-not: an empty one is a PV no node matches; a second node needs it everywhere. */ -}}
+{{- /* hazard: a hostPath directory addresses live data: PV <instance>-<volume> at the directory its
+manifest writes (tests/storage_paths_test.yaml pins every one of the tree). `Retain`, always.
+invariant: a Service's directory must already exist (`Directory`): a path that is wrong holds the
+pod in ContainerCreating with the kubelet's own message, where `DirectoryOrCreate` would start the
+datastore on a new, empty directory beside its data. A first install, which has no data to miss,
+sets context.createVolumes; an Application's deployer cannot reach the node, so its directory is
+created, inside the one directory the ownership policy admits it.
+invariant: claimRef reserves the volume for its own claim: released, it is bound again from this
+namespace alone.
+invariant: no two units share a directory: the catalog holds every Service's, and a unit whose
+volume lands in another's fails here.
+hazard: hostPath.type and nodeAffinity are immutable; nodeAffinity renders only for a node name,
+which the helmfile passes and app CI does not: an empty one is a PV no node matches. */ -}}
 {{- $unit := fromYaml (include "manifest.unit" .) -}}
+{{- if $unit.storage }}
+{{- $catalog := fromYaml (include "manifest.catalog" .) -}}
+{{- range $other, $entry := $catalog.units | default dict }}
+{{- if ne $other $unit.name }}
+{{- range $taken := $entry.volumes | default list }}
+{{- range $volume, $spec := $unit.storage }}
+{{- if or (eq $taken $spec.path) (hasPrefix (printf "%s/" $taken) $spec.path) (hasPrefix (printf "%s/" $spec.path) $taken) }}
+{{- fail (printf "storage.%s: %s is inside the directory of %s (%s); two units never share one" $volume $spec.path $other $taken) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- range $volume, $spec := $unit.storage }}
 ---
 apiVersion: v1
@@ -26,7 +48,10 @@ spec:
   storageClassName: manual
   hostPath:
     path: {{ $spec.path }}
-    type: DirectoryOrCreate
+    type: {{ ternary "DirectoryOrCreate" "Directory" (or $unit.isApp $.Values.context.createVolumes) }}
+  claimRef:
+    namespace: {{ $.Release.Namespace }}
+    name: {{ $spec.claim }}
   {{- with $.Values.context.nodeName }}
   nodeAffinity:
     required:

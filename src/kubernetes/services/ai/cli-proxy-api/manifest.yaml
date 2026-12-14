@@ -43,7 +43,7 @@ runtime:
 storage:
   data:
     size: 100Mi
-    # hazard: the directory the login has always lived in; the unit was the application studio-intelligence.
+    # outside: the directory keeps the name the unit had as an application, studio-intelligence.
     path: /var/lib/k8s-data/studio-intelligence
 
 connections:

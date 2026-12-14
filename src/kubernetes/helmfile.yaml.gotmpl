@@ -120,7 +120,8 @@ releases:
 {{- end }}
 {{- end }}
 {{- end }}
-{{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "observability" $observability }}
+{{- /* hazard: createVolumes is true only where no data exists yet (src/ansible/roles/releases). */}}
+{{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "observability" $observability "createVolumes" (eq (env "PLATFORM_CREATE_VOLUMES") "true") }}
 
   - name: {{ $unit.name }}{{ if $external }}-manifest{{ end }}
     namespace: {{ $unit.namespace }}

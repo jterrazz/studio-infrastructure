@@ -67,21 +67,28 @@ by `helm upgrade` as a delete of everything. */}}
 {{- if $chart -}}{{- $selector = $chart.selector | default (dict "app.kubernetes.io/instance" $name) -}}{{- end -}}
 {{- if $bundled -}}{{- $selector = $bundled.selector -}}{{- end -}}
 
+{{- /* hazard: the one place a mistake loses data. A directory is always written, never derived: a
+derived one that differs from where the data is starts the workload on an empty directory, and
+nothing fails. A Service names its directory in full; an Application names one inside its own,
+/var/lib/k8s-data/<app>[-<environment>], which is all the ownership policy admits (charts/cluster). */ -}}
 {{- $storage := dict -}}
-{{- range $volume, $spec := $m.storage -}}
-{{- $size := $spec.size | required (printf "storage.%s.size is required" $volume) -}}
 {{- $root := printf "/var/lib/k8s-data/%s" $instance -}}
-{{- $path := printf "%s/%s" $root $volume -}}
-{{- with $spec.path -}}
-{{- if eq . "." -}}
-{{- $path = $root -}}
-{{- else if hasPrefix "/" . -}}
+{{- range $volume := keys $m.storage | sortAlpha -}}
+{{- $spec := index $m.storage $volume -}}
+{{- $size := $spec.size | required (printf "storage.%s.size is required" $volume) -}}
+{{- $declared := $spec.path | required (printf "storage.%s.path is required: a volume's directory is always written, since a derived one that differs from where its data is would start %s on an empty directory" $volume $name) -}}
+{{- $path := $declared -}}
 {{- if $isApp -}}
-{{- fail (printf "storage.%s.path: an Application's volume stays under its own directory; %q is absolute" $volume .) -}}
+{{- if hasPrefix "/" $declared -}}
+{{- fail (printf "storage.%s.path: an Application's volume stays under its own directory, %s; %q is absolute" $volume $root $declared) -}}
 {{- end -}}
-{{- $path = . -}}
-{{- else -}}
-{{- $path = printf "%s/%s" $root . -}}
+{{- $path = ternary $root (printf "%s/%s" $root $declared) (eq $declared ".") -}}
+{{- else if not (hasPrefix "/" $declared) -}}
+{{- fail (printf "storage.%s.path: a Service names its volume's directory in full (/var/lib/k8s-data/...); %q is relative" $volume $declared) -}}
+{{- end -}}
+{{- range $other, $taken := $storage -}}
+{{- if or (eq $taken.path $path) (hasPrefix (printf "%s/" $taken.path) $path) (hasPrefix (printf "%s/" $path) $taken.path) -}}
+{{- fail (printf "storage.%s and storage.%s share a directory (%s, %s); two volumes never do" $volume $other $path $taken.path) -}}
 {{- end -}}
 {{- end -}}
 {{- $_ := set $storage $volume (dict "size" $size "path" $path "pv" (printf "%s-%s" $instance $volume) "claim" (printf "%s-%s" $name $volume)) -}}
@@ -105,6 +112,7 @@ by `helm upgrade` as a delete of everything. */}}
       "bundled" $bundled
       "selector" $selector
       "storage" $storage
+      "storageRoot" $root
       "exposes" $m.connections.exposes
       "consumes" $m.connections.consumes
       "probes" $m.health.probes
