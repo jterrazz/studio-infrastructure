@@ -49,7 +49,7 @@ dollar sign is written doubled.
 
 ## The UI
 
-`https://agentgateway.internal.jterrazz.com/ui`, user `founder`, the password
+`https://agentgateway.internal.jterrazz.com/ui`, user `admin@jterrazz.com`, the password
 `UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on agent-mac. Its htpasswd
 line lives in Infisical, `/agentgateway` `UI_HTPASSWD`,
 mounted as a file: even a bcrypt hash stays out of this repository. The UI
