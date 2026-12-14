@@ -22,6 +22,8 @@ tests:
           value:
             - { name: port-3000, port: 3000, targetPort: 3000 }
             - { name: port-9000, port: 9000, targetPort: 9000 }
+            # hazard: temporary: the port the published app chart served, see the last case but one.
+            - { name: v1-http, port: 80, targetPort: 3000 }
       - equal:
           path: spec.selector
           value:
