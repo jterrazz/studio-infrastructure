@@ -1178,6 +1178,9 @@ matches the recorded render of the Application fixture, in prod:
         - name: port-9000
           port: 9000
           targetPort: 9000
+        - name: v1-http
+          port: 80
+          targetPort: 3000
       selector:
         app.kubernetes.io/name: ci-test-app
         studio.jterrazz.com/environment: prod
@@ -1753,6 +1756,9 @@ matches the recorded render of the Application fixture, in staging:
       ports:
         - name: port-3000
           port: 3000
+          targetPort: 3000
+        - name: v1-http
+          port: 80
           targetPort: 3000
       selector:
         app.kubernetes.io/name: ci-test-app
@@ -3495,6 +3501,9 @@ matches the recorded render of the shared Application fixture:
       ports:
         - name: port-8080
           port: 8080
+          targetPort: 8080
+        - name: v1-http
+          port: 80
           targetPort: 8080
       selector:
         app.kubernetes.io/name: ci-shared

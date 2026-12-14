@@ -7,6 +7,8 @@ values:
 templates:
   - templates/namespaces.yaml
   - templates/network-policies/cutover.yaml
+  - templates/admission/app-deployer-ownership.yaml
+  - templates/cutover-aliases.yaml
 tests:
   - it: keeps the two namespaces that leave the tree while their pods still run there
     template: templates/namespaces.yaml
@@ -100,3 +102,48 @@ tests:
       - equal:
           path: metadata.labels["studio.jterrazz.com/cutover"]
           value: "true"
+
+  - it: keeps admitting a deploy of the two applications that become platform services, and of spwn-web
+    template: templates/admission/app-deployer-ownership.yaml
+    documentSelector: { path: kind, value: ValidatingAdmissionPolicy }
+    asserts:
+      - contains:
+          path: spec.variables
+          any: true
+          content:
+            name: legacyChartApps
+            expression: '["spwn-web","openknowledge","studio-intelligence"]'
+      - matchRegex:
+          path: spec.variables[?(@.name == "applicationHosts")].expression
+          pattern: '"openknowledge":\["openknowledge\.internal\.jterrazz\.com"\].*"spwn-web":\["spwn\.sh"\].*"studio-intelligence":\["intelligence\.internal\.jterrazz\.com"\]'
+
+  - it: gives no alias to a unit still pending, whose old release holds the Service of that name
+    template: templates/cutover-aliases.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: keeps a moved Service's old full name resolving from the deploy that cuts its unit over
+    # hazard: a DATABASE_URL in Infisical may spell the old namespace; nobody here can read it.
+    template: templates/cutover-aliases.yaml
+    set:
+      cutover.pending: [paperclip]
+    documentSelector: { path: metadata.name, value: plan-postgres }
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: platform-planning
+      - equal:
+          path: spec
+          value:
+            type: ExternalName
+            externalName: plan-postgres.platform-workspace.svc.cluster.local
+
+  - it: lists every unit of the tree as pending, or as cut over, and no name that is not one
+    # invariant: the helmfile fails a name that is no unit; this pins the shape it reads.
+    template: templates/cutover-aliases.yaml
+    set:
+      cutover.pending: []
+    asserts:
+      - hasDocuments:
+          count: 6

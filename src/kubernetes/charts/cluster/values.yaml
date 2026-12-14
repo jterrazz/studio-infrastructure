@@ -61,3 +61,8 @@ cutover:
   cloudflareClients: false
   # invariant: the pre-restructure cloudflared, which carries no unit label, on the tunnel entrypoint.
   tunnel: false
+  # invariant: the units whose pre-restructure releases still run; the helmfile reads it (no release
+  # for a pending unit), this chart only to know when an alias may exist.
+  pending: []
+  # invariant: {unit, name, from, to}: Service `name` of `unit` moved from namespace `from` to `to`.
+  aliases: []

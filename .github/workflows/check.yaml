@@ -243,6 +243,10 @@ jobs:
           set -euo pipefail
           # shellcheck disable=SC2086
           # outside: a CustomResourceDefinition has no schema in any of the three locations.
+          # hazard: temporary (src/kubernetes/cutover.yaml): the whole tree first, then what a deploy
+          # renders while units are pending, which is where a dangling `needs:` would hide.
+          PLATFORM_CUTOVER_PENDING=none helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
+            | kubeconform -strict -skip CustomResourceDefinition $KUBECONFORM_SCHEMA_ARGS -summary -
           helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
             | kubeconform -strict -skip CustomResourceDefinition $KUBECONFORM_SCHEMA_ARGS -summary -
 
@@ -340,6 +344,8 @@ jobs:
           cat > "$RUNNER_TEMP/k3d-vars.yml" <<EOF
           kubeconfig: $RUNNER_TEMP/kubeconfig
           platform_helm_wait: false
+          platform_cluster_values: charts/cluster/ci/admission-values.yaml
+          platform_cutover_pending: none
           tailscale_ip: 127.0.0.1
           tailscale_dns_hostname: k3d.invalid
           cloudflare_dns01_token: ci-dummy

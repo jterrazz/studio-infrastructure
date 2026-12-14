@@ -1,5 +1,229 @@
 matches the recorded render, which is the pre-restructure baseline beside the new one:
   1: |
+    apiVersion: admissionregistration.k8s.io/v1
+    kind: ValidatingAdmissionPolicy
+    metadata:
+      name: app-deployer-ownership
+    spec:
+      failurePolicy: Fail
+      matchConditions:
+        - expression: request.userInfo.username.startsWith('github:')
+          name: github-actions-identity
+      matchConstraints:
+        resourceRules:
+          - apiGroups:
+              - '*'
+            apiVersions:
+              - '*'
+            operations:
+              - CREATE
+              - UPDATE
+              - DELETE
+            resources:
+              - '*/*'
+            scope: '*'
+      validations:
+        - expression: variables.owned || variables.namespaceOwner == variables.repo
+          messageExpression: '''namespace '' + request.namespace + '' is not owned by '' + variables.repo'
+        - expression: '!variables.owned || (request.operation == ''CREATE'' ? variables.newOwner == variables.repo : request.operation == ''DELETE'' ? variables.oldOwner == variables.repo : variables.oldOwner == variables.repo && variables.newOwner == variables.repo)'
+          messageExpression: request.resource.resource + ' ' + request.name + ' must carry ' + variables.key + '=' + variables.repo
+        - expression: '!variables.isNamespace || object == null || !has(object.metadata.labels) || object.metadata.labels.all(k, !(k.startsWith(''pod-security.kubernetes.io/'') && object.metadata.labels[k] == ''privileged''))'
+          message: a namespace created by an app may not opt out of Pod Security
+        - expression: |-
+            !variables.isNamespace || object == null || (
+              has(object.metadata.labels) && 'studio.jterrazz.com/app' in object.metadata.labels && (
+                object.metadata.labels['studio.jterrazz.com/app'] == variables.repo ||
+                (variables.repo in variables.repositoryApps &&
+                 object.metadata.labels['studio.jterrazz.com/app'] in variables.repositoryApps[variables.repo])
+              )
+            )
+          messageExpression: '''an app namespace states an app named '' + variables.repo + '', or one the policy pairs with it'''
+        - expression: |-
+            !variables.isNamespace || object == null || (
+              has(object.metadata.labels) && 'studio.jterrazz.com/app' in object.metadata.labels && (
+                'studio.jterrazz.com/scope' in object.metadata.labels
+                  ? object.metadata.labels['studio.jterrazz.com/scope'] == 'shared' &&
+                    !('studio.jterrazz.com/environment' in object.metadata.labels) &&
+                    object.metadata.name == object.metadata.labels['studio.jterrazz.com/app']
+                  : 'studio.jterrazz.com/environment' in object.metadata.labels &&
+                    object.metadata.labels['studio.jterrazz.com/environment'] in variables.environments &&
+                    object.metadata.name == object.metadata.labels['studio.jterrazz.com/app'] + '-' + object.metadata.labels['studio.jterrazz.com/environment']
+              )
+            )
+          message: an app namespace is <app>-<environment>, or <app> when shared, as its studio.jterrazz.com/ labels state
+        - expression: |-
+            !variables.isNamespace || object == null || !(
+              object.metadata.name == 'default' || object.metadata.name.startsWith('kube-') ||
+              object.metadata.name.startsWith('platform-')
+            )
+          message: an app namespace is never default, kube-* or platform-*
+        - expression: |-
+            !variables.isVolume || object == null || (
+              variables.volumeApps.size() > 0 &&
+              has(object.spec.hostPath) &&
+              (object.spec.hostPath.path == '/var/lib/k8s-data/' + variables.volumeInstance ||
+               object.spec.hostPath.path.startsWith('/var/lib/k8s-data/' + variables.volumeInstance + '/')) &&
+              !object.spec.hostPath.path.contains('..') && !object.spec.hostPath.path.endsWith('/') &&
+              object.metadata.name.startsWith(variables.volumeInstance + '-') &&
+              (variables.volumeClaimed || variables.volumeApps.exists(a, a in variables.legacyChartApps)) &&
+              (!has(object.metadata.labels) || !('studio.jterrazz.com/unit' in object.metadata.labels) ||
+               object.metadata.labels['studio.jterrazz.com/unit'] in variables.repositoryOwnApps)
+            )
+          message: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app
+        - expression: |-
+            !variables.isRecord || (
+              'studio.jterrazz.com/unit' in object.metadata.labels &&
+              object.metadata.labels['studio.jterrazz.com/unit'] == variables.app
+            )
+          messageExpression: '''a record in '' + request.namespace + '' speaks for '' + variables.app + '' alone'''
+        - expression: |-
+            !variables.isRoute || object == null || object.spec.routes.all(r,
+              r.all(k, k in ['kind', 'match', 'middlewares', 'services']) &&
+              (!has(r.kind) || r.kind == 'Rule') &&
+              (!has(r.services) || r.services.all(s,
+                s.all(k, k in ['kind', 'name', 'namespace', 'port']) &&
+                (!has(s.namespace) || s.namespace == request.namespace) &&
+                (!has(s.kind) || s.kind == 'Service') && !s.name.contains('@'))) &&
+              (!has(r.middlewares) || r.middlewares.all(m,
+                m.all(k, k in ['name', 'namespace']) &&
+                (!has(m.namespace) || m.namespace == request.namespace) && !m.name.contains('@')))
+            )
+          message: an app route names Services and Middlewares of its own namespace only
+        - expression: |-
+            !variables.isRoute || object == null || object.spec.routes.all(r,
+              r.match.matches('^Host\\(`[A-Za-z0-9.-]+`\\)( && PathPrefix\\(`/[A-Za-z0-9._/-]*`\\))?( && !PathPrefix\\(`/[A-Za-z0-9._/-]*`\\))*$') &&
+              r.match.substring(6, r.match.indexOf('`)')) in variables.hosts
+            )
+          messageExpression: '''an app route is Host(`<host>`) with at most a PathPrefix, for a host the platform grants '' + variables.app + '' (charts/cluster, applicationHosts)'''
+        - expression: |-
+            !variables.isRoute || object == null || (
+              has(object.spec.entryPoints) && object.spec.entryPoints.size() > 0 &&
+              object.spec.entryPoints.all(e, e in ['websecure', 'tunnel']) &&
+              object.spec.all(k, k in ['entryPoints', 'routes', 'tls']) &&
+              (!has(object.spec.tls) || object.spec.tls.size() == 0)
+            )
+          message: an app route listens on websecure or tunnel, with the platform's TLS options
+        - expression: '!variables.isMiddleware || object == null || object.spec.all(k, k in [''stripPrefix'', ''redirectRegex''])'
+          message: an app Middleware strips a prefix or redirects, nothing else
+        - expression: |-
+            !variables.isService || object == null || (
+              (!has(object.spec.type) || object.spec.type == 'ClusterIP') &&
+              (!has(object.spec.externalIPs) || object.spec.externalIPs.size() == 0)
+            )
+          message: an app Service is a ClusterIP with no external address
+        - expression: |-
+            !variables.isNetworkPolicy || object == null || !has(object.spec.egress) || object.spec.egress.all(rule, has(rule.to) && rule.to.size() > 0 && rule.to.all(peer,
+              !has(peer.ipBlock) || (
+                peer.ipBlock.cidr == '0.0.0.0/0' && has(peer.ipBlock.except) &&
+                ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '198.19.0.0/16', '169.254.0.0/16']
+                  .all(range, range in peer.ipBlock.except))))
+          message: an app NetworkPolicy dials named peers or the public internet, never a private address range
+        - expression: |-
+            !variables.isInfisicalSecret || object == null || (
+              object.spec.all(k, k in ['authentication', 'hostAPI', 'managedKubeSecretReferences', 'syncConfig']) &&
+              (!has(object.spec.syncConfig) || object.spec.syncConfig.all(k, k == 'resyncInterval')) &&
+              object.spec.hostAPI == 'https://eu.infisical.com' &&
+              object.spec.authentication.all(method, method == 'universalAuth') &&
+              object.spec.authentication.universalAuth.all(k, k in ['credentialsRef', 'secretsScope']) &&
+              object.spec.authentication.universalAuth.secretsScope.all(k, k in ['envSlug', 'projectSlug', 'secretsPath']) &&
+              object.spec.authentication.universalAuth.credentialsRef.secretNamespace == 'platform-secrets' &&
+              object.spec.authentication.universalAuth.credentialsRef.secretName == 'infisical-credentials' &&
+              has(object.spec.managedKubeSecretReferences) &&
+              object.spec.managedKubeSecretReferences.all(r,
+                r.all(k, k in ['creationPolicy', 'secretName', 'secretNamespace', 'secretType', 'template']) &&
+                (!has(r.template) || r.template.all(k, k == 'data')) &&
+                r.secretNamespace == request.namespace) &&
+              (
+                (object.spec.authentication.universalAuth.secretsScope.projectSlug == 'studio-infrastructure' &&
+                 variables.appIsTheRepository &&
+                 object.spec.authentication.universalAuth.secretsScope.secretsPath in variables.secretsPaths &&
+                 variables.secretsEnv != '' &&
+                 object.spec.authentication.universalAuth.secretsScope.envSlug == variables.secretsEnv) ||
+                (object.spec.authentication.universalAuth.secretsScope.projectSlug == variables.registryProject &&
+                 object.spec.authentication.universalAuth.secretsScope.secretsPath == '/' &&
+                 object.spec.managedKubeSecretReferences.all(r, has(r.template) && r.template.data == {'.dockerconfigjson': variables.registryTemplate}))
+              )
+            )
+          messageExpression: '''an app InfisicalSecret reads /applications/'' + variables.app + '' in env '' + variables.secretsEnv + '', or the registry pull pair, into its own namespace'''
+        - expression: '!(request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource == ''rolebindings'') || object == null || (object.roleRef.kind == ''ClusterRole'' && object.roleRef.name == ''app-namespace-admin'' && has(object.subjects) && object.subjects.all(s, s.kind == ''User'' && s.name == request.userInfo.username))'
+          message: an app RoleBinding binds app-namespace-admin to its own identity only
+      variables:
+        - expression: request.userInfo.username.substring(request.userInfo.username.indexOf('/') + 1)
+          name: repo
+        - expression: '''studio.jterrazz.com/repository'''
+          name: key
+        - expression: '{''studio-os'': [''studio-console'']}'
+          name: repositoryApps
+        - expression: 'object == null || !has(object.metadata.labels) || !(variables.key in object.metadata.labels) ? '''' : object.metadata.labels[variables.key]'
+          name: newOwner
+        - expression: 'oldObject == null || !has(oldObject.metadata.labels) || !(variables.key in oldObject.metadata.labels) ? '''' : oldObject.metadata.labels[variables.key]'
+          name: oldOwner
+        - expression: 'namespaceObject == null || !has(namespaceObject.metadata.labels) || !(variables.key in namespaceObject.metadata.labels) ? '''' : namespaceObject.metadata.labels[variables.key]'
+          name: namespaceOwner
+        - expression: request.resource.group == '' && request.resource.resource == 'namespaces'
+          name: isNamespace
+        - expression: request.resource.group == '' && request.resource.resource == 'persistentvolumes'
+          name: isVolume
+        - expression: variables.isNamespace || variables.isVolume
+          name: owned
+        - expression: request.resource.group == 'secrets.infisical.com' && request.resource.resource == 'infisicalsecrets'
+          name: isInfisicalSecret
+        - expression: request.resource.group == '' && request.resource.resource == 'configmaps' && object != null && has(object.metadata.labels) && 'studio.jterrazz.com/record' in object.metadata.labels
+          name: isRecord
+        - expression: request.resource.group == 'traefik.io' && request.resource.resource == 'ingressroutes'
+          name: isRoute
+        - expression: request.resource.group == 'traefik.io' && request.resource.resource == 'middlewares'
+          name: isMiddleware
+        - expression: request.resource.group == '' && request.resource.resource == 'services'
+          name: isService
+        - expression: request.resource.group == 'networking.k8s.io' && request.resource.resource == 'networkpolicies'
+          name: isNetworkPolicy
+        - expression: '["prod","staging"]'
+          name: environments
+        - expression: '{"jterrazz-web":["www.jterrazz.com","jterrazz.com","blog.jterrazz.com"],"openknowledge":["openknowledge.internal.jterrazz.com"],"signews-api":["signews.jterrazz.com","signews-next.jterrazz.com","signews.internal.jterrazz.com","signews.staging.jterrazz.com"],"signews-web":["sig.news"],"spwn-web":["spwn.sh"],"studio-console":["console.internal.jterrazz.com"],"studio-intelligence":["intelligence.internal.jterrazz.com"]}'
+          name: applicationHosts
+        - expression: '["spwn-web","openknowledge","studio-intelligence"]'
+          name: legacyChartApps
+        - expression: 'namespaceObject == null || !has(namespaceObject.metadata.labels) || !(''studio.jterrazz.com/app'' in namespaceObject.metadata.labels) ? '''' : namespaceObject.metadata.labels[''studio.jterrazz.com/app'']'
+          name: app
+        - expression: variables.app != '' && (variables.app == variables.repo || (variables.repo in variables.repositoryApps && variables.app in variables.repositoryApps[variables.repo]))
+          name: appIsTheRepository
+        - expression: 'namespaceObject == null || !has(namespaceObject.metadata.labels) ? '''' : ''studio.jterrazz.com/scope'' in namespaceObject.metadata.labels && namespaceObject.metadata.labels[''studio.jterrazz.com/scope''] == ''shared'' ? ''prod'' : !(''studio.jterrazz.com/environment'' in namespaceObject.metadata.labels) ? '''' : namespaceObject.metadata.labels[''studio.jterrazz.com/environment'']'
+          name: secretsEnv
+        - expression: '''studio-ci'''
+          name: registryProject
+        - expression: '{}'
+          name: secretsPathOverrides
+        - expression: |-
+            ['/applications/' + variables.app] + (('/applications/' + variables.app) in variables.secretsPathOverrides
+              ? [variables.secretsPathOverrides['/applications/' + variables.app]] : []) +
+            (variables.app in variables.legacyChartApps ? ['/' + variables.app] : [])
+          name: secretsPaths
+        - expression: 'variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []'
+          name: hosts
+        - expression: '[variables.repo] + (variables.repo in variables.repositoryApps ? variables.repositoryApps[variables.repo] : [])'
+          name: repositoryOwnApps
+        - expression: variables.isVolume && object != null && has(object.spec.claimRef) && has(object.spec.claimRef.namespace)
+          name: volumeClaimed
+        - expression: '!variables.isVolume || object == null ? '''' : variables.volumeClaimed ? object.spec.claimRef.namespace : !has(object.spec.hostPath) || !object.spec.hostPath.path.startsWith(''/var/lib/k8s-data/'') ? '''' : object.spec.hostPath.path.substring(18).split(''/'')[0]'
+          name: volumeInstance
+        - expression: |-
+            variables.repositoryOwnApps.filter(a,
+              variables.volumeInstance == a ||
+              variables.environments.exists(e, variables.volumeInstance == a + '-' + e))
+          name: volumeApps
+        - expression: '''{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'''
+          name: registryTemplate
+  2: |
+    apiVersion: admissionregistration.k8s.io/v1
+    kind: ValidatingAdmissionPolicyBinding
+    metadata:
+      name: app-deployer-ownership
+    spec:
+      policyName: app-deployer-ownership
+      validationActions:
+        - Deny
+  3: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -11,7 +235,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-agents
-  2: |
+  4: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -22,7 +246,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       policyTypes:
         - Ingress
         - Egress
-  3: |
+  5: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -40,7 +264,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  4: |
+  6: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -57,7 +281,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Ingress
-  5: |
+  7: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -69,7 +293,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-ai
-  6: |
+  8: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -80,7 +304,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       policyTypes:
         - Ingress
         - Egress
-  7: |
+  9: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -98,7 +322,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  8: |
+  10: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -110,7 +334,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-analytics
-  9: |
+  11: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -121,7 +345,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       policyTypes:
         - Ingress
         - Egress
-  10: |
+  12: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -139,7 +363,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  11: |
+  13: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -156,7 +380,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Ingress
-  12: |
+  14: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -168,7 +392,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-networking
-  13: |
+  15: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -179,7 +403,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       policyTypes:
         - Ingress
         - Egress
-  14: |
+  16: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -197,7 +421,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  15: |
+  17: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -209,7 +433,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-planning
-  16: |
+  18: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -220,7 +444,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       policyTypes:
         - Ingress
         - Egress
-  17: |
+  19: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -238,7 +462,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  18: |
+  20: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -255,7 +479,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Ingress
-  19: |
+  21: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -267,7 +491,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-registry
-  20: |
+  22: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -278,7 +502,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       policyTypes:
         - Ingress
         - Egress
-  21: |
+  23: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -296,7 +520,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  22: |
+  24: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -313,7 +537,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Ingress
-  23: |
+  25: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -325,7 +549,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-secrets
-  24: |
+  26: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -336,7 +560,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       policyTypes:
         - Ingress
         - Egress
-  25: |
+  27: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -354,7 +578,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  26: |
+  28: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -375,7 +599,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  27: |
+  29: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -387,7 +611,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-telemetry
-  28: |
+  30: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -398,7 +622,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       policyTypes:
         - Ingress
         - Egress
-  29: |
+  31: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -416,7 +640,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  30: |
+  32: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -433,7 +657,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Ingress
-  31: |
+  33: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -458,7 +682,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  32: |
+  34: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -470,7 +694,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-workspace
-  33: |
+  35: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -481,7 +705,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       policyTypes:
         - Ingress
         - Egress
-  34: |
+  36: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -499,7 +723,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
       podSelector: {}
       policyTypes:
         - Egress
-  35: |
+  37: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -519,7 +743,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
           app.kubernetes.io/instance: cert-manager
       policyTypes:
         - Ingress
-  36: |
+  38: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -567,7 +791,7 @@ matches the recorded render, which is the pre-restructure baseline beside the ne
               - external-dns
       policyTypes:
         - Egress
-  37: |
+  39: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:

@@ -153,6 +153,15 @@ tests:
       - failedTemplate:
           errorPattern: "is not one IPv4 address"
 
+  - it: gives a Service no port but its pods', since nothing was ever written against another
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Service, matchMany: true }
+    asserts:
+      - notContains:
+          path: spec.ports
+          any: true
+          content: { name: v1-http }
+
   - it: renders no namespace baseline, which the cluster chart owns for a platform namespace
     template: templates/network-policy.yaml
     asserts:

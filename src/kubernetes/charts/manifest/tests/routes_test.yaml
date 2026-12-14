@@ -178,3 +178,13 @@ tests:
         - { name: old, kind: http, host: x.jterrazz.com, redirectTo: "http://y.jterrazz.com", to: [internet] }
     asserts:
       - failedTemplate: {}
+
+  - it: leaves a path prefix out of a route, so what listens there is not published with the host
+    # hazard: OpenKnowledge's MCP server has no authentication; its editor's route must not carry it.
+    set:
+      connections.exposes:
+        - { name: internal, kind: http, host: ci-test-app.internal.jterrazz.com, except: [/mcp, /admin], to: [tailnet] }
+    asserts:
+      - equal:
+          path: spec.routes[0].match
+          value: Host(`ci-test-app.internal.jterrazz.com`) && !PathPrefix(`/mcp`) && !PathPrefix(`/admin`)

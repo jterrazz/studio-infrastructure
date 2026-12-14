@@ -60,6 +60,9 @@ trap cleanup EXIT
 export NODE_NAME="${NODE_NAME:-studio-infrastructure}"
 # invariant: a render needs no real password.
 export GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-render-placeholder}"
+# hazard: temporary (src/kubernetes/cutover.yaml): the tree as it ends, every unit rendered, whatever
+# is still pending; the cutover's own objects (the `legacy` baselines) show as added.
+export PLATFORM_CUTOVER_PENDING="${PLATFORM_CUTOVER_PENDING:-none}"
 
 # invariant: every object of every release of one tree, one JSON document per line, each carrying the
 # namespace its release installs into (a template rarely writes it).

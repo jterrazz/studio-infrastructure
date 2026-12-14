@@ -3,8 +3,10 @@
 # resolves (ADR-028).
 # hazard: an alert about the relay itself cannot travel through it, so whatever names its namespace
 # goes straight to the plain Slack webhook, when SLACK_WEBHOOK_URL is set.
-# hazard: studio-alerts' Service answers on 80 until it deploys through the manifest chart, then on
-# its pod port: this URL becomes :8080/grafana in the same change (MIGRATION-NOTES.md).
+# invariant: no port, so 80: the published app chart serves studio-alerts there today, and the
+# manifest chart keeps an Application answering on 80 (charts/manifest, workloads.yaml, `v1-http`),
+# so this URL is right before, during and after studio-alerts' move to that chart. It names
+# :8080 once that port is to go (MIGRATION-NOTES.md, Ports), in no particular window.
 apiVersion: 1
 contactPoints:
   - orgId: 1

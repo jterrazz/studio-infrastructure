@@ -1,0 +1,5 @@
+# invariant: the fixtures of specs/specs/admission, laid over values.yaml on a throwaway cluster
+# alone (PLATFORM_CLUSTER_VALUES): `contract-probe-a` is a repository that exists nowhere, and the
+# host rule can only be exercised by an application the table grants a host.
+applicationHosts:
+  contract-probe-a: [contract-probe.internal.jterrazz.com]

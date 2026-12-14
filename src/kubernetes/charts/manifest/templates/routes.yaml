@@ -130,7 +130,9 @@ spec:
   entryPoints:
     - {{ ternary "tunnel" "websecure" $public }}
   routes:
-    - match: Host(`{{ $entry.host }}`){{ if $hasPath }} && PathPrefix(`{{ $path }}`){{ end }}
+    {{- /* invariant: `except` leaves path prefixes out of the route: Traefik then has nothing to
+           match them, so they answer 404 on this host and are reached in the cluster alone. */}}
+    - match: Host(`{{ $entry.host }}`){{ if $hasPath }} && PathPrefix(`{{ $path }}`){{ end }}{{ range $entry.except }} && !PathPrefix(`{{ . }}`){{ end }}
       kind: Rule
       {{- if or $isRedirect $emitStripPrefix }}
       middlewares:

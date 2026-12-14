@@ -250,6 +250,16 @@ imagePullSecrets:
 {{- if .job }}
 restartPolicy: OnFailure
 {{- end }}
+{{- with $w.hostAliases }}
+hostAliases:
+  {{- range $ip := keys . | sortAlpha }}
+  - ip: {{ $ip | quote }}
+    hostnames:
+      {{- range index $w.hostAliases $ip }}
+      - {{ . | quote }}
+      {{- end }}
+  {{- end }}
+{{- end }}
 {{- /* invariant: the startup task runs as the workload runs, as an argv (no shell, so a distroless
        image works). A failing one holds the new pod in Init (README.md, migrate). */}}
 {{- with $w.migrate }}

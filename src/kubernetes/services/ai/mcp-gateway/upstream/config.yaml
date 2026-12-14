@@ -1,7 +1,5 @@
 gateways:
   main: {port: 8080}
-  # invariant: loopback alone, in no Service and no NetworkPolicy rule: the adapter routes.
-  upstreams: {port: 8081, bindAddress: 127.0.0.1}
 
 # invariant: the groups: one endpoint each, its servers, the keys it admits.
 mcp:
@@ -11,7 +9,9 @@ mcp:
   - path: /studio/mcp
     targets:
     - name: openknowledge
-      mcp: {host: "http://127.0.0.1:8081/openknowledge/mcp"}
+      # invariant: by its Service name, which OpenKnowledge takes as a Host of its own
+      # (services/workspace/openknowledge/manifest.yaml, OK_BIND).
+      mcp: {host: "http://openknowledge.platform-workspace.svc.cluster.local:8080/mcp"}
     policies:
       apiKey:
         mode: strict
@@ -37,17 +37,3 @@ routes:
   matches: [{path: {exact: /health}}]
   policies:
     directResponse: {body: "ok", status: 200}
-
-# invariant: one adapter route per upstream: it hands the upstream the Host and path it
-# expects. A target cannot: agentgateway sets a hostname target's Host itself.
-# hazard: OpenKnowledge answers 403 to any Host but its own (OK_EXTERNAL_URL).
-- name: openknowledge
-  gateways: upstreams
-  matches: [{path: {exact: /openknowledge/mcp}}]
-  policies:
-    urlRewrite:
-      authority: {full: "openknowledge.internal.jterrazz.com"}
-      path: {full: "/mcp"}
-  backends:
-  - host: "openknowledge.platform-workspace.svc.cluster.local:8080"
-

@@ -107,6 +107,19 @@ spec:
       port: {{ . }}
       targetPort: {{ . }}
     {{- end }}
+    {{- /* hazard: temporary: the published `app` chart served every application on port 80, and
+           what was written against that (Grafana's contact point to studio-alerts, a URL in an
+           environment or a secret) must not break on the day the application moves to this
+           chart. Port 80 keeps answering, on the workload's own port, for an Application alone.
+           Remove with the next major of this chart, once nothing names an application without
+           its port (MIGRATION-NOTES.md, Ports). */}}
+    {{- $serves80 := false }}
+    {{- range $ports }}{{ if eq (int .) 80 }}{{ $serves80 = true }}{{ end }}{{ end }}
+    {{- if and $unit.isApp $w.port (not $serves80) }}
+    - name: v1-http
+      port: 80
+      targetPort: {{ $w.port }}
+    {{- end }}
   selector:
     {{- include "manifest.selectorLabels" (dict "unit" $unit "name" $name) | nindent 4 }}
 {{- end }}

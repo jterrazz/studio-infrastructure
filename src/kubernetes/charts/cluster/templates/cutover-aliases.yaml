@@ -1,0 +1,21 @@
+{{- /* hazard: temporary (../../cutover.yaml, `cutover.aliases`): a unit that changed namespace
+keeps answering to the name its old namespace gave it, so a connection string that spells that
+namespace (a DATABASE_URL in Infisical, which nobody but the founder can read) still resolves, and
+no secret has to change for the cutover. An alias exists once its unit is no longer `pending`: the
+old release's Service of the same name is gone by then (the step uninstalls it first). A
+NetworkPolicy never sees it: policies judge pods, and an ExternalName is a DNS answer. */ -}}
+{{- range $alias := .Values.cutover.aliases }}
+{{- if not (has $alias.unit $.Values.cutover.pending) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $alias.name }}
+  namespace: {{ $alias.from }}
+  labels:
+    studio.jterrazz.com/cutover: "true"
+spec:
+  type: ExternalName
+  externalName: {{ $alias.name }}.{{ $alias.to }}.svc.cluster.local
+{{- end }}
+{{- end }}

@@ -32,12 +32,60 @@ namespaces:
     legacy: { sameNamespace: true }
 
 cutover:
+  # hazard: a Service that changed namespace keeps its old full name, as an ExternalName in the old
+  # namespace, from the deploy that cuts its unit over: a connection string in Infisical that
+  # spells `plan-postgres.platform-planning.svc...` keeps resolving, so no secret changes for the
+  # cutover. Remove an entry, then its namespace above, once its unit's secrets are known to use
+  # the short name or the new one (the founder reads them; nobody else can).
+  aliases:
+    - { unit: plan, name: plan-postgres, from: platform-planning, to: platform-workspace }
+    - { unit: plan, name: plan-objects, from: platform-planning, to: platform-workspace }
+    - { unit: plan, name: plan-api, from: platform-planning, to: platform-workspace }
+    - { unit: plan, name: plan-web, from: platform-planning, to: platform-workspace }
+    - { unit: paperclip, name: paperclip-postgres, from: platform-agents, to: platform-ai }
+    - { unit: paperclip, name: paperclip, from: platform-agents, to: platform-ai }
+  # hazard: the units whose pre-restructure releases still run. The helmfile renders no release for
+  # a unit named here (the cluster chart reads none of this list), so `make deploy` at any moment of
+  # the cutover applies the `cluster` release and the units already cut over, and nothing else.
+  # A step of the cutover is: stop and uninstall a unit's old releases, delete its line, deploy.
+  # MIGRATION-NOTES.md (The cutover) holds the order and what each step owes. Listed in that order.
+  pending:
+    - platform
+    - kube-state-metrics
+    - node-exporter
+    - cert-manager
+    - infisical
+    - external-dns
+    - traefik
+    - cloudflared
+    - otel-collector
+    - victoria-metrics
+    - victoria-logs
+    - victoria-traces
+    - grafana
+    - openpanel
+    - plan
+    - openknowledge
+    - paperclip
+    - cli-proxy-api
+    - mcp-gateway
+    - zot
   # invariant: until cert-manager and external-dns both run beside their `-manifest` release.
   cloudflareClients: true
   # hazard: without it the public sites, spwn-web's included, are down from the `cluster` pass until
   # the new cloudflared starts. Remove once cloudflared runs from services/networking/cloudflared.
   tunnel: true
 
+# hazard: temporary: openknowledge and studio-intelligence are still applications of their own
+# repositories, on the `app` chart, until services/workspace/openknowledge and
+# services/ai/cli-proxy-api replace them. A deploy of theirs must keep passing admission meanwhile:
+# their host, the /<app> folder the app chart reads, a volume that names no claim. Remove both lines
+# of a unit once its namespace is gone. spwn-web is in charts/cluster/values.yaml and stays.
+legacyChartApps: [spwn-web, openknowledge, studio-intelligence]
+applicationHosts:
+  openknowledge: [openknowledge.internal.jterrazz.com]
+  studio-intelligence: [intelligence.internal.jterrazz.com]
+
 # invariant: nothing here for the five applications: an old-chart deploy of theirs is admitted as it
 # is (their volumes are bound, so the live object names its claim; their secrets folders are in the
-# override table), and specs/specs/admission pins it.
+# override table; their hosts are granted in values.yaml), and specs/specs/admission pins it.

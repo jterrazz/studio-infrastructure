@@ -126,3 +126,24 @@ tests:
       - equal:
           path: spec.revisionHistoryLimit
           value: 3
+
+  - it: keeps an Application answering on port 80, as the published app chart served it
+    # hazard: temporary: what was written against port 80 (Grafana's contact point, a URL in a
+    # secret) must not break on the day the application changes chart.
+    documentSelector: { path: kind, value: Service }
+    asserts:
+      - contains:
+          path: spec.ports
+          content: { name: v1-http, port: 80, targetPort: 3000 }
+
+  - it: writes the names a pod resolves to an address into the pod, sorted by address
+    set:
+      runtime.ci-test-app.hostAliases:
+        "0.0.0.0": [ci-test-app.ci-test-app-prod.svc.cluster.local]
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.hostAliases
+          value:
+            - ip: "0.0.0.0"
+              hostnames: [ci-test-app.ci-test-app-prod.svc.cluster.local]

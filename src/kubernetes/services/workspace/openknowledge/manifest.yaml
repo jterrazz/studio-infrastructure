@@ -27,6 +27,13 @@ runtime:
       # reached at; without both it refuses Traefik's forwarded requests with 403.
       OK_EXTERNAL_URL: "https://openknowledge.internal.jterrazz.com"
       OK_ALLOW_EXTERNAL: "1"
+      # hazard: a listen list used as a host list. The server answers a Host only if it is loopback,
+      # the external URL's, or an entry of OK_BIND, and it has no other setting for that. So its
+      # one bind entry is its own Service name, exact and fully qualified (the short name and a
+      # trailing dot are refused), which `hostAliases` below resolves to every interface: the
+      # gateway then reaches it by that name, with no adapter and no address. A second entry
+      # would be a second listener on the same port, which fails. Overrides the image's 0.0.0.0.
+      OK_BIND: "openknowledge.platform-workspace.svc.cluster.local"
       # value: remote MCP sessions are invisible to the idle timer; off, they are never cut.
       OK_IDLE_SHUTDOWN: "off"
       TZ: "Europe/Paris"
@@ -42,6 +49,8 @@ runtime:
     # hazard: the token pushes to jterrazz/studio-knowledge; it is the founder's gh token, full
     # scope, by his decision of 2026-12-13.
     secrets: [GH_TOKEN]
+    hostAliases:
+      "0.0.0.0": [openknowledge.platform-workspace.svc.cluster.local]
     # invariant: one writer per volume, which the mount's Recreate strategy guarantees.
     mounts:
       data: /data
@@ -58,9 +67,13 @@ storage:
 connections:
   exposes:
     # invariant: the editor, on the tailnet.
+    # hazard: the MCP server has no authentication of its own and its tools write, delete and
+    # import: `/mcp` is left out of the tailnet's route, where it answered anyone on the tailnet,
+    # and is reached through the gateway alone (below), which holds the keys.
     - name: web
       kind: http
       host: openknowledge.internal.jterrazz.com
+      except: [/mcp]
       to: [tailnet]
     # invariant: the MCP server, for the gateway alone: agents reach it through mcp-gateway.
     - name: mcp
