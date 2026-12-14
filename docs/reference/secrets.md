@@ -15,7 +15,7 @@ each folder explicitly, and stops on a missing key before anything deploys
 | --------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------- |
 | `studio-infrastructure`, `/studio-infrastructure`         | `CLOUDFLARE_DNS01_TOKEN`, `CLOUDFLARE_RECORDS_TOKEN`, `CLOUDFLARE_TUNNEL_TOKEN` | both playbooks               |
 |                                                           | `TAILSCALE_OAUTH_CLIENT_ID`, `TAILSCALE_OAUTH_CLIENT_SECRET`                    | `site.yml` only              |
-|                                                           | `BACKUP_AGE_IDENTITY`                                                           | `make backup` only           |
+|                                                           | `BACKUP_AGE_IDENTITY`                                                           | `make backup`, `make export-drill` |
 | `studio-infrastructure`, `/studio-infrastructure/grafana` | `ADMIN_PASSWORD`                                                                | both playbooks               |
 | `studio-ci`, `/`                                          | `DOCKER_REGISTRY_USERNAME`, `DOCKER_REGISTRY_PASSWORD`: the push account        | both playbooks, app CI       |
 |                                                           | `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD`: the read-only account       | both playbooks, the operator |

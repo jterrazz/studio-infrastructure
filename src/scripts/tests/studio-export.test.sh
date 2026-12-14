@@ -55,7 +55,8 @@ pv() { # name namespace claim path [environment] [backup annotation]
 }
 pod() { # namespace name claim image [phase]
     jq -n --arg namespace "$1" --arg name "$2" --arg claim "$3" --arg image "$4" --arg phase "${5:-Running}" '
-        { metadata: { namespace: $namespace, name: $name }, status: { phase: $phase },
+        { metadata: { namespace: $namespace, name: $name },
+          status: { phase: $phase, containerStatuses: [{ name: "sidecar", ready: true }, { name: "main", ready: ($phase == "Running") }] },
           spec: { volumes: [{ name: "data", persistentVolumeClaim: { claimName: $claim } }, { name: "tmp", emptyDir: {} }],
                   containers: [{ name: "sidecar", image: "quay.io/kiwigrid/k8s-sidecar:2.14.1", volumeMounts: [{ name: "tmp", mountPath: "/tmp" }] },
                                { name: "main", image: $image, volumeMounts: [{ name: "data", mountPath: "/data" }] }] } }'
@@ -85,13 +86,24 @@ cat > "$root/bin/kubectl" << 'STUB'
 #!/bin/bash
 set -euo pipefail
 case "$1 $2" in
-    "get pods") cat "$STUB_ROOT/pods.json"; exit ;;
+    "get pods")
+        # invariant: STUB_LATE names a pod that is scheduled and not ready; STUB_LATE_UNTIL, the call from which it is.
+        calls=$(($(cat "$STUB_ROOT/pod-calls" 2> /dev/null || echo 0) + 1))
+        echo "$calls" > "$STUB_ROOT/pod-calls"
+        if [ -n "${STUB_LATE:-}" ] && [ "$calls" -lt "${STUB_LATE_UNTIL:-999}" ]; then
+            jq --arg pod "$STUB_LATE" '(.items[] | select(.metadata.name == $pod) | .status) |= { phase: "Pending" }' "$STUB_ROOT/pods.json"
+        else
+            cat "$STUB_ROOT/pods.json"
+        fi
+        exit ;;
     "get pv") [ -z "${STUB_NO_VOLUMES:-}" ] || { echo '{"items":[]}'; exit; }; cat "$STUB_ROOT/pv.json"; exit ;;
 esac
 [ "$1" = exec ] || { echo "stub kubectl: unexpected $*" >&2; exit 64; }
 pod=$4
 while [ "$1" != -- ]; do shift; done
 shift
+[ "$pod" != "${STUB_LATE:-}" ] || [ "$(cat "$STUB_ROOT/pod-calls")" -ge "${STUB_LATE_UNTIL:-999}" ] \
+    || { echo "error: unable to upgrade connection: container not found" >&2; exit 1; }
 case "$pod:$*" in
     plan-postgres-0:*"select datname"*) printf 'itsaplan\npostgres\n' ;;
     plan-postgres-0:*"count(*)"*) [ "$5" = itsaplan ] && printf 'itsaplan/public.task\t42\n' || true ;;
@@ -176,7 +188,7 @@ volume_before=$(grep '^studio_export_volume_last_success_timestamp_seconds{volum
 # invariant: stamps are to the second, so the failing run is given a later one.
 cat > "$root/bin/date" << 'STUB'
 #!/bin/bash
-if [ "$*" = "-u +%Y%m%dT%H%M%SZ" ]; then echo 29990101T000000Z; elif [ "$*" = "+%s" ]; then echo 32472144000; else exec /bin/date "$@"; fi
+if [ "$*" = "-u +%Y%m%dT%H%M%SZ" ]; then echo "${STUB_STAMP:-29990101T000000Z}"; elif [ "$*" = "+%s" ]; then echo 32472144000; else exec /bin/date "$@"; fi
 STUB
 chmod +x "$root/bin/date"
 failing() { ! PATH="$root/bin:$PATH" STUB_CUT_DUMP=1 run; }
@@ -191,8 +203,29 @@ check "metric: the failed volume keeps its age" contains "$root/textfile/studio_
 check "metric: the failure is counted" contains "$root/textfile/studio_export.prom" "studio_export_last_run_failed 1"
 check "retention: a failed night prunes nothing" equals "$(count_nights)" 5
 
+echo "▶ A database that is not up is waited for, never copied as files"
+# invariant: the wait is a stubbed sleep, and the clock stands still, so only EXPORT_SETTLE=0 ends it.
+cat > "$root/bin/sleep" << 'STUB'
+#!/bin/bash
+echo slept >> "$STUB_ROOT/sleeps"
+STUB
+chmod +x "$root/bin/sleep"
+rm -f "$root/pod-calls" "$root/sleeps"
+waited() { PATH="$root/bin:$PATH" STUB_STAMP=29990102T000000Z STUB_LATE=plan-postgres-0 STUB_LATE_UNTIL=3 run; }
+check "the run succeeds once the pod is ready" waited
+night=$(newest)
+check "it waited for it" equals "$(wc -l < "$root/sleeps" | tr -d ' ')" 2
+check "and exported it through its engine" equals "$(status_of plan-postgres postgres)" ok
+rm -f "$root/pod-calls"
+never() { ! PATH="$root/bin:$PATH" STUB_STAMP=29990103T000000Z STUB_LATE=plan-postgres-0 EXPORT_SETTLE=0 run; }
+check "a pod that never comes up fails the run" never
+night=$(newest)
+check "the wait names it" contains "$root/stderr" "not ready after 0s: platform-planning/plan-postgres-0"
+check "the volume is failed as a database" equals "$(status_of plan-postgres postgres)" failed
+check "its directory is not archived in its place" equals "$(find "$night" -name 'plan-postgres.*' | wc -l | tr -d ' ')" 0
+
 echo "▶ An empty cluster is not a success"
-rm -f "$root/bin/date"
+rm -f "$root/bin/date" "$root/bin/sleep" "$root/pod-calls"
 empty() { ! STUB_NO_VOLUMES=1 run; }
 check "no volume found fails the run" empty
 check "and says why" contains "$root/stderr" "no persistent volume found"

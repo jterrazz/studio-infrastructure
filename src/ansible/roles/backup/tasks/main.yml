@@ -1,5 +1,6 @@
 ---
 # outside: the node's own sqlite3 copies a SQLite database consistently; no app image ships one.
+# jq, which the export reads the cluster with, is roles/base's.
 - name: Install age and sqlite3
   ansible.builtin.apt:
     name:

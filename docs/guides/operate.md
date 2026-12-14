@@ -150,7 +150,10 @@ The export
 reads the cluster each night: a volume mounted by a PostgreSQL pod is a
 `pg_dumpall`, by a ClickHouse pod a `BACKUP`, and any other volume a tar of its
 directory in which each SQLite database is a consistent copy. A new volume is
-exported without anyone listing it. One is left out only by a decision:
+exported without anyone listing it. After a boot or a snapshot the export
+waits up to ten minutes for the database pods; one that is still not ready
+fails its volume's export and is never copied as files. A volume is left out
+only by a decision:
 `backup_export_skip_volumes` in `group_vars/all/backup.yml` (the telemetry
 stores, the registry, OpenPanel's Redis, Plan's pre-migration dumps), a
 `staging` environment label, or `studio.jterrazz.com/backup: none` on its PV.
@@ -212,7 +215,9 @@ gone. Every command reads the private key from a file holding
 root`), which sees the exports under `/mnt/mac`. Stop the consumer first and
 start it after, each time.
 
-**PostgreSQL** (`<volume>.pgdumpall.sql.gz.age`). The dump recreates roles and
+### PostgreSQL
+
+`<volume>.pgdumpall.sql.gz.age`. The dump recreates roles and
 databases, so it loads into an empty server: stop the pod, move the volume's
 `pgdata/` aside, start the pod (the image runs `initdb`), then load. It
 restores into the same or a newer major.
@@ -222,7 +227,14 @@ age -d -i <identity file> plan-postgres.pgdumpall.sql.gz.age | gunzip \
   | kubectl exec -i -n platform-planning deploy/plan-postgres -- sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
 ```
 
-**ClickHouse** (`<volume>.clickhouse.tar.age`). Put the archive back where
+Two errors are expected and harmless, `role "<user>" already exists` and
+`database "<name>" already exists`: `initdb` created both a moment earlier,
+and the dump then sets the role's password and fills the database. Any other
+`ERROR:` is a real one.
+
+### ClickHouse
+
+`<volume>.clickhouse.tar.age`. Put the archive back where
 ClickHouse reads backups, as its user, and restore into a server that does not
 hold the databases (`DROP DATABASE openpanel` first, or an emptied volume):
 
@@ -235,8 +247,10 @@ kubectl exec -n platform-analytics deploy/op-clickhouse -- \
 rm /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
 ```
 
-**SQLite** (`<volume>.<path>.sqlite.gz.age`; `database_main.sqlite` is
-`database/main.sqlite`). Scale the app to zero, replace the file, and remove
+### SQLite
+
+`<volume>.<path>.sqlite.gz.age`, where `database_main.sqlite` is
+`database/main.sqlite`. Scale the app to zero, replace the file, and remove
 the old database's `-wal` and `-shm`, which belong to the file being replaced:
 
 ```bash
@@ -248,15 +262,23 @@ rm -f /var/lib/k8s-data/signews-api-prod/database/main.sqlite-{wal,shm}
 Grafana's is `grafana-data.grafana.db.sqlite.gz.age`, restored to
 `/var/lib/grafana-node-local/grafana.db` and owned by `472:472`.
 
-**Files** (`<volume>.files.tar.gz.age`: Plan's object store, Paperclip's home,
-and what sits beside a SQLite database). It holds the volume's directory
+### Files
+
+`<volume>.files.tar.gz.age`: Plan's object store, Paperclip's home, and what
+sits beside a SQLite database. It holds the volume's directory
 without its live SQLite databases, so restore those from their own export:
 
 ```bash
 age -d -i <identity file> paperclip-home.files.tar.gz.age | tar -xzf - -C /var/lib/k8s-data/paperclip/home
 ```
 
-**The whole tree**, from a snapshot. All persistent state is
+Paperclip is two exports of one night, `paperclip-postgres` and
+`paperclip-home`: the home holds the key that decrypts what the database
+stores, so restore both from the same stamp.
+
+### The whole tree
+
+From a snapshot. All persistent state is
 `/var/lib/k8s-data` on the node, a symlink to `~/.studio-infrastructure/data`
 on the Mac:
 

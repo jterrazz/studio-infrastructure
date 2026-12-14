@@ -12,6 +12,8 @@ set -euo pipefail
 : "${EXPORT_WORK:=/var/lib/studio-export}"
 : "${EXPORT_TEXTFILE:=/var/lib/node-exporter/textfile}"
 : "${EXPORT_KUBECTL:=k3s kubectl}"
+# value: ten minutes for the databases to come up after a boot or the snapshot, which both start k3s.
+: "${EXPORT_SETTLE:=600}"
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 out="$(dirname "$(readlink -f "$EXPORT_DATA")")/exports"
@@ -37,19 +39,49 @@ record() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$@" >> "$work/index.tsv"; }
 
 size() { wc -c < "$night/$1" | tr -d ' '; }
 
+# invariant: the engine is read off the image, and a pod counts from the moment it is scheduled.
+PODS='
+    def engine: sub("@.*$"; "") | sub(":[^/:]*$"; "") | split("/") | last;
+    def database: . == "postgres" or . == "clickhouse-server";
+    def live: select(.metadata.deletionTimestamp == null and (.status.phase == "Running" or .status.phase == "Pending"));
+    def ready: .status.phase == "Running" and ((.status.containerStatuses // []) | length > 0 and all(.ready));'
+
+# hazard: k3s answers before its pods do, after a boot and after the snapshot it shares a lock
+# with: a database read then would be files copied under an engine in recovery. The run waits for
+# every database pod, and plan() never demotes one to files: past the wait, its export fails.
+settle() {
+    local deadline=$(($(date +%s) + EXPORT_SETTLE)) late
+    while :; do
+        if late=$(kube get pods -A -o json 2> /dev/null | jq -r "$PODS"'
+            [ .items[] | live
+              | select(any(.spec.volumes[]?; .persistentVolumeClaim))
+              | select(any(.spec.containers[]; .image | engine | database))
+              | select(ready | not) | "\(.metadata.namespace)/\(.metadata.name)" ] | join(" ")'); then
+            [ -n "$late" ] || return 0
+        else
+            late="the API server"
+        fi
+        if [ "$(date +%s)" -ge "$deadline" ]; then
+            echo "not ready after ${EXPORT_SETTLE}s: $late" >&2
+            return 0
+        fi
+        sleep 10
+    done
+}
+
 # invariant: one pass decides every volume's fate, so a volume nobody thought about is exported,
 # never forgotten: `skip` is declared (the PV's studio.jterrazz.com/backup annotation, a staging
 # label, EXPORT_SKIP_VOLUMES), and the engine is read off the image of the pod that mounts it.
 plan() {
     kube get pods -A -o json > "$work/pods.json"
-    kube get pv -o json | jq -r --slurpfile pods "$work/pods.json" --arg skip "$EXPORT_SKIP_VOLUMES" '
+    kube get pv -o json | jq -r --slurpfile pods "$work/pods.json" --arg skip "$EXPORT_SKIP_VOLUMES" "$PODS"'
         ($skip | split(" ") | map(select(. != ""))) as $listed
-        | [$pods[0].items[] | select(.status.phase == "Running")] as $running
+        | [$pods[0].items[] | live] as $scheduled
         | .items[]
         | (.spec.hostPath.path // .spec.local.path) as $path
         | select($path)
         | . as $pv
-        | [ $running[]
+        | [ $scheduled[]
             | select(.metadata.namespace == $pv.spec.claimRef.namespace)
             | . as $pod
             | (.spec.volumes // [])[]
@@ -57,10 +89,10 @@ plan() {
             | .name as $volume
             | $pod.spec.containers[]
             | select(any(.volumeMounts[]?; .name == $volume))
-            | { pod: $pod.metadata.name, container: .name, image,
-                engine: (.image | sub("@.*$"; "") | sub(":[^/:]*$"; "") | split("/") | last) }
+            | { pod: $pod.metadata.name, container: .name, image, engine: (.image | engine), ready: ($pod | ready) }
           ] as $mounts
-        | ([$mounts[] | select(.engine == "postgres" or .engine == "clickhouse-server")][0]) as $database
+        | [$mounts[] | select(.engine | database)] as $databases
+        | ([$databases[] | select(.ready)][0] // $databases[0]) as $database
         | (if $pv.metadata.annotations["studio.jterrazz.com/backup"] == "none" then "skip:declared"
            elif $pv.metadata.labels["studio.jterrazz.com/environment"] == "staging" then "skip:staging"
            elif ($listed | index($pv.metadata.name)) then "skip:listed"
@@ -159,6 +191,7 @@ export_files() {
     record "$file" files "$volume" "$namespace" "$image" "$(size "$file")" ok
 }
 
+settle
 plan > "$work/plan.tsv"
 [ -s "$work/plan.tsv" ] || { echo "no persistent volume found: refusing to call an empty export a success" >&2; exit 1; }
 : > "$work/index.tsv"

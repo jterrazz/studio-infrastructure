@@ -75,7 +75,7 @@ volume() { # name namespace path
 }
 workload() { # namespace pod claim image
     jq -n --arg namespace "$1" --arg name "$2" --arg claim "$3" --arg image "$4" \
-        '{ metadata: { namespace: $namespace, name: $name }, status: { phase: "Running" },
+        '{ metadata: { namespace: $namespace, name: $name }, status: { phase: "Running", containerStatuses: [{ name: "main", ready: true }] },
            spec: { volumes: [{ name: "data", persistentVolumeClaim: { claimName: $claim } }],
                    containers: [{ name: "main", image: $image, volumeMounts: [{ name: "data", mountPath: "/data" }] }] } }'
 }

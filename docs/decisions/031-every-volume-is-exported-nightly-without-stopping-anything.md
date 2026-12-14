@@ -38,6 +38,11 @@ database, taken before each migration for want of a restorable export.
     `integrity_check`. `VACUUM INTO` and not `.backup`: one read transaction,
     consistent under WAL, blocking no writer, where `.backup` from a second
     process restarts on every write of the app.
+- **A database whose pod is not up is waited for, never copied as files.**
+  k3s answers before its pods do, after a boot and after the snapshot. The
+  export waits up to ten minutes for every PostgreSQL and ClickHouse pod to be
+  ready; past that, the volume's export fails. Only a database with no pod at
+  all, scaled to zero, is exported as the files it is.
 - **Skipping is the declaration, exporting is the default.** A volume is left
   out only when its PV carries `studio.jterrazz.com/backup: none`, is labelled
   `studio.jterrazz.com/environment: staging`, or is named in
@@ -72,7 +77,7 @@ database, taken before each migration for want of a restorable export.
   `allowed_path` with its volume mounted at the data path, and a no-password
   ClickHouse default user (ADR-019). A break in any of them fails that export
   loudly, and the alert follows.
-- A stopped database is exported as files: with no running pod, nothing reads
+- A database scaled to zero is exported as files: with no pod, nothing reads
   its engine, and nothing writes its directory either.
 - What sits beside a SQLite database rides in the nightly tar: signews-api's
   `.bak` copies cost about 2.6 GB a night until they are deleted.
