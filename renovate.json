@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Boring, weekly-only Renovate config for this repo.",
-    "Watches: GitHub Actions, the helmfile's chart pins, src/ansible/requirements.txt, specs/package.json, and through the customManagers every other pin: image: lines under src/kubernetes/services/, the busybox digest, k3s / helm / helmfile / helm-diff (group_vars/all/versions.yml), helm-unittest and the docs toolchain (Makefile), k3d and the k8s client library (check.yaml's Upgrade test), and the Ansible collections' git tags.",
+    "Watches: GitHub Actions, src/ansible/requirements.txt, specs/package.json, and through the customManagers every other pin: the upstream chart a service's manifest.yaml names (runtime.chart), image: lines under src/kubernetes/services/, the version an upstream/Dockerfile installs, the busybox digest, k3s / helm / helmfile / helm-diff (group_vars/all/versions.yml), helm-unittest and the docs toolchain (Makefile), k3d and the k8s client library (check.yaml's Upgrade test), and the Ansible collections' git tags.",
     "Every pin has one home; CI reads it from there rather than holding a copy.",
     "Not watched: kubeconform and gitleaks (a SHA256 pin Renovate cannot recompute); Debian and Tailscale move through unattended-upgrades.",
     "Automerge is disabled everywhere: every update lands as a PR for manual review."
@@ -15,7 +15,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Bare image pins in platform and app-chart values files.",
+      "description": "Bare image pins in a service's manifest.yaml and upstream values files.",
       "managerFilePatterns": [
         "/^src/kubernetes/services/.+\\.ya?ml$/"
       ],
@@ -23,6 +23,29 @@
         "image:\\s+(?<depName>[a-z0-9][a-z0-9./-]*):(?<currentValue>[A-Za-z0-9][A-Za-z0-9._-]*)(?:\\s|$)"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The upstream chart of a service, pinned in its manifest.yaml (runtime.chart): the helmfile derives the release from it.",
+      "managerFilePatterns": [
+        "/^src/kubernetes/services/[^/]+/[^/]+/manifest\\.yaml$/"
+      ],
+      "matchStrings": [
+        "chart:\\n\\s+repository:\\s+(?<registryUrl>\\S+)\\n\\s+name:\\s+(?<depName>\\S+)\\n(?:\\s+#[^\\n]*\\n)*\\s+version:\\s+(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "The npm package an image built here installs (upstream/Dockerfile); the manifest's tag is hand-synced with it and images.yaml refuses a mismatch.",
+      "managerFilePatterns": [
+        "/^src/kubernetes/services/workspace/openknowledge/upstream/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG OPEN_KNOWLEDGE_VERSION=(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "@inkeep/open-knowledge",
+      "datasourceTemplate": "npm"
     },
     {
       "customType": "regex",
@@ -98,7 +121,7 @@
     },
     {
       "customType": "regex",
-      "description": "The busybox init image, pinned by digest in the app chart, two values files and the chart's snapshot: one PR moves every copy.",
+      "description": "The busybox init image, pinned by digest in the manifest chart, the values files that name it and the chart's snapshots: one PR moves every copy.",
       "managerFilePatterns": [
         "/^src/kubernetes/.+\\.(ya?ml|snap)$/"
       ],
@@ -155,7 +178,14 @@
       "groupName": "github actions"
     },
     {
-      "description": "ClickHouse stays on the 26.3 LTS line: 26.5 and 26.7 break OpenPanel (op-clickhouse.yaml).",
+      "description": "Images built in this repository (.github/workflows/images.yaml): their tag is this tree's own, not a registry's to offer.",
+      "matchPackageNames": [
+        "registry.internal.jterrazz.com/**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "ClickHouse stays on the 26.3 LTS line: 26.5 and 26.7 break OpenPanel (services/analytics/openpanel/manifest.yaml).",
       "matchPackageNames": [
         "clickhouse/clickhouse-server"
       ],

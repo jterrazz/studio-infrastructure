@@ -1,13 +1,17 @@
 ---
 # hazard: the HelmChartConfig goes first: after a k3s bump the install job may need the new
 # values to reconcile at all (ADR-003).
+# invariant: the file is the one Traefik's manifest names (`runtime.bundled.config`): k3s runs
+# Traefik, so no release applies its values.
 - name: Apply the Traefik HelmChartConfig first
   ansible.builtin.command:
     argv:
       - kubectl
       - apply
       - -f
-      - "{{ kubernetes_dir }}/services/traefik/helm-chart-config.yaml"
+      - "{{ kubernetes_dir }}/services/networking/traefik/{{ traefik_manifest.runtime.bundled.config }}"
+  vars:
+    traefik_manifest: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/services/networking/traefik/manifest.yaml') | from_yaml }}"
   register: traefik_config_apply
   changed_when: "'created' in traefik_config_apply.stdout or 'configured' in traefik_config_apply.stdout"
 
@@ -46,14 +50,17 @@
   register: traefik_nodeports
   changed_when: "'no nodePorts' not in traefik_nodeports.stdout"
 
-# hazard: a Released PV keeps its stale claimRef and never rebinds; a recreated PVC would
-# stay Pending.
-- name: Release the claimRef of Released PVs
+# hazard: a Released PV still names the claim that is gone, by its uid, and never rebinds; a
+# recreated PVC would stay Pending.
+# invariant: only the dead claim's identity is removed. The claim's namespace and name stay: the
+# manifest chart writes them so a volume binds the one claim of its own unit, and a volume left
+# with no claimRef at all is one any claim of any namespace may take.
+- name: Forget the dead claim of Released PVs
   ansible.builtin.shell:
     cmd: |
       set -euo pipefail
       for pv in $(kubectl get pv -o jsonpath='{.items[?(@.status.phase=="Released")].metadata.name}'); do
-        kubectl patch pv "$pv" -p '{"spec":{"claimRef":null}}' --type=merge
+        kubectl patch pv "$pv" -p '{"spec":{"claimRef":{"uid":null,"resourceVersion":null}}}' --type=merge
       done
     executable: /bin/bash
   register: pv_clear

@@ -24,8 +24,8 @@ permissions:
 
 jobs:
   # invariant: the upgrade test runs when the change can move the platform: Ansible, the
-  # Kubernetes sources, .infrastructure/ (the platform's dashboards and alert rules deploy from
-  # there, ADR-025), the specs, or this workflow; a manual run always runs it.
+  # Kubernetes sources (every service's manifest, dashboards and alert rules included), the
+  # specs, or this workflow; a manual run always runs it.
   plan:
     name: Plan
     runs-on: ubuntu-26.04-arm
@@ -50,7 +50,7 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only "$base" HEAD)
-          if grep -qE '^(src/ansible/|src/kubernetes/|\.infrastructure/|specs/|\.github/workflows/check\.yaml$)' <<< "$changed"; then
+          if grep -qE '^(src/ansible/|src/kubernetes/|specs/|\.github/workflows/check\.yaml$)' <<< "$changed"; then
             echo "platform=true" >> "$GITHUB_OUTPUT"
           else
             echo "platform=false" >> "$GITHUB_OUTPUT"
@@ -133,7 +133,7 @@ jobs:
       # invariant: tried in order: the vendored overrides, the core kinds, the datreeio catalog;
       # never `-ignore-missing-schemas` (ADR-020).
       KUBECONFORM_SCHEMA_ARGS: >-
-        -schema-location src/kubernetes/schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+        -schema-location src/kubernetes/charts/manifest/ci/kubeconform/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
         -schema-location default
         -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
     steps:
@@ -173,20 +173,44 @@ jobs:
           helm template cluster src/kubernetes/charts/cluster \
             | kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -summary -
 
-      # invariant: default values render nothing; each fixture is its chart's contract.
-      - name: Validate the charts against their fixtures
+      # invariant: default values render nothing; each fixture is one branch of the chart: an
+      # Application in every environment, a shared one, a Service of workloads, one beside an
+      # upstream chart, one k3s bundles, and the five applications as they will deploy.
+      - name: Validate the manifest chart against its fixtures
         run: |
           set -euo pipefail
-          helm lint src/kubernetes/charts/common
-          for chart in app platform; do
-            fixture="src/kubernetes/charts/$chart/ci/test-values.yaml"
-            echo "== $chart chart =="
-            helm dependency update "src/kubernetes/charts/$chart"
-            helm lint "src/kubernetes/charts/$chart" -f "$fixture"
+          chart=src/kubernetes/charts/manifest
+          digest=sha256:0000000000000000000000000000000000000000000000000000000000000000
+          helm lint "$chart" -f "$chart/ci/test-values.yaml"
+          render() {
+            echo "== $* =="
             # shellcheck disable=SC2086
-            helm template ci-test "src/kubernetes/charts/$chart" -f "$fixture" \
+            helm template ci-test "$chart" --set context.createVolumes=true "$@" \
               | kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -summary -
+          }
+          render -f "$chart/ci/test-values.yaml"
+          render -f "$chart/ci/test-values.yaml" --set context.environment=staging
+          render -f "$chart/ci/application-shared.yaml"
+          for fixture in service-workloads service-chart service-bundled; do
+            render -f "$chart/ci/$fixture.yaml"
           done
+          for application in "$chart"/ci/applications/*.yaml; do
+            name="$(basename "$application" .yaml)"
+            if [ "$(yq '.scope // ""' "$application")" = shared ]; then
+              render -f "$application" --set context.environment=shared \
+                --set "context.image=registry.internal.jterrazz.com/$name@$digest"
+              continue
+            fi
+            for environment in $(yq '.environments | keys | .[]' "$application"); do
+              render -f "$application" --set "context.environment=$environment" \
+                --set "context.image=registry.internal.jterrazz.com/$name@$digest"
+            done
+          done
+
+      # invariant: the catalog the chart ships is the tree's: a manifest that changed what a unit
+      # exposes without regenerating it fails here (make catalog).
+      - name: Check the catalog is the tree's
+        run: ./src/scripts/catalog.sh --check
 
       # invariant: pinned by tag (a plugin has no digest) and unsigned, which Helm 4 refuses
       # without --verify=false; it embeds its own renderer, so the snapshots reproduce.
@@ -197,7 +221,7 @@ jobs:
 
       # hazard: without `--strict` a typo'd assertion name silently never runs.
       - name: Helm chart unit tests
-        run: helm unittest --strict src/kubernetes/charts/app src/kubernetes/charts/platform src/kubernetes/charts/cluster
+        run: helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
 
       - name: Install helmfile
         run: |
@@ -209,18 +233,28 @@ jobs:
           sudo mv /tmp/helmfile /usr/local/bin/helmfile
           helmfile --version
 
-      # invariant: a bad version, moved values file or dangling `needs:` fails here, not mid-deploy.
+      # invariant: a bad version, moved values file or dangling `needs:` fails here, not
+      # mid-deploy; every object of every release is then held to its schema.
       - name: Render the platform helmfile
         env:
           NODE_NAME: ci-render
           GRAFANA_ADMIN_PASSWORD: ci-render
-        run: helmfile --file src/kubernetes/helmfile.yaml.gotmpl template > /dev/null
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086
+          # outside: a CustomResourceDefinition has no schema in any of the three locations.
+          helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
+            | kubeconform -strict -skip CustomResourceDefinition $KUBECONFORM_SCHEMA_ARGS -summary -
 
-      # invariant: a raw manifest is a file with a top-level `apiVersion:`; no file list.
+      # invariant: a raw manifest is a file of a service's upstream/ with a top-level
+      # `apiVersion:` and `kind:`; no file list.
       - name: Validate the raw service manifests
         run: |
           set -euo pipefail
-          mapfile -t manifests < <(grep -rl '^apiVersion:' src/kubernetes/services --include='*.yaml')
+          manifests=()
+          while IFS= read -r file; do
+            if grep -qE '^kind: ' "$file"; then manifests+=("$file"); fi
+          done < <(grep -rlE '^apiVersion: ' --include='*.yaml' src/kubernetes/services | grep '/upstream/')
           # shellcheck disable=SC2086
           kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -summary "${manifests[@]}"
 
@@ -306,6 +340,8 @@ jobs:
           cat > "$RUNNER_TEMP/k3d-vars.yml" <<EOF
           kubeconfig: $RUNNER_TEMP/kubeconfig
           platform_helm_wait: false
+          # invariant: a throwaway cluster holds no data, so a volume's directory is created.
+          platform_create_volumes: true
           tailscale_ip: 127.0.0.1
           tailscale_dns_hostname: k3d.invalid
           cloudflare_dns01_token: ci-dummy

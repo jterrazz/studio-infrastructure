@@ -1,7 +1,7 @@
 # outside: one k3s cluster on an OrbStack VM on this Mac; src/scripts/deploy.sh is the entry point.
 
 .DEFAULT_GOAL := help
-.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff backup smoke test-host test test-admission check-tools check lint check-docs check-specs print-helm-unittest-version
+.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff catalog backup smoke test-host test test-admission check-tools check lint check-docs check-specs print-helm-unittest-version
 
 VM_NAME := studio-infrastructure
 KUBECONFIG_FILE := kubeconfig.yaml
@@ -51,6 +51,12 @@ kubeconfig: ## Regenerate ./kubeconfig.yaml from the VM (server = MagicDNS name)
 diff: ## Preview what a platform deploy would change (helmfile diff, read-only)
 	./src/scripts/helmfile.sh diff
 
+render-diff: ## What the tree changes against a git ref, without a cluster (REF=pre-restructure ARGS="--applications DIR")
+	@./src/scripts/render-diff.sh $(or $(REF),pre-restructure) $(ARGS)
+
+catalog: ## Regenerate the catalog the manifest chart ships (charts/manifest/files/catalog.yaml)
+	@./src/scripts/catalog.sh
+
 backup: ## Snapshot every persistent volume now (ARGS=--verify decrypts the newest)
 	@./src/scripts/backup.sh $(ARGS)
 
@@ -78,14 +84,11 @@ check-tools: ## Check the required tools are installed
 check: ## Run the checks CI runs on the tree
 	shellcheck src/scripts/*.sh src/scripts/lib/*.sh
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
-	helm lint src/kubernetes/charts/common
 	helm lint src/kubernetes/charts/cluster
-	@for chart in app platform; do \
-		helm dependency update src/kubernetes/charts/$$chart >/dev/null && \
-		helm lint src/kubernetes/charts/$$chart -f src/kubernetes/charts/$$chart/ci/test-values.yaml || exit 1; \
-	done
+	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml
+	./src/scripts/catalog.sh --check
 	@if helm plugin list 2>/dev/null | awk '$$1 == "unittest" { found = 1 } END { exit !found }'; then \
-		helm unittest --strict src/kubernetes/charts/app src/kubernetes/charts/platform src/kubernetes/charts/cluster; \
+		helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster; \
 	else \
 		echo "⚠ helm-unittest skipped: helm plugin install https://github.com/helm-unittest/helm-unittest --version $(HELM_UNITTEST_VERSION) --verify=false"; \
 	fi

@@ -1,5 +1,9 @@
 ---
-# invariant: the one publisher of the app chart (ADR-010).
+# invariant: the one publisher of the manifest chart, by version: an application's CI pulls
+# `charts/manifest` at the version it pins, so a published version is never written twice and a
+# change reaches an application only when its repository moves its pin.
+# outside: `charts/app`, the chart applications deployed through before, stays in the registry as
+# it was last published, for the applications that have not moved; nothing here writes it.
 
 # outside: on a fresh cluster DNS-01 issuance lags the registry pod, and login needs TLS.
 - name: Wait for the private zone's certificate, which the registry's route is served with
@@ -22,78 +26,74 @@
   no_log: true
   changed_when: false
 
-- name: Read the app chart metadata
+- name: Read the manifest chart metadata
   ansible.builtin.slurp:
-    src: "{{ kubernetes_dir }}/charts/app/Chart.yaml"
-  register: app_chart_yaml
+    src: "{{ kubernetes_dir }}/charts/manifest/Chart.yaml"
+  register: publish_chart_yaml
 
-- name: Extract the app chart version
+- name: Extract the manifest chart version
   ansible.builtin.set_fact:
-    app_chart_version: "{{ (app_chart_yaml.content | b64decode | from_yaml).version }}"
+    publish_chart_version: "{{ (publish_chart_yaml.content | b64decode | from_yaml).version }}"
 
-# invariant: never overwrite a published version: apps pull it unversioned, so an unbumped
-# Chart.yaml publishes nothing. hazard: not `helm pull --destination`, which fails on a
-# missing directory and reads as unpublished.
+# hazard: not `helm pull --destination`, which fails on a missing directory and reads as
+# unpublished.
 - name: Check whether this chart version is already published
   ansible.builtin.command: >
-    helm show chart oci://registry.internal.jterrazz.com/charts/app
-    --version {{ app_chart_version }}
-  register: app_chart_published
+    helm show chart oci://registry.internal.jterrazz.com/charts/manifest
+    --version {{ publish_chart_version }}
+  register: publish_chart_published
   changed_when: false
   failed_when: false
 
-- name: Report that the app chart version is already published
+# hazard: a version already published is never replaced, even when the tree's templates differ
+# from it: the chart an application pinned must stay the chart it tested.
+- name: Report that the manifest chart version is already published
   ansible.builtin.debug:
     msg: >-
-      app chart {{ app_chart_version }} is already in the registry, nothing to
-      publish. If you CHANGED templates, bump version: in
-      src/kubernetes/charts/app/Chart.yaml.
-  when: app_chart_published.rc == 0
+      manifest chart {{ publish_chart_version }} is already in the registry, nothing to
+      publish. If you CHANGED the chart (templates, schema, values, files/), bump version: in
+      src/kubernetes/charts/manifest/Chart.yaml.
+  when: publish_chart_published.rc == 0
 
-- name: Package and push the app chart
-  when: app_chart_published.rc != 0
+- name: Package and push the manifest chart
+  when: publish_chart_published.rc != 0
   block:
     # invariant: emptied first, so the one .tgz in it is the chart.
     - name: Reset the chart staging directory
       ansible.builtin.file:
-        path: /tmp/app-chart
+        path: /tmp/manifest-chart
         state: absent
 
     - name: Create the chart staging directory
       ansible.builtin.file:
-        path: /tmp/app-chart
+        path: /tmp/manifest-chart
         state: directory
         mode: "0700"
 
-    # outside: `common` is an unvendored file:// dependency, bundled into the .tgz.
-    - name: Resolve the app chart's library dependency
-      ansible.builtin.command: helm dependency update {{ kubernetes_dir }}/charts/app
-      changed_when: true
-
-    - name: Package the app Helm chart
-      ansible.builtin.command: helm package {{ kubernetes_dir }}/charts/app --destination /tmp/app-chart
+    - name: Package the manifest Helm chart
+      ansible.builtin.command: helm package {{ kubernetes_dir }}/charts/manifest --destination /tmp/manifest-chart
       changed_when: true
 
     - name: Locate the packaged chart
       ansible.builtin.find:
-        paths: /tmp/app-chart
+        paths: /tmp/manifest-chart
         patterns: "*.tgz"
-      register: packaged_chart
+      register: publish_packaged_chart
 
     - name: Assert exactly one chart archive was produced
       ansible.builtin.assert:
         that:
-          - packaged_chart.files | length == 1
+          - publish_packaged_chart.files | length == 1
         fail_msg: >-
-          Expected exactly one .tgz in /tmp/app-chart after `helm package`, found
-          {{ packaged_chart.files | length }}. Refusing to guess which one to push.
+          Expected exactly one .tgz in /tmp/manifest-chart after `helm package`, found
+          {{ publish_packaged_chart.files | length }}. Refusing to guess which one to push.
         quiet: true
 
-    - name: Push the app chart to the OCI registry
-      ansible.builtin.command: "helm push {{ packaged_chart.files[0].path }} oci://registry.internal.jterrazz.com/charts"
+    - name: Push the manifest chart to the OCI registry
+      ansible.builtin.command: "helm push {{ publish_packaged_chart.files[0].path }} oci://registry.internal.jterrazz.com/charts"
       changed_when: true
 
 - name: Remove the chart staging directory
   ansible.builtin.file:
-    path: /tmp/app-chart
+    path: /tmp/manifest-chart
     state: absent

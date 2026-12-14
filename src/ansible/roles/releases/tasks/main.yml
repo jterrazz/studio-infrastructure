@@ -2,7 +2,9 @@
 # invariant: every helmfile release, in four passes: `pass: cluster` (the namespaces, which the
 # next Secrets land in; a repave has none yet), the Secrets Infisical cannot provide,
 # `pass: operators` (the CRDs), the ClusterIssuers, `pass: claims` (the volumes and Secrets later
-# passes mount), then every release (ADR-009).
+# passes mount), then every release (ADR-009). The helmfile derives each release and its pass
+# from services/<capability>/<service>/manifest.yaml; nothing here names a service's folder but
+# the three objects a release cannot write.
 - name: Install the cluster's own objects
   ansible.builtin.include_tasks: apply.yml
   vars:
@@ -106,7 +108,7 @@
   changed_when: false
 
 - name: Apply the cert-manager ClusterIssuers
-  ansible.builtin.command: kubectl apply -f {{ kubernetes_dir }}/services/cert-manager/issuers.yaml
+  ansible.builtin.command: kubectl apply -f {{ kubernetes_dir }}/services/networking/cert-manager/upstream/issuers.yaml
   register: issuers_result
   changed_when: "'created' in issuers_result.stdout or 'configured' in issuers_result.stdout"
 

@@ -2,6 +2,8 @@ apiVersion: v2
 name: manifest
 description: Renders one manifest.yaml, a Service of this repository or an Application of its own
 type: application
-# hazard: bump with any template change and any change to files/catalog.yaml: apps pull it
-# unversioned and the publisher never overwrites a version, so an unbumped change ships nothing.
+# hazard: bump with any change to templates, the schema, values.yaml or files/ (the catalog, the
+# secrets table): an application's CI pulls the version it pins and the publisher never writes a
+# version twice, so an unbumped change ships nothing and a bumped one reaches an application only
+# when its repository moves its pin (README.md, Versions).
 version: 1.0.0
