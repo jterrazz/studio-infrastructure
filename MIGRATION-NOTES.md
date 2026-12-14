@@ -245,15 +245,22 @@ bumped.
 - **Nothing owns a hostname** (ADR-017, unchanged): an application can still declare a
   route on any host.
 
-## Not verified
+## Verified, and not
 
-- No object of this branch has been applied to any cluster. The admission rules' CEL was
-  written without an API server; `specs/specs/admission` holds the cases and runs in CI's
-  upgrade test.
-- `allowCrossNamespace: false` against the live Traefik: the entrypoints' middlewares are
+Verified on a throwaway k3d cluster, by a manual `Check` run on the branch with `base=HEAD`
+(run 49375872551, job "Upgrade test"): the whole tree applies with the real `platform.yml`
+(no release failed), a second apply changes nothing, and the 50 cases of
+`specs/specs/admission/app-deployer-ownership` and the cluster contract pass against a real
+API server. That test starts no pod (ADR-021).
+
+Not verified:
+
+- No object of this branch has been applied to the live cluster, and no pod of it has ever
+  started.
+- `allowCrossNamespace: false` against a running Traefik: the entrypoints' middlewares are
   named by provider, which should not count as a cross-namespace reference.
 - cli-proxy-api's upstream image as uid 1000 with `MANAGEMENT_STATIC_PATH=/data/static`.
-- The `images.yaml` workflow has never run.
+- The `images.yaml` workflow and the `publish` role have never run.
 - Whether any secret's value spells an old namespace.
 
 ## Pages of `docs/` this invalidates

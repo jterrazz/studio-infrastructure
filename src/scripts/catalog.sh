@@ -19,6 +19,7 @@ CATALOG="$CHART/files/catalog.yaml"
 # nothing here restates which workload an entry targets or which labels select its pods.
 render() {
   local manifest capability
+  # shellcheck disable=SC2016 # yq's variables, not the shell's
   while IFS= read -r manifest; do
     capability="$(basename "$(dirname "$(dirname "$manifest")")")"
     helm template catalog "$CHART" -f "$manifest" \

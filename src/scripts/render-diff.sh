@@ -219,6 +219,7 @@ map(.metadata.namespace |= moved) as $all
 # invariant: the reduced form of a render, as text: one block per volume, Service, route, certificate,
 # synced Secret and workload. $1: the renames, $2: the namespaces that moved.
 summarize() {
+    # shellcheck disable=SC2016 # jq's variables, not the shell's
     jq -s -r --argjson renames "$1" --argjson namespaces "$2" "$SUMMARY"'
       | to_entries[] | .key as $section | .value | to_entries | sort_by(.key)[]
       | "## " + $section + " " + .key, (.value[] | "   " + .), ""'
