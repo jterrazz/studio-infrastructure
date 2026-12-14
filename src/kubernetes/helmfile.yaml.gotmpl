@@ -371,6 +371,14 @@ releases:
     values:
       - services/paperclip/paperclip.yaml
 
+  # invariant: the MCP gateway, one app-chart release; its catalogue is its config
+  # (services/agentgateway/README.md).
+  - name: agentgateway
+    namespace: platform-agents
+    chart: ./charts/app
+    values:
+      - services/agentgateway/agentgateway.yaml
+
   - name: registry-platform
     namespace: platform-registry
     inherit:
