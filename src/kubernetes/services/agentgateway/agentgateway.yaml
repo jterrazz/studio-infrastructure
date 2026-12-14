@@ -18,6 +18,14 @@ spec:
   health:
     path: /health
 
+  # invariant: the UI's htpasswd and the upstreams' own credentials, read as files by the config.
+  secrets:
+    env:
+      - UI_HTPASSWD
+  secretMounts:
+    - secretName: agentgateway-secrets
+      mountPath: /secrets
+
   ingress:
     - host: agentgateway.internal.jterrazz.com
       public: false
@@ -54,6 +62,16 @@ spec:
                 metadata: {client: founder}
               - keyHash: "sha256:e6597de9314e2569ca086ee81e0b6c6ba3cf9ada0cbdb0cd6922245bb9403345"
                 metadata: {client: agents}
+
+      # invariant: the UI edits nothing: config.yaml is a read-only ConfigMap mount, so a save from
+      # the UI fails; it reads the catalogue and the policies, and runs the tool playground.
+      ui:
+        gateways: main
+        policies:
+          basicAuth:
+            mode: strict
+            realm: agentgateway
+            htpasswd: {file: /secrets/UI_HTPASSWD}
 
       routes:
       - name: health

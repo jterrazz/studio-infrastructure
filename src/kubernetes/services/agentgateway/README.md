@@ -33,7 +33,7 @@ is the answer to "what can each agent reach":
   `policies.mcpAuthorization.rules` (`mcp.tool.name`, `apiKey.client`), for a
   client that must not reach every tool of a group.
 - **An upstream's own credential** (Plan's agent key, a GitHub token) lives in
-  Infisical `/studio-infrastructure/agentgateway` and reaches the server as a
+  Infisical `/agentgateway` and reaches the server as a
   file through `backendAuth.key.value.file`; the client never sees it.
 
 Adding a server: an adapter route on the `upstreams` gateway (port 8081,
@@ -49,10 +49,13 @@ dollar sign is written doubled.
 
 ## The UI
 
-agentgateway ships one (groups, servers, policies, raw config, a tool
-playground). It is not exposed yet: it waits for its htpasswd in Infisical,
-`/studio-infrastructure/agentgateway` `UI_HTPASSWD`, mounted as a file, since
-even a bcrypt hash stays out of this repository.
+`https://agentgateway.internal.jterrazz.com/ui`, user `founder`, the password
+`UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on agent-mac. Its htpasswd
+line lives in Infisical, `/agentgateway` `UI_HTPASSWD`,
+mounted as a file: even a bcrypt hash stays out of this repository. The UI
+shows the groups, their servers and policies, the raw config, and a tool
+playground that calls a group with a client key. It edits nothing: the config
+is a read-only ConfigMap mount, so a save fails; a change is a pull request here.
 
 ## Clients
 
