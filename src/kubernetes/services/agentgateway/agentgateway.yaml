@@ -56,11 +56,23 @@ spec:
             - mcp:
                 targets:
                 - name: openknowledge
-                  mcp: {host: "http://openknowledge.openknowledge.svc.cluster.local/mcp"}
-                  # hazard: OpenKnowledge answers 403 to any Host but its own (OK_EXTERNAL_URL).
-                  policies:
-                    requestHeaderModifier:
-                      set: {host: "openknowledge.internal.jterrazz.com"}
+                  mcp: {host: "http://127.0.0.1:8081/openknowledge/mcp"}
+
+      # invariant: one adapter route per upstream, on a port the Service never exposes and the
+      # NetworkPolicy never admits: it hands the upstream the Host and path it expects. A group's
+      # target cannot: agentgateway sets a hostname target's Host itself, over any header rule.
+      - port: 8081
+        listeners:
+        - routes:
+          # hazard: OpenKnowledge answers 403 to any Host but its own (OK_EXTERNAL_URL).
+          - name: openknowledge
+            matches: [{path: {exact: /openknowledge/mcp}}]
+            policies:
+              urlRewrite:
+                authority: {full: "openknowledge.internal.jterrazz.com"}
+                path: {full: "/mcp"}
+            backends:
+            - host: "openknowledge.openknowledge.svc.cluster.local:80"
 
 environments:
   prod: {}

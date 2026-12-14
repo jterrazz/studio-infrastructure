@@ -36,8 +36,13 @@ is the answer to "what can each agent reach": a route per group
   Infisical `/studio-infrastructure/agentgateway` and reaches the target as a
   file through `backendAuth.key.value.file`; the client never sees it.
 
-Adding a server: a target under its group, an `egress` peer to its namespace
-here, and the gateway in that service's `exposeTo`.
+Adding a server: an adapter route on port 8081 that hands it its own Host and
+path (`urlRewrite`), a target under its group pointing at that route
+(`http://127.0.0.1:8081/<name>/mcp`), an `egress` peer to its namespace here,
+and the gateway in that service's `exposeTo`. The adapter exists because
+agentgateway sets a hostname target's Host itself, over any header rule, and a
+server that guards its Host (OpenKnowledge, Paperclip) refuses the in-cluster
+name. Port 8081 is in no Service and no NetworkPolicy rule.
 
 ## Clients
 
