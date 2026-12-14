@@ -1,0 +1,52 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: grafana
+  title: Grafana
+  description: Dashboards and alert rules, provisioned from every unit's observability/ folder.
+  owner: studio
+  links:
+    - name: Grafana
+      url: https://grafana.internal.jterrazz.com
+
+runtime:
+  chart:
+    repository: https://grafana-community.github.io/helm-charts
+    name: grafana
+    # hazard: grafana.db migrates on first boot, irreversibly; rollback is a data restore.
+    version: 14.0.1
+    # invariant: a .gotmpl, so the helmfile renders the admin password from the deploy's environment.
+    values: upstream/values.yaml.gotmpl
+    # invariant: the operator's template, not Helm's: the contact points, with the Slack webhook
+    # inside, as the file upstream/values.yaml.gotmpl mounts from grafana-secrets (ADR-028).
+    secretTemplates:
+      contact-point-slack.yaml: upstream/contact-point-slack.yaml
+
+storage:
+  data:
+    size: 1Gi
+    # value: in the VM, off virtiofs; a repave resets logins and history only (ADR-008).
+    path: /var/lib/grafana-node-local
+
+connections:
+  exposes:
+    - name: web
+      kind: http
+      port: 3000
+      host: grafana.internal.jterrazz.com
+      # invariant: the scrape reads /metrics on the same port.
+      to: [tailnet, victoria-metrics]
+      # invariant: an unauthenticated browser is sent to /login.
+      smoke:
+        expect: "302,200"
+  # invariant: notifications go to studio-alerts, the Slack relay (ADR-028); the sidecars watch
+  # ConfigMaps through the API server; the VictoriaLogs plugin installs from grafana.com.
+  consumes:
+    - victoria-metrics
+    - victoria-logs
+    - victoria-traces
+    - application: studio-alerts
+      ports: [8080]
+    - apiserver
+    - internet

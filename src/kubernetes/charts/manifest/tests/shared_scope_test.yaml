@@ -1,0 +1,135 @@
+suite: a shared Application is one release, in namespace <app>
+values:
+  - ../ci/application-shared.yaml
+release:
+  name: ci-shared
+  namespace: ci-shared
+tests:
+  - it: names the volume and its directory <app>, with no environment
+    template: templates/storage.yaml
+    documentSelector: { path: kind, value: PersistentVolume }
+    asserts:
+      - equal:
+          path: metadata.name
+          value: ci-shared-data
+      - equal:
+          path: spec.hostPath.path
+          value: /var/lib/k8s-data/ci-shared
+
+  - it: reads prod's secrets, since it serves prod too
+    template: templates/secrets.yaml
+    set:
+      runtime.ci-shared.secrets: [TOKEN]
+    documentSelector: { path: metadata.name, value: ci-shared-infisical }
+    asserts:
+      - equal:
+          path: spec.authentication.universalAuth.secretsScope
+          value: { projectSlug: studio-infrastructure, envSlug: prod, secretsPath: /applications/ci-shared }
+
+  - it: renders the pull secret for a unit that stores no secrets of its own
+    template: templates/secrets.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: ci-shared-registry-infisical
+
+  - it: reports environment shared to the pods and their telemetry
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["studio.jterrazz.com/environment"]
+          value: shared
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_RESOURCE_ATTRIBUTES
+            value: deployment.environment=shared,deployment.environment.name=shared
+
+  - it: provisions the dashboards, linked to the workload in namespace <app>
+    template: templates/observability.yaml
+    documentSelector: { path: metadata.name, value: ci-shared-dashboard-service }
+    asserts:
+      - matchRegex:
+          path: data["ci-shared-service.json"]
+          pattern: /d/studio-infrastructure-workload\?var-namespace=ci-shared\\u0026var-container=ci-shared
+
+  - it: provisions the alert rules
+    template: templates/observability.yaml
+    documentSelector: { path: metadata.name, value: ci-shared-alerts }
+    asserts:
+      - exists:
+          path: data["ci-shared.yaml"]
+
+  - it: fails for any environment but shared
+    set:
+      context.environment: prod
+    asserts:
+      - failedTemplate:
+          errorMessage: 'ci-shared is `scope: shared`: its one environment is `shared`, got "prod"'
+
+  - it: injects no capability env and opens nothing beyond DNS and its own unit when it consumes nothing
+    template: templates/network-policy.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+
+  - it: admits the namespaces of the Application it names, by their app label, on its pod port
+    template: templates/network-policy.yaml
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - namespaceSelector: { matchLabels: { studio.jterrazz.com/app: ci-test-app } }
+            ports: [{ port: 8080 }]
+
+  - it: derives Recreate from its volume once mounted, and takes it from `strategy` without one
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-shared.strategy: Recreate
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+
+  - it: leaves the strategy at the Kubernetes default for a stateless workload
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - notExists:
+          path: spec.strategy
+
+  - it: probes all three on `ready` when no `alive` is set
+    template: templates/workloads.yaml
+    set:
+      health.probes.ci-shared: { ready: /health }
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /health
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.httpGet.path
+          value: /health
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /health
+
+  - it: probes the port itself when no path is declared
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value: { tcpSocket: { port: 8080 }, timeoutSeconds: 5 }
+
+  - it: refuses an Application an absolute volume path, which would leave its own directory
+    set:
+      storage.data.path: /var/lib/k8s-data/another-app
+    asserts:
+      - failedTemplate: {}

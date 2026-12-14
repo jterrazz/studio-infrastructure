@@ -1,0 +1,106 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: paperclip
+  title: Paperclip
+  description: The control plane the founder runs his AI agents from.
+  owner: studio
+  links:
+    - name: Paperclip
+      url: https://paperclip.internal.jterrazz.com
+
+runtime:
+  # invariant: one Node server, the UI and the API, which migrates its database on boot; the
+  # agents' CLIs run on agent-mac through its SSH environment, or in this container for an agent
+  # without one.
+  paperclip:
+    # hazard: 3.4 GB, the agent CLIs included; a bump is a long first pull.
+    image: ghcr.io/paperclipai/paperclip:2026.1207.0
+    port: 3100
+    env:
+      PAPERCLIP_PUBLIC_URL: "https://paperclip.internal.jterrazz.com"
+      PAPERCLIP_DEPLOYMENT_MODE: "authenticated"
+      PAPERCLIP_DEPLOYMENT_EXPOSURE: "private"
+      # value: one hop, Traefik's; the rate limits then key on the browser, not on Traefik.
+      TRUST_PROXY: "1"
+      PAPERCLIP_TELEMETRY_DISABLED: "1"
+      # value: the server's heap only; the agents' processes share the rest of the limit.
+      NODE_OPTIONS: "--max-old-space-size=1024"
+      # hazard: upstream's #18557, open in 2026.1207.0: unset, the server verifies the Claude ACP
+      # engine against its own pnpm store, which resolves outside the root it allows, and every
+      # Claude agent fails its environment test. Drop both once #20710 ships in the image.
+      PAPERCLIP_ACPX_PROVIDER_PACKAGE_ROOT: "/opt/paperclip-runner/provider-pack"
+      PAPERCLIP_ACPX_PROVIDER_PACKAGE_MANIFEST: "/opt/paperclip-runner/provider-pack/package.json"
+    secrets:
+      - DATABASE_URL
+      - BETTER_AUTH_SECRET
+      - PAPERCLIP_AGENT_JWT_SECRET
+      - PAPERCLIP_TOOL_ACTION_SIGNING_SECRET
+    mounts:
+      home: /paperclip
+    resources:
+      cpu: 100m
+      memory: 768Mi
+      # value: the server and two or three agent runs at once; agents moved to an SSH environment
+      # bring it back to the server's own size.
+      memoryLimit: 2560Mi
+
+  # hazard: a major is a dump and restore (docs/guides/operate.md), never an image swap.
+  paperclip-postgres:
+    image: postgres:17-alpine
+    port: 5432
+    # outside: the alpine image's `postgres` user.
+    securityContext:
+      runAsUser: 70
+      runAsGroup: 70
+    env:
+      POSTGRES_USER: paperclip
+      POSTGRES_DB: paperclip
+      # invariant: a subdirectory, so initdb's empty-directory check never sees the mount root.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    secrets: [POSTGRES_PASSWORD]
+    mounts:
+      postgres: /var/lib/postgresql/data
+    resources:
+      cpu: 25m
+      memory: 96Mi
+      memoryLimit: 384Mi
+
+# hazard: a renamed volume is a new, empty directory.
+storage:
+  postgres:
+    size: 2Gi
+  # invariant: PAPERCLIP_HOME: the secrets master key, uploads, the hourly database dumps and the
+  # agents' workspaces. Losing the master key loses every credential stored in the UI.
+  home:
+    size: 20Gi
+
+connections:
+  exposes:
+    - name: web
+      kind: http
+      workload: paperclip
+      host: paperclip.internal.jterrazz.com
+      to: [tailnet]
+      # invariant: the pod's own probe is an exec, so nothing derives the path.
+      smoke:
+        path: /health
+  consumes:
+    # outside: LLM providers and git hosts; the database dials nothing.
+    - name: internet
+      workloads: [paperclip]
+    # value: agent-mac, jterrazz-mac-mini-new on the tailnet, where the SSH environment runs the
+    # agents; ssh only. The tailnet policy grants tag:cluster this one host and port (ADR-006).
+    - name: agent-mac
+      address: 100.101.233.46
+      ports: [22]
+      workloads: [paperclip]
+
+health:
+  probes:
+    # invariant: probed from inside: the hostname guard refuses an httpGet on the pod's address (403).
+    paperclip:
+      exec: ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3100/api/health"]
+    paperclip-postgres:
+      exec: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]

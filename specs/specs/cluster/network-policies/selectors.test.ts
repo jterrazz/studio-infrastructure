@@ -63,17 +63,20 @@ const APP = 'studio.jterrazz.com/app';
 const PLATFORM_NAMESPACE = /^(?:default|kube-.+|platform-.+)$/u;
 
 // hazard: the upgrade test's k3d cluster deploys no app, so a peer naming apps (Grafana's egress to
-// studio-alerts, the collector's ingress from every app namespace, a provider's `serves`) cannot
+// studio-alerts, the collector's ingress from every app namespace, a provider's `to: [<app>]`) cannot
 // match there; the live cluster judges it.
 function namesAnAbsentApp({ namespaceSelector }: Peer, hasApps: boolean): boolean {
     if (hasApps || namespaceSelector === undefined) {
         return false;
     }
-    const name = namespaceSelector.matchLabels?.['kubernetes.io/metadata.name'];
+    const { matchExpressions = [], matchLabels = {} } = namespaceSelector;
+    const name = matchLabels['kubernetes.io/metadata.name'];
 
     return (
         (name !== undefined && !PLATFORM_NAMESPACE.test(name)) ||
-        (namespaceSelector.matchExpressions ?? []).some(
+        matchLabels[APP] !== undefined ||
+        matchLabels[TIER] === 'app' ||
+        matchExpressions.some(
             ({ key, values = [] }) => key === APP || (key === TIER && values.includes('app')),
         )
     );

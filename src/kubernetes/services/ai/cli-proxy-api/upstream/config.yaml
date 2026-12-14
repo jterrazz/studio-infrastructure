@@ -1,0 +1,28 @@
+host: ''
+port: 8317
+auth-dir: '/data'
+api-keys: []
+debug: false
+commercial-mode: true
+request-retry: 3
+max-retry-interval: 30
+quota-exceeded:
+    switch-project: true
+    switch-preview-model: true
+routing:
+    strategy: 'round-robin'
+usage-statistics-enabled: true
+oauth-model-alias:
+    claude:
+        - name: 'claude-fable-5-1'
+          alias: 'fable-latest'
+          fork: true
+        - name: 'claude-opus-5-5'
+          alias: 'opus-latest'
+          fork: true
+        - name: 'claude-sonnet-5-5'
+          alias: 'sonnet-latest'
+          fork: true
+        - name: 'claude-haiku-5-5'
+          alias: 'haiku-latest'
+          fork: true

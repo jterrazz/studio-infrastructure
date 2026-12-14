@@ -1,3 +1,8 @@
+{{- /* hazard: temporary, with the table: only an Application's entries reach the policy. */ -}}
+{{- $overrides := dict -}}
+{{- range $derived, $current := .Values.secretsPathOverrides -}}
+{{- if hasPrefix "/applications/" $derived }}{{ $_ := set $overrides $derived $current }}{{ end -}}
+{{- end -}}
 ---
 # invariant: the ownership RBAC cannot express, keyed on the studio.jterrazz.com/repository label;
 # each message states its rule. hazard: nothing owns a hostname (ADR-017).
@@ -40,7 +45,13 @@ spec:
       expression: "variables.isNamespace || variables.isVolume"
     - name: isInfisicalSecret
       expression: "request.resource.group == 'secrets.infisical.com' && request.resource.resource == 'infisicalsecrets'"
-    # invariant: the namespace states its app, whose secrets folder is /<app> (ADR-029).
+    - name: isRecord
+      expression: >-
+        request.resource.group == '' && request.resource.resource == 'configmaps' && object != null &&
+        has(object.metadata.labels) && 'studio.jterrazz.com/record' in object.metadata.labels
+    - name: isRoute
+      expression: "request.resource.group == 'traefik.io' && request.resource.resource == 'ingressroutes'"
+    # invariant: the namespace states its app, whose secrets folder is /applications/<app> (ADR-029).
     - name: app
       expression: >-
         namespaceObject == null || !has(namespaceObject.metadata.labels) ||
@@ -49,7 +60,7 @@ spec:
     # invariant: the Infisical env the namespace may read: its own environment, or prod for a shared
     # app, which serves prod too (ADR-029).
     # invariant: the app the deploying repository may act as: its own name, or an app the
-    # allowlist pairs with it, so no repository claims another's app, and with it /<app>.
+    # allowlist pairs with it, so no repository claims another's app, and with it its folder.
     - name: appIsTheRepository
       expression: >-
         variables.app != '' && (variables.app == variables.repo ||
@@ -64,7 +75,26 @@ spec:
     # invariant: the Infisical project CI reads, whose root holds the registry pull pair (ADR-015).
     - name: registryProject
       expression: "'studio-ci'"
-    # hazard: hand-synced with charts/app/templates/infisical.yaml, which its registry_pull_secret_test pins; the admission spec reads that pin.
+    # hazard: temporary: the folders applications read until theirs are moved to /applications/<app>
+    # (charts/manifest/files/secrets-path-overrides.yaml, through the helmfile); empty afterwards.
+    - name: secretsPathOverrides
+      expression: {{ $overrides | toJson | quote }}
+    - name: secretsPaths
+      expression: >-
+        ['/applications/' + variables.app] +
+        (('/applications/' + variables.app) in variables.secretsPathOverrides
+          ? [variables.secretsPathOverrides['/applications/' + variables.app]] : [])
+    # invariant: the apps the repository may act as, for an object no namespace speaks for.
+    - name: repositoryOwnApps
+      expression: "[variables.repo] + (variables.repo in variables.repositoryApps ? variables.repositoryApps[variables.repo] : [])"
+    # invariant: a volume is <instance>-<volume> under /var/lib/k8s-data/<instance>; the directory's
+    # first segment is the instance.
+    - name: volumeInstance
+      expression: >-
+        !variables.isVolume || object == null || !has(object.spec.hostPath) ||
+        !object.spec.hostPath.path.startsWith('/var/lib/k8s-data/') ? '' :
+        object.spec.hostPath.path.substring(18).split('/')[0]
+    # hazard: hand-synced with charts/manifest/templates/secrets.yaml, which its registry_pull_secret_test pins; the admission spec reads that pin.
     - name: registryTemplate
       expression: |-
         {{ `'{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'` }}
@@ -98,8 +128,34 @@ spec:
           )
         )
       message: an app namespace is <app>-<environment>, or <app> when shared, as its studio.jterrazz.com/ labels state
-    - expression: "!variables.isVolume || object == null || (object.metadata.name.endsWith('-data') && has(object.spec.hostPath) && object.spec.hostPath.path == '/var/lib/k8s-data/' + object.metadata.name.substring(0, size(object.metadata.name) - 5))"
-      message: an app volume is a hostPath at /var/lib/k8s-data/<name minus -data>
+    # hazard: a hostPath is the node's filesystem: an app's volume stays in its own instance's
+    # directory, and an instance is one of the repository's apps, alone or with an environment.
+    - expression: >-
+        !variables.isVolume || object == null || (
+          variables.volumeInstance != '' &&
+          !object.spec.hostPath.path.contains('..') && !object.spec.hostPath.path.endsWith('/') &&
+          object.metadata.name.startsWith(variables.volumeInstance + '-') &&
+          variables.repositoryOwnApps.exists(a, variables.volumeInstance == a || variables.volumeInstance.startsWith(a + '-')) &&
+          (!has(object.metadata.labels) || !('studio.jterrazz.com/unit' in object.metadata.labels) ||
+           object.metadata.labels['studio.jterrazz.com/unit'] in variables.repositoryOwnApps)
+        )
+      message: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, for an instance of its own app
+    # invariant: a record (charts/manifest, Records) speaks for the namespace's own app: the
+    # portal, the prober and the MCP gateway read it as that unit's word.
+    - expression: >-
+        !variables.isRecord || (
+          'studio.jterrazz.com/unit' in object.metadata.labels &&
+          object.metadata.labels['studio.jterrazz.com/unit'] == variables.app
+        )
+      messageExpression: "'a record in ' + request.namespace + ' speaks for ' + variables.app + ' alone'"
+    # hazard: Traefik follows a cross-namespace reference; a route that names another namespace's
+    # Service or Middleware would publish another unit under this app's host.
+    - expression: >-
+        !variables.isRoute || object == null || object.spec.routes.all(r,
+          (!has(r.services) || r.services.all(s, !has(s.namespace) || s.namespace == request.namespace)) &&
+          (!has(r.middlewares) || r.middlewares.all(m, !has(m.namespace) || m.namespace == request.namespace))
+        )
+      message: an app route names Services and Middlewares of its own namespace only
     # hazard: the operator reads with platform credentials, so an app CR may name only its own
     # folder in its own environment, or the registry pull pair through the chart's exact template,
     # into its own namespace: never another environment's secrets (ADR-029).
@@ -115,7 +171,7 @@ spec:
           (
             (object.spec.authentication.universalAuth.secretsScope.projectSlug == 'studio-infrastructure' &&
              variables.appIsTheRepository &&
-             object.spec.authentication.universalAuth.secretsScope.secretsPath == '/' + variables.app &&
+             object.spec.authentication.universalAuth.secretsScope.secretsPath in variables.secretsPaths &&
              variables.secretsEnv != '' &&
              object.spec.authentication.universalAuth.secretsScope.envSlug == variables.secretsEnv) ||
             (object.spec.authentication.universalAuth.secretsScope.projectSlug == variables.registryProject &&
@@ -123,7 +179,7 @@ spec:
              object.spec.managedKubeSecretReferences.all(r, has(r.template) && r.template.data == {'.dockerconfigjson': variables.registryTemplate}))
           )
         )
-      messageExpression: "'an app InfisicalSecret reads /' + variables.app + ' in env ' + variables.secretsEnv + ', or the registry pull pair, into its own namespace'"
+      messageExpression: "'an app InfisicalSecret reads /applications/' + variables.app + ' in env ' + variables.secretsEnv + ', or the registry pull pair, into its own namespace'"
     - expression: "!(request.resource.group == 'rbac.authorization.k8s.io' && request.resource.resource == 'rolebindings') || object == null || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name == 'app-namespace-admin' && has(object.subjects) && object.subjects.all(s, s.kind == 'User' && s.name == request.userInfo.username))"
       message: an app RoleBinding binds app-namespace-admin to its own identity only
 ---

@@ -1,6 +1,0 @@
-apiVersion: v2
-name: common
-description: Library chart, the one implementation of every concern app and platform share
-type: library
-# invariant: pinned exactly by app and platform; a bump moves all three.
-version: 3.0.0

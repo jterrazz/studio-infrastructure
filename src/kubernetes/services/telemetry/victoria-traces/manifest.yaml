@@ -1,0 +1,32 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: victoria-traces
+  title: VictoriaTraces
+  description: The traces store, kept 30 days (ADR-005).
+  owner: studio
+
+runtime:
+  chart:
+    repository: https://victoriametrics.github.io/helm-charts/
+    name: victoria-traces-single
+    # hazard: pre-1.0 knowingly; never a licence for the 1.x stores (ADR-005).
+    version: 0.1.11
+    values: upstream/values.yaml
+
+# hazard: upstream/values.yaml mounts victoria-traces-data by name; rename either and the store starts empty.
+storage:
+  data:
+    # value: nominal; the Mac disk is the cap.
+    size: 10Gi
+    # hazard: the store's directory is the unit's own, not a `data` directory under it.
+    path: .
+
+connections:
+  exposes:
+    - name: api
+      kind: tcp
+      port: 10428
+      to: [grafana, otel-collector, victoria-metrics]
+

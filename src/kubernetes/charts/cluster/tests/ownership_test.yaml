@@ -1,0 +1,109 @@
+suite: what an application's deploy may write
+# invariant: the rules themselves run against an API server (specs/specs/admission); this suite
+# pins what Helm contributes to them, and the wording a rule's refusal is recognised by.
+templates:
+  - templates/admission/app-deployer-ownership.yaml
+tests:
+  - it: fails closed, on every write of a GitHub Actions identity
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.failurePolicy
+          value: Fail
+      - equal:
+          path: spec.matchConditions[0].expression
+          value: "request.userInfo.username.startsWith('github:')"
+
+  - it: denies, never only audits
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicyBinding
+    asserts:
+      - equal:
+          path: spec.validationActions
+          value: [Deny]
+
+  - it: admits an application its own folder alone once the override table is empty
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - contains:
+          path: spec.variables
+          content:
+            name: secretsPathOverrides
+            expression: "{}"
+      - contains:
+          path: spec.variables
+          any: true
+          content:
+            name: secretsPaths
+      - matchRegex:
+          path: spec.validations[8].expression
+          pattern: secretsPath in variables\.secretsPaths
+
+  - it: hands the policy an application's temporary folder, and never a service's or the host's
+    # hazard: an entry here is a grant: a service's folder in this map would be one an application
+    # could claim by naming itself after it.
+    set:
+      secretsPathOverrides:
+        /applications/signews-api: /signews-api
+        /services/workspace/plan: /studio-infrastructure/plan
+        /host: /studio-infrastructure
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - contains:
+          path: spec.variables
+          content:
+            name: secretsPathOverrides
+            expression: '{"/applications/signews-api":"/signews-api"}'
+
+  - it: keeps a volume inside its own instance's directory
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.validations[5].message
+          value: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, for an instance of its own app
+      - matchRegex:
+          path: spec.validations[5].expression
+          pattern: object\.metadata\.name\.startsWith\(variables\.volumeInstance \+ '-'\)
+      - matchRegex:
+          path: spec.validations[5].expression
+          pattern: "!object\\.spec\\.hostPath\\.path\\.contains\\('\\.\\.'\\)"
+
+  - it: lets a record speak for the namespace's own app alone
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.validations[6].expression
+          pattern: object\.metadata\.labels\['studio\.jterrazz\.com/unit'\] == variables\.app
+
+  - it: refuses a route that names another namespace's Service or Middleware
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.validations[7].message
+          value: an app route names Services and Middlewares of its own namespace only
+
+  - it: pins the registry pull template the manifest chart renders
+    # hazard: hand-synced with charts/manifest/tests/registry_pull_secret_test.yaml.
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - contains:
+          path: spec.variables
+          content:
+            name: registryTemplate
+            expression: |-
+              '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'

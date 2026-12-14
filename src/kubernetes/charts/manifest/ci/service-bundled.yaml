@@ -1,0 +1,56 @@
+# invariant: a Service k3s itself runs: this release adds, in k3s' namespace, the zone
+# certificates and the one pod-to-pod way in; it owns no workload and no egress.
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: ci-door
+  title: CI door
+  description: The bundled fixture.
+  owner: studio
+
+runtime:
+  bundled:
+    namespace: kube-system
+    selector:
+      app.kubernetes.io/name: ci-door
+    config: upstream/helm-chart-config.yaml
+
+connections:
+  exposes:
+    - name: internal
+      kind: http
+      host: "*.internal.jterrazz.com"
+      to: [tailnet]
+    - name: tunnel
+      kind: tcp
+      port: 8090
+      to: [ci-tunnel]
+
+context:
+  capability: networking
+  # invariant: the fixture's own catalog, so the tests do not move with the tree.
+  catalog:
+    capabilities:
+      telemetry:
+        unit: ci-collector
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.platform-telemetry:4318
+    units:
+      ci-collector:
+        capability: telemetry
+        namespace: platform-telemetry
+        selector: { app.kubernetes.io/instance: ci-collector }
+        exposes:
+          - { name: telemetry, port: 4318, to: [applications], selector: { app.kubernetes.io/instance: ci-collector } }
+          - { name: store, port: 8428, to: [ci-unit, workspace], selector: { app.kubernetes.io/instance: ci-collector } }
+      ci-scraper:
+        capability: telemetry
+        namespace: platform-telemetry
+        selector: { app.kubernetes.io/instance: ci-scraper }
+        exposes: []
+      ci-tunnel:
+        capability: networking
+        namespace: platform-networking
+        selector: { studio.jterrazz.com/unit: ci-tunnel }
+        exposes: []

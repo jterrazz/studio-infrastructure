@@ -1,0 +1,54 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: zot
+  title: Registry
+  description: The in-house OCI registry, for the applications' images and the manifest chart.
+  owner: studio
+  links:
+    - name: Registry
+      url: https://registry.internal.jterrazz.com
+
+runtime:
+  zot:
+    image: ghcr.io/project-zot/zot:v2.1.22
+    port: 5000
+    mounts:
+      data: /var/lib/zot
+    # hazard: Zot's policies add to defaultPolicy and never narrow it, so write is granted by name to
+    # the push account's two rotation names and every other user, kubelet included, reads (ADR-014).
+    files:
+      /etc/zot/config.json: upstream/config.json
+    # invariant: registry-auth is written by src/ansible/roles/releases, which hashes the accounts.
+    secretFiles:
+      /auth/htpasswd: registry-auth/htpasswd
+    resources:
+      cpu: 10m
+      memory: 128Mi
+      # hazard: a tight limit thrashes Go's GC on large blobs until buildkit's upload times out.
+      memoryLimit: 512Mi
+
+storage:
+  data:
+    size: 20Gi
+    # hazard: the directory the registry has always written; the unit was named `registry`.
+    path: /var/lib/k8s-data/registry/zot
+
+connections:
+  exposes:
+    - name: registry
+      kind: http
+      host: registry.internal.jterrazz.com
+      to: [tailnet]
+      # invariant: 401: containerd relies on the challenge, and a 200 would mean anonymous reads.
+      smoke:
+        path: /v2/
+        expect: "401"
+
+health:
+  probes:
+    # invariant: `/v2/` answers 401, so the probes use Zot's own endpoints.
+    zot:
+      ready: /readyz
+      alive: /livez

@@ -1,44 +1,78 @@
-# invariant: every platform release, declared once; paths are relative, since the node receives
-# only src/kubernetes/. hazard: a release's name and namespace are the identity of live data:
-# renaming either orphans the hostPath PV it bound (ADR-009).
+# invariant: every platform release, derived: a unit is a folder services/<capability>/<service>
+# holding a manifest.yaml, and nothing here names one. Paths are relative, since the node receives
+# only src/kubernetes/.
+# hazard: a release's name and namespace are the identity of live data: renaming either orphans the
+# hostPath PV it bound (ADR-009). Both derive from the folder's two names.
+#
+# What a unit becomes:
+#   runtime of workloads  -> release <service>, the manifest chart: everything the unit is.
+#   runtime.chart         -> release <service>, the upstream chart, after release <service>-manifest,
+#                            the manifest chart: its volumes, Secret, routes, policy and records.
+#   runtime.bundled       -> release <service>-manifest alone, in the namespace k3s runs it in.
+#   no runtime            -> release <service>: its dashboards, rules and records.
+# The passes (src/ansible/roles/releases): `cluster`, then `operators` (a chart with `crds: true`),
+# then `claims` (every <service>-manifest: what an upstream chart mounts), then everything.
+{{- $units := list }}
+{{- range $capability := readDirEntries "services" }}
+{{- if $capability.IsDir }}
+{{- range $service := readDirEntries (printf "services/%s" $capability.Name) }}
+{{- $dir := printf "services/%s/%s" $capability.Name $service.Name }}
+{{- if and $service.IsDir (isFile (printf "%s/manifest.yaml" $dir)) }}
+{{- $manifest := readFile (printf "%s/manifest.yaml" $dir) | fromYaml }}
+{{- if ne $manifest.identity.name $service.Name }}
+{{- fail (printf "%s/manifest.yaml: identity.name is %q; a unit is named after its folder" $dir $manifest.identity.name) }}
+{{- end }}
+{{- $runtime := dig "runtime" dict $manifest }}
+{{- $chart := dig "chart" dict $runtime }}
+{{- $bundled := dig "bundled" dict $runtime }}
+{{- $units = append $units (dict
+      "name" $service.Name
+      "capability" $capability.Name
+      "dir" $dir
+      "manifest" $manifest
+      "chart" $chart
+      "bundled" $bundled
+      "namespace" (dig "namespace" (printf "platform-%s" $capability.Name) $bundled)
+      "main" (ternary (printf "%s-manifest" $service.Name) $service.Name (not (not $bundled)))) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $byName := dict }}
+{{- $operators := list }}
+{{- $repositories := dict }}
+{{- range $unit := $units }}
+{{- $_ := set $byName $unit.name $unit }}
+{{- if $unit.chart }}
+{{- $_ := set $repositories $unit.chart.repository (regexReplaceAll "[^a-z0-9]+" (trimPrefix "https://" $unit.chart.repository | lower) "-" | trimSuffix "-") }}
+{{- if dig "crds" false $unit.chart }}
+{{- $operators = append $operators (printf "%s/%s" $unit.namespace $unit.name) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* invariant: a capability is an `exposes` entry that carries `capability`; it names its unit. */}}
+{{- $capabilities := dict }}
+{{- range $unit := $units }}
+{{- range $entry := dig "connections" "exposes" list $unit.manifest }}
+{{- if hasKey $entry "capability" }}{{ $_ := set $capabilities $entry.name $unit.name }}{{ end }}
+{{- end }}
+{{- end }}
 
 repositories:
-  - name: jetstack
-    url: https://charts.jetstack.io
-  - name: infisical
-    url: https://dl.cloudsmith.io/public/infisical/helm-charts/helm/charts/
-  - name: grafana-community
-    url: https://grafana-community.github.io/helm-charts
-  - name: vm
-    url: https://victoriametrics.github.io/helm-charts/
-  - name: prometheus-community
-    url: https://prometheus-community.github.io/helm-charts
-  - name: open-telemetry
-    url: https://open-telemetry.github.io/opentelemetry-helm-charts
-  - name: external-dns
-    url: https://kubernetes-sigs.github.io/external-dns/
+{{- range $url := keys $repositories | sortAlpha }}
+  - name: {{ index $repositories $url }}
+    url: {{ $url }}
+{{- end }}
 
 helmDefaults:
   # invariant: false only in the upgrade test, which judges with `helm list --failed` (ADR-021).
   wait: {{ env "PLATFORM_HELM_WAIT" | default "true" }}
-  timeout: 300
+  # value: 10m: a first boot applies every migration, and one image is a 3.4 GB pull.
+  timeout: 600
   # hazard: helm would create a namespace without its Pod Security labels.
   createNamespace: false
   # value: 3 release revisions, not helm's 10: each is a Secret in k3s' SQLite.
   historyMax: 3
-
-templates:
-  platform:
-    chart: ./charts/platform
-    timeout: 120
-    needs:
-      - platform-networking/cert-manager
-    labels:
-      pass: claims
-    values:
-      # invariant: the PV's nodeAffinity target, supplied by the caller.
-      - infrastructure:
-          nodeName: {{ requiredEnv "NODE_NAME" | quote }}
 
 releases:
   # invariant: the cluster's own objects, first: every namespace the releases below install into,
@@ -49,347 +83,90 @@ releases:
     chart: ./charts/cluster
     labels:
       pass: cluster
+    values:
+      # hazard: temporary, with the table itself: the ownership policy admits what the chart renders.
+      - secretsPathOverrides:
+          {{- readFile "charts/manifest/files/secrets-path-overrides.yaml" | fromYaml | toYaml | nindent 10 }}
+{{- range $unit := $units }}
+{{- $external := or $unit.chart $unit.bundled }}
+{{- /* invariant: a unit starts after what it consumes; a cycle fails `helmfile template`. */}}
+{{- $needs := list }}
+{{- range $consumed := dig "connections" "consumes" list $unit.manifest }}
+{{- $name := $consumed }}
+{{- if kindIs "map" $consumed }}{{ $name = dig "name" "" $consumed }}{{ end }}
+{{- $name = dig $name $name $capabilities }}
+{{- if and (hasKey $byName $name) (ne $name $unit.name) }}
+{{- $provider := index $byName $name }}
+{{- $needs = append $needs (printf "%s/%s" $provider.namespace $provider.main) }}
+{{- end }}
+{{- end }}
+{{- /* invariant: the tool-owned files the manifest names, and Grafana's own formats, one file
+       each, read from the unit's folder; a file removed is a ConfigMap removed (ADR-025). */}}
+{{- $files := dict }}
+{{- range $workload, $spec := omit (dig "runtime" dict $unit.manifest) "chart" "bundled" }}
+{{- range $path, $source := dig "files" dict $spec }}
+{{- $_ := set $files $source (readFile (printf "%s/%s" $unit.dir $source)) }}
+{{- end }}
+{{- end }}
+{{- range $key, $source := dig "secretTemplates" dict $unit.chart }}
+{{- $_ := set $files $source (readFile (printf "%s/%s" $unit.dir $source)) }}
+{{- end }}
+{{- $observability := dict "dashboards" dict "alerts" dict }}
+{{- range $kind, $extension := dict "dashboards" ".json" "alerts" ".yaml" }}
+{{- $folder := printf "%s/observability/%s" $unit.dir $kind }}
+{{- if isDir $folder }}
+{{- range $file := readDirEntries $folder }}
+{{- $_ := set (index $observability $kind) ($file.Name | trimSuffix $extension) (readFile (printf "%s/%s" $folder $file.Name)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "observability" $observability }}
 
-  # invariant: `pass: operators` goes first: later passes need its CRDs (ADR-009).
-  - name: cert-manager
-    namespace: platform-networking
-    chart: jetstack/cert-manager
-    version: v1.21.3
-    wait: true
+  - name: {{ $unit.name }}{{ if $external }}-manifest{{ end }}
+    namespace: {{ $unit.namespace }}
+    chart: ./charts/manifest
+    {{- if $external }}
+    labels:
+      pass: claims
+    {{- end }}
     needs:
       - kube-system/cluster
+      {{- range $operators }}
+      - {{ . }}
+      {{- end }}
+      {{- if not $external }}
+      {{- range $needs | uniq | sortAlpha }}
+      - {{ . }}
+      {{- end }}
+      {{- end }}
+    values:
+      - {{ $unit.dir }}/manifest.yaml
+      # invariant: what the deployer alone knows: the folder's capability, the node its volumes are
+      # pinned to, and the content of every file the manifest names by path.
+      - context: {{ $context | toJson }}
+{{- if $unit.chart }}
+
+  - name: {{ $unit.name }}
+    namespace: {{ $unit.namespace }}
+    chart: {{ index $repositories $unit.chart.repository }}/{{ $unit.chart.name }}
+    version: {{ $unit.chart.version }}
+    {{- if dig "crds" false $unit.chart }}
+    # invariant: goes first: every later pass renders its CRDs (ADR-009).
+    wait: true
     labels:
       pass: operators
-    values:
-      - services/cert-manager/values.yaml
-
-  - name: infisical
-    namespace: platform-secrets
-    chart: infisical/secrets-operator
-    version: 0.11.15
-    wait: true
+    {{- end }}
     needs:
       - kube-system/cluster
-    labels:
-      pass: operators
+      {{- if not (dig "crds" false $unit.chart) }}
+      - {{ $unit.namespace }}/{{ $unit.name }}-manifest
+      {{- range $needs | uniq | sortAlpha }}
+      - {{ . }}
+      {{- end }}
+      {{- end }}
+    {{- with dig "values" "" $unit.chart }}
     values:
-      - services/infisical/values.yaml
-
-  - name: grafana-platform
-    namespace: platform-telemetry
-    inherit:
-      - template: platform
-    values:
-      - services/grafana/service.yaml
-      # invariant: the platform's dashboards and alert rules, in the layout every app ships
-      # (.infrastructure/{dashboards,alerts}); a file removed is a ConfigMap removed (ADR-025).
-      - dashboards:
-{{- range $file := readDirEntries "../../.infrastructure/dashboards" }}
-          {{ $file.Name | trimSuffix ".json" }}: {{ readFile (printf "../../.infrastructure/dashboards/%s" $file.Name) | toJson }}
+      - {{ $unit.dir }}/{{ . }}
+    {{- end }}
 {{- end }}
-        alerts:
-{{- range $file := readDirEntries "../../.infrastructure/alerts" }}
-          {{ $file.Name | trimSuffix ".yaml" }}: {{ readFile (printf "../../.infrastructure/alerts/%s" $file.Name) | toJson }}
 {{- end }}
-
-  - name: victoria-metrics-platform
-    namespace: platform-telemetry
-    inherit:
-      - template: platform
-    values:
-      - services/victoria-metrics/service.yaml
-
-  - name: victoria-logs-platform
-    namespace: platform-telemetry
-    inherit:
-      - template: platform
-    values:
-      - services/victoria-logs/service.yaml
-
-  - name: victoria-traces-platform
-    namespace: platform-telemetry
-    inherit:
-      - template: platform
-    values:
-      - services/victoria-traces/service.yaml
-
-  - name: victoria-metrics
-    namespace: platform-telemetry
-    chart: vm/victoria-metrics-single
-    version: 0.48.0
-    needs:
-      - platform-telemetry/victoria-metrics-platform
-    values:
-      - services/victoria-metrics/values.yaml
-
-  - name: victoria-logs
-    namespace: platform-telemetry
-    chart: vm/victoria-logs-single
-    version: 0.13.10
-    needs:
-      - platform-telemetry/victoria-logs-platform
-    values:
-      - services/victoria-logs/values.yaml
-
-  # hazard: pre-1.0 knowingly; never a licence for the 1.x stores (ADR-005).
-  - name: victoria-traces
-    namespace: platform-telemetry
-    chart: vm/victoria-traces-single
-    version: 0.1.11
-    needs:
-      - platform-telemetry/victoria-traces-platform
-    values:
-      - services/victoria-traces/values.yaml
-
-  - name: kube-state-metrics
-    namespace: platform-telemetry
-    chart: prometheus-community/kube-state-metrics
-    version: 8.7.1
-    values:
-      - services/kube-state-metrics/values.yaml
-
-  - name: node-exporter
-    namespace: platform-telemetry
-    chart: prometheus-community/prometheus-node-exporter
-    version: 4.60.1
-    values:
-      - services/node-exporter/values.yaml
-
-  - name: otel-collector-platform
-    namespace: platform-telemetry
-    inherit:
-      - template: platform
-    values:
-      - services/otel-collector/service.yaml
-
-  - name: otel-collector
-    namespace: platform-telemetry
-    chart: open-telemetry/opentelemetry-collector
-    version: 0.177.0
-    needs:
-      - platform-telemetry/otel-collector-platform
-      - platform-telemetry/victoria-logs
-      - platform-telemetry/victoria-metrics
-      - platform-telemetry/victoria-traces
-    values:
-      - services/otel-collector/values.yaml
-
-  # hazard: grafana.db migrates on first boot, irreversibly; rollback is a data restore.
-  - name: grafana
-    namespace: platform-telemetry
-    chart: grafana-community/grafana
-    version: 14.0.1
-    needs:
-      - platform-telemetry/grafana-platform
-    values:
-      - services/grafana/values.yaml
-      # hazard: inline, never `--set`, which `ps` would show.
-      - adminPassword: {{ requiredEnv "GRAFANA_ADMIN_PASSWORD" | quote }}
-
-  - name: traefik-platform
-    namespace: kube-system
-    inherit:
-      - template: platform
-    values:
-      - services/traefik/service.yaml
-
-  - name: cloudflared-platform
-    namespace: platform-networking
-    inherit:
-      - template: platform
-    values:
-      - services/cloudflared/service.yaml
-
-  - name: cloudflared
-    namespace: platform-networking
-    chart: ./charts/app
-    needs:
-      - platform-networking/cloudflared-platform
-    values:
-      - services/cloudflared/app.yaml
-
-  - name: external-dns-platform
-    namespace: platform-networking
-    inherit:
-      - template: platform
-    values:
-      - services/external-dns/service.yaml
-
-  - name: external-dns
-    namespace: platform-networking
-    chart: external-dns/external-dns
-    # hazard: 1.21.1 (app 0.21.0), not later: 0.22 and 0.23 generate no endpoint from any
-    # traefik.io IngressRoute (verified 2026-10-25 against the live routes); renovate.json holds it.
-    version: 1.21.1
-    needs:
-      - platform-networking/external-dns-platform
-    values:
-      - services/external-dns/values.yaml
-
-  # invariant: OpenPanel is six app-chart releases; openpanel-platform owns their storage and
-  # certificates (ADR-010).
-  - name: openpanel-platform
-    namespace: platform-analytics
-    inherit:
-      - template: platform
-    values:
-      - services/openpanel/service.yaml
-
-  - name: op-postgres
-    namespace: platform-analytics
-    chart: ./charts/app
-    needs:
-      - platform-analytics/openpanel-platform
-    values:
-      - services/openpanel/op-postgres.yaml
-
-  - name: op-redis
-    namespace: platform-analytics
-    chart: ./charts/app
-    needs:
-      - platform-analytics/openpanel-platform
-    values:
-      - services/openpanel/op-redis.yaml
-
-  - name: op-clickhouse
-    namespace: platform-analytics
-    chart: ./charts/app
-    needs:
-      - platform-analytics/openpanel-platform
-    values:
-      - services/openpanel/op-clickhouse.yaml
-
-  # value: 10m, not 5m: a first-boot migration is slow.
-  - name: op-api
-    namespace: platform-analytics
-    chart: ./charts/app
-    timeout: 600
-    needs:
-      - platform-analytics/op-postgres
-      - platform-analytics/op-redis
-      - platform-analytics/op-clickhouse
-    values:
-      - services/openpanel/_common.yaml
-      - services/openpanel/op-api.yaml
-
-  - name: op-worker
-    namespace: platform-analytics
-    chart: ./charts/app
-    needs:
-      - platform-analytics/op-api
-    values:
-      - services/openpanel/_common.yaml
-      - services/openpanel/op-worker.yaml
-
-  - name: op-dashboard
-    namespace: platform-analytics
-    chart: ./charts/app
-    needs:
-      - platform-analytics/op-api
-    values:
-      - services/openpanel/_common.yaml
-      - services/openpanel/op-dashboard.yaml
-
-  # invariant: It's a Plan, the project tracker, is five app-chart releases; plan-platform owns their
-  # storage and the object store's credential files (services/plan/README.md).
-  - name: plan-platform
-    namespace: platform-planning
-    inherit:
-      - template: platform
-    values:
-      - services/plan/service.yaml
-
-  - name: plan-postgres
-    namespace: platform-planning
-    chart: ./charts/app
-    needs:
-      - platform-planning/plan-platform
-    values:
-      - services/plan/plan-postgres.yaml
-
-  - name: plan-objects
-    namespace: platform-planning
-    chart: ./charts/app
-    needs:
-      - platform-planning/plan-platform
-    values:
-      - services/plan/plan-objects.yaml
-
-  # value: 10m, not 5m: a first boot applies every migration.
-  - name: plan-api
-    namespace: platform-planning
-    chart: ./charts/app
-    timeout: 600
-    needs:
-      - platform-planning/plan-postgres
-      - platform-planning/plan-objects
-    values:
-      - services/plan/_common.yaml
-      - services/plan/plan-api.yaml
-
-  - name: plan-worker
-    namespace: platform-planning
-    chart: ./charts/app
-    needs:
-      - platform-planning/plan-api
-    values:
-      - services/plan/_common.yaml
-      - services/plan/plan-worker.yaml
-
-  - name: plan-web
-    namespace: platform-planning
-    chart: ./charts/app
-    needs:
-      - platform-planning/plan-api
-    values:
-      - services/plan/plan-web.yaml
-
-  # invariant: Paperclip, the agents' control plane, is two app-chart releases; paperclip-platform
-  # owns their storage (services/paperclip/README.md).
-  - name: paperclip-platform
-    namespace: platform-agents
-    inherit:
-      - template: platform
-    values:
-      - services/paperclip/service.yaml
-
-  - name: paperclip-postgres
-    namespace: platform-agents
-    chart: ./charts/app
-    needs:
-      - platform-agents/paperclip-platform
-    values:
-      - services/paperclip/paperclip-postgres.yaml
-
-  # value: 10m, not 5m: the first pull is 3.4 GB and the first boot applies every migration.
-  - name: paperclip
-    namespace: platform-agents
-    chart: ./charts/app
-    timeout: 600
-    needs:
-      - platform-agents/paperclip-postgres
-    values:
-      - services/paperclip/paperclip.yaml
-
-  # invariant: the MCP gateway, one app-chart release; its catalogue is its config
-  # (services/agentgateway/README.md).
-  - name: agentgateway
-    namespace: platform-agents
-    chart: ./charts/app
-    values:
-      - services/agentgateway/agentgateway.yaml
-
-  - name: registry-platform
-    namespace: platform-registry
-    inherit:
-      - template: platform
-    values:
-      - services/registry/service.yaml
-
-  - name: registry
-    namespace: platform-registry
-    chart: ./charts/app
-    needs:
-      - platform-registry/registry-platform
-    values:
-      - services/registry/app.yaml

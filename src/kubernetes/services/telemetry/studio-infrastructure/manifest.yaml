@@ -1,0 +1,14 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+# invariant: the platform as a whole: what no single service owns. It runs nothing; it carries the
+# dashboards and alert rules of the node, the cluster and the ingress, under the owner
+# `studio-infrastructure` every unit's workload link and every platform rule names (ADR-027).
+identity:
+  name: studio-infrastructure
+  title: Platform
+  description: The node, the cluster and the ingress, seen as one.
+  owner: studio
+  links:
+    - name: Repository
+      url: https://github.com/jterrazz/studio-infrastructure

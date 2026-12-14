@@ -1,0 +1,20 @@
+suite: kube-system's own policies
+templates:
+  - templates/network-policies/kube-system.yaml
+tests:
+  - it: admits the tailnet to Traefik's web entrypoints, and no pod to the tunnel's
+    # hazard: the tunnel entrypoint's one client is declared by Traefik's own manifest
+    # (services/networking/traefik); a rule for it here would outlive that declaration.
+    documentSelector:
+      path: metadata.name
+      value: allow-traefik-ingress
+    asserts:
+      - lengthEqual:
+          path: spec.ingress
+          count: 1
+      - equal:
+          path: spec.ingress[0].ports
+          value:
+            - { port: 8000, protocol: TCP }
+            - { port: 8443, protocol: TCP }
+            - { port: 8443, protocol: UDP }

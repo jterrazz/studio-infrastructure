@@ -1,0 +1,36 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: traefik
+  title: Traefik
+  description: The one door of the cluster; every route of every unit is served by it.
+  owner: studio
+
+# outside: k3s installs and runs it; this repository owns its values alone (ADR-003).
+runtime:
+  bundled:
+    namespace: kube-system
+    selector:
+      app.kubernetes.io/name: traefik
+    config: upstream/helm-chart-config.yaml
+
+connections:
+  exposes:
+    # invariant: one wildcard certificate per private zone, served to every tailnet route by the
+    # default TLSStore (charts/cluster/templates/traefik/tls-store.yaml). Public routes need none of
+    # ours: the Cloudflare edge terminates their TLS (ADR-001).
+    - name: internal
+      kind: http
+      host: "*.internal.jterrazz.com"
+      to: [tailnet]
+    - name: staging
+      kind: http
+      host: "*.staging.jterrazz.com"
+      to: [tailnet]
+    # hazard: the tunnel entrypoint's pod port, for cloudflared alone: this rule is what keeps a
+    # request that crossed Cloudflare off every private route (ADR-002).
+    - name: tunnel
+      kind: tcp
+      port: 8090
+      to: [cloudflared]

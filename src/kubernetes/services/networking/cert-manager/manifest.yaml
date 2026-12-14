@@ -1,0 +1,33 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: cert-manager
+  title: cert-manager
+  description: Issues the two private zones' wildcard certificates over DNS-01.
+  owner: studio
+
+runtime:
+  chart:
+    repository: https://charts.jetstack.io
+    name: cert-manager
+    version: v1.21.3
+    values: upstream/values.yaml
+    # invariant: upstream/issuers.yaml is applied once the webhook answers, and reads the DNS-01
+    # token from a Secret the deploy writes: this unit is installed before the operator that
+    # would sync it (src/ansible/roles/releases).
+    crds: true
+
+connections:
+  exposes:
+    # hazard: the API server calls the webhook from the node's address, which only an ipBlock matches.
+    - name: webhook
+      kind: tcp
+      port: 10250
+      to: [apiserver]
+    - name: metrics
+      kind: tcp
+      port: 9402
+      to: [victoria-metrics]
+  # outside: Let's Encrypt and Cloudflare's API, and the zone's nameservers for the DNS-01 self-check.
+  consumes: [apiserver, internet]

@@ -1,0 +1,123 @@
+suite: a unit an upstream chart runs gets everything but the workload
+values:
+  - ../ci/service-chart.yaml
+release:
+  name: ci-chart-manifest
+  namespace: platform-workspace
+tests:
+  - it: renders no workload, no Service, no file
+    template: templates/workloads.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: selects the upstream chart's pods by its release, which is the unit's name
+    template: templates/network-policy.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: ci-chart
+      - equal:
+          path: spec.podSelector.matchLabels
+          value: { app.kubernetes.io/instance: ci-chart }
+
+  - it: takes the pods' labels from the manifest when the upstream chart labels them otherwise
+    template: templates/network-policy.yaml
+    set:
+      runtime.chart.selector: { app: ci-legacy }
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels
+          value: { app: ci-legacy }
+
+  - it: "admits the API server by ipBlock: a hostNetwork client matches nothing else"
+    template: templates/network-policy.yaml
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+            ports: [{ port: 10250 }]
+
+  - it: "`apiserver` does NOT except RFC1918, on 443 and 6443 alone; `anywhere` carries no ports"
+    template: templates/network-policy.yaml
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+            ports: [{ port: 443 }, { port: 6443 }]
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+
+  - it: reaches an Application on the ports the manifest names
+    template: templates/network-policy.yaml
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ namespaceSelector: { matchLabels: { studio.jterrazz.com/app: ci-relay } } }]
+            ports: [{ port: 8080 }]
+
+  - it: syncs the keys the upstream values read, into <unit>-secrets
+    template: templates/secrets.yaml
+    asserts:
+      - equal:
+          path: spec.managedKubeSecretReferences[0].secretName
+          value: ci-chart-secrets
+      - equal:
+          path: spec.authentication.universalAuth.secretsScope.secretsPath
+          value: /services/workspace/ci-chart
+      - equal:
+          path: spec.managedKubeSecretReferences[0].template.data.ADMIN_TOKEN
+          value: "{{ .ADMIN_TOKEN.Value }}"
+
+  - it: passes the operator's own template through untouched, as a key of the Secret
+    template: templates/secrets.yaml
+    asserts:
+      - equal:
+          path: spec.managedKubeSecretReferences[0].template.data["contact-points.yaml"]
+          value: |
+            url: {{ .WEBHOOK_URL.Value }}
+
+  - it: hard-fails a template the deployer supplied no content for
+    template: templates/secrets.yaml
+    set:
+      runtime.chart.secretTemplates:
+        other.yaml: upstream/other.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "runtime.chart.secretTemplates.other.yaml: the deployer supplied no content for upstream/other.yaml"
+
+  - it: owns the volume the upstream chart mounts by name, outside /var/lib/k8s-data when pinned there
+    template: templates/storage.yaml
+    asserts:
+      - equal:
+          path: spec.hostPath.path
+          value: /var/lib/ci-node-local
+        documentSelector: { path: kind, value: PersistentVolume }
+      - equal:
+          path: metadata.name
+          value: ci-chart-data
+        documentSelector: { path: kind, value: PersistentVolumeClaim }
+
+  - it: hard-fails a unit that mixes workloads with an upstream chart
+    set:
+      runtime.ci-extra: { image: "busybox:1", port: 80 }
+    asserts:
+      - failedTemplate:
+          errorPattern: "runtime of ci-chart mixes workloads with `chart` or `bundled`"
+
+  - it: renders its dashboards without a workload link, which names a container it does not own
+    template: templates/observability.yaml
+    set:
+      context.observability.dashboards:
+        service: '{"panels": []}'
+    asserts:
+      - notMatchRegex:
+          path: data["ci-chart-service.json"]
+          pattern: studio-infrastructure-workload

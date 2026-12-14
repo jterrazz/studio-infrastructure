@@ -1,0 +1,23 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: kube-state-metrics
+  title: kube-state-metrics
+  description: The state of the cluster's objects as metrics (ADR-005).
+  owner: studio
+
+runtime:
+  chart:
+    repository: https://prometheus-community.github.io/helm-charts
+    name: kube-state-metrics
+    version: 8.7.1
+    values: upstream/values.yaml
+
+connections:
+  exposes:
+    - name: metrics
+      kind: tcp
+      port: 8080
+      to: [victoria-metrics]
+  consumes: [apiserver]

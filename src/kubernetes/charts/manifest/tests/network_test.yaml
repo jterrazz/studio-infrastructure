@@ -1,0 +1,190 @@
+suite: a flow exists when both sides declare it
+# hazard: a selector that matches nothing fails silent, as a deny on live traffic; ports are pod ports.
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/network-policy.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+tests:
+  - it: renders one policy per workload, both directions, selecting that workload's pods
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/environment: prod
+        documentSelector: { path: metadata.name, value: ci-test-app }
+
+  - it: always lets a pod resolve DNS and reach its own unit, and nothing else by default
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    set:
+      connections.consumes: []
+    asserts:
+      - equal:
+          path: spec.egress
+          value:
+            - to: [{ namespaceSelector: {} }]
+              ports: [{ port: 53, protocol: UDP }, { port: 53 }]
+            - to: [{ podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-test-app } } }]
+
+  - it: admits Traefik on the pod port of every routed entry, once per port
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    set:
+      context.prober.enabled: false
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+            ports: [{ port: 3000 }]
+          count: 1
+
+  - it: admits an Application by its namespaces' app label, a unit by its namespace and pods, a capability by its namespace
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    set:
+      context.prober.enabled: false
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - namespaceSelector: { matchLabels: { studio.jterrazz.com/app: ci-test-client } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-analytics } }
+                podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-provider } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-analytics } }
+            ports: [{ port: 9000 }]
+
+  - it: admits the prober on what `health.checks` names, only once the prober exists
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    asserts:
+      - contains:
+          path: spec.ingress
+          any: true
+          content:
+            ports: [{ port: 9000 }]
+      - matchRegex:
+          path: spec.ingress[2].from[3].podSelector.matchLabels["studio.jterrazz.com/unit"]
+          pattern: ^prober$
+
+  - it: names no prober while it does not exist, since a peer matching no pod proves nothing
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    set:
+      context.prober.enabled: false
+    asserts:
+      - lengthEqual:
+          path: spec.ingress[2].from
+          count: 3
+
+  - it: opens one egress rule per port a capability's unit exposes to it
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-telemetry } }
+                podSelector: { matchLabels: { app.kubernetes.io/name: ci-collector-chart } }
+            ports: [{ port: 4318 }]
+        documentSelector: { path: metadata.name, value: ci-test-app }
+
+  - it: never opens a port the provider exposes to someone else
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    asserts:
+      - notContains:
+          path: spec.egress
+          any: true
+          content:
+            ports: [{ port: 8888 }]
+      - notContains:
+          path: spec.egress
+          any: true
+          content:
+            ports: [{ port: 5432 }]
+
+  - it: hard-fails a name nothing provides, instead of rendering a consumer with no endpoint
+    set:
+      connections.consumes: [telemtry]
+    asserts:
+      - failedTemplate:
+          errorPattern: 'connections.consumes: unknown name "telemtry" \(valid: internet, apiserver, anywhere, a capability: telemetry; a unit: ci-collector, ci-provider'
+
+  - it: hard-fails on a name introduced by an environment
+    set:
+      context.environment: staging
+      environments.staging.connections.consumes: [inteligence]
+    asserts:
+      - failedTemplate:
+          errorPattern: 'unknown name "inteligence"'
+
+  - it: hard-fails a consumer its provider does not admit, naming the line to add
+    set:
+      context.catalog.units.ci-provider.exposes[0].to: [someone-else]
+    asserts:
+      - failedTemplate:
+          errorPattern: 'ci-test-app consumes "ci-provider", but ci-provider exposes nothing to it; a flow takes both sides \(add ci-test-app to an `exposes ... to:` of ci-provider\)'
+
+  - it: "`internet` excepts every private range: no lateral reach, no API server"
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 198.19.0.0/16, 169.254.0.0/16]
+            ports: []
+
+  - it: renders an address as that one host, /32, on its ports
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ ipBlock: { cidr: 100.101.233.46/32 } }]
+            ports: [{ port: 22 }]
+
+  - it: hard-fails an address that is a range or not an address
+    set:
+      connections.consumes:
+        - { name: ci-host, address: 300.1.1.1, ports: [22] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "is not one IPv4 address"
+
+  - it: reaches an Application by its namespaces' app label, since no catalog lists one
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ namespaceSelector: { matchLabels: { studio.jterrazz.com/app: ci-test-other } } }]
+            ports: []
+
+  - it: gives every workload of the unit what the unit consumes
+    documentSelector: { path: metadata.name, value: ci-test-cron }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ ipBlock: { cidr: 100.101.233.46/32 } }]
+            ports: [{ port: 22 }]
+      - equal:
+          path: spec.ingress
+          value:
+            - from: [{ podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-test-app } } }]
+
+  - it: hard-fails an entry that targets a workload the unit does not run
+    set:
+      connections.exposes:
+        - { name: api, kind: tcp, workload: ci-missing, port: 1, to: [applications] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'connections.exposes.api: no workload "ci-missing" in runtime'

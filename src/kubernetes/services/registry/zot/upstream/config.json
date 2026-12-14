@@ -1,0 +1,30 @@
+{
+  "storage": {
+    "rootDirectory": "/var/lib/zot",
+    "gcInterval": "6h",
+    "retention": {
+      "delay": "24h",
+      "policies": [
+        { "repositories": ["**"], "deleteReferrers": true }
+      ]
+    }
+  },
+  "http": {
+    "address": "0.0.0.0",
+    "port": "5000",
+    "compat": ["docker2s2"],
+    "auth": { "htpasswd": { "path": "/auth/htpasswd" } },
+    "accessControl": {
+      "repositories": {
+        "**": {
+          "policies": [
+            { "users": ["deploy", "deploy-next"], "actions": ["read", "create", "update", "delete"] }
+          ],
+          "defaultPolicy": ["read"]
+        }
+      }
+    }
+  },
+  "log": { "level": "info" }
+}
+

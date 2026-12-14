@@ -1,0 +1,31 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: victoria-logs
+  title: VictoriaLogs
+  description: "The logs store: every pod's output and the OTLP logs, kept 90 days (ADR-005)."
+  owner: studio
+
+runtime:
+  chart:
+    repository: https://victoriametrics.github.io/helm-charts/
+    name: victoria-logs-single
+    version: 0.13.10
+    values: upstream/values.yaml
+
+# hazard: upstream/values.yaml mounts victoria-logs-data by name; rename either and the store starts empty.
+storage:
+  data:
+    # value: nominal; the Mac disk is the cap.
+    size: 20Gi
+    # hazard: the store's directory is the unit's own, not a `data` directory under it.
+    path: .
+
+connections:
+  exposes:
+    - name: api
+      kind: tcp
+      port: 9428
+      to: [grafana, otel-collector, victoria-metrics]
+

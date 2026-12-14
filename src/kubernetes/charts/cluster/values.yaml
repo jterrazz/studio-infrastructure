@@ -1,31 +1,28 @@
-# invariant: every platform namespace and what its baseline allows; an app's namespace is created by
-# the app's own deploy, labelled tier app (ADR-017, ADR-023). Every namespace denies ingress by
-# default and lets its pods resolve DNS; a pod's own rules come from its release (ADR-011).
-# sameNamespace admits ingress between the namespace's pods; sameNamespaceEgress lets every pod
-# dial them, which an isolated datastore's release would otherwise refuse.
+# invariant: every platform namespace, platform-<capability>: one per folder of services/, which
+# the helmfile checks. An app's namespace is created by the app's own deploy, labelled tier app
+# (ADR-017, ADR-023).
+# invariant: the baseline is the same everywhere: nothing enters a pod, and it dials nothing but
+# DNS. Every flow beyond that is a unit's own policy, rendered from the `connections` of its
+# manifest (charts/manifest/README.md); nothing here names a workload.
 namespaces:
   platform-networking:
     podSecurity: baseline
-  platform-registry:
-    podSecurity: baseline
-    sameNamespace: true
   platform-secrets:
     podSecurity: baseline
-    # outside: the operator reads Infisical and the API server.
-    https: true
+  platform-registry:
+    podSecurity: baseline
   platform-telemetry:
     # invariant: node-exporter and the log collector need the host, which baseline forbids;
     # host-access admits those two alone (ADR-018).
     podSecurity: privileged
-    sameNamespace: true
-    sameNamespaceEgress: true
-    https: true
   platform-analytics:
     podSecurity: baseline
-    sameNamespace: true
-  platform-planning:
+  platform-workspace:
     podSecurity: baseline
-    sameNamespace: true
-  platform-agents:
+  platform-ai:
     podSecurity: baseline
-    sameNamespace: true
+
+# hazard: temporary: an Application's derived secrets folder -> the folder it reads today; the
+# helmfile fills it from charts/manifest/files/secrets-path-overrides.yaml and the ownership policy
+# admits either path. Empty once that table is.
+secretsPathOverrides: {}

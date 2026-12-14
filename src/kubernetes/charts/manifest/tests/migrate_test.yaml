@@ -1,0 +1,93 @@
+suite: a startup task runs before the workload, in its image
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/workloads.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+tests:
+  - it: runs the task as the one init container, of the workload's image, before it
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 1
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: migrate
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+  - it: runs the argv as the container's command, so no shell is needed
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].command
+          value: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+      - notExists:
+          path: spec.template.spec.initContainers[0].args
+
+  - it: reads the workload's env and secrets, so it reaches the workload's database
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom: { secretKeyRef: { name: ci-test-app-secrets, key: DATABASE_URL } }
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content: { name: LOG_LEVEL, value: info }
+
+  - it: mounts the workload's volumes, so a SQLite file on /data is the one it migrates
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[0].volumeMounts
+          content: { name: data, mountPath: /data }
+
+  - it: runs under the workload's hardened securityContext and resources, unprobed
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.initContainers[0].resources.limits.memory
+          value: 1Gi
+      - notExists:
+          path: spec.template.spec.initContainers[0].readinessProbe
+      - notExists:
+          path: spec.template.spec.initContainers[0].ports
+
+  - it: renders no init container when an environment's list replaces the base with []
+    set:
+      context.environment: staging
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: takes an environment's own task over the base one
+    set:
+      context.environment: staging
+      environments.staging.runtime.ci-test-app.migrate: ["sh", "seed.sh"]
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].command
+          value: ["sh", "seed.sh"]
+
+  - it: refuses a shell string, which a distroless image cannot run
+    set:
+      runtime.ci-test-app.migrate: "npm run migrate"
+    asserts:
+      - failedTemplate: {}
+
+  - it: refuses an empty argument
+    set:
+      runtime.ci-test-app.migrate: ["node", ""]
+    asserts:
+      - failedTemplate: {}

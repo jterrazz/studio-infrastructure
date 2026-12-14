@@ -1,0 +1,30 @@
+{{- /* invariant: what this unit offers the others, by the chart's own rules (which workload an
+entry targets, its pod port, its pods' labels): src/scripts/catalog.sh renders it for every unit of
+the tree and merges the results into files/catalog.yaml. Rendered alone, so it reads no catalog. */ -}}
+{{- if eq .Values.context.emit "catalog" }}
+{{- $unit := fromYaml (include "manifest.unit" .) }}
+{{- $external := or $unit.chart $unit.bundled }}
+{{- $capabilities := dict }}
+{{- $exposes := list }}
+{{- range $entry := $unit.exposes }}
+{{- /* invariant: a wildcard host is a certificate, not a flow. */}}
+{{- if not (hasPrefix "*." ($entry.host | default "")) }}
+{{- $selector := $unit.selector }}
+{{- if not $external }}
+{{- $selector = dict "app.kubernetes.io/name" (include "manifest.exposedWorkload" (dict "unit" $unit "entry" $entry)) "studio.jterrazz.com/unit" $unit.name }}
+{{- end }}
+{{- $exposes = append $exposes (dict "name" $entry.name "port" (include "manifest.exposedPort" (dict "unit" $unit "entry" $entry) | int) "to" $entry.to "selector" $selector) }}
+{{- with $entry.capability }}
+{{- $_ := set $capabilities $entry.name (dict "unit" $unit.name "env" .env) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $entry := dict "capability" $unit.capability "namespace" ($unit.bundled.namespace | default (printf "platform-%s" $unit.capability)) "selector" $unit.selector "exposes" $exposes }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-entry
+data:
+  entry.yaml: |
+    {{- dict "capabilities" $capabilities "units" (dict $unit.name $entry) | toYaml | nindent 4 }}
+{{- end }}

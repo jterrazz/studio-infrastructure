@@ -1,9 +1,0 @@
-suite: full fixture render (snapshot)
-# hazard: a moved hostPath or a flipped reclaim policy is a one-word data loss; read the diff
-# before `helm unittest -u` (ADR-010).
-values:
-  - ../ci/test-values.yaml
-tests:
-  - it: matches the recorded render of the CI fixture
-    asserts:
-      - matchSnapshot: {}

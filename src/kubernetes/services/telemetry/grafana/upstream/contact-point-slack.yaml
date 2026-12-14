@@ -1,0 +1,37 @@
+# invariant: the Infisical operator's template, never Helm's. Every notification goes to
+# studio-alerts, the relay that keeps one Slack message per incident and turns it green when it
+# resolves (ADR-028).
+# hazard: an alert about the relay itself cannot travel through it, so whatever names its namespace
+# goes straight to the plain Slack webhook, when SLACK_WEBHOOK_URL is set.
+# hazard: studio-alerts' Service answers on 80 until it deploys through the manifest chart, then on
+# its pod port: this URL becomes :8080/grafana in the same change (MIGRATION-NOTES.md).
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: studio-alerts
+    receivers:
+      - uid: studio-alerts
+        type: webhook
+        settings:
+          url: http://studio-alerts.studio-alerts.svc.cluster.local/grafana
+          httpMethod: POST
+{{- with .SLACK_WEBHOOK_URL.Value }}
+  - orgId: 1
+    name: slack
+    receivers:
+      - uid: slack
+        type: slack
+        settings:
+          url: {{ quote . }}
+{{- end }}
+policies:
+  - orgId: 1
+    receiver: studio-alerts
+    group_by: [grafana_folder, alertname]
+{{- with .SLACK_WEBHOOK_URL.Value }}
+    routes:
+      - receiver: slack
+        object_matchers:
+          - [namespace, =, studio-alerts]
+{{- end }}
+

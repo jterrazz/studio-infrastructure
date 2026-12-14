@@ -1,0 +1,115 @@
+{{- if not .Values.context.emit }}
+{{- $unit := fromYaml (include "manifest.unit" .) -}}
+{{- $flows := fromYaml (include "manifest.flows" .) -}}
+{{- range $name, $w := $unit.workloads }}
+{{- $labels := include "manifest.labels" (dict "root" $ "unit" $unit "name" $name) }}
+{{- $ports := fromJsonArray (include "manifest.ports" (dict "unit" $unit "workload" $w)) }}
+{{- $usesUnitSecret := $w.secrets }}
+{{- range $w.secretFiles }}{{ if not (contains "/" .) }}{{ $usesUnitSecret = true }}{{ end }}{{ end }}
+{{- $files := dict }}
+{{- range $path, $source := $w.files }}
+{{- $content := index $.Values.context.files $source | required (printf "runtime.%s.files: the deployer supplied no content for %s (context.files)" $name $source) }}
+{{- $_ := set $files (include "manifest.fileKey" $path) $content }}
+{{- end }}
+{{- $pod := dict "root" $ "unit" $unit "workload" $w "injected" (index $flows.env $name) "probe" (index $unit.probes $name) "ports" $ports "job" (not (not $w.schedule)) }}
+{{- if $files }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-files
+  labels:
+    {{- $labels | nindent 4 }}
+data:
+  {{- range $key, $content := $files }}
+  {{ $key }}: |
+    {{- $content | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- if $w.schedule }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  {{- with $.Values.context.repository }}
+  annotations:
+    studio.jterrazz.com/repository: {{ . | quote }}
+  {{- end }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  schedule: {{ $w.schedule | quote }}
+  # invariant: a run that overlaps the next would be two writers on one volume.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- $labels | nindent 12 }}
+        spec:
+          {{- include "manifest.podSpec" $pod | nindent 10 }}
+{{- else }}
+{{- /* invariant: an RWO hostPath never gets two writers, so a mounted volume implies Recreate. */}}
+{{- $strategy := $w.strategy | default (ternary "Recreate" "" (not (empty $w.mounts))) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  {{- if or $.Values.context.repository $usesUnitSecret }}
+  annotations:
+    {{- with $.Values.context.repository }}
+    studio.jterrazz.com/repository: {{ . | quote }}
+    {{- end }}
+    {{- if $usesUnitSecret }}
+    {{- /* invariant: the operator rolls the pods when a synced value changes, the one event that needs it. */}}
+    secrets.infisical.com/auto-reload: "true"
+    {{- end }}
+  {{- end }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  replicas: {{ $w.replicas }}
+  revisionHistoryLimit: 3
+  {{- if $strategy }}
+  strategy:
+    type: {{ $strategy }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "manifest.selectorLabels" (dict "unit" $unit "name" $name) | nindent 6 }}
+  template:
+    metadata:
+      {{- /* invariant: a pod rolls on a new image, a file change or a secret change, never on a
+             bare upgrade, which would restart the registry under every platform deploy. */}}
+      annotations:
+        checksum/files: {{ $files | toJson | sha256sum | quote }}
+      labels:
+        {{- $labels | nindent 8 }}
+    spec:
+      {{- include "manifest.podSpec" $pod | nindent 6 }}
+{{- if $ports }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  ports:
+    {{- range $ports }}
+    - name: port-{{ . }}
+      port: {{ . }}
+      targetPort: {{ . }}
+    {{- end }}
+  selector:
+    {{- include "manifest.selectorLabels" (dict "unit" $unit "name" $name) | nindent 4 }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

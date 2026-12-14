@@ -1,0 +1,7 @@
+apiVersion: v2
+name: manifest
+description: Renders one manifest.yaml, a Service of this repository or an Application of its own
+type: application
+# hazard: bump with any template change and any change to files/catalog.yaml: apps pull it
+# unversioned and the publisher never overwrites a version, so an unbumped change ships nothing.
+version: 1.0.0

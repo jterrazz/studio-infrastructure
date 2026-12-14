@@ -1,0 +1,33 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: victoria-metrics
+  title: VictoriaMetrics
+  description: The metrics store, and the scraper of every annotated pod (ADR-005).
+  owner: studio
+
+runtime:
+  chart:
+    repository: https://victoriametrics.github.io/helm-charts/
+    name: victoria-metrics-single
+    version: 0.48.0
+    values: upstream/values.yaml
+
+# hazard: upstream/values.yaml mounts victoria-metrics-data by name; rename either and the store starts empty.
+storage:
+  data:
+    # value: nominal; the Mac disk is the cap.
+    size: 20Gi
+    # hazard: the store's directory is the unit's own, not a `data` directory under it.
+    path: .
+
+connections:
+  exposes:
+    - name: api
+      kind: tcp
+      port: 8428
+      to: [grafana, otel-collector]
+  # invariant: scrape targets are discovered at runtime, the kubelet and the API server among them;
+  # each namespace guards its own ingress.
+  consumes: [anywhere]

@@ -1,0 +1,104 @@
+suite: a unit publishes what the estate's readers discover
+# invariant: the portal reads `catalog`, the prober `checks`, the MCP gateway `mcp`: each a
+# ConfigMap labelled studio.jterrazz.com/record, so no reader holds a list of units.
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/records.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+tests:
+  - it: labels each record with its kind and the unit it speaks for
+    asserts:
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/unit"]
+          value: ci-test-app
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/record"]
+          value: catalog
+        documentSelector: { path: metadata.name, value: ci-test-app-catalog }
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/record"]
+          value: checks
+        documentSelector: { path: metadata.name, value: ci-test-app-checks }
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/record"]
+          value: mcp
+        documentSelector: { path: metadata.name, value: ci-test-app-mcp }
+
+  - it: tells the portal who the unit is and what it connects to
+    documentSelector: { path: metadata.name, value: ci-test-app-catalog }
+    asserts:
+      - matchRegex:
+          path: data["unit.yaml"]
+          pattern: "(?m)^name: ci-test-app$"
+      - matchRegex:
+          path: data["unit.yaml"]
+          pattern: "(?m)^kind: Application$"
+      - matchRegex:
+          path: data["unit.yaml"]
+          pattern: "(?m)^environment: prod$"
+      - matchRegex:
+          path: data["unit.yaml"]
+          pattern: "(?m)^repository: jterrazz/ci-test-app$"
+      - matchRegex:
+          path: data["unit.yaml"]
+          pattern: "(?m)^title: CI test app$"
+      - matchRegex:
+          path: data["unit.yaml"]
+          pattern: "url: https://ci-test-app\\.jterrazz\\.com/api"
+      - matchRegex:
+          path: data["unit.yaml"]
+          pattern: "(?m)^consumes:\n- telemetry\n- ci-provider\n- internet\n- ci-host\n- ci-test-other$"
+
+  - it: gives the prober each check's target, in the cluster and from outside
+    documentSelector: { path: metadata.name, value: ci-test-app-checks }
+    asserts:
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: "internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/health"
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: "url: https://ci-test-app.jterrazz.com/api/health"
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: "address: ci-test-app.ci-test-app-prod.svc.cluster.local:9000"
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: "query: ci_test_backlog"
+
+  - it: "checks every `kind: mcp` entry without being asked, at the warning level"
+    documentSelector: { path: metadata.name, value: ci-test-app-checks }
+    asserts:
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: "name: mcp-mcp\n  severity: warning\n  type: mcp"
+
+  - it: hard-fails a check that names no declared connection
+    set:
+      health.checks:
+        - { name: api, http: { connection: nowhere } }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'health.checks.api: no connection "nowhere" in `exposes`'
+
+  - it: "registers each `kind: mcp` entry for the gateway, at its in-cluster endpoint"
+    documentSelector: { path: metadata.name, value: ci-test-app-mcp }
+    asserts:
+      - matchRegex:
+          path: data["servers.yaml"]
+          pattern: "internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/mcp"
+      - matchRegex:
+          path: data["servers.yaml"]
+          pattern: "(?m)^unit: ci-test-app$"
+
+  - it: renders no checks and no mcp record for a unit that declares neither
+    set:
+      context.environment: staging
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: ci-test-app-catalog

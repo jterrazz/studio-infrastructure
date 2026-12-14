@@ -1,0 +1,38 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: otel-collector
+  title: OpenTelemetry Collector
+  description: Receives every application's OTLP, tails every pod's log, and writes the three stores.
+  owner: studio
+
+runtime:
+  chart:
+    repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+    name: opentelemetry-collector
+    version: 0.177.0
+    values: upstream/values.yaml
+    # invariant: LANGFUSE_BASIC_AUTH, base64("pk:sk"); upstream/values.yaml reads otel-collector-secrets by name.
+    secrets: [LANGFUSE_BASIC_AUTH]
+
+connections:
+  exposes:
+    # invariant: the `telemetry` capability: a consumer gets this endpoint and both OTLP ports.
+    - name: telemetry
+      kind: tcp
+      port: 4318
+      to: [applications]
+      capability:
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.platform-telemetry:4318
+    - name: otlp-grpc
+      kind: tcp
+      port: 4317
+      to: [applications]
+    - name: metrics
+      kind: tcp
+      port: 8888
+      to: [victoria-metrics]
+  # outside: Langfuse's cloud, and the API server for the pod metadata k8s_attributes reads.
+  consumes: [victoria-metrics, victoria-logs, victoria-traces, apiserver, internet]

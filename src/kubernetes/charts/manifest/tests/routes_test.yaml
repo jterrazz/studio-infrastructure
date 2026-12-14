@@ -1,0 +1,180 @@
+suite: a route is one entry of `exposes` with a host, on one entrypoint
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/routes.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+tests:
+  - it: REPLACES the base list with the environment's, never merges them
+    set:
+      context.environment: staging
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: ci-test-app-internal
+      - equal:
+          path: spec.routes[0].match
+          value: Host(`ci-test-app.staging.jterrazz.com`)
+
+  - it: serves a tailnet entry on websecure alone, TLS from the default store, with no middleware of its own
+    documentSelector:
+      path: metadata.name
+      value: ci-test-app-internal
+    asserts:
+      - equal:
+          path: spec.entryPoints
+          value: [websecure]
+      - equal:
+          path: spec.tls
+          value: {}
+      - notExists:
+          path: spec.routes[0].middlewares
+      - notExists:
+          path: metadata.annotations["external-dns.alpha.kubernetes.io/target"]
+
+  - it: serves an internet entry on the tunnel alone, without TLS, for external-dns to publish
+    documentSelector:
+      path: metadata.name
+      value: ci-test-app-api
+    asserts:
+      - equal:
+          path: spec.entryPoints
+          value: [tunnel]
+      - notExists:
+          path: spec.tls
+      - equal:
+          path: metadata.annotations["external-dns.alpha.kubernetes.io/target"]
+          value: tunnel.jterrazz.com
+      - equal:
+          path: spec.routes[0].match
+          value: Host(`ci-test-app.jterrazz.com`) && PathPrefix(`/api`)
+      - equal:
+          path: spec.routes[0].middlewares
+          value: [{ name: ci-test-app-api-strip-prefix }]
+
+  - it: routes to the workload's Service on its pod port
+    documentSelector:
+      path: metadata.name
+      value: ci-test-app-api
+    asserts:
+      - equal:
+          path: spec.routes[0].services
+          value: [{ name: ci-test-app, port: 3000 }]
+
+  - it: renders no Certificate for a route
+    asserts:
+      - containsDocument:
+          kind: Certificate
+          apiVersion: cert-manager.io/v1
+          any: true
+        not: true
+
+  - it: hard-fails a host exposed to neither the internet nor the tailnet
+    set:
+      connections.exposes:
+        - { name: api, kind: http, host: x.jterrazz.com, to: [applications] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "has a `host` and is exposed to neither internet nor tailnet; network visibility is never defaulted"
+
+  - it: hard-fails one entry on both entrypoints, which is how a private route would leak
+    set:
+      connections.exposes:
+        - { name: api, kind: http, host: x.jterrazz.com, to: [internet, tailnet] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "is exposed to both internet and tailnet"
+
+  - it: hard-fails a tcp entry with a host, which Traefik would not route
+    set:
+      connections.exposes:
+        - { name: api, kind: tcp, host: x.jterrazz.com, to: [tailnet] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "a tcp connection has no `host`"
+
+  - it: names each IngressRoute after its entry, so two entries on one host never collide
+    asserts:
+      - containsDocument:
+          kind: IngressRoute
+          apiVersion: traefik.io/v1alpha1
+          name: ci-test-app-api
+          any: true
+      - containsDocument:
+          kind: IngressRoute
+          apiVersion: traefik.io/v1alpha1
+          name: ci-test-app-mcp
+          any: true
+
+  - it: skips the strip-prefix middleware when the entry opts out
+    documentSelector:
+      path: metadata.name
+      value: ci-test-app-mcp
+    asserts:
+      - notExists:
+          path: spec.routes[0].middlewares
+      - equal:
+          path: spec.routes[0].match
+          value: Host(`ci-test-app.jterrazz.com`) && PathPrefix(`/mcp`)
+
+  - it: strips the prefix an entry names, which may be shorter than its path
+    documentSelector:
+      path: metadata.name
+      value: ci-test-app-ingest-strip-prefix
+    asserts:
+      - equal:
+          path: spec.stripPrefix.prefixes
+          value: [/api]
+
+  - it: emits one <unit>-<entry>-redirect Middleware per redirect entry
+    asserts:
+      - containsDocument:
+          kind: Middleware
+          apiVersion: traefik.io/v1alpha1
+          name: ci-test-app-old-redirect
+          any: true
+      - containsDocument:
+          kind: Middleware
+          apiVersion: traefik.io/v1alpha1
+          name: ci-test-app-legacy-redirect
+          any: true
+
+  - it: preserves the path by default and answers 301
+    documentSelector:
+      path: metadata.name
+      value: ci-test-app-old-redirect
+    asserts:
+      - equal:
+          path: spec.redirectRegex
+          value:
+            regex: ^https?://ci-test-app-old\.jterrazz\.com/(.*)
+            replacement: https://ci-test-app.jterrazz.com/${1}
+            permanent: true
+
+  - it: drops the path when preservePath is false
+    documentSelector:
+      path: metadata.name
+      value: ci-test-app-legacy-redirect
+    asserts:
+      - equal:
+          path: spec.redirectRegex.replacement
+          value: https://ci-test-app.jterrazz.com/moved
+
+  - it: refuses a redirect combined with a path
+    set:
+      connections.exposes:
+        - { name: old, kind: http, host: x.jterrazz.com, path: /a, redirectTo: "https://y.jterrazz.com", to: [internet] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "sets both `path` and `redirectTo`"
+
+  - it: refuses a non-https redirect target
+    set:
+      connections.exposes:
+        - { name: old, kind: http, host: x.jterrazz.com, redirectTo: "http://y.jterrazz.com", to: [internet] }
+    asserts:
+      - failedTemplate: {}

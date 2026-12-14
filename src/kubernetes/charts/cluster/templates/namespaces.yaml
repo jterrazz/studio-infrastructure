@@ -13,37 +13,23 @@ metadata:
     pod-security.kubernetes.io/warn: restricted
     studio.jterrazz.com/tier: platform
 ---
+# invariant: both directions, every pod: two units of one namespace exchange nothing until both
+# manifests declare the flow. A pod no unit owns is therefore isolated, never wide open.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: default-deny-ingress
+  name: default-deny
   namespace: {{ $name }}
 spec:
   podSelector: {}
   policyTypes:
     - Ingress
-{{- if $ns.sameNamespace }}
+    - Egress
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-same-namespace
-  namespace: {{ $name }}
-spec:
-  podSelector: {}
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ $name }}
-{{- end }}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-egress
+  name: allow-dns
   namespace: {{ $name }}
 spec:
   podSelector: {}
@@ -57,21 +43,4 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    {{- if $ns.sameNamespaceEgress }}
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ $name }}
-    {{- end }}
-    {{- if $ns.https }}
-    # hazard: no `except`: the apiserver is RFC1918 (10.43.0.1:443 -> node:6443) (ADR-011).
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-      ports:
-        - protocol: TCP
-          port: 443
-        - protocol: TCP
-          port: 6443
-    {{- end }}
 {{- end }}

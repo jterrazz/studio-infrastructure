@@ -1,0 +1,56 @@
+{{- if not .Values.context.emit }}
+{{- /* hazard: a hostPath directory addresses live data, and hostPath.type and nodeAffinity are
+immutable: PV <instance>-<volume> at /var/lib/k8s-data/<instance>/<volume>, or where `path:` pins
+it (tests/storage_paths_test.yaml pins every directory of the tree). `Retain`, always.
+invariant: nodeAffinity renders only for a node name, which the helmfile passes and app CI does
+not: an empty one is a PV no node matches; a second node needs it everywhere. */ -}}
+{{- $unit := fromYaml (include "manifest.unit" .) -}}
+{{- range $volume, $spec := $unit.storage }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $spec.pv }}
+  labels:
+    {{- include "manifest.labels" (dict "root" $ "unit" $unit) | nindent 4 }}
+    {{- /* invariant: the label the ownership policy judges a PV by; a value cannot hold the `/`. */}}
+    {{- with $.Values.context.repository }}
+    studio.jterrazz.com/repository: {{ splitList "/" . | last | quote }}
+    {{- end }}
+spec:
+  capacity:
+    storage: {{ $spec.size }}
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: manual
+  hostPath:
+    path: {{ $spec.path }}
+    type: DirectoryOrCreate
+  {{- with $.Values.context.nodeName }}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - {{ . }}
+  {{- end }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $spec.claim }}
+  labels:
+    {{- include "manifest.labels" (dict "root" $ "unit" $unit) | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: manual
+  resources:
+    requests:
+      storage: {{ $spec.size }}
+  volumeName: {{ $spec.pv }}
+{{- end }}
+{{- end }}
