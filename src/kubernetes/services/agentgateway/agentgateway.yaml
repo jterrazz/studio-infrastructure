@@ -57,6 +57,10 @@ spec:
                 targets:
                 - name: openknowledge
                   mcp: {host: "http://openknowledge.openknowledge.svc.cluster.local/mcp"}
+                  # hazard: OpenKnowledge answers 403 to any Host but its own (OK_EXTERNAL_URL).
+                  policies:
+                    requestHeaderModifier:
+                      set: {host: "openknowledge.internal.jterrazz.com"}
 
 environments:
   prod: {}
