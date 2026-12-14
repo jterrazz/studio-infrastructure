@@ -338,9 +338,6 @@
               "type": "string"
             }
           }
-        },
-        "createVolumes": {
-          "type": "boolean"
         }
       }
     },
@@ -583,6 +580,10 @@
             "type": "string",
             "description": "hazard: the directory of the node the data is in, always written. A Service's is absolute; an Application's is relative to its own directory, /var/lib/k8s-data/<app>[-<environment>] (`.` is that directory).",
             "pattern": "^(\\.|/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*|[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)$"
+          },
+          "backup": {
+            "enum": ["none"],
+            "description": "Every volume is exported each night; `none` states that this one is not, because it is rebuilt (a cache, a queue, a registry) or exported by its owner."
           }
         }
       }
@@ -837,7 +838,7 @@
                   "workload": {
                     "type": "string",
                     "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
-                    "description": "With `port`: a listener `exposes` does not name (a metrics or admin port)."
+                    "description": "A listener `exposes` does not name (a datastore, a metrics or admin port), on `port` or the workload's own; the unit's own workload when only `port` is written."
                   },
                   "port": {
                     "type": "integer",
@@ -851,7 +852,7 @@
                   "expect": {
                     "type": "string",
                     "pattern": "^[1-5][0-9]{2}(,[1-5][0-9]{2})*$",
-                    "description": "The status codes that pass; 200 unset."
+                    "description": "The status codes that pass, as `smoke.expect` writes them (`200,307`); 200 unset."
                   },
                   "contentType": {
                     "type": "string",
@@ -868,7 +869,7 @@
                         "boolean"
                       ]
                     },
-                    "description": "JSON field (dotted) -> the value it must hold."
+                    "description": "JSON field -> the value it must hold. A field is a dotted path; a number indexes a list (`data.0.object`)."
                   },
                   "maxAge": {
                     "type": "object",
@@ -877,7 +878,7 @@
                       "type": "string",
                       "pattern": "^[0-9]+(s|m|h|d)$"
                     },
-                    "description": "JSON field (dotted) holding a date -> how old it may be."
+                    "description": "JSON field (same paths as `match`) holding a date -> how old it may be."
                   },
                   "method": {
                     "enum": [
@@ -908,8 +909,17 @@
                     }
                   },
                   {
-                    "required": [
-                      "port"
+                    "anyOf": [
+                      {
+                        "required": [
+                          "workload"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "port"
+                        ]
+                      }
                     ],
                     "not": {
                       "required": [
@@ -931,7 +941,7 @@
                   "workload": {
                     "type": "string",
                     "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
-                    "description": "With `port`: a listener `exposes` does not name (a metrics or admin port)."
+                    "description": "A listener `exposes` does not name (a datastore, a metrics or admin port), on `port` or the workload's own; the unit's own workload when only `port` is written."
                   },
                   "port": {
                     "type": "integer",
@@ -960,8 +970,17 @@
                     }
                   },
                   {
-                    "required": [
-                      "port"
+                    "anyOf": [
+                      {
+                        "required": [
+                          "workload"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "port"
+                        ]
+                      }
                     ],
                     "not": {
                       "required": [

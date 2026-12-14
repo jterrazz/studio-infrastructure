@@ -135,6 +135,31 @@ tests:
               - namespaceSelector: { matchLabels: { studio.jterrazz.com/tier: app } }
             ports: [{ port: 9000 }]
 
+  - it: renders an address as that one host, /32, on its ports, for the workloads that name it
+    template: templates/network-policy.yaml
+    documentSelector: { path: metadata.name, value: ci-api }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ ipBlock: { cidr: 100.101.233.46/32 } }]
+            ports: [{ port: 22 }]
+
+  - it: hard-fails an address that is a range or not an address
+    set:
+      connections.consumes:
+        - { name: ci-host, address: 300.1.1.1, ports: [22] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "is not one IPv4 address"
+
+  - it: renders no namespace baseline, which the cluster chart owns for a platform namespace
+    template: templates/network-policy.yaml
+    asserts:
+      - notEqual:
+          path: metadata.name
+          value: default-deny
+
   - it: hard-fails a mount that names no declared volume
     set:
       runtime.ci-api.mounts.cache: /cache

@@ -91,7 +91,7 @@ nothing fails. A Service names its directory in full; an Application names one i
 {{- fail (printf "storage.%s and storage.%s share a directory (%s, %s); two volumes never do" $volume $other $path $taken.path) -}}
 {{- end -}}
 {{- end -}}
-{{- $_ := set $storage $volume (dict "size" $size "path" $path "pv" (printf "%s-%s" $instance $volume) "claim" (printf "%s-%s" $name $volume)) -}}
+{{- $_ := set $storage $volume (dict "size" $size "path" $path "backup" ($spec.backup | default "") "pv" (printf "%s-%s" $instance $volume) "claim" (printf "%s-%s" $name $volume)) -}}
 {{- end -}}
 
 {{- dict

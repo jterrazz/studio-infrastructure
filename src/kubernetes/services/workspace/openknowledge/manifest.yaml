@@ -76,9 +76,32 @@ health:
       ready: /readyz
       alive: /healthz
   checks:
-    - name: editor
+    - name: editor-ready
       level: service
-      severity: warning
+      severity: critical
       http:
         connection: web
         path: /readyz
+        match:
+          ready: true
+    # hazard: /readyz says ready while the sync with GitHub fails, and the sync is what keeps the
+    # knowledge base from living in one pod. It is a check and not the readiness probe: a failed
+    # pull must not take the editor off its route.
+    - name: github-sync
+      level: service
+      severity: critical
+      for: 15m
+      http:
+        connection: web
+        path: /api/sync/status
+        match:
+          syncEnabled: true
+          conflictCount: 0
+        maxAge:
+          lastPullOkUtc: 15m
+    - name: mcp
+      level: service
+      severity: critical
+      mcp:
+        connection: mcp
+        minTools: 1

@@ -42,3 +42,11 @@ health:
   probes:
     mcp-gateway:
       ready: /health
+  checks:
+    # invariant: /health is a direct response of the gateway's own config: the listener is up and the config loaded.
+    - name: gateway-answers
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /health

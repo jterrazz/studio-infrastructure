@@ -50,3 +50,43 @@ connections:
       ports: [8080]
     - apiserver
     - internet
+
+health:
+  checks:
+    # invariant: /api/health answers 503 when the database does not; /healthz would not notice.
+    - name: ui-answers
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /api/health
+        match:
+          database: ok
+    - name: rules-loaded
+      level: service
+      severity: critical
+      metric:
+        query: sum(grafana_alerting_rule_group_rules{state="active"})
+        below: 1
+    # hazard: this check cannot notify of itself: if Slack or the relay is down, its alert takes the
+    # same road. Only a heartbeat watched from outside the machine covers that.
+    - name: notifications-delivered
+      level: service
+      severity: critical
+      for: 0m
+      metric:
+        query: sum(increase(grafana_alerting_notifications_failed_total[15m]))
+        above: 0
+    - name: rules-evaluate
+      level: detail
+      severity: warning
+      metric:
+        query: sum(increase(grafana_alerting_rule_evaluation_failures_total[15m]))
+        above: 0
+        absent: ok
+    - name: scheduler-on-time
+      level: detail
+      severity: warning
+      metric:
+        query: max(grafana_alerting_scheduler_behind_seconds)
+        above: 60

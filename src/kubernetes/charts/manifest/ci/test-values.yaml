@@ -116,9 +116,6 @@ connections:
     - telemetry
     - ci-provider
     - internet
-    - name: ci-host
-      address: 100.101.233.46
-      ports: [22]
     - application: ci-test-other
 
 health:

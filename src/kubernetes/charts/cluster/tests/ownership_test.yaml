@@ -3,6 +3,7 @@ suite: what an application's deploy may write
 # pins what Helm contributes to them, and the wording a rule's refusal is recognised by.
 templates:
   - templates/admission/app-deployer-ownership.yaml
+  - templates/rbac/app-deployers.yaml
 tests:
   - it: fails closed, on every write of a GitHub Actions identity
     documentSelector:
@@ -41,7 +42,7 @@ tests:
           content:
             name: secretsPaths
       - matchRegex:
-          path: spec.validations[11].expression
+          path: spec.validations[14].expression
           pattern: secretsPath in variables\.secretsPaths
 
   - it: hands the policy an application's temporary folder, and never a service's or the host's
@@ -68,42 +69,99 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[5].message
-          value: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, for an instance of its own app
+          path: spec.validations[6].message
+          value: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app
       - matchRegex:
-          path: spec.validations[5].expression
+          path: spec.validations[6].expression
           pattern: object\.metadata\.name\.startsWith\(variables\.volumeInstance \+ '-'\)
       - matchRegex:
-          path: spec.validations[5].expression
+          path: spec.validations[6].expression
           pattern: "!object\\.spec\\.hostPath\\.path\\.contains\\('\\.\\.'\\)"
 
-  - it: binds a volume to an instance of the repository's own app, and its claim to that instance's namespace
-    # hazard: the security audit's first high: a volume's name and path alone let a repository
-    # whose name starts another app's take that app's directory.
+  - it: reads a volume's instance off the namespace of the claim it names, never off its name or path
+    # hazard: the security audit's first high, as its verifier restated it: a name or a path can be
+    # spelled to look like another app's; the claim's namespace is the one thing that binds.
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy
     asserts:
-      - matchRegex:
-          path: spec.validations[5].expression
-          pattern: variables\.volumeInstanceIsOwn
-      - matchRegex:
-          path: spec.validations[5].expression
-          pattern: object\.spec\.claimRef\.namespace == variables\.volumeInstance
       - contains:
           path: spec.variables
           any: true
           content:
-            name: volumeInstanceIsOwn
+            name: volumeInstance
+      - matchRegex:
+          path: spec.variables[?(@.name == "volumeInstance")].expression
+          pattern: variables\.volumeClaimed \? object\.spec\.claimRef\.namespace
+      - matchRegex:
+          path: spec.validations[6].expression
+          pattern: variables\.volumeApps\.size\(\) > 0
 
-  - it: holds an environment to one word, so an instance's name splits one way
+  - it: requires a volume to name its claim, except for an application still on the published app chart
+    # hazard: temporary, the exception: values.yaml (legacyChartApps) says for whom and until when.
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy
     asserts:
       - matchRegex:
+          path: spec.validations[6].expression
+          pattern: variables\.volumeClaimed \|\| variables\.volumeApps\.exists\(a, a in variables\.legacyChartApps\)
+      - contains:
+          path: spec.variables
+          any: true
+          content:
+            name: legacyChartApps
+            expression: '["spwn-web"]'
+
+  - it: admits the app chart's secrets folder, /<app>, to the applications still on it and to no other
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.variables[?(@.name == "secretsPaths")].expression
+          pattern: variables\.app in variables\.legacyChartApps \? \['/' \+ variables\.app\] \x3A \[\]
+
+  - it: has no clause left for the app chart once no application deploys through it
+    set:
+      legacyChartApps: []
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - contains:
+          path: spec.variables
+          any: true
+          content:
+            name: legacyChartApps
+            expression: "[]"
+
+  - it: holds an environment to the closed list, so an instance's name splits one way
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - contains:
+          path: spec.variables
+          any: true
+          content:
+            name: environments
+            expression: '["prod","staging"]'
+      - matchRegex:
           path: spec.validations[4].expression
-          pattern: "labels\\['studio\\.jterrazz\\.com/environment'\\]\\.matches\\('\\^\\[a-z0-9\\]\\+\\$'\\)"
+          pattern: "labels\\['studio\\.jterrazz\\.com/environment'\\] in variables\\.environments"
+      - matchRegex:
+          path: spec.variables[?(@.name == "volumeApps")].expression
+          pattern: variables\.environments\.exists\(e, variables\.volumeInstance == a \+ '-' \+ e\)
+
+  - it: never lets an application take a platform name for its namespace
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.validations[5].message
+          value: an app namespace is never default, kube-* or platform-*
 
   - it: lets a record speak for the namespace's own app alone
     documentSelector:
@@ -111,7 +169,7 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - matchRegex:
-          path: spec.validations[6].expression
+          path: spec.validations[7].expression
           pattern: object\.metadata\.labels\['studio\.jterrazz\.com/unit'\] == variables\.app
 
   - it: refuses a route that names another namespace's Service or Middleware, by any spelling
@@ -120,17 +178,59 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[7].message
+          path: spec.validations[8].message
           value: an app route names Services and Middlewares of its own namespace only
       - matchRegex:
-          path: spec.validations[7].expression
+          path: spec.validations[8].expression
           pattern: "!s\\.name\\.contains\\('@'\\)"
       - matchRegex:
-          path: spec.validations[7].expression
+          path: spec.validations[8].expression
           pattern: "!m\\.name\\.contains\\('@'\\)"
       - matchRegex:
-          path: spec.validations[7].expression
+          path: spec.validations[8].expression
           pattern: s\.kind == 'Service'
+
+  - it: holds a route and its references to the keys the charts write
+    # hazard: an allowlist: a key the rule has never heard of is one it cannot judge.
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.validations[8].expression
+          pattern: r\.all\(k, k in \['kind', 'match', 'middlewares', 'services'\]\)
+      - matchRegex:
+          path: spec.validations[8].expression
+          pattern: s\.all\(k, k in \['kind', 'name', 'namespace', 'port'\]\)
+
+  - it: holds a route to a host the platform grants its application
+    # hazard: a rule with no host answers for every host of its entrypoint.
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.validations[9].expression
+          pattern: in variables\.hosts
+      - matchRegex:
+          path: spec.validations[9].expression
+          pattern: r\.match\.matches\('\^Host
+      - contains:
+          path: spec.variables
+          any: true
+          content:
+            name: hosts
+            expression: "variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []"
+
+  - it: grants spwn-web its host, which it routes through the published app chart
+    # outside: spwn-web is not this estate's to migrate; the cluster keeps serving it as it is.
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.variables[?(@.name == "applicationHosts")].expression
+          pattern: '"spwn-web":\["spwn\.sh"\]'
 
   - it: holds a route to the two entrypoints a unit may listen on
     documentSelector:
@@ -138,10 +238,10 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[8].message
+          path: spec.validations[10].message
           value: an app route listens on websecure or tunnel, with the platform's TLS options
       - matchRegex:
-          path: spec.validations[8].expression
+          path: spec.validations[10].expression
           pattern: e in \['websecure', 'tunnel'\]
 
   - it: holds a Middleware to the two kinds the charts render
@@ -150,7 +250,7 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[9].message
+          path: spec.validations[11].message
           value: an app Middleware strips a prefix or redirects, nothing else
 
   - it: holds a Service to a ClusterIP
@@ -159,8 +259,53 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[10].message
+          path: spec.validations[12].message
           value: an app Service is a ClusterIP with no external address
+
+  - it: holds a NetworkPolicy's address blocks to the public internet
+    # hazard: an app writes its own policies: its egress could otherwise name the node or the tailnet.
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.validations[13].message
+          value: an app NetworkPolicy dials named peers or the public internet, never a private address range
+      - matchRegex:
+          path: spec.validations[13].expression
+          pattern: "'10\\.0\\.0\\.0/8', '172\\.16\\.0\\.0/12', '192\\.168\\.0\\.0/16', '100\\.64\\.0\\.0/10', '198\\.19\\.0\\.0/16', '169\\.254\\.0\\.0/16'"
+
+  - it: holds an InfisicalSecret to the keys the charts write, at every level
+    # hazard: the audit's F19: the operator overwrites a ConfigMap of any namespace when a CR's
+    # `managedKubeConfigMapReferences` says so. An allowlist, since the CRD gains fields.
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.validations[14].expression
+          pattern: object\.spec\.all\(k, k in \['authentication', 'hostAPI', 'managedKubeSecretReferences', 'syncConfig'\]\)
+      - matchRegex:
+          path: spec.validations[14].expression
+          pattern: r\.all\(k, k in \['creationPolicy', 'secretName', 'secretNamespace', 'secretType', 'template'\]\)
+      - matchRegex:
+          path: spec.validations[14].expression
+          pattern: secretsScope\.all\(k, k in \['envSlug', 'projectSlug', 'secretsPath'\]\)
+      - notMatchRegex:
+          path: spec.validations[14].expression
+          pattern: managedKubeConfigMapReferences
+
+  - it: grants an application no Certificate, which cert-manager would issue for any name of the zone
+    template: templates/rbac/app-deployers.yaml
+    documentSelector:
+      path: metadata.name
+      value: app-namespace-admin
+    asserts:
+      - notContains:
+          path: rules
+          any: true
+          content:
+            apiGroups: [cert-manager.io]
 
   - it: pins the registry pull template the manifest chart renders
     # hazard: hand-synced with charts/manifest/tests/registry_pull_secret_test.yaml.

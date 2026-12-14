@@ -39,3 +39,10 @@ health:
   probes:
     studio-alerts:
       ready: /health
+  checks:
+    - name: relay-answers
+      level: service
+      severity: critical
+      http:
+        connection: relay
+        path: /health

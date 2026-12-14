@@ -13,10 +13,6 @@
     NODE_NAME: "{{ inventory_hostname }}"
     PLATFORM_HELM_WAIT: "{{ platform_helm_wait | default(true) | string | lower }}"
     GRAFANA_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
-    # hazard: true only where no data exists yet (the upgrade test, a node's very first deploy):
-    # a Service's volume otherwise refuses a directory that is missing, since a missing directory
-    # on a node that holds data is a wrong path, never a new volume (charts/manifest, Storage).
-    PLATFORM_CREATE_VOLUMES: "{{ platform_create_volumes | default(false) | string | lower }}"
   register: helmfile_apply
   changed_when: helmfile_apply.rc == 2
   failed_when: helmfile_apply.rc not in [0, 2]

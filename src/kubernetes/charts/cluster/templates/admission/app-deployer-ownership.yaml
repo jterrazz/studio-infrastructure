@@ -55,6 +55,18 @@ spec:
       expression: "request.resource.group == 'traefik.io' && request.resource.resource == 'middlewares'"
     - name: isService
       expression: "request.resource.group == '' && request.resource.resource == 'services'"
+    - name: isNetworkPolicy
+      expression: "request.resource.group == 'networking.k8s.io' && request.resource.resource == 'networkpolicies'"
+    # invariant: the environments an application deploys to, a closed list (values.yaml).
+    - name: environments
+      expression: {{ .Values.environments | toJson | quote }}
+    # hazard: a grant: the hosts each application may route (values.yaml, applicationHosts).
+    - name: applicationHosts
+      expression: {{ .Values.applicationHosts | toJson | quote }}
+    # hazard: temporary: the applications on the published `app` chart (values.yaml,
+    # legacyChartApps): spwn-web, until its repository deploys through charts/manifest.
+    - name: legacyChartApps
+      expression: {{ .Values.legacyChartApps | toJson | quote }}
     # invariant: the namespace states its app, whose secrets folder is /applications/<app> (ADR-029).
     - name: app
       expression: >-
@@ -83,29 +95,41 @@ spec:
     # (charts/manifest/files/secrets-path-overrides.yaml, through the helmfile); empty afterwards.
     - name: secretsPathOverrides
       expression: {{ $overrides | toJson | quote }}
+    # hazard: temporary, its last term: the `app` chart reads /<app>, admitted for the applications
+    # still on it and for no other (values.yaml, legacyChartApps).
     - name: secretsPaths
       expression: >-
         ['/applications/' + variables.app] +
         (('/applications/' + variables.app) in variables.secretsPathOverrides
-          ? [variables.secretsPathOverrides['/applications/' + variables.app]] : [])
+          ? [variables.secretsPathOverrides['/applications/' + variables.app]] : []) +
+        (variables.app in variables.legacyChartApps ? ['/' + variables.app] : [])
+    - name: hosts
+      expression: "variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []"
     # invariant: the apps the repository may act as, for an object no namespace speaks for.
     - name: repositoryOwnApps
       expression: "[variables.repo] + (variables.repo in variables.repositoryApps ? variables.repositoryApps[variables.repo] : [])"
-    # invariant: a volume is <instance>-<volume> under /var/lib/k8s-data/<instance>; the directory's
-    # first segment is the instance.
+    # invariant: a volume belongs to an instance, <app> or <app>-<environment>, which is the
+    # namespace of the one claim it names (charts/manifest, storage.yaml): the claim's namespace is
+    # the key, since a name or a path can be spelled to look like anybody's and a claim can be
+    # bound from its own namespace alone.
+    # hazard: temporary, the fallback: the `app` chart names no claim, so for its volumes the
+    # instance is read off the directory, as before (values.yaml, legacyChartApps).
+    - name: volumeClaimed
+      expression: "variables.isVolume && object != null && has(object.spec.claimRef) && has(object.spec.claimRef.namespace)"
     - name: volumeInstance
       expression: >-
-        !variables.isVolume || object == null || !has(object.spec.hostPath) ||
-        !object.spec.hostPath.path.startsWith('/var/lib/k8s-data/') ? '' :
+        !variables.isVolume || object == null ? '' :
+        variables.volumeClaimed ? object.spec.claimRef.namespace :
+        !has(object.spec.hostPath) || !object.spec.hostPath.path.startsWith('/var/lib/k8s-data/') ? '' :
         object.spec.hostPath.path.substring(18).split('/')[0]
-    # invariant: an instance is <app>, or <app>-<environment> with an environment that holds no
-    # hyphen: without that, a repository named `shop` would own the directory of `shop-web-prod`.
-    - name: volumeInstanceIsOwn
+    # invariant: the apps of the deploying repository the instance is one of: <app>, or
+    # <app>-<environment> for an environment of the closed list. A pattern here once let a
+    # repository named `shop` own the directory of `shop-web-prod`.
+    - name: volumeApps
       expression: >-
-        variables.volumeInstance != '' && variables.repositoryOwnApps.exists(a,
+        variables.repositoryOwnApps.filter(a,
           variables.volumeInstance == a ||
-          (variables.volumeInstance.startsWith(a + '-') &&
-           variables.volumeInstance.substring(a.size() + 1).matches('^[a-z0-9]+$')))
+          variables.environments.exists(e, variables.volumeInstance == a + '-' + e))
     # hazard: hand-synced with charts/manifest/templates/secrets.yaml, which its registry_pull_secret_test pins; the admission spec reads that pin.
     - name: registryTemplate
       expression: |-
@@ -136,28 +160,35 @@ spec:
                 !('studio.jterrazz.com/environment' in object.metadata.labels) &&
                 object.metadata.name == object.metadata.labels['studio.jterrazz.com/app']
               : 'studio.jterrazz.com/environment' in object.metadata.labels &&
-                object.metadata.labels['studio.jterrazz.com/environment'].matches('^[a-z0-9]+$') &&
+                object.metadata.labels['studio.jterrazz.com/environment'] in variables.environments &&
                 object.metadata.name == object.metadata.labels['studio.jterrazz.com/app'] + '-' + object.metadata.labels['studio.jterrazz.com/environment']
           )
         )
       message: an app namespace is <app>-<environment>, or <app> when shared, as its studio.jterrazz.com/ labels state
-    # hazard: a hostPath is the node's filesystem: an app's volume stays in its own instance's
-    # directory, and an instance is one of the repository's apps, alone or with an environment.
-    # invariant: a volume that names its claim names one of its own instance's namespace, the only
-    # namespace that can then bind it; this chart always names it (charts/manifest, storage.yaml).
-    # hazard: the published app chart names none, so a volume without one is still admitted
-    # until no application deploys through it (MIGRATION-NOTES.md, What is not closed).
+    # invariant: the platform's own names are never an application's, whatever a repository is called.
+    - expression: >-
+        !variables.isNamespace || object == null || !(
+          object.metadata.name == 'default' || object.metadata.name.startsWith('kube-') ||
+          object.metadata.name.startsWith('platform-')
+        )
+      message: an app namespace is never default, kube-* or platform-*
+    # hazard: a hostPath is the node's filesystem: an app's volume is a directory of its own
+    # instance, /var/lib/k8s-data/<instance> or below, named <instance>-<volume>, and reserved for
+    # a claim of that instance's namespace, the only one that can then bind it.
+    # hazard: temporary, the last clause but one: a volume of the `app` chart names no claim.
     - expression: >-
         !variables.isVolume || object == null || (
-          variables.volumeInstanceIsOwn &&
+          variables.volumeApps.size() > 0 &&
+          has(object.spec.hostPath) &&
+          (object.spec.hostPath.path == '/var/lib/k8s-data/' + variables.volumeInstance ||
+           object.spec.hostPath.path.startsWith('/var/lib/k8s-data/' + variables.volumeInstance + '/')) &&
           !object.spec.hostPath.path.contains('..') && !object.spec.hostPath.path.endsWith('/') &&
           object.metadata.name.startsWith(variables.volumeInstance + '-') &&
-          (!has(object.spec.claimRef) || !has(object.spec.claimRef.namespace) ||
-           object.spec.claimRef.namespace == variables.volumeInstance) &&
+          (variables.volumeClaimed || variables.volumeApps.exists(a, a in variables.legacyChartApps)) &&
           (!has(object.metadata.labels) || !('studio.jterrazz.com/unit' in object.metadata.labels) ||
            object.metadata.labels['studio.jterrazz.com/unit'] in variables.repositoryOwnApps)
         )
-      message: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, for an instance of its own app
+      message: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app
     # invariant: a record (charts/manifest, Records) speaks for the namespace's own app: the
     # portal, the prober and the MCP gateway read it as that unit's word.
     - expression: >-
@@ -169,22 +200,39 @@ spec:
     # hazard: a route is what publishes a unit: it names Services and Middlewares of its own
     # namespace alone, by plain name. `name@provider` is refused because Traefik resolves it
     # past its own cross-namespace check, and a TraefikService because `api@internal` is one.
+    # invariant: a route and a reference hold the keys the charts write and no other: an allowlist,
+    # since a key this rule has never heard of (serversTransport, a v2 `syntax`, a priority that
+    # shadows a platform route) is one it cannot judge.
     - expression: >-
         !variables.isRoute || object == null || object.spec.routes.all(r,
+          r.all(k, k in ['kind', 'match', 'middlewares', 'services']) &&
+          (!has(r.kind) || r.kind == 'Rule') &&
           (!has(r.services) || r.services.all(s,
+            s.all(k, k in ['kind', 'name', 'namespace', 'port']) &&
             (!has(s.namespace) || s.namespace == request.namespace) &&
             (!has(s.kind) || s.kind == 'Service') && !s.name.contains('@'))) &&
           (!has(r.middlewares) || r.middlewares.all(m,
+            m.all(k, k in ['name', 'namespace']) &&
             (!has(m.namespace) || m.namespace == request.namespace) && !m.name.contains('@')))
         )
       message: an app route names Services and Middlewares of its own namespace only
+    # hazard: a rule with no host answers for every host of its entrypoint, and one on another
+    # unit's host takes its traffic: a route is one of the application's own hosts, with at most a
+    # path prefix and prefixes it leaves out, which is every shape the charts write.
+    - expression: >-
+        !variables.isRoute || object == null || object.spec.routes.all(r,
+          r.match.matches('^Host\\(`[A-Za-z0-9.-]+`\\)( && PathPrefix\\(`/[A-Za-z0-9._/-]*`\\))?( && !PathPrefix\\(`/[A-Za-z0-9._/-]*`\\))*$') &&
+          r.match.substring(6, r.match.indexOf('`)')) in variables.hosts
+        )
+      messageExpression: "'an app route is Host(`<host>`) with at most a PathPrefix, for a host the platform grants ' + variables.app + ' (charts/cluster, applicationHosts)'"
     # invariant: the two entrypoints a route may listen on: the tailnet's and the tunnel's. Any
     # other (web, metrics, traefik) is the platform's own.
     - expression: >-
         !variables.isRoute || object == null || (
           has(object.spec.entryPoints) && object.spec.entryPoints.size() > 0 &&
           object.spec.entryPoints.all(e, e in ['websecure', 'tunnel']) &&
-          (!has(object.spec.tls) || (!has(object.spec.tls.options) && !has(object.spec.tls.store)))
+          object.spec.all(k, k in ['entryPoints', 'routes', 'tls']) &&
+          (!has(object.spec.tls) || object.spec.tls.size() == 0)
         )
       message: an app route listens on websecure or tunnel, with the platform's TLS options
     # invariant: the two Middlewares the charts render. Every other kind either names something
@@ -201,18 +249,40 @@ spec:
           (!has(object.spec.externalIPs) || object.spec.externalIPs.size() == 0)
         )
       message: an app Service is a ClusterIP with no external address
+    # hazard: an app writes its own NetworkPolicies, so its egress could name the node, the Mac
+    # behind it or the tailnet: an address block is the public internet, every private range left
+    # out, and nothing narrower or wider. Both charts render exactly that for `internet`.
+    - expression: >-
+        !variables.isNetworkPolicy || object == null || !has(object.spec.egress) ||
+        object.spec.egress.all(rule, has(rule.to) && rule.to.size() > 0 && rule.to.all(peer,
+          !has(peer.ipBlock) || (
+            peer.ipBlock.cidr == '0.0.0.0/0' && has(peer.ipBlock.except) &&
+            ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '198.19.0.0/16', '169.254.0.0/16']
+              .all(range, range in peer.ipBlock.except))))
+      message: an app NetworkPolicy dials named peers or the public internet, never a private address range
     # hazard: the operator reads with platform credentials, so an app CR may name only its own
     # folder in its own environment, or the registry pull pair through the chart's exact template,
     # into its own namespace: never another environment's secrets (ADR-029).
+    # hazard: the operator also WRITES with cluster-wide rights, wherever a CR tells it to: its
+    # `managedKubeConfigMapReferences` overwrites a ConfigMap of any namespace with free text
+    # (kube-system/coredns, a gateway's config). So the CR holds the keys the charts write and no
+    # other, at every level: an allowlist, since the CRD gains fields with each operator version
+    # and a denylist would admit the next one unread.
     - expression: >-
         !variables.isInfisicalSecret || object == null || (
+          object.spec.all(k, k in ['authentication', 'hostAPI', 'managedKubeSecretReferences', 'syncConfig']) &&
+          (!has(object.spec.syncConfig) || object.spec.syncConfig.all(k, k == 'resyncInterval')) &&
           object.spec.hostAPI == 'https://eu.infisical.com' &&
           object.spec.authentication.all(method, method == 'universalAuth') &&
+          object.spec.authentication.universalAuth.all(k, k in ['credentialsRef', 'secretsScope']) &&
+          object.spec.authentication.universalAuth.secretsScope.all(k, k in ['envSlug', 'projectSlug', 'secretsPath']) &&
           object.spec.authentication.universalAuth.credentialsRef.secretNamespace == 'platform-secrets' &&
           object.spec.authentication.universalAuth.credentialsRef.secretName == 'infisical-credentials' &&
-          !has(object.spec.managedSecretReference) &&
           has(object.spec.managedKubeSecretReferences) &&
-          object.spec.managedKubeSecretReferences.all(r, r.secretNamespace == request.namespace) &&
+          object.spec.managedKubeSecretReferences.all(r,
+            r.all(k, k in ['creationPolicy', 'secretName', 'secretNamespace', 'secretType', 'template']) &&
+            (!has(r.template) || r.template.all(k, k == 'data')) &&
+            r.secretNamespace == request.namespace) &&
           (
             (object.spec.authentication.universalAuth.secretsScope.projectSlug == 'studio-infrastructure' &&
              variables.appIsTheRepository &&

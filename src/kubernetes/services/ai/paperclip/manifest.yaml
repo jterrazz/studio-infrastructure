@@ -85,8 +85,10 @@ connections:
       host: paperclip.internal.jterrazz.com
       to: [tailnet]
       # invariant: the pod's own probe is an exec, so nothing derives the path.
+      # hazard: /api/health, never /health: the app answers 200 with its HTML shell on every
+      # path it does not know, so /health proved the route and nothing behind it.
       smoke:
-        path: /health
+        path: /api/health
   consumes:
     # outside: LLM providers and git hosts; the database dials nothing.
     - name: internet
@@ -105,3 +107,28 @@ health:
       exec: ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3100/api/health"]
     paperclip-postgres:
       exec: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+  checks:
+    - name: api-healthy
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /api/health
+        match:
+          status: ok
+          bootstrapStatus: ready
+    # invariant: Paperclip's own hourly dump of its database, as it reports it.
+    - name: database-backup
+      level: detail
+      severity: warning
+      http:
+        connection: web
+        path: /api/health
+        match:
+          databaseBackup.status: ok
+    - name: postgres
+      level: detail
+      severity: critical
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="platform-ai",deployment="paperclip-postgres"})
+        below: 1

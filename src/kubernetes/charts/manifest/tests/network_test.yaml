@@ -11,10 +11,11 @@ tests:
   - it: renders one policy per workload, both directions, selecting that workload's pods
     asserts:
       - hasDocuments:
-          count: 2
+          count: 4 # the namespace's baseline (default-deny, allow-dns) and one policy per workload
       - equal:
           path: spec.policyTypes
           value: [Ingress, Egress]
+        documentSelector: { path: metadata.name, value: ci-test-app }
       - equal:
           path: spec.podSelector.matchLabels
           value:
@@ -34,7 +35,8 @@ tests:
               ports: [{ port: 53, protocol: UDP }, { port: 53 }]
             - to: [{ podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-test-app } } }]
 
-  - it: admits Traefik on the pod port of every routed entry, once per port
+  - it: admits Traefik's pod, never its namespace, on the pod port of every routed entry, once per port
+    # hazard: every pod of kube-system would otherwise be admitted wherever a route is.
     documentSelector: { path: metadata.name, value: ci-test-app }
     set:
       context.prober.enabled: false
@@ -44,6 +46,7 @@ tests:
           content:
             from:
               - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+                podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
             ports: [{ port: 3000 }]
           count: 1
 
@@ -142,22 +145,24 @@ tests:
                   except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 198.19.0.0/16, 169.254.0.0/16]
             ports: []
 
-  - it: renders an address as that one host, /32, on its ports
-    documentSelector: { path: metadata.name, value: ci-test-app }
-    asserts:
-      - contains:
-          path: spec.egress
-          content:
-            to: [{ ipBlock: { cidr: 100.101.233.46/32 } }]
-            ports: [{ port: 22 }]
-
-  - it: hard-fails an address that is a range or not an address
+  - it: refuses an Application an address, the API server or everywhere, which the ownership policy would refuse it
+    # hazard: an Application writes its own NetworkPolicies: charts/cluster admits it the public
+    # internet and named peers, nothing private by address.
     set:
       connections.consumes:
-        - { name: ci-host, address: 300.1.1.1, ports: [22] }
+        - { name: ci-host, address: 100.101.233.46, ports: [22] }
     asserts:
       - failedTemplate:
-          errorPattern: "is not one IPv4 address"
+          errorPattern: "an Application dials named units, capabilities and the public internet"
+
+  - it: gives an Application's namespace the baseline a platform namespace gets from the cluster chart
+    documentSelector: { path: metadata.name, value: default-deny }
+    asserts:
+      - equal:
+          path: spec
+          value:
+            podSelector: {}
+            policyTypes: [Ingress, Egress]
 
   - it: reaches an Application by its namespaces' app label, since no catalog lists one
     documentSelector: { path: metadata.name, value: ci-test-app }
@@ -174,8 +179,8 @@ tests:
       - contains:
           path: spec.egress
           content:
-            to: [{ ipBlock: { cidr: 100.101.233.46/32 } }]
-            ports: [{ port: 22 }]
+            to: [{ namespaceSelector: { matchLabels: { studio.jterrazz.com/app: ci-test-other } } }]
+            ports: []
       - equal:
           path: spec.ingress
           value:

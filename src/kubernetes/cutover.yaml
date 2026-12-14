@@ -1,0 +1,43 @@
+# hazard: temporary: the state of the cutover from the pre-restructure releases, and the one file it
+# is written in. The helmfile lays it over charts/cluster/values.yaml; MIGRATION-NOTES.md (The
+# cutover) is the order. Each block says which step removes it; the cutover is over when this file
+# is deleted, with its line in helmfile.yaml.gotmpl and the `legacy` and `cutover` branches of
+# charts/cluster.
+#
+# invariant: with every line below, applying the `cluster` release over the pre-restructure cluster
+# changes no pod's traffic: a pod of an old release keeps the namespace baseline its own policy was
+# written against, beside the new one (NetworkPolicies add up). tests/cutover_test.yaml pins that.
+
+namespaces:
+  # invariant: `legacy` is the pre-restructure baseline of the namespace, word for word:
+  # sameNamespace (ingress between its pods), sameNamespaceEgress, https (443 and 6443, anywhere).
+  # Remove a namespace's `legacy` once every unit filed under it runs from this tree.
+  platform-registry:
+    legacy: { sameNamespace: true }
+  platform-secrets:
+    legacy: { https: true }
+  platform-telemetry:
+    legacy: { sameNamespace: true, sameNamespaceEgress: true, https: true }
+  platform-analytics:
+    legacy: { sameNamespace: true }
+  # hazard: these two leave the tree: Plan moves to platform-workspace, Paperclip and the gateway to
+  # platform-ai. Until their units are cut over they hold the running pods, so they keep their
+  # baseline. Remove an entry once `kubectl get all,pvc -n <namespace>` is empty; Helm then leaves
+  # the namespace in place (resource-policy: keep) and `kubectl delete namespace` ends it.
+  platform-planning:
+    podSecurity: baseline
+    legacy: { sameNamespace: true }
+  platform-agents:
+    podSecurity: baseline
+    legacy: { sameNamespace: true }
+
+cutover:
+  # invariant: until cert-manager and external-dns both run beside their `-manifest` release.
+  cloudflareClients: true
+  # hazard: without it the public sites, spwn-web's included, are down from the `cluster` pass until
+  # the new cloudflared starts. Remove once cloudflared runs from services/networking/cloudflared.
+  tunnel: true
+
+# invariant: nothing here for the five applications: an old-chart deploy of theirs is admitted as it
+# is (their volumes are bound, so the live object names its claim; their secrets folders are in the
+# override table), and specs/specs/admission pins it.

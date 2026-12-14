@@ -105,6 +105,27 @@ tests:
     asserts:
       - failedTemplate: {}
 
+  - it: refuses a check that names both a connection and a listener, which are two targets
+    set:
+      health.checks:
+        - { name: api, http: { connection: api, workload: ci-test-app } }
+    asserts:
+      - failedTemplate: {}
+
+  - it: refuses a key the health vocabulary does not hold
+    # invariant: one vocabulary (README.md, Health): a key from a draft of it fails here, loudly.
+    set:
+      health.checks:
+        - { name: api, http: { connection: api, location: "https://x" } }
+    asserts:
+      - failedTemplate: {}
+
+  - it: refuses a volume's backup hint that is not `none`
+    set:
+      storage.data.backup: weekly
+    asserts:
+      - failedTemplate: {}
+
   - it: refuses a check of no type
     set:
       health.checks:

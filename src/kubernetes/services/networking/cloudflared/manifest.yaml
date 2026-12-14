@@ -35,5 +35,16 @@ connections:
 
 health:
   probes:
+    # hazard: /ready answers 503 while no connection to the edge stands, which is an outage of
+    # Cloudflare or of the network: restarting on it changed nothing and hid the cause behind a
+    # crash loop. /healthcheck is the process alone.
     cloudflared:
       ready: /ready
+      alive: /healthcheck
+  checks:
+    - name: tunnel-connected
+      level: service
+      severity: critical
+      http:
+        workload: cloudflared
+        path: /ready

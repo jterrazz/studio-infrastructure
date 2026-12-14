@@ -20,13 +20,38 @@ storage:
     # value: nominal; the Mac disk is the cap.
     size: 20Gi
     path: /var/lib/k8s-data/victoria-metrics
+    # invariant: telemetry is not exported each night; the monthly cold snapshot is its only copy.
+    backup: none
 
 connections:
   exposes:
+    # invariant: http, with no host: reached inside the cluster alone, and checked on /health.
     - name: api
-      kind: tcp
+      kind: http
       port: 8428
       to: [grafana, otel-collector]
   # invariant: scrape targets are discovered at runtime, the kubelet and the API server among them;
   # each namespace guards its own ingress.
   consumes: [anywhere]
+
+health:
+  # invariant: a down scrape target stays the rule platform-scrape-target-down, which names it.
+  checks:
+    - name: answers
+      level: service
+      severity: critical
+      http:
+        connection: api
+        path: /health
+    - name: ingesting
+      level: service
+      severity: critical
+      metric:
+        query: sum(rate(vm_rows_inserted_total[5m]))
+        below: 1
+    - name: storage-writable
+      level: detail
+      severity: critical
+      metric:
+        query: max(vm_storage_is_read_only)
+        above: 0

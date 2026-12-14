@@ -34,6 +34,8 @@ storage:
     size: 20Gi
     # outside: the directory keeps the name the unit had, `registry`.
     path: /var/lib/k8s-data/registry/zot
+    # invariant: every image is rebuilt from its repository; 3 GB of compressed layers a night buys nothing.
+    backup: none
 
 connections:
   exposes:
@@ -52,3 +54,18 @@ health:
     zot:
       ready: /readyz
       alive: /livez
+  checks:
+    - name: registry-ready
+      level: service
+      severity: critical
+      http:
+        connection: registry
+        path: /readyz
+    # hazard: a 200 here would be anonymous reads.
+    - name: api-requires-auth
+      level: detail
+      severity: critical
+      http:
+        connection: registry
+        path: /v2/
+        expect: "401"

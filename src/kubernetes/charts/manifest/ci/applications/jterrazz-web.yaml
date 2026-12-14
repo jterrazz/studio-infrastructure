@@ -34,6 +34,14 @@ health:
   probes:
     jterrazz-web:
       ready: /
+  checks:
+    - name: home-renders
+      level: service
+      severity: critical
+      http:
+        connection: www
+        path: /
+        contentType: text/html
 
 environments:
   prod:

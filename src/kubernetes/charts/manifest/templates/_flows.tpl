@@ -18,7 +18,8 @@ let any workload in the cluster claim the identity (ADR-029). */}}
 {{- $targets := ternary (list $unit.name) (keys $unit.workloads | sortAlpha) (not (not $external)) -}}
 {{- $own := dict "podSelector" (dict "matchLabels" $unit.selector) -}}
 {{- $dns := dict "to" (list (dict "namespaceSelector" dict)) "ports" (list (dict "port" 53 "protocol" "UDP") (dict "port" 53)) -}}
-{{- $traefik := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) -}}
+{{- /* invariant: Traefik's pod, never its namespace: every pod of kube-system would otherwise be admitted wherever a route is. */ -}}
+{{- $traefik := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" "traefik")) -}}
 {{- $everywhere := dict "ipBlock" (dict "cidr" "0.0.0.0/0") -}}
 {{- /* invariant: the prober, a unit of platform-telemetry, is admitted on everything it checks (a
 routed entry, an mcp entry, what `health.checks` names) once it exists (context.prober.enabled): a
@@ -32,7 +33,7 @@ peer that matches no pod is a rule nobody can prove. */ -}}
 {{- if .connection -}}
 {{- $checked = append $checked .connection -}}
 {{- else -}}
-{{- $listeners = append $listeners (dict "check" $check.name "target" (ternary $unit.name (.workload | default $unit.name) (not (not $external))) "port" (int .port)) -}}
+{{- $listeners = append $listeners (dict "check" $check.name "target" (ternary $unit.name (.workload | default $unit.name) (not (not $external))) "port" (include "manifest.listenerPort" (dict "unit" $unit "check" $check.name "target" .) | int)) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -119,6 +120,11 @@ peer that matches no pod is a rule nobody can prove. */ -}}
 {{- end -}}
 {{- $rules := list -}}
 {{- $injected := dict -}}
+{{- /* hazard: an Application writes its own policies, so the ownership policy refuses it any address
+block but the public internet (charts/cluster): what it would refuse at admission fails here. */ -}}
+{{- if and $unit.isApp (or $address (has $name (list "apiserver" "anywhere"))) -}}
+{{- fail (printf "connections.consumes.%s: an Application dials named units, capabilities and the public internet; an address, `apiserver` and `anywhere` are a Service's" $name) -}}
+{{- end -}}
 {{- if $application -}}
 {{- /* invariant: an Application is in no catalog: its namespaces state its name, its own policy admits the caller. */ -}}
 {{- $ports := list -}}

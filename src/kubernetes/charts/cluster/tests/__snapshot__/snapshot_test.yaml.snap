@@ -46,22 +46,30 @@ matches the recorded render:
                     !('studio.jterrazz.com/environment' in object.metadata.labels) &&
                     object.metadata.name == object.metadata.labels['studio.jterrazz.com/app']
                   : 'studio.jterrazz.com/environment' in object.metadata.labels &&
-                    object.metadata.labels['studio.jterrazz.com/environment'].matches('^[a-z0-9]+$') &&
+                    object.metadata.labels['studio.jterrazz.com/environment'] in variables.environments &&
                     object.metadata.name == object.metadata.labels['studio.jterrazz.com/app'] + '-' + object.metadata.labels['studio.jterrazz.com/environment']
               )
             )
           message: an app namespace is <app>-<environment>, or <app> when shared, as its studio.jterrazz.com/ labels state
         - expression: |-
+            !variables.isNamespace || object == null || !(
+              object.metadata.name == 'default' || object.metadata.name.startsWith('kube-') ||
+              object.metadata.name.startsWith('platform-')
+            )
+          message: an app namespace is never default, kube-* or platform-*
+        - expression: |-
             !variables.isVolume || object == null || (
-              variables.volumeInstanceIsOwn &&
+              variables.volumeApps.size() > 0 &&
+              has(object.spec.hostPath) &&
+              (object.spec.hostPath.path == '/var/lib/k8s-data/' + variables.volumeInstance ||
+               object.spec.hostPath.path.startsWith('/var/lib/k8s-data/' + variables.volumeInstance + '/')) &&
               !object.spec.hostPath.path.contains('..') && !object.spec.hostPath.path.endsWith('/') &&
               object.metadata.name.startsWith(variables.volumeInstance + '-') &&
-              (!has(object.spec.claimRef) || !has(object.spec.claimRef.namespace) ||
-               object.spec.claimRef.namespace == variables.volumeInstance) &&
+              (variables.volumeClaimed || variables.volumeApps.exists(a, a in variables.legacyChartApps)) &&
               (!has(object.metadata.labels) || !('studio.jterrazz.com/unit' in object.metadata.labels) ||
                object.metadata.labels['studio.jterrazz.com/unit'] in variables.repositoryOwnApps)
             )
-          message: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, for an instance of its own app
+          message: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app
         - expression: |-
             !variables.isRecord || (
               'studio.jterrazz.com/unit' in object.metadata.labels &&
@@ -70,18 +78,29 @@ matches the recorded render:
           messageExpression: '''a record in '' + request.namespace + '' speaks for '' + variables.app + '' alone'''
         - expression: |-
             !variables.isRoute || object == null || object.spec.routes.all(r,
+              r.all(k, k in ['kind', 'match', 'middlewares', 'services']) &&
+              (!has(r.kind) || r.kind == 'Rule') &&
               (!has(r.services) || r.services.all(s,
+                s.all(k, k in ['kind', 'name', 'namespace', 'port']) &&
                 (!has(s.namespace) || s.namespace == request.namespace) &&
                 (!has(s.kind) || s.kind == 'Service') && !s.name.contains('@'))) &&
               (!has(r.middlewares) || r.middlewares.all(m,
+                m.all(k, k in ['name', 'namespace']) &&
                 (!has(m.namespace) || m.namespace == request.namespace) && !m.name.contains('@')))
             )
           message: an app route names Services and Middlewares of its own namespace only
         - expression: |-
+            !variables.isRoute || object == null || object.spec.routes.all(r,
+              r.match.matches('^Host\\(`[A-Za-z0-9.-]+`\\)( && PathPrefix\\(`/[A-Za-z0-9._/-]*`\\))?( && !PathPrefix\\(`/[A-Za-z0-9._/-]*`\\))*$') &&
+              r.match.substring(6, r.match.indexOf('`)')) in variables.hosts
+            )
+          messageExpression: '''an app route is Host(`<host>`) with at most a PathPrefix, for a host the platform grants '' + variables.app + '' (charts/cluster, applicationHosts)'''
+        - expression: |-
             !variables.isRoute || object == null || (
               has(object.spec.entryPoints) && object.spec.entryPoints.size() > 0 &&
               object.spec.entryPoints.all(e, e in ['websecure', 'tunnel']) &&
-              (!has(object.spec.tls) || (!has(object.spec.tls.options) && !has(object.spec.tls.store)))
+              object.spec.all(k, k in ['entryPoints', 'routes', 'tls']) &&
+              (!has(object.spec.tls) || object.spec.tls.size() == 0)
             )
           message: an app route listens on websecure or tunnel, with the platform's TLS options
         - expression: '!variables.isMiddleware || object == null || object.spec.all(k, k in [''stripPrefix'', ''redirectRegex''])'
@@ -93,14 +112,27 @@ matches the recorded render:
             )
           message: an app Service is a ClusterIP with no external address
         - expression: |-
+            !variables.isNetworkPolicy || object == null || !has(object.spec.egress) || object.spec.egress.all(rule, has(rule.to) && rule.to.size() > 0 && rule.to.all(peer,
+              !has(peer.ipBlock) || (
+                peer.ipBlock.cidr == '0.0.0.0/0' && has(peer.ipBlock.except) &&
+                ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '198.19.0.0/16', '169.254.0.0/16']
+                  .all(range, range in peer.ipBlock.except))))
+          message: an app NetworkPolicy dials named peers or the public internet, never a private address range
+        - expression: |-
             !variables.isInfisicalSecret || object == null || (
+              object.spec.all(k, k in ['authentication', 'hostAPI', 'managedKubeSecretReferences', 'syncConfig']) &&
+              (!has(object.spec.syncConfig) || object.spec.syncConfig.all(k, k == 'resyncInterval')) &&
               object.spec.hostAPI == 'https://eu.infisical.com' &&
               object.spec.authentication.all(method, method == 'universalAuth') &&
+              object.spec.authentication.universalAuth.all(k, k in ['credentialsRef', 'secretsScope']) &&
+              object.spec.authentication.universalAuth.secretsScope.all(k, k in ['envSlug', 'projectSlug', 'secretsPath']) &&
               object.spec.authentication.universalAuth.credentialsRef.secretNamespace == 'platform-secrets' &&
               object.spec.authentication.universalAuth.credentialsRef.secretName == 'infisical-credentials' &&
-              !has(object.spec.managedSecretReference) &&
               has(object.spec.managedKubeSecretReferences) &&
-              object.spec.managedKubeSecretReferences.all(r, r.secretNamespace == request.namespace) &&
+              object.spec.managedKubeSecretReferences.all(r,
+                r.all(k, k in ['creationPolicy', 'secretName', 'secretNamespace', 'secretType', 'template']) &&
+                (!has(r.template) || r.template.all(k, k == 'data')) &&
+                r.secretNamespace == request.namespace) &&
               (
                 (object.spec.authentication.universalAuth.secretsScope.projectSlug == 'studio-infrastructure' &&
                  variables.appIsTheRepository &&
@@ -144,6 +176,14 @@ matches the recorded render:
           name: isMiddleware
         - expression: request.resource.group == '' && request.resource.resource == 'services'
           name: isService
+        - expression: request.resource.group == 'networking.k8s.io' && request.resource.resource == 'networkpolicies'
+          name: isNetworkPolicy
+        - expression: '["prod","staging"]'
+          name: environments
+        - expression: '{"jterrazz-web":["www.jterrazz.com","jterrazz.com","blog.jterrazz.com"],"signews-api":["signews.jterrazz.com","signews-next.jterrazz.com","signews.internal.jterrazz.com","signews.staging.jterrazz.com"],"signews-web":["sig.news"],"spwn-web":["spwn.sh"],"studio-console":["console.internal.jterrazz.com"]}'
+          name: applicationHosts
+        - expression: '["spwn-web"]'
+          name: legacyChartApps
         - expression: 'namespaceObject == null || !has(namespaceObject.metadata.labels) || !(''studio.jterrazz.com/app'' in namespaceObject.metadata.labels) ? '''' : namespaceObject.metadata.labels[''studio.jterrazz.com/app'']'
           name: app
         - expression: variables.app != '' && (variables.app == variables.repo || (variables.repo in variables.repositoryApps && variables.app in variables.repositoryApps[variables.repo]))
@@ -156,18 +196,22 @@ matches the recorded render:
           name: secretsPathOverrides
         - expression: |-
             ['/applications/' + variables.app] + (('/applications/' + variables.app) in variables.secretsPathOverrides
-              ? [variables.secretsPathOverrides['/applications/' + variables.app]] : [])
+              ? [variables.secretsPathOverrides['/applications/' + variables.app]] : []) +
+            (variables.app in variables.legacyChartApps ? ['/' + variables.app] : [])
           name: secretsPaths
+        - expression: 'variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []'
+          name: hosts
         - expression: '[variables.repo] + (variables.repo in variables.repositoryApps ? variables.repositoryApps[variables.repo] : [])'
           name: repositoryOwnApps
-        - expression: '!variables.isVolume || object == null || !has(object.spec.hostPath) || !object.spec.hostPath.path.startsWith(''/var/lib/k8s-data/'') ? '''' : object.spec.hostPath.path.substring(18).split(''/'')[0]'
+        - expression: variables.isVolume && object != null && has(object.spec.claimRef) && has(object.spec.claimRef.namespace)
+          name: volumeClaimed
+        - expression: '!variables.isVolume || object == null ? '''' : variables.volumeClaimed ? object.spec.claimRef.namespace : !has(object.spec.hostPath) || !object.spec.hostPath.path.startsWith(''/var/lib/k8s-data/'') ? '''' : object.spec.hostPath.path.substring(18).split(''/'')[0]'
           name: volumeInstance
         - expression: |-
-            variables.volumeInstance != '' && variables.repositoryOwnApps.exists(a,
+            variables.repositoryOwnApps.filter(a,
               variables.volumeInstance == a ||
-              (variables.volumeInstance.startsWith(a + '-') &&
-               variables.volumeInstance.substring(a.size() + 1).matches('^[a-z0-9]+$')))
-          name: volumeInstanceIsOwn
+              variables.environments.exists(e, variables.volumeInstance == a + '-' + e))
+          name: volumeApps
         - expression: '''{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'''
           name: registryTemplate
   2: |
@@ -765,18 +809,6 @@ matches the recorded render:
         resources:
           - ingressroutes
           - middlewares
-        verbs:
-          - get
-          - list
-          - watch
-          - create
-          - update
-          - patch
-          - delete
-      - apiGroups:
-          - cert-manager.io
-        resources:
-          - certificates
         verbs:
           - get
           - list

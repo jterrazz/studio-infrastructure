@@ -10,6 +10,47 @@ matches the recorded render of the Application fixture, in prod:
         app.kubernetes.io/part-of: ci-test-app
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-test-app
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app
     spec:
       egress:
@@ -62,11 +103,6 @@ matches the recorded render of the Application fixture, in prod:
                   - 100.64.0.0/10
                   - 198.19.0.0/16
                   - 169.254.0.0/16
-        - ports:
-            - port: 22
-          to:
-            - ipBlock:
-                cidr: 100.101.233.46/32
         - ports: []
           to:
             - namespaceSelector:
@@ -81,6 +117,9 @@ matches the recorded render of the Application fixture, in prod:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: platform-telemetry
@@ -126,7 +165,7 @@ matches the recorded render of the Application fixture, in prod:
       policyTypes:
         - Ingress
         - Egress
-  2: |
+  4: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -189,11 +228,6 @@ matches the recorded render of the Application fixture, in prod:
                   - 100.64.0.0/10
                   - 198.19.0.0/16
                   - 169.254.0.0/16
-        - ports:
-            - port: 22
-          to:
-            - ipBlock:
-                cidr: 100.101.233.46/32
         - ports: []
           to:
             - namespaceSelector:
@@ -211,7 +245,7 @@ matches the recorded render of the Application fixture, in prod:
       policyTypes:
         - Ingress
         - Egress
-  3: |
+  5: |
     apiVersion: v1
     data:
       ci-test-app-service.json: |
@@ -257,7 +291,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-dashboard-service
-  4: |
+  6: |
     apiVersion: v1
     data:
       ci-test-app-extra.yaml: |
@@ -326,7 +360,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-alerts
-  5: |
+  7: |
     apiVersion: v1
     data:
       unit.yaml: |
@@ -336,7 +370,6 @@ matches the recorded render of the Application fixture, in prod:
         - telemetry
         - ci-provider
         - internet
-        - ci-host
         - ci-test-other
         description: The fixture every branch of the chart is rendered from.
         environment: prod
@@ -431,7 +464,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-catalog
-  6: |
+  8: |
     apiVersion: v1
     data:
       checks.yaml: |
@@ -535,7 +568,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/record: checks
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-checks
-  7: |
+  9: |
     apiVersion: v1
     data:
       servers.yaml: |
@@ -559,7 +592,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/record: mcp
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-mcp
-  8: |
+  10: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -575,7 +608,7 @@ matches the recorded render of the Application fixture, in prod:
       stripPrefix:
         prefixes:
           - /api
-  9: |
+  11: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -602,7 +635,7 @@ matches the recorded render of the Application fixture, in prod:
           services:
             - name: ci-test-app
               port: 3000
-  10: |
+  12: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -627,7 +660,7 @@ matches the recorded render of the Application fixture, in prod:
             - name: ci-test-app
               port: 3000
       tls: {}
-  11: |
+  13: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -651,7 +684,7 @@ matches the recorded render of the Application fixture, in prod:
           services:
             - name: ci-test-app
               port: 3000
-  12: |
+  14: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -668,7 +701,7 @@ matches the recorded render of the Application fixture, in prod:
         permanent: true
         regex: ^https?://ci-test-app-old\.jterrazz\.com/(.*)
         replacement: https://ci-test-app.jterrazz.com/${1}
-  13: |
+  15: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -696,7 +729,7 @@ matches the recorded render of the Application fixture, in prod:
           services:
             - name: ci-test-app
               port: 3000
-  14: |
+  16: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -713,7 +746,7 @@ matches the recorded render of the Application fixture, in prod:
         permanent: true
         regex: ^https?://ci-test-app-legacy\.jterrazz\.com/(.*)
         replacement: https://ci-test-app.jterrazz.com/moved
-  15: |
+  17: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -741,7 +774,7 @@ matches the recorded render of the Application fixture, in prod:
           services:
             - name: ci-test-app
               port: 3000
-  16: |
+  18: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -766,7 +799,7 @@ matches the recorded render of the Application fixture, in prod:
             - name: ci-test-app
               port: 3000
       tls: {}
-  17: |
+  19: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -782,7 +815,7 @@ matches the recorded render of the Application fixture, in prod:
       stripPrefix:
         prefixes:
           - /api
-  18: |
+  20: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -810,7 +843,7 @@ matches the recorded render of the Application fixture, in prod:
           services:
             - name: ci-test-app
               port: 3000
-  19: |
+  21: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -839,7 +872,7 @@ matches the recorded render of the Application fixture, in prod:
           secretType: Opaque
       syncConfig:
         resyncInterval: 5m
-  20: |
+  22: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -871,7 +904,7 @@ matches the recorded render of the Application fixture, in prod:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  21: |
+  23: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -897,7 +930,7 @@ matches the recorded render of the Application fixture, in prod:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  22: |
+  24: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -917,7 +950,7 @@ matches the recorded render of the Application fixture, in prod:
           storage: 2Gi
       storageClassName: manual
       volumeName: ci-test-app-prod-data
-  23: |
+  25: |
     apiVersion: v1
     data:
       app_ci-test.json: |
@@ -932,7 +965,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-files
-  24: |
+  26: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -1125,7 +1158,7 @@ matches the recorded render of the Application fixture, in prod:
                   - key: FILE_TOKEN
                     path: token
                 secretName: ci-test-app-secrets
-  25: |
+  27: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -1148,7 +1181,7 @@ matches the recorded render of the Application fixture, in prod:
       selector:
         app.kubernetes.io/name: ci-test-app
         studio.jterrazz.com/environment: prod
-  26: |
+  28: |
     apiVersion: batch/v1
     kind: CronJob
     metadata:
@@ -1233,6 +1266,47 @@ matches the recorded render of the Application fixture, in staging:
         app.kubernetes.io/part-of: ci-test-app
         studio.jterrazz.com/environment: staging
         studio.jterrazz.com/unit: ci-test-app
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: ci-test-app
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app
     spec:
       egress:
@@ -1255,6 +1329,9 @@ matches the recorded render of the Application fixture, in staging:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: platform-telemetry
@@ -1270,7 +1347,7 @@ matches the recorded render of the Application fixture, in staging:
       policyTypes:
         - Ingress
         - Egress
-  2: |
+  4: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -1306,7 +1383,7 @@ matches the recorded render of the Application fixture, in staging:
       policyTypes:
         - Ingress
         - Egress
-  3: |
+  5: |
     apiVersion: v1
     data:
       unit.yaml: |
@@ -1353,7 +1430,7 @@ matches the recorded render of the Application fixture, in staging:
         studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-catalog
-  4: |
+  6: |
     apiVersion: v1
     data:
       checks.yaml: |
@@ -1383,7 +1460,7 @@ matches the recorded render of the Application fixture, in staging:
         studio.jterrazz.com/record: checks
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-checks
-  5: |
+  7: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -1408,7 +1485,7 @@ matches the recorded render of the Application fixture, in staging:
             - name: ci-test-app
               port: 3000
       tls: {}
-  6: |
+  8: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1437,7 +1514,7 @@ matches the recorded render of the Application fixture, in staging:
           secretType: Opaque
       syncConfig:
         resyncInterval: 5m
-  7: |
+  9: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1469,7 +1546,7 @@ matches the recorded render of the Application fixture, in staging:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  8: |
+  10: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -1495,7 +1572,7 @@ matches the recorded render of the Application fixture, in staging:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  9: |
+  11: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -1515,7 +1592,7 @@ matches the recorded render of the Application fixture, in staging:
           storage: 2Gi
       storageClassName: manual
       volumeName: ci-test-app-staging-data
-  10: |
+  12: |
     apiVersion: v1
     data:
       app_ci-test.json: |
@@ -1530,7 +1607,7 @@ matches the recorded render of the Application fixture, in staging:
         studio.jterrazz.com/environment: staging
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-files
-  11: |
+  13: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -1660,7 +1737,7 @@ matches the recorded render of the Application fixture, in staging:
                   - key: FILE_TOKEN
                     path: token
                 secretName: ci-test-app-secrets
-  12: |
+  14: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -1680,7 +1757,7 @@ matches the recorded render of the Application fixture, in staging:
       selector:
         app.kubernetes.io/name: ci-test-app
         studio.jterrazz.com/environment: staging
-  13: |
+  15: |
     apiVersion: batch/v1
     kind: CronJob
     metadata:
@@ -1891,6 +1968,11 @@ matches the recorded render of the multi-workload Service fixture:
           to:
             - ipBlock:
                 cidr: 0.0.0.0/0
+        - ports:
+            - port: 22
+          to:
+            - ipBlock:
+                cidr: 100.101.233.46/32
       ingress:
         - from:
             - podSelector:
@@ -1900,6 +1982,9 @@ matches the recorded render of the multi-workload Service fixture:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
           ports:
             - port: 3000
       podSelector:
@@ -2115,6 +2200,7 @@ matches the recorded render of the multi-workload Service fixture:
         - internet
         - ci-collector
         - apiserver
+        - ci-host
         description: The multi-workload fixture.
         environment: ""
         exposes:
@@ -3055,6 +3141,47 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/part-of: ci-shared
         studio.jterrazz.com/environment: shared
         studio.jterrazz.com/unit: ci-shared
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-shared
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-shared
+        app.kubernetes.io/part-of: ci-shared
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: ci-shared
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-shared
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-shared
+        app.kubernetes.io/part-of: ci-shared
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: ci-shared
       name: ci-shared
     spec:
       egress:
@@ -3086,7 +3213,7 @@ matches the recorded render of the shared Application fixture:
       policyTypes:
         - Ingress
         - Egress
-  2: |
+  4: |
     apiVersion: v1
     data:
       ci-shared-service.json: |
@@ -3132,7 +3259,7 @@ matches the recorded render of the shared Application fixture:
         studio.jterrazz.com/environment: shared
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared-dashboard-service
-  3: |
+  5: |
     apiVersion: v1
     data:
       ci-shared.yaml: |
@@ -3154,7 +3281,7 @@ matches the recorded render of the shared Application fixture:
         studio.jterrazz.com/environment: shared
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared-alerts
-  4: |
+  6: |
     apiVersion: v1
     data:
       unit.yaml: |
@@ -3194,7 +3321,7 @@ matches the recorded render of the shared Application fixture:
         studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared-catalog
-  5: |
+  7: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -3226,7 +3353,7 @@ matches the recorded render of the shared Application fixture:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  6: |
+  8: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -3251,7 +3378,7 @@ matches the recorded render of the shared Application fixture:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  7: |
+  9: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -3271,7 +3398,7 @@ matches the recorded render of the shared Application fixture:
           storage: 1Gi
       storageClassName: manual
       volumeName: ci-shared-data
-  8: |
+  10: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -3352,7 +3479,7 @@ matches the recorded render of the shared Application fixture:
             fsGroup: 1000
             runAsGroup: 1000
             runAsUser: 1000
-  9: |
+  11: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -3435,6 +3562,9 @@ matches the recorded render of the upstream-chart Service fixture:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: platform-telemetry

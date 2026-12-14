@@ -36,3 +36,33 @@ connections:
       to: [victoria-metrics]
   # outside: Langfuse's cloud, and the API server for the pod metadata k8s_attributes reads.
   consumes: [victoria-metrics, victoria-logs, victoria-traces, apiserver, internet]
+
+health:
+  # invariant: the collector's own health endpoint says the process started, never that exports
+  # pass: the checks read what it sent.
+  checks:
+    - name: exporting-metrics
+      level: service
+      severity: critical
+      metric:
+        query: sum(rate(otelcol_exporter_sent_metric_points[10m]))
+        below: 0.01
+    - name: exporting-logs
+      level: service
+      severity: critical
+      metric:
+        query: sum(rate(otelcol_exporter_sent_log_records[10m]))
+        below: 0.01
+    - name: export-queue
+      level: detail
+      severity: warning
+      metric:
+        query: max(otelcol_exporter_queue_size / otelcol_exporter_queue_capacity)
+        above: 0.8
+    - name: export-failures
+      level: detail
+      severity: warning
+      metric:
+        query: sum(rate(otelcol_exporter_send_failed_metric_points[10m])) + sum(rate(otelcol_exporter_send_failed_log_records[10m]))
+        above: 0
+        absent: ok

@@ -185,7 +185,7 @@ jobs:
           render() {
             echo "== $* =="
             # shellcheck disable=SC2086
-            helm template ci-test "$chart" --set context.createVolumes=true "$@" \
+            helm template ci-test "$chart" "$@" \
               | kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -summary -
           }
           render -f "$chart/ci/test-values.yaml"
@@ -340,8 +340,6 @@ jobs:
           cat > "$RUNNER_TEMP/k3d-vars.yml" <<EOF
           kubeconfig: $RUNNER_TEMP/kubeconfig
           platform_helm_wait: false
-          # invariant: a throwaway cluster holds no data, so a volume's directory is created.
-          platform_create_volumes: true
           tailscale_ip: 127.0.0.1
           tailscale_dns_hostname: k3d.invalid
           cloudflare_dns01_token: ci-dummy

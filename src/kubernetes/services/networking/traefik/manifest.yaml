@@ -34,3 +34,28 @@ connections:
       kind: tcp
       port: 8090
       to: [cloudflared]
+
+health:
+  # invariant: k3s' chart probes Traefik itself (/ping on 8080). Every other unit's http check
+  # dials its Service directly, so a Traefik outage reddens Traefik and not the whole estate.
+  checks:
+    - name: process-up
+      level: service
+      severity: critical
+      metric:
+        query: min(up{namespace="kube-system",pod=~"traefik-.*"})
+        below: 1
+    # invariant: what Traefik serves, which is not what cert-manager issued.
+    - name: served-certificates
+      level: detail
+      severity: warning
+      metric:
+        query: min((traefik_tls_certs_not_after - time()) / 86400)
+        below: 14
+    - name: server-errors
+      level: detail
+      severity: warning
+      metric:
+        query: sum(rate(traefik_entrypoint_requests_total{code=~"5.."}[10m])) / sum(rate(traefik_entrypoint_requests_total[10m]))
+        above: 0.05
+        absent: ok

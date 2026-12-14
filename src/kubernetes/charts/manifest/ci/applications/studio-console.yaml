@@ -55,6 +55,15 @@ health:
   probes:
     studio-console:
       ready: /health
+  checks:
+    - name: console-healthy
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /health
+        match:
+          status: ok
 
 environments:
   prod:

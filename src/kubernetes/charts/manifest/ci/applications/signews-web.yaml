@@ -30,6 +30,14 @@ health:
   probes:
     signews-web:
       ready: /
+  checks:
+    - name: home-renders
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /
+        contentType: text/html
 
 environments:
   prod:

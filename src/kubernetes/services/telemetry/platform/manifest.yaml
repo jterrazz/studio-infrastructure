@@ -12,3 +12,18 @@ identity:
   links:
     - name: Repository
       url: https://github.com/jterrazz/studio-infrastructure
+
+health:
+  # invariant: facts of the cluster that belong to no one unit. The node's disk and memory, a
+  # crash loop, a stale backup or export stay rules (observability/alerts/platform.yaml).
+  checks:
+    # invariant: the real consequence of a broken registry, or of an upstream one: the reason has
+    # no image label, so it is filed here and not under zot.
+    - name: images-pullable
+      level: detail
+      severity: critical
+      for: 10m
+      metric:
+        query: sum(kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull"})
+        above: 0
+        absent: ok

@@ -7,6 +7,17 @@ writes the record, the prober is another unit (README.md, Health).
 - a `kind: mcp` connection with no `mcp` check of its own gets one.
 invariant: `internal` goes through the Service and `host` is the Host header to send with it, always.
 Input dict: root, unit, connections (name -> the catalog record's entry). Returns {checks: [...]}. */}}
+{{/* invariant: the port of a check that names a listener instead of a connection: its own, else
+its workload's. Input dict: unit, check (the name), target (the http or tcp block). */}}
+{{- define "manifest.listenerPort" -}}
+{{- $workload := .target.workload | default .unit.name -}}
+{{- $port := .target.port | default (dig $workload "port" "" .unit.workloads) -}}
+{{- if not $port -}}
+{{- fail (printf "health.checks.%s names no `port`, and workload %s declares none" .check $workload) -}}
+{{- end -}}
+{{- $port -}}
+{{- end -}}
+
 {{- define "manifest.checks" -}}
 {{- $unit := .unit -}}
 {{- $byName := .connections -}}
@@ -58,7 +69,7 @@ Input dict: root, unit, connections (name -> the catalog record's entry). Return
 {{- end -}}
 {{- $selector = fromYaml (include "manifest.selectorLabels" (dict "unit" $unit "name" $workload)) -}}
 {{- end -}}
-{{- $_ := set $resolved "pods" (dict "selector" $selector "port" (int .port)) -}}
+{{- $_ := set $resolved "pods" (dict "selector" $selector "port" (include "manifest.listenerPort" (dict "unit" $unit "check" $check.name "target" .) | int)) -}}
 {{- if ne $type "tcp" }}{{ $_ := set $resolved "path" (.path | default "/") }}{{ end -}}
 {{- end -}}
 {{- if eq $type "http" -}}

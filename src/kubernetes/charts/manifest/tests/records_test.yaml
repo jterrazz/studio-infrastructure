@@ -50,7 +50,7 @@ tests:
           pattern: "url: https://ci-test-app\\.jterrazz\\.com/api"
       - matchRegex:
           path: data["unit.yaml"]
-          pattern: "(?m)^consumes:\n- telemetry\n- ci-provider\n- internet\n- ci-host\n- ci-test-other$"
+          pattern: "(?m)^consumes:\n- telemetry\n- ci-provider\n- internet\n- ci-test-other$"
 
   - it: gives the prober each check's target through the Service, the Host to send and the public URL
     documentSelector: { path: metadata.name, value: ci-test-app-checks }
@@ -103,6 +103,24 @@ tests:
       - matchRegex:
           path: data["checks.yaml"]
           pattern: 'name: admin\n  path: /metrics\n  pods:\n    port: 9100\n    selector:\n      app.kubernetes.io/name: ci-test-app\n      studio.jterrazz.com/environment: prod'
+
+  - it: takes a listener's port from its workload when the check names none
+    set:
+      health.checks:
+        - { name: self, http: { workload: ci-test-app, path: /healthz } }
+    documentSelector: { path: metadata.name, value: ci-test-app-checks }
+    asserts:
+      - matchRegex:
+          path: data["checks.yaml"]
+          pattern: 'name: self\n  path: /healthz\n  pods:\n    port: 3000\n'
+
+  - it: hard-fails a listener check with no port on a workload that declares none
+    set:
+      health.checks:
+        - { name: self, tcp: { workload: ci-test-cron } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "health.checks.self names no `port`, and workload ci-test-cron declares none"
 
   - it: states a metric check's threshold and what no series means
     documentSelector: { path: metadata.name, value: ci-test-app-checks }

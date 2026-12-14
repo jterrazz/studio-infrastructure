@@ -68,9 +68,13 @@ health:
       ready: /v1/models
       alive: /healthz
   checks:
-    - name: models
+    # hazard: proves the process lists models, not that the subscription answers: a completion
+    # would, and would spend it on every probe. The two log rules of observability/alerts stay the proof.
+    - name: models-listed
       level: service
       severity: critical
       http:
         connection: intelligence
         path: /v1/models
+        match:
+          data.0.object: model

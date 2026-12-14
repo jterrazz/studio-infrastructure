@@ -46,6 +46,17 @@ health:
     signews-api:
       ready: /ready
       alive: /
+  checks:
+    # invariant: /ready is the workload's own path: the route strips /api. The `mcp` entry of prod
+    # gets its check from the chart.
+    - name: api-ready
+      level: service
+      severity: critical
+      http:
+        connection: api
+        path: /ready
+        match:
+          status: ready
 
 environments:
   staging:

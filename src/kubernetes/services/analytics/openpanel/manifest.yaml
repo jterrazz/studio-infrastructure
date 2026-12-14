@@ -151,6 +151,8 @@ storage:
   redis:
     size: 1Gi
     path: /var/lib/k8s-data/openpanel/redis
+    # invariant: queues and buffers of minutes; the events are in ClickHouse.
+    backup: none
   clickhouse:
     size: 10Gi
     path: /var/lib/k8s-data/openpanel/clickhouse
@@ -195,10 +197,15 @@ connections:
 
 health:
   probes:
+    # hazard: /healthcheck is Redis, Postgres and ClickHouse in one answer. As the liveness probe
+    # it restarted the api and the worker whenever a datastore was down, which repaired nothing and
+    # hid the cause behind a crash loop: life is the process, readiness is the dependencies.
     op-api:
-      ready: /healthcheck
+      ready: /healthz/ready
+      alive: /healthz/live
     op-worker:
-      ready: /healthcheck
+      ready: /healthz/ready
+      alive: /healthz/live
     # hazard: every server-rendered response prints the whole environment, secrets included;
     # probed on /api/healthcheck that was 86% of all logs, kept 90 days. A static file renders nothing.
     op-dashboard:
@@ -209,3 +216,49 @@ health:
       exec: ["redis-cli", "ping"]
     op-clickhouse:
       ready: /ping
+  checks:
+    # invariant: a check's path is the workload's own, past the prefix its route strips.
+    - name: ingest-ready
+      level: service
+      severity: critical
+      http:
+        connection: api
+        path: /healthcheck
+        match:
+          ready: true
+    # invariant: 2.3.0 refuses the empty body with 400, which proves the public route's workload answers.
+    - name: track-route
+      level: service
+      severity: critical
+      http:
+        connection: ingest
+        method: POST
+        path: /track
+        expect: "400"
+    - name: dashboard-answers
+      level: service
+      severity: warning
+      http:
+        connection: dashboard
+        path: /
+        expect: "200,307"
+    - name: clickhouse
+      level: detail
+      severity: critical
+      http:
+        workload: op-clickhouse
+        path: /ping
+    # invariant: a datastore with no HTTP is judged on what is already collected: a tcp check would
+    # open a flow to each to learn what its exec probe already says.
+    - name: postgres
+      level: detail
+      severity: critical
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="op-postgres"})
+        below: 1
+    - name: redis
+      level: detail
+      severity: critical
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="op-redis"})
+        below: 1

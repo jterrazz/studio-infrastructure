@@ -87,6 +87,10 @@ releases:
       # hazard: temporary, with the table itself: the ownership policy admits what the chart renders.
       - secretsPathOverrides:
           {{- readFile "charts/manifest/files/secrets-path-overrides.yaml" | fromYaml | toYaml | nindent 10 }}
+      {{- if isFile "cutover.yaml" }}
+      # hazard: temporary: the cutover's state, laid over the chart's values; gone with the file.
+      - cutover.yaml
+      {{- end }}
 {{- range $unit := $units }}
 {{- $external := or $unit.chart $unit.bundled }}
 {{- /* invariant: a unit starts after what it consumes; a cycle fails `helmfile template`. */}}
@@ -120,8 +124,7 @@ releases:
 {{- end }}
 {{- end }}
 {{- end }}
-{{- /* hazard: createVolumes is true only where no data exists yet (src/ansible/roles/releases). */}}
-{{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "observability" $observability "createVolumes" (eq (env "PLATFORM_CREATE_VOLUMES") "true") }}
+{{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "observability" $observability }}
 
   - name: {{ $unit.name }}{{ if $external }}-manifest{{ end }}
     namespace: {{ $unit.namespace }}

@@ -97,6 +97,11 @@ connections:
     - name: ci-collector
       workloads: [ci-api]
     - apiserver
+    # invariant: one host, by its address: a Service's alone, since an Application may not name one.
+    - name: ci-host
+      address: 100.101.233.46
+      ports: [22]
+      workloads: [ci-api]
 
 health:
   probes:

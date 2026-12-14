@@ -46,14 +46,27 @@ tests:
           path: spec.hostPath.type
           value: Directory
 
-  - it: creates a Service's directory on a first install alone, which the deployer states
+  - it: has no way to render another type, since the type of a volume that exists cannot change
+    # hazard: hostPath.type is immutable: a flag that switched it would refuse the next deploy
+    # without it. A node's first deploy creates the directories instead (roles/releases).
     set:
       context.createVolumes: true
-    documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+    asserts:
+      - failedTemplate:
+          errorPattern: createVolumes
+
+  - it: exports every volume each night unless its manifest says otherwise, on the volume itself
+    # invariant: the export on the node holds no list: it reads this annotation (roles/backup).
+    set:
+      storage.postgres.backup: none
     asserts:
       - equal:
-          path: spec.hostPath.type
-          value: DirectoryOrCreate
+          path: metadata.annotations["studio.jterrazz.com/backup"]
+          value: none
+        documentSelector: { path: spec.capacity.storage, value: 2Gi }
+      - notExists:
+          path: metadata.annotations
+        documentSelector: { path: spec.capacity.storage, value: 20Gi }
 
   - it: reserves the volume for its own claim, so a released one is never bound from another namespace
     documentSelector: { path: spec.capacity.storage, value: 2Gi }

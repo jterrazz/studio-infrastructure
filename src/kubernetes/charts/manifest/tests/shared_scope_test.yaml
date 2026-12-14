@@ -72,6 +72,7 @@ tests:
 
   - it: injects no capability env and opens nothing beyond DNS and its own unit when it consumes nothing
     template: templates/network-policy.yaml
+    documentSelector: { path: metadata.name, value: ci-shared }
     asserts:
       - lengthEqual:
           path: spec.egress
@@ -79,6 +80,7 @@ tests:
 
   - it: admits the namespaces of the Application it names, by their app label, on its pod port
     template: templates/network-policy.yaml
+    documentSelector: { path: metadata.name, value: ci-shared }
     asserts:
       - contains:
           path: spec.ingress

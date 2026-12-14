@@ -134,6 +134,8 @@ storage:
   backups:
     size: 1Gi
     path: /var/lib/k8s-data/plan/backups
+    # invariant: dumps of the database the export already takes.
+    backup: none
 
 connections:
   exposes:
@@ -167,5 +169,43 @@ health:
       ready: /login
     plan-postgres:
       exec: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+    # invariant: /health/ready reports the storage quorum, IAM and locks; /health the process.
     plan-objects:
-      ready: /health
+      ready: /health/ready
+      alive: /health
+  checks:
+    - name: web-answers
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /login
+        contentType: text/html
+    - name: api-answers
+      level: service
+      severity: critical
+      http:
+        connection: api
+        path: /
+        match:
+          status: ok
+    - name: objects-ready
+      level: detail
+      severity: critical
+      http:
+        workload: plan-objects
+        path: /health/ready
+        match:
+          ready: true
+    - name: postgres
+      level: detail
+      severity: critical
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="platform-workspace",deployment="plan-postgres"})
+        below: 1
+    - name: worker-running
+      level: detail
+      severity: warning
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="platform-workspace",deployment="plan-worker"})
+        below: 1

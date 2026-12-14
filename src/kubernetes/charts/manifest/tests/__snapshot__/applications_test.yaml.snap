@@ -10,6 +10,47 @@ jterrazz-web in prod:
         app.kubernetes.io/part-of: jterrazz-web
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: jterrazz-web
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: jterrazz-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: jterrazz-web
+        app.kubernetes.io/part-of: jterrazz-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: jterrazz-web
       name: jterrazz-web
     spec:
       egress:
@@ -43,6 +84,9 @@ jterrazz-web in prod:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
           ports:
             - port: 3000
       podSelector:
@@ -52,7 +96,7 @@ jterrazz-web in prod:
       policyTypes:
         - Ingress
         - Egress
-  2: |
+  4: |
     apiVersion: v1
     data:
       unit.yaml: |
@@ -112,20 +156,21 @@ jterrazz-web in prod:
         studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: jterrazz-web
       name: jterrazz-web-catalog
-  3: |
+  5: |
     apiVersion: v1
     data:
       checks.yaml: |
         capability: application
         checks:
         - connection: www
+          contentType: text/html
           expect: "200"
           for: 5m
           host: www.jterrazz.com
           internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
           level: service
-          name: www
-          severity: warning
+          name: home-renders
+          severity: critical
           type: http
           url: https://www.jterrazz.com/
         environment: prod
@@ -142,7 +187,7 @@ jterrazz-web in prod:
         studio.jterrazz.com/record: checks
         studio.jterrazz.com/unit: jterrazz-web
       name: jterrazz-web-checks
-  4: |
+  6: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -167,7 +212,7 @@ jterrazz-web in prod:
           services:
             - name: jterrazz-web
               port: 3000
-  5: |
+  7: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -184,7 +229,7 @@ jterrazz-web in prod:
         permanent: true
         regex: ^https?://jterrazz\.com/(.*)
         replacement: https://www.jterrazz.com/${1}
-  6: |
+  8: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -212,7 +257,7 @@ jterrazz-web in prod:
           services:
             - name: jterrazz-web
               port: 3000
-  7: |
+  9: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -229,7 +274,7 @@ jterrazz-web in prod:
         permanent: true
         regex: ^https?://blog\.jterrazz\.com/(.*)
         replacement: https://www.jterrazz.com/articles
-  8: |
+  10: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -257,7 +302,7 @@ jterrazz-web in prod:
           services:
             - name: jterrazz-web
               port: 3000
-  9: |
+  11: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -289,7 +334,7 @@ jterrazz-web in prod:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  10: |
+  12: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -379,7 +424,7 @@ jterrazz-web in prod:
             fsGroup: 1000
             runAsGroup: 1000
             runAsUser: 1000
-  11: |
+  13: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -401,6 +446,47 @@ jterrazz-web in prod:
         studio.jterrazz.com/environment: prod
 signews-api in prod:
   1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-api
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -472,6 +558,9 @@ signews-api in prod:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
           ports:
             - port: 3000
       podSelector:
@@ -481,7 +570,7 @@ signews-api in prod:
       policyTypes:
         - Ingress
         - Egress
-  2: |
+  4: |
     apiVersion: v1
     data:
       unit.yaml: |
@@ -553,7 +642,7 @@ signews-api in prod:
         studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: signews-api
       name: signews-api-catalog
-  3: |
+  5: |
     apiVersion: v1
     data:
       checks.yaml: |
@@ -565,8 +654,10 @@ signews-api in prod:
           host: signews.jterrazz.com
           internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/ready
           level: service
-          name: api
-          severity: warning
+          match:
+            status: ready
+          name: api-ready
+          severity: critical
           type: http
           url: https://signews.jterrazz.com/api
         - connection: api-next
@@ -612,7 +703,7 @@ signews-api in prod:
         studio.jterrazz.com/record: checks
         studio.jterrazz.com/unit: signews-api
       name: signews-api-checks
-  4: |
+  6: |
     apiVersion: v1
     data:
       servers.yaml: |
@@ -636,7 +727,7 @@ signews-api in prod:
         studio.jterrazz.com/record: mcp
         studio.jterrazz.com/unit: signews-api
       name: signews-api-mcp
-  5: |
+  7: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -652,7 +743,7 @@ signews-api in prod:
       stripPrefix:
         prefixes:
           - /api
-  6: |
+  8: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -679,7 +770,7 @@ signews-api in prod:
           services:
             - name: signews-api
               port: 3000
-  7: |
+  9: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -695,7 +786,7 @@ signews-api in prod:
       stripPrefix:
         prefixes:
           - /api
-  8: |
+  10: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -722,7 +813,7 @@ signews-api in prod:
           services:
             - name: signews-api
               port: 3000
-  9: |
+  11: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -746,7 +837,7 @@ signews-api in prod:
           services:
             - name: signews-api
               port: 3000
-  10: |
+  12: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -771,7 +862,7 @@ signews-api in prod:
             - name: signews-api
               port: 3000
       tls: {}
-  11: |
+  13: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -804,7 +895,7 @@ signews-api in prod:
               WORLD_NEWS_API_KEY: '{{ .WORLD_NEWS_API_KEY.Value }}'
       syncConfig:
         resyncInterval: 5m
-  12: |
+  14: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -836,7 +927,7 @@ signews-api in prod:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  13: |
+  15: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -862,7 +953,7 @@ signews-api in prod:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  14: |
+  16: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -882,7 +973,7 @@ signews-api in prod:
           storage: 1Gi
       storageClassName: manual
       volumeName: signews-api-prod-data
-  15: |
+  17: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -1054,7 +1145,7 @@ signews-api in prod:
             - name: data
               persistentVolumeClaim:
                 claimName: signews-api-data
-  16: |
+  18: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -1076,6 +1167,47 @@ signews-api in prod:
         studio.jterrazz.com/environment: prod
 signews-api in staging:
   1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-api
+        app.kubernetes.io/part-of: signews-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: signews-api
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -1147,6 +1279,9 @@ signews-api in staging:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
           ports:
             - port: 3000
       podSelector:
@@ -1156,7 +1291,7 @@ signews-api in staging:
       policyTypes:
         - Ingress
         - Egress
-  2: |
+  4: |
     apiVersion: v1
     data:
       unit.yaml: |
@@ -1204,7 +1339,7 @@ signews-api in staging:
         studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: signews-api
       name: signews-api-catalog
-  3: |
+  5: |
     apiVersion: v1
     data:
       checks.yaml: |
@@ -1216,8 +1351,10 @@ signews-api in staging:
           host: signews.staging.jterrazz.com
           internal: http://signews-api.signews-api-staging.svc.cluster.local:3000/ready
           level: service
-          name: api
-          severity: warning
+          match:
+            status: ready
+          name: api-ready
+          severity: critical
           type: http
           url: https://signews.staging.jterrazz.com/api
         environment: staging
@@ -1234,7 +1371,7 @@ signews-api in staging:
         studio.jterrazz.com/record: checks
         studio.jterrazz.com/unit: signews-api
       name: signews-api-checks
-  4: |
+  6: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -1250,7 +1387,7 @@ signews-api in staging:
       stripPrefix:
         prefixes:
           - /api
-  5: |
+  7: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -1277,7 +1414,7 @@ signews-api in staging:
             - name: signews-api
               port: 3000
       tls: {}
-  6: |
+  8: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1310,7 +1447,7 @@ signews-api in staging:
               WORLD_NEWS_API_KEY: '{{ .WORLD_NEWS_API_KEY.Value }}'
       syncConfig:
         resyncInterval: 5m
-  7: |
+  9: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1342,7 +1479,7 @@ signews-api in staging:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  8: |
+  10: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -1368,7 +1505,7 @@ signews-api in staging:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  9: |
+  11: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -1388,7 +1525,7 @@ signews-api in staging:
           storage: 1Gi
       storageClassName: manual
       volumeName: signews-api-staging-data
-  10: |
+  12: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -1568,7 +1705,7 @@ signews-api in staging:
             - name: data
               persistentVolumeClaim:
                 claimName: signews-api-data
-  11: |
+  13: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -1590,6 +1727,47 @@ signews-api in staging:
         studio.jterrazz.com/environment: staging
 signews-web in prod:
   1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-web
+        app.kubernetes.io/part-of: signews-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-web
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: signews-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: signews-web
+        app.kubernetes.io/part-of: signews-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: signews-web
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -1633,6 +1811,9 @@ signews-web in prod:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
           ports:
             - port: 3000
       podSelector:
@@ -1642,7 +1823,7 @@ signews-web in prod:
       policyTypes:
         - Ingress
         - Egress
-  2: |
+  4: |
     apiVersion: v1
     data:
       unit.yaml: |
@@ -1688,20 +1869,21 @@ signews-web in prod:
         studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: signews-web
       name: signews-web-catalog
-  3: |
+  5: |
     apiVersion: v1
     data:
       checks.yaml: |
         capability: application
         checks:
         - connection: web
+          contentType: text/html
           expect: "200"
           for: 5m
           host: sig.news
           internal: http://signews-web.signews-web-prod.svc.cluster.local:3000/
           level: service
-          name: web
-          severity: warning
+          name: home-renders
+          severity: critical
           type: http
           url: https://sig.news/
         environment: prod
@@ -1718,7 +1900,7 @@ signews-web in prod:
         studio.jterrazz.com/record: checks
         studio.jterrazz.com/unit: signews-web
       name: signews-web-checks
-  4: |
+  6: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -1743,7 +1925,7 @@ signews-web in prod:
           services:
             - name: signews-web
               port: 3000
-  5: |
+  7: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1775,7 +1957,7 @@ signews-web in prod:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  6: |
+  8: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -1861,7 +2043,7 @@ signews-web in prod:
             fsGroup: 1000
             runAsGroup: 1000
             runAsUser: 1000
-  7: |
+  9: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -1883,6 +2065,47 @@ signews-web in prod:
         studio.jterrazz.com/environment: prod
 studio-alerts in shared:
   1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-alerts
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-alerts
+        app.kubernetes.io/part-of: studio-alerts
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: studio-alerts
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-alerts
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-alerts
+        app.kubernetes.io/part-of: studio-alerts
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: studio-alerts
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -1956,7 +2179,7 @@ studio-alerts in shared:
       policyTypes:
         - Ingress
         - Egress
-  2: |
+  4: |
     apiVersion: v1
     data:
       unit.yaml: |
@@ -2000,7 +2223,35 @@ studio-alerts in shared:
         studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: studio-alerts
       name: studio-alerts-catalog
-  3: |
+  5: |
+    apiVersion: v1
+    data:
+      checks.yaml: |
+        capability: application
+        checks:
+        - connection: relay
+          expect: "200"
+          for: 5m
+          internal: http://studio-alerts.studio-alerts.svc.cluster.local:8080/health
+          level: service
+          name: relay-answers
+          severity: critical
+          type: http
+        environment: shared
+        namespace: studio-alerts
+        unit: studio-alerts
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-alerts
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-alerts
+        app.kubernetes.io/part-of: studio-alerts
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/record: checks
+        studio.jterrazz.com/unit: studio-alerts
+      name: studio-alerts-checks
+  6: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -2034,7 +2285,7 @@ studio-alerts in shared:
               SLACK_CHANNEL_WARNING: '{{ .SLACK_CHANNEL_WARNING.Value }}'
       syncConfig:
         resyncInterval: 5m
-  4: |
+  7: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -2066,7 +2317,7 @@ studio-alerts in shared:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  5: |
+  8: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -2170,7 +2421,7 @@ studio-alerts in shared:
             fsGroup: 1000
             runAsGroup: 1000
             runAsUser: 1000
-  6: |
+  9: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -2192,6 +2443,47 @@ studio-alerts in shared:
         studio.jterrazz.com/environment: shared
 studio-console in prod:
   1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: studio-console
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: studio-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: studio-console
+        app.kubernetes.io/part-of: studio-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: studio-console
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -2235,6 +2527,9 @@ studio-console in prod:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
           ports:
             - port: 3000
       podSelector:
@@ -2244,7 +2539,7 @@ studio-console in prod:
       policyTypes:
         - Ingress
         - Egress
-  2: |
+  4: |
     apiVersion: v1
     data:
       unit.yaml: |
@@ -2291,7 +2586,7 @@ studio-console in prod:
         studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: studio-console
       name: studio-console-catalog
-  3: |
+  5: |
     apiVersion: v1
     data:
       checks.yaml: |
@@ -2303,8 +2598,10 @@ studio-console in prod:
           host: console.internal.jterrazz.com
           internal: http://studio-console.studio-console-prod.svc.cluster.local:3000/health
           level: service
-          name: web
-          severity: warning
+          match:
+            status: ok
+          name: console-healthy
+          severity: critical
           type: http
           url: https://console.internal.jterrazz.com/
         environment: prod
@@ -2321,7 +2618,7 @@ studio-console in prod:
         studio.jterrazz.com/record: checks
         studio.jterrazz.com/unit: studio-console
       name: studio-console-checks
-  4: |
+  6: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -2346,7 +2643,7 @@ studio-console in prod:
             - name: studio-console
               port: 3000
       tls: {}
-  5: |
+  7: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -2378,7 +2675,7 @@ studio-console in prod:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  6: |
+  8: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -2404,7 +2701,7 @@ studio-console in prod:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  7: |
+  9: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -2424,7 +2721,7 @@ studio-console in prod:
           storage: 1Gi
       storageClassName: manual
       volumeName: studio-console-prod-data
-  8: |
+  10: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -2557,7 +2854,7 @@ studio-console in prod:
             - name: data
               persistentVolumeClaim:
                 claimName: studio-console-data
-  9: |
+  11: |
     apiVersion: v1
     kind: Service
     metadata:

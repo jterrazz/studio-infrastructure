@@ -31,3 +31,26 @@ connections:
       to: [victoria-metrics]
   # outside: Let's Encrypt and Cloudflare's API, and the zone's nameservers for the DNS-01 self-check.
   consumes: [apiserver, internet]
+
+health:
+  # invariant: expiry stays the rule platform-certificate-expiring, which names the certificate;
+  # a fact is a check or a rule, never both.
+  checks:
+    - name: certificates-ready
+      level: service
+      severity: critical
+      metric:
+        query: min(certmanager_certificate_ready_status{condition="True"})
+        below: 1
+    - name: issuer-ready
+      level: detail
+      severity: critical
+      metric:
+        query: min(certmanager_clusterissuer_ready_status{condition="True"})
+        below: 1
+    - name: webhook-up
+      level: detail
+      severity: warning
+      metric:
+        query: min(up{namespace="platform-networking",pod=~"cert-manager-webhook-.*"})
+        below: 1

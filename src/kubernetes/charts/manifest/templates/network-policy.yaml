@@ -4,6 +4,42 @@ dials nothing beyond DNS and its own unit, until `connections` says so (manifest
 workload (`bundled`) gets the ingress its `exposes` declares and nothing else of ours. */ -}}
 {{- $unit := fromYaml (include "manifest.unit" .) -}}
 {{- $flows := fromYaml (include "manifest.flows" .) -}}
+{{- if $unit.isApp }}
+{{- /* invariant: an Application's namespace is its own, so its baseline is rendered here, the one
+charts/cluster gives a platform namespace: a pod no workload's policy selects (a Job run by hand)
+is isolated, never wide open. */}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  labels:
+    {{- include "manifest.labels" (dict "root" $ "unit" $unit) | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  labels:
+    {{- include "manifest.labels" (dict "root" $ "unit" $unit) | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+{{- end }}
 {{- if or $unit.workloads $unit.chart $unit.bundled }}
 {{- range $target := $flows.targets }}
 {{- $ingress := index $flows.ingress $target }}
