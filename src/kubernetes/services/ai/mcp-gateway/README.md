@@ -36,13 +36,12 @@ is the answer to "what can each agent reach":
   Infisical `/agentgateway` and reaches the server as a
   file through `backendAuth.key.value.file`; the client never sees it.
 
-Adding a server: an adapter route on the `upstreams` gateway (port 8081,
-loopback only) that hands it its own Host and path (`urlRewrite`), a target in
-its group pointing at that route (`http://127.0.0.1:8081/<name>/mcp`), an
-`egress` peer to its namespace here, and the gateway in that service's
-`exposeTo`. The adapter exists because agentgateway sets a hostname target's
-Host itself, over any header rule, and a server that guards its Host
-(OpenKnowledge, Paperclip) refuses the in-cluster name.
+Adding a server: a target in its group pointing at the server's Service by its
+full name (`http://<service>.<namespace>.svc.cluster.local:<port>/mcp`), the
+unit in `consumes` here, and `mcp-gateway` in the `to` of that unit's entry.
+agentgateway sets a hostname target's Host itself, over any header rule: a
+server that guards its Host must accept its own Service name (OpenKnowledge
+does, through `OK_BIND`). There is no adapter route any more.
 
 agentgateway expands environment variables across the whole file: a literal
 dollar sign is written doubled.
@@ -91,8 +90,8 @@ outside: every client runs on the tailnet.
 ## Operations
 
 ```bash
-kubectl logs -n platform-ai deploy/agentgateway --tail=50
-kubectl port-forward -n platform-ai deploy/agentgateway 15000   # the admin port: config_dump, debug, never exposed
+kubectl logs -n platform-ai deploy/mcp-gateway --tail=50
+kubectl port-forward -n platform-ai deploy/mcp-gateway 15000   # the admin port: config_dump, debug, never exposed
 ```
 
 - **Upgrade**: bump the tag; `agentgateway -f config.yaml --validate-only`

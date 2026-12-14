@@ -66,9 +66,9 @@ cutover:
     - openpanel
     - plan
     - openknowledge
+    - mcp-gateway
     - paperclip
     - cli-proxy-api
-    - mcp-gateway
     - zot
   # invariant: until cert-manager and external-dns both run beside their `-manifest` release.
   cloudflareClients: true

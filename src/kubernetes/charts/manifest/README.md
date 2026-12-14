@@ -64,6 +64,8 @@ What a workload gets without asking:
 | Pull secret      | `registry-credentials`, synced only when an image comes from the in-house registry      |
 | `migrate`        | an argv run as an init container of the same image, before the workload                 |
 | `files`          | `<path in the pod>: <file in the unit's folder>`, mounted from a ConfigMap, one file each |
+| `hostAliases`    | `<address>: [names]`, written to the pod's `/etc/hosts`: for a server that answers only to a name it resolves itself (OpenKnowledge), never a way to reach another unit |
+| Port 80          | **temporary**: an Application's Service also answers on 80, on the workload's port, as the published `app` chart served it; a Service's does not |
 
 Env merges by key (an environment's value wins) and an environment that names a workload
 the base does not declare fails the render: a typo never starts a second workload.
@@ -86,11 +88,22 @@ storage:
   leave it; the ownership policy refuses anything else at admission.
 - Two volumes of one unit may not share or nest a directory, and a Service's volume may
   not sit inside another unit's (read from the catalog). Both fail the render.
-- A Service's volume refuses a directory that does not exist (`hostPath.type:
-  Directory`): on a node that holds data, a missing directory is a wrong path, never a
-  new volume. `context.createVolumes` (the deploy's `platform_create_volumes`) turns it
-  into `DirectoryOrCreate` for a node's first deploy and for the upgrade test. An
-  Application's directory is created, since its first deploy has none.
+- A Service's volume is `hostPath.type: Directory`, always: it refuses a directory that
+  does not exist, because on a node that holds data a missing directory is a wrong path,
+  never a new volume. There is no switch in the chart. A node's very first deploy creates
+  the directories before the releases (`ansible-playbook ... -e platform_create_volumes=true`,
+  a task of `roles/releases` that reads the catalog); nothing needs them where no pod is
+  waited for (the upgrade test). An Application's volume is `DirectoryOrCreate`, since its
+  first deploy has no directory and its repository cannot create one.
+- **`hostPath.type` cannot be changed on a PersistentVolume that exists** (the API server
+  refuses any change to a volume's source). The volumes the pre-restructure releases
+  created are `DirectoryOrCreate`: a Service's PersistentVolume object is deleted and
+  created again at its cutover (`Retain` and a hostPath: the directory and what it holds
+  are untouched), never patched and never re-annotated to a new release.
+- `backup: none` says the nightly export leaves the volume out (a cache, a queue, a
+  registry, what its owner already exports). The chart writes it on the PersistentVolume
+  (`studio.jterrazz.com/backup: none`), which is what the export on the node reads; a
+  volume that says nothing is exported.
 - The PersistentVolume names its claim (`claimRef`), so no other claim can bind it.
 - `tests/storage_paths_test.yaml` pins the directory of every volume of every Service and
   of the five applications, by hand. A new volume adds a line there; a line there changes
@@ -136,8 +149,13 @@ connections:
   (`telemetry`, `intelligence`), or `{ application: <name> }`: the egress half, and the env a capability injects. A
   consumer the provider does not admit fails the render instead of timing out at runtime.
 - An entry with a `host` is a Traefik route: `path`, `stripPrefix`, `redirectTo`,
-  `preservePath` shape it, `smoke` states what its probe expects (derived when absent).
-  A `*.zone` host issues that zone's wildcard certificate instead.
+  `preservePath` shape it, `except: [/prefix]` leaves path prefixes out of it (what listens
+  there is then reached in the cluster alone), `smoke` states what its probe expects
+  (derived when absent). A `*.zone` host issues that zone's wildcard certificate instead.
+- An Application's host must be granted to it in `charts/cluster/values.yaml`
+  (`applicationHosts`): the ownership policy refuses a route for any other host.
+- An Application consumes units, capabilities and `internet`. An address, `apiserver` and
+  `anywhere` are a Service's alone, and fail an Application's render.
 - `kind: mcp` registers the entry for the MCP gateway.
 - Every namespace is default-deny. Workloads of one unit reach each other; nothing else
   does unless declared.
@@ -153,21 +171,51 @@ Service exposes reaches an Application when the chart version it pins contains i
 
 ## Health
 
-`health.probes.<workload>` gives the kubelet its paths (`ready`, `alive`), or an `exec`
-argv for a workload with no HTTP listener. `health.checks` is what the prober asserts, each `{ name, level, severity, for }`
-with one of:
+Two things, with two readers.
 
-| Check    | Keys                                                                                                  |
-| -------- | ----------------------------------------------------------------------------------------------------- |
-| `http`   | `connection` (or `workload` + `port`), `path`, `method`, `expect`, `contentType`, `match`, `maxAge`   |
-| `tcp`    | `connection` (or `workload` + `port`)                                                                 |
-| `mcp`    | `connection`, `minTools`                                                                              |
-| `metric` | `query`, `below` or `above`, `absent: ok \| fail`                                                     |
+**`health.probes.<workload>`** is the kubelet's: `ready` (readiness), `alive` (startup and
+liveness; `ready` serves all three when `alive` is absent), or an `exec` argv for a
+workload with no HTTP listener. Readiness may depend on what the workload needs; **`alive`
+must not**: a liveness probe that fails on a dependency restarts a healthy process and hides
+the outage behind a crash loop.
+
+**`health.checks`** is the prober's: what must be true for the unit to be called healthy,
+judged from outside the pod. One vocabulary, the same for a Service and an Application:
+
+| Key        | On a check                                                                              |
+| ---------- | --------------------------------------------------------------------------------------- |
+| `name`     | unique in the unit; it becomes a series                                                 |
+| `level`    | `service` (the unit is down without it; the default) or `detail` (it explains why)      |
+| `severity` | `critical` or `warning` (the default)                                                   |
+| `for`      | how long it must fail before it counts (`5m` by default; `0m` for a fact that is never a blip) |
+
+and exactly one of:
+
+| Check    | Keys                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------- |
+| `http`   | a target, `path`, `method`, `expect`, `contentType`, `match`, `maxAge`                              |
+| `tcp`    | a target                                                                                            |
+| `mcp`    | `connection` (a `kind: mcp` entry), `minTools`                                                      |
+| `metric` | `query`, then `below` or `above`, and `absent: ok \| fail` (what no series means; `fail` by default) |
+
+- **A target** is `connection: <name of an exposes entry>`, or `workload: <name>` (with
+  `port` when it is not the workload's own) for a listener `exposes` does not name. Never
+  both. A check dials the Service or the pods directly, never through Traefik, so an
+  ingress outage reddens Traefik and not every unit behind it.
+- `path` is the workload's own path, past any prefix its route strips.
+- `expect` is the statuses that pass, as `smoke.expect` writes them: `"200"`, `"200,307"`.
+- `match` is `<path in the JSON body>: <value>`, every pair required. A path is dotted, and
+  a number indexes a list: `data.0.object: model`.
+- `maxAge` is `<path>: <duration>`: the timestamp there is no older than that.
+- `minTools` is the fewest tools `tools/list` may answer.
 
 A route with no `http` check of its own gets one from its smoke contract, and a `kind: mcp`
-entry with no `mcp` check gets one. **The chart writes the record; the prober is another
-unit and is not built here.** `context.prober.enabled` admits it in the NetworkPolicy and
-renders the generic alert once it exists.
+entry with no `mcp` check gets one. A fact is a check or an alert rule, never both: a rule
+that already names its culprit (a certificate, a scrape target, a crash loop) stays a rule.
+**The chart writes the record; the prober is another unit and is not built here.**
+`context.prober.enabled` admits it in the NetworkPolicy and renders the generic alert once
+it exists. Every unit of the tree declares the checks that hold on the cluster today;
+`MIGRATION-NOTES.md` (Health) lists the ones that wait on code elsewhere.
 
 ## Records
 
