@@ -16,6 +16,18 @@
     "auth": { "htpasswd": { "path": "/auth/htpasswd" } },
     "accessControl": {
       "repositories": {
+        "charts/app": {
+          "policies": [
+            { "users": ["deploy", "deploy-next"], "actions": ["read"] }
+          ],
+          "defaultPolicy": ["read"]
+        },
+        "charts/**": {
+          "policies": [
+            { "users": ["deploy", "deploy-next"], "actions": ["read", "create"] }
+          ],
+          "defaultPolicy": ["read"]
+        },
         "**": {
           "policies": [
             { "users": ["deploy", "deploy-next"], "actions": ["read", "create", "update", "delete"] }

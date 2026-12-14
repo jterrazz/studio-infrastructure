@@ -81,7 +81,9 @@ runtime:
 
   # hazard: a major is a dump and restore (docs/guides/operate.md), never an image swap.
   plan-postgres:
-    image: postgres:17-alpine
+    # invariant: by digest, the one the cluster runs (2026-12-14): a tag that moves is an engine
+    # that changes under a data directory on a restart nobody chose.
+    image: postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb
     port: 5432
     # outside: the alpine image's `postgres` user.
     securityContext:
