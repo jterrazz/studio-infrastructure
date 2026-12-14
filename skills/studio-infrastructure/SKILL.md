@@ -24,7 +24,7 @@ repositories and deploy themselves, as their GitHub OIDC identity, through the
 | How it fits together, and how things are named    | `docs/concepts/architecture.md`       |
 | What keeps a request out, and what proves it      | `docs/concepts/security.md`           |
 | Deploying an app: what the contract is            | `docs/reference/deploy-contract.md`   |
-| The `application.yaml` schema                     | `src/kubernetes/charts/app/README.md` |
+| The `manifest.yaml` schema                        | `src/kubernetes/charts/manifest/README.md` |
 | Editing a values file, manifest, template or role | `docs/guides/develop.md`              |
 | Secrets, troubleshooting, repave, restore         | `docs/guides/operate.md`              |
 | What proves a change, and what a deploy proves    | `docs/guides/test.md`                 |

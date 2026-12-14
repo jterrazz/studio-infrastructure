@@ -4,7 +4,8 @@ One cluster on one machine: single-node k3s on an OrbStack VM on the dev Mac.
 Public traffic enters through an outbound Cloudflare tunnel, private traffic
 over the tailnet, and nothing listens on a public address. Apps live in their
 own repositories and deploy themselves, as their GitHub OIDC identity, through
-the `app` chart published here.
+the `manifest` chart published here, the same chart that renders every platform
+service.
 
 ## Why
 
@@ -16,31 +17,42 @@ by being registered here.
 
 ## In 30 seconds
 
-An app repo declares itself in `.infrastructure/application.yaml` and its CI
-renders the chart published from here:
+A unit is one `manifest.yaml`: a platform service in
+`src/kubernetes/services/<capability>/<service>/`, or an app in its own repository
+(`.infrastructure/manifest.yaml`), whose CI renders the chart published from here:
 
 ```yaml
-apiVersion: studio.jterrazz.com/v1
+apiVersion: studio.jterrazz.com/v2
 kind: Application
-metadata:
+
+identity:
   name: my-app
-spec:
-  port: 3000
-  resources:
-    cpu: 100m
-    memory: 256Mi
-  health:
-    path: /health
+  title: My app
+  description: What it is, in one sentence.
+
+runtime:
+  my-app:
+    port: 3000
+    resources:
+      cpu: 100m
+      memory: 256Mi
+
+health:
+  probes:
+    my-app:
+      ready: /health
 
 environments:
   prod:
-    deploy: push
-    ingress:
-      - host: my-app.jterrazz.com
-        public: true
+    connections:
+      exposes:
+        - name: web
+          kind: http
+          host: my-app.jterrazz.com
+          to: [internet]
 ```
 
-The full schema is [the app chart's README](src/kubernetes/charts/app/README.md);
+The full schema is [the manifest chart's README](src/kubernetes/charts/manifest/README.md);
 what an app owes the cluster is [the deploy contract](docs/reference/deploy-contract.md).
 
 ## Quick start

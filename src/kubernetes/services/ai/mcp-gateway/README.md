@@ -1,7 +1,7 @@
 # agentgateway
 
 The MCP gateway ([agentgateway.dev](https://agentgateway.dev), Apache-2.0, a
-Linux Foundation project) in `platform-agents`, private on the tailnet at
+Linux Foundation project) in `platform-ai`, private on the tailnet at
 `agentgateway.internal.jterrazz.com`. Every MCP server the founder and his
 agents use sits behind it, in groups; a client holds one key, and the key
 opens the groups it is listed in and nothing else.
@@ -91,8 +91,8 @@ outside: every client runs on the tailnet.
 ## Operations
 
 ```bash
-kubectl logs -n platform-agents deploy/agentgateway --tail=50
-kubectl port-forward -n platform-agents deploy/agentgateway 15000   # the admin port: config_dump, debug, never exposed
+kubectl logs -n platform-ai deploy/agentgateway --tail=50
+kubectl port-forward -n platform-ai deploy/agentgateway 15000   # the admin port: config_dump, debug, never exposed
 ```
 
 - **Upgrade**: bump the tag; `agentgateway -f config.yaml --validate-only`

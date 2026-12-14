@@ -8,11 +8,19 @@ knowledge is in [docs/README.md](docs/README.md).
 `src/scripts/deploy.sh` creates an OrbStack VM on the Mac, Ansible
 (`src/ansible/`) configures it, and Helmfile deploys `src/kubernetes/` onto it.
 Above the machine there are four layers (host, cluster, platform services,
-apps) and two Helm charts with the library they share. Apps deploy
-from their own repositories through the `app` chart published here, as their
-GitHub OIDC identity; the cluster is discovered from annotations, never listed.
+apps) and two Helm charts: `cluster` (namespaces, RBAC, admission) and
+`manifest`, which renders one `manifest.yaml`, a platform service of
+`src/kubernetes/services/<capability>/<service>/` or an app of its own
+repository. The helmfile derives every release from that tree and names no
+service. Apps deploy through the `manifest` chart published here, at a version
+they pin, as their GitHub OIDC identity; the cluster is discovered from
+records and annotations, never listed.
 `specs/` is the platform contract, a TypeScript suite on `@jterrazz/test` run
 against the live cluster.
+
+The restructure of 2026-12 is on its way to the cluster:
+[MIGRATION-NOTES.md](MIGRATION-NOTES.md) says what changed, what the cutover
+must know, and which pages of `docs/` it has not yet caught up with.
 
 Two properties explain most of the tree. There is no provisioning state: the
 VM's existence is the state. And there is no second target: a `target`,
@@ -25,8 +33,8 @@ a list that names one is stale, never a cue to bring it back.
 | Path              | Holds                                                                   |
 | ----------------- | ----------------------------------------------------------------------- |
 | `src/ansible/`    | the playbooks and roles: host layer, then the platform layer            |
-| `src/kubernetes/` | the helmfile, the three charts, cluster manifests, service values       |
-| `src/scripts/`    | `deploy.sh`, `helmfile.sh`, `backup.sh`, `redeploy-apps.sh`             |
+| `src/kubernetes/` | the helmfile, the two charts, `services/<capability>/<service>/`        |
+| `src/scripts/`    | `deploy.sh`, `helmfile.sh`, `render-diff.sh`, `catalog.sh`, `backup.sh` |
 | `specs/`          | the platform contract (`specs/specs/`), a TypeScript project of its own |
 | `docs/`           | the manual and the decisions                                            |
 
@@ -48,9 +56,8 @@ a list that names one is stale, never a cue to bring it back.
 | I am building a dashboard or an alert rule              | [docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md](docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md) |
 | How do I bring a rented target back?                    | [docs/guides/resurrect-hetzner.md](docs/guides/resurrect-hetzner.md)                                                                                                     |
 | Why was a choice made?                                  | [docs/decisions/](docs/decisions/)                                                                                                                                       |
-| The `application.yaml` schema                           | [src/kubernetes/charts/app/README.md](src/kubernetes/charts/app/README.md)                                                                                               |
-| A platform service's `service.yaml`                     | [src/kubernetes/charts/platform/README.md](src/kubernetes/charts/platform/README.md)                                                                                     |
-| What the two charts share                               | [src/kubernetes/charts/common/README.md](src/kubernetes/charts/common/README.md)                                                                                         |
+| The `manifest.yaml` schema, of a service or an app      | [src/kubernetes/charts/manifest/README.md](src/kubernetes/charts/manifest/README.md)                                                                                     |
+| What the restructure changed, and the cutover           | [MIGRATION-NOTES.md](MIGRATION-NOTES.md)                                                                                                                                 |
 
 ## Gestures
 
@@ -58,6 +65,7 @@ a list that names one is stale, never a cue to bring it back.
 make check      # everything CI runs on the tree (alias: make lint)
 make deploy     # create the VM if absent, then Ansible site.yml
 make diff       # what a platform deploy would change, without changing it
+make render-diff # what the tree changes against a git ref, without a cluster
 make smoke      # the platform contract from this Mac: routes, certificates, boundary, cluster
 make test       # smoke, then the node itself (sshd, nft guard, upgrades, k3s)
 ```

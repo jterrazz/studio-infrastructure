@@ -1,11 +1,11 @@
 # It's a Plan
 
 The project tracker ([itsaplan.dev](https://itsaplan.dev), AGPL-3.0, the
-Community edition) in `platform-planning`, private on the tailnet: the UI at
+Community edition) in `platform-workspace`, private on the tailnet: the UI at
 `plan.internal.jterrazz.com`, the API and its MCP endpoint at
 `plan-api.internal.jterrazz.com`. Upstream ships a compose file and a chart;
 this is the compose stack rendered as app-chart releases, like
-[OpenPanel](../openpanel/README.md).
+[OpenPanel](../../analytics/openpanel/README.md).
 
 ```text
 tailnet ─► plan.internal.jterrazz.com ─────► Traefik ─► plan-web ─┐ /media
@@ -55,8 +55,8 @@ admin; god mode is under its profile.
 ## Operations
 
 ```bash
-kubectl logs -n platform-planning deploy/plan-api -c migrate
-kubectl logs -n platform-planning deploy/plan-api --tail=50
+kubectl logs -n platform-workspace deploy/plan-api -c migrate
+kubectl logs -n platform-workspace deploy/plan-api --tail=50
 claude mcp add --transport http plan https://plan-api.internal.jterrazz.com/mcp
 ```
 

@@ -46,9 +46,9 @@ metrics) is the `studio-telemetry` skill's, not this one's.
 | Why the rules are what they are                      | `docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md` |
 | The layout of `.infrastructure/`, and why            | `docs/decisions/025-dashboards-and-alerts-ship-as-files-in-dot-infrastructure.md`    |
 | What an app repo owes                                | `docs/reference/deploy-contract.md`                                                  |
-| `spec.dashboards` and `spec.alerts`                  | `src/kubernetes/charts/app/README.md`                                                |
-| The derivation itself                                | `src/kubernetes/charts/common/templates/_dashboards.tpl`                             |
-| The platform's own dashboards and rules, as examples | `.infrastructure/dashboards/`, `.infrastructure/alerts/platform.yaml`                |
+| `spec.dashboards` and `spec.alerts`                  | `src/kubernetes/charts/manifest/README.md`                                           |
+| The derivation itself                                | `src/kubernetes/charts/manifest/templates/observability.yaml`                        |
+| The platform's own dashboards and rules, as examples | `src/kubernetes/services/telemetry/platform/observability/`                          |
 | What each store holds and how to reach it            | `docs/reference/platform-services.md`                                                |
 
 ## Rendering, as reviewed on screen

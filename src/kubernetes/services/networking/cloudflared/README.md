@@ -3,7 +3,7 @@
 The public ingress: an outbound tunnel from the Cloudflare edge to Traefik's
 `tunnel` entrypoint, with no port open on the host. Why it runs on pod networking, over
 QUIC, with a token file is
-[ADR-002](../../../../docs/decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md).
+[ADR-002](../../../../../docs/decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md).
 
 ```text
 client ─► Cloudflare edge ─► tunnel (QUIC) ─► cloudflared ─► traefik-tunnel.kube-system:80 ─► IngressRoute
@@ -21,7 +21,7 @@ release that mounts it.
    env `prod`, path `/studio-infrastructure`.
 3. Nothing else: the platform deploy sets the tunnel's one catch-all rule and
    its `tunnel.jterrazz.com` alias, and external-dns writes each public host's
-   record ([ADR-026](../../../../docs/decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
+   record ([ADR-026](../../../../../docs/decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
    Add no Public Hostname in the dashboard: the deploy overwrites the rules.
 
 A tunnel load-balances up to four connectors, so a second cluster with the same
@@ -38,4 +38,4 @@ curl -s "http://$POD_IP:2000/metrics" | grep '^cloudflared_tunnel_total_requests
 ```
 
 Rotating the token is
-[Operate](../../../../docs/guides/operate.md#rotating-credentials).
+[Operate](../../../../../docs/guides/operate.md#rotating-credentials).

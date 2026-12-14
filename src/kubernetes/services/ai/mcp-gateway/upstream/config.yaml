@@ -3,7 +3,7 @@ gateways:
   # invariant: loopback alone, in no Service and no NetworkPolicy rule: the adapter routes.
   upstreams: {port: 8081, bindAddress: 127.0.0.1}
 
-# The groups: one endpoint each, its servers, the keys it admits.
+# invariant: the groups: one endpoint each, its servers, the keys it admits.
 mcp:
   gateways: main
   prefixMode: always

@@ -4,9 +4,9 @@ Self-hosted product analytics in `platform-analytics`: the dashboard is private 
 `openpanel.internal.jterrazz.com`, the ingest is public at
 `analytics.jterrazz.com/api/track`. Why it is six app-chart releases, and what
 `API_URL_SSR` replaced, is
-[ADR-010](../../../../docs/decisions/010-every-workload-renders-through-two-charts.md);
+[ADR-010](../../../../../docs/decisions/010-every-workload-renders-through-two-charts.md);
 the datastore versions are
-[ADR-019](../../../../docs/decisions/019-openpanel-datastores-run-supported-versions.md).
+[ADR-019](../../../../../docs/decisions/019-openpanel-datastores-run-supported-versions.md).
 
 ```text
 browser ─► analytics.jterrazz.com/api/track ─► tunnel ─► Traefik ─► op-api (/track)

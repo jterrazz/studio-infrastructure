@@ -1,7 +1,7 @@
 # Paperclip
 
 The control plane for teams of AI agents ([paperclip.ing](https://paperclip.ing),
-MIT) in `platform-agents`, private on the tailnet at
+MIT) in `platform-ai`, private on the tailnet at
 `paperclip.internal.jterrazz.com`, in its `authenticated` / `private` mode:
 every user signs in.
 
@@ -155,8 +155,8 @@ master key.
 ## Operations
 
 ```bash
-kubectl logs -n platform-agents deploy/paperclip --tail=50
-kubectl exec -n platform-agents deploy/paperclip -- curl -fsS http://127.0.0.1:3100/api/health
+kubectl logs -n platform-ai deploy/paperclip --tail=50
+kubectl exec -n platform-ai deploy/paperclip -- curl -fsS http://127.0.0.1:3100/api/health
 ```
 
 - **First user**: the first browser to open the instance claims it ("Claim this
