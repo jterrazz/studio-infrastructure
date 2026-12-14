@@ -20,29 +20,39 @@ CLIs on agent-mac ┘                                        └
 ## The catalogue is the config
 
 `agentgateway.yaml`'s `configFiles` holds the gateway's one file, and that file
-is the answer to "what can each agent reach": a route per group
-(`/studio/mcp`, `/home/mcp`), its targets, and the keys it admits.
+is the answer to "what can each agent reach":
 
-- **A group** is a route whose backend multiplexes several MCP servers into
-  one; a client sees their tools prefixed by the server's name
-  (`openknowledge_search`) once there is more than one.
-- **A client** is a key, admitted by its **sha256** under `apiKey.keys`, with
-  `metadata.client` naming it in the logs and in `mcpAuthorization` rules. The
-  key itself is never in this repository.
-- **A tool rule** is a CEL expression under the route's
-  `mcpAuthorization.rules` (`mcp.tool.name`, `apiKey.client`), for a client
-  that must not reach every tool of a group.
+- **A group** is an entry of `mcp.endpoints`: its path (`/studio/mcp`,
+  `/home/mcp`), its servers, and the keys it admits. Its servers are
+  multiplexed into one, their tools prefixed by the server's name
+  (`openknowledge_search`).
+- **A client** is a key, admitted by its **sha256** under the group's
+  `policies.apiKey.keys`, with `metadata.client` naming it in the logs and in
+  `mcpAuthorization` rules. The key itself is never in this repository.
+- **A tool rule** is a CEL expression under the group's
+  `policies.mcpAuthorization.rules` (`mcp.tool.name`, `apiKey.client`), for a
+  client that must not reach every tool of a group.
 - **An upstream's own credential** (Plan's agent key, a GitHub token) lives in
-  Infisical `/studio-infrastructure/agentgateway` and reaches the target as a
+  Infisical `/studio-infrastructure/agentgateway` and reaches the server as a
   file through `backendAuth.key.value.file`; the client never sees it.
 
-Adding a server: an adapter route on port 8081 that hands it its own Host and
-path (`urlRewrite`), a target under its group pointing at that route
-(`http://127.0.0.1:8081/<name>/mcp`), an `egress` peer to its namespace here,
-and the gateway in that service's `exposeTo`. The adapter exists because
-agentgateway sets a hostname target's Host itself, over any header rule, and a
-server that guards its Host (OpenKnowledge, Paperclip) refuses the in-cluster
-name. Port 8081 is in no Service and no NetworkPolicy rule.
+Adding a server: an adapter route on the `upstreams` gateway (port 8081,
+loopback only) that hands it its own Host and path (`urlRewrite`), a target in
+its group pointing at that route (`http://127.0.0.1:8081/<name>/mcp`), an
+`egress` peer to its namespace here, and the gateway in that service's
+`exposeTo`. The adapter exists because agentgateway sets a hostname target's
+Host itself, over any header rule, and a server that guards its Host
+(OpenKnowledge, Paperclip) refuses the in-cluster name.
+
+agentgateway expands environment variables across the whole file: a literal
+dollar sign is written doubled.
+
+## The UI
+
+agentgateway ships one (groups, servers, policies, raw config, a tool
+playground). It is not exposed yet: it waits for its htpasswd in Infisical,
+`/studio-infrastructure/agentgateway` `UI_HTPASSWD`, mounted as a file, since
+even a bcrypt hash stays out of this repository.
 
 ## Clients
 
@@ -79,7 +89,7 @@ outside: every client runs on the tailnet.
 
 ```bash
 kubectl logs -n platform-agents deploy/agentgateway --tail=50
-kubectl port-forward -n platform-agents deploy/agentgateway 15000   # the admin UI, read-only view of the config
+kubectl port-forward -n platform-agents deploy/agentgateway 15000   # the admin port: config_dump, debug, never exposed
 ```
 
 - **Upgrade**: bump the tag; `agentgateway -f config.yaml --validate-only`
