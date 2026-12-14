@@ -64,7 +64,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: ShellCheck
-        run: shellcheck src/scripts/*.sh src/scripts/lib/*.sh
+        run: shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
+
+      # invariant: the node's nightly export against a fake cluster, with the tools the node runs it with.
+      - name: Export test
+        run: |
+          sudo apt-get install -y --no-install-recommends age sqlite3 jq
+          ./src/scripts/tests/studio-export.test.sh
 
   docs:
     name: Docs

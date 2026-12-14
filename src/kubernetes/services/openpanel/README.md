@@ -66,19 +66,11 @@ kubectl exec -n platform-analytics deploy/op-clickhouse -- \
 
 ## Backup and restore
 
-```bash
-# PostgreSQL
-kubectl exec -n platform-analytics deploy/op-postgres -- \
-  pg_dump -U openpanel -d openpanel --clean --if-exists > openpanel-pg-$(date +%F).sql
-kubectl exec -i -n platform-analytics deploy/op-postgres -- \
-  psql -U openpanel -d openpanel < openpanel-pg-YYYY-MM-DD.sql
-
-# ClickHouse: lands in openpanel/clickhouse/backups/ on the Mac
-kubectl exec -n platform-analytics deploy/op-clickhouse -- clickhouse-client --query \
-  "BACKUP DATABASE openpanel TO File('/var/lib/clickhouse/backups/openpanel-$(date +%F).zip')"
-```
-
-Redis is a rebuildable queue: a file copy of `openpanel/redis/` is enough.
+The node exports both stores every night, `openpanel-postgres` as a
+`pg_dumpall` and `openpanel-clickhouse` as a ClickHouse `BACKUP`; the commands
+that restore each are in
+[the operate guide](../../../../docs/guides/operate.md#restoring-from-backup).
+Redis is a rebuildable queue, exported by nothing.
 
 ## The PostgreSQL major migration
 

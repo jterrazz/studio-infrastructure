@@ -2,3 +2,24 @@
 # invariant: the public half of the backup key; the private half is BACKUP_AGE_IDENTITY in
 # Infisical /studio-infrastructure, needed to restore and nowhere on the node (ADR-024).
 backup_age_recipient: age1xze70c8trgj4wp5ndm3ljryr072glvlt0845utxwnc7tr3drzujq6cdy2q
+
+# value: three monthly snapshots, a quarter of history at about 3.5 GB each on a disk shared with the data.
+backup_snapshot_keep: 3
+
+# value: a week of nights; a loss costs a day, and an older state is the monthly snapshot's (ADR-031).
+backup_export_keep: 7
+
+# invariant: every volume is exported unless it is named here, is a staging volume, or its PV
+# carries studio.jterrazz.com/backup=none: each line is a decision that its loss costs nothing a
+# night could save (ADR-031). The monthly snapshot still holds all of them but the registry.
+backup_export_skip_volumes:
+  # value: the telemetry stores, 2.8 GB of history nobody restores to the night.
+  - victoria-metrics-data
+  - victoria-logs-data
+  - victoria-traces-data
+  # outside: `make redeploy-apps` rebuilds every image from its repository (ADR-024).
+  - registry-zot
+  # outside: OpenPanel's queue, rebuilt from nothing (services/openpanel/README.md).
+  - openpanel-redis
+  # outside: plan-api's dump before a migration, of the database plan-postgres already exports.
+  - plan-backups

@@ -131,7 +131,7 @@ src/
 │                   charts/                 common · platform · app · cluster
 │                   services/<svc>/         one values file per release
 │                   schemas/                a vendored kubeconform CRD schema
-└── scripts/        deploy.sh · helmfile.sh · backup.sh · redeploy-apps.sh · lib/
+└── scripts/        deploy.sh · helmfile.sh · backup.sh · export-drill.sh · redeploy-apps.sh · lib/ · tests/
 specs/specs/        the platform contract on @jterrazz/test (ADR-022): api · cluster · health
                     · admission · host
 docs/               this manual and its decisions

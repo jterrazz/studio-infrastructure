@@ -1,0 +1,234 @@
+#!/bin/bash
+# invariant: installed by roles/backup as /usr/local/bin/studio-export: a nightly export of every persistent volume, taken without stopping anything: a
+# database through its own engine, anything else as files; encrypted to the snapshot's public
+# key, so the node holds no secret (ADR-031).
+set -euo pipefail
+
+# shellcheck disable=SC1090
+. "${STUDIO_EXPORT_CONF:-/etc/studio-export.conf}"
+: "${EXPORT_RECIPIENT:?}" "${EXPORT_KEEP:?}"
+: "${EXPORT_SKIP_VOLUMES:=}"
+: "${EXPORT_DATA:=/var/lib/k8s-data}"
+: "${EXPORT_WORK:=/var/lib/studio-export}"
+: "${EXPORT_TEXTFILE:=/var/lib/node-exporter/textfile}"
+: "${EXPORT_KUBECTL:=k3s kubectl}"
+
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+out="$(dirname "$(readlink -f "$EXPORT_DATA")")/exports"
+night="$out/$stamp"
+work="$EXPORT_WORK/$stamp"
+# invariant: plaintext exists only in the work directory, on the node's own disk, and never outlives the run.
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$night" "$work"
+chmod 700 "$out" "$night" "$EXPORT_WORK" "$work"
+
+kube() {
+    # shellcheck disable=SC2086
+    $EXPORT_KUBECTL "$@"
+}
+
+seal() {
+    age -r "$EXPORT_RECIPIENT" -o "$night/$1.partial"
+    mv "$night/$1.partial" "$night/$1"
+    chmod 600 "$night/$1"
+}
+
+record() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$@" >> "$work/index.tsv"; }
+
+size() { wc -c < "$night/$1" | tr -d ' '; }
+
+# invariant: one pass decides every volume's fate, so a volume nobody thought about is exported,
+# never forgotten: `skip` is declared (the PV's studio.jterrazz.com/backup annotation, a staging
+# label, EXPORT_SKIP_VOLUMES), and the engine is read off the image of the pod that mounts it.
+plan() {
+    kube get pods -A -o json > "$work/pods.json"
+    kube get pv -o json | jq -r --slurpfile pods "$work/pods.json" --arg skip "$EXPORT_SKIP_VOLUMES" '
+        ($skip | split(" ") | map(select(. != ""))) as $listed
+        | [$pods[0].items[] | select(.status.phase == "Running")] as $running
+        | .items[]
+        | (.spec.hostPath.path // .spec.local.path) as $path
+        | select($path)
+        | . as $pv
+        | [ $running[]
+            | select(.metadata.namespace == $pv.spec.claimRef.namespace)
+            | . as $pod
+            | (.spec.volumes // [])[]
+            | select(.persistentVolumeClaim.claimName == $pv.spec.claimRef.name)
+            | .name as $volume
+            | $pod.spec.containers[]
+            | select(any(.volumeMounts[]?; .name == $volume))
+            | { pod: $pod.metadata.name, container: .name, image,
+                engine: (.image | sub("@.*$"; "") | sub(":[^/:]*$"; "") | split("/") | last) }
+          ] as $mounts
+        | ([$mounts[] | select(.engine == "postgres" or .engine == "clickhouse-server")][0]) as $database
+        | (if $pv.metadata.annotations["studio.jterrazz.com/backup"] == "none" then "skip:declared"
+           elif $pv.metadata.labels["studio.jterrazz.com/environment"] == "staging" then "skip:staging"
+           elif ($listed | index($pv.metadata.name)) then "skip:listed"
+           elif $database.engine == "postgres" then "postgres"
+           elif $database then "clickhouse"
+           else "files" end) as $kind
+        | ($database // $mounts[0] // {}) as $mount
+        | [ $pv.metadata.name, $kind, $path, ($pv.spec.claimRef.namespace // "-"),
+            ($mount.pod // "-"), ($mount.container // "-"), ($mount.image // "-") ]
+        | @tsv'
+}
+
+# hazard: pg_dumpall exits 0 on a stream cut short by a dying exec; the trailer line is the proof it finished.
+export_postgres() {
+    local volume=$1 namespace=$3 pod=$4 container=$5 image=$6 file="$1.pgdumpall.sql.gz.age" databases database
+    in_pod() { kube exec -n "$namespace" "$pod" -c "$container" -- "$@"; }
+    databases=$(in_pod sh -c 'psql -X -U "${POSTGRES_USER:-postgres}" -d postgres -Atc \
+        "select datname from pg_database where datallowconn and not datistemplate order by 1"')
+    for database in $databases; do
+        in_pod sh -c 'psql -X -U "${POSTGRES_USER:-postgres}" -d "$1" -Atc "$2"' sh "$database" "
+            select format(E'%s/%s.%s\t%s', current_database(), table_schema, table_name,
+                (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I',
+                    table_schema, table_name), false, true, '')))[1]::text)
+            from information_schema.tables
+            where table_type = 'BASE TABLE' and table_schema not in ('pg_catalog', 'information_schema')
+            order by 1" | sed "s|^|$file	|" >> "$work/counts.tsv"
+    done
+    in_pod sh -c 'exec pg_dumpall -U "${POSTGRES_USER:-postgres}"' > "$work/dump.sql"
+    grep -q 'PostgreSQL database cluster dump complete' < <(tail -n 5 "$work/dump.sql")
+    gzip < "$work/dump.sql" | seal "$file"
+    rm -f "$work/dump.sql"
+    record "$file" postgres "$volume" "$namespace" "$image" "$(size "$file")" ok
+}
+
+# invariant: BACKUP is ClickHouse's own consistent, online copy, materialized views included; it
+# writes under the data directory's `backups/` (the image's allowed_path), where the node picks it up.
+# hazard: assumes the volume is mounted at ClickHouse's data path; anything else fails on the missing file.
+export_clickhouse() {
+    local volume=$1 path=$2 namespace=$3 pod=$4 container=$5 image=$6 file="$1.clickhouse.tar.age"
+    local databases database archive="studio-export-$stamp.tar" quoted="" targets=""
+    query() { kube exec -n "$namespace" "$pod" -c "$container" -- clickhouse-client --query "$1"; }
+    databases=$(query "SELECT name FROM system.databases
+        WHERE name NOT IN ('system', 'INFORMATION_SCHEMA', 'information_schema') ORDER BY name FORMAT TSV")
+    [ -n "$databases" ]
+    for database in $databases; do
+        [[ $database =~ ^[A-Za-z0-9_]+$ ]]
+        quoted="$quoted${quoted:+, }'$database'"
+        targets="$targets${targets:+, }DATABASE \`$database\`"
+    done
+    # outside: RESTORE gives a materialized view's inner table a new name; the view itself reports its rows.
+    query "SELECT concat(database, '.', name), total_rows FROM system.tables
+        WHERE database IN ($quoted) AND total_rows IS NOT NULL AND name NOT LIKE '.inner%' ORDER BY 1 FORMAT TSV" \
+        | sed "s|^|$file	|" >> "$work/counts.tsv"
+    rm -f "$path"/backups/studio-export-*.tar
+    query "BACKUP $targets TO File('$archive')" > /dev/null
+    [ -s "$path/backups/$archive" ]
+    seal "$file" < "$path/backups/$archive"
+    rm -f "$path/backups/$archive"
+    record "$file" clickhouse "$volume" "$namespace" "$image" "$(size "$file")" ok
+}
+
+# invariant: VACUUM INTO copies inside one read transaction: consistent under WAL, blocking no writer,
+# and never restarted by a write as `.backup` from a second process is.
+export_sqlite() {
+    local volume=$1 path=$2 namespace=$3 image=$4 relative=$5 file
+    file="$volume.$(printf '%s' "$relative" | tr -c 'A-Za-z0-9._-' '_').sqlite.gz.age"
+    rm -f "$work/copy.sqlite"
+    sqlite3 -readonly "$path/$relative" ".timeout 60000" "VACUUM INTO '$work/copy.sqlite'"
+    [ "$(sqlite3 "$work/copy.sqlite" 'PRAGMA integrity_check')" = ok ]
+    sqlite3 "$work/copy.sqlite" "select 'select ' || quote(name) || ', count(*) from \"' || replace(name, '\"', '\"\"') || '\";'
+        from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name" \
+        | sqlite3 -separator '	' "$work/copy.sqlite" | sed "s|^|$file	|" >> "$work/counts.tsv"
+    gzip < "$work/copy.sqlite" | seal "$file"
+    rm -f "$work/copy.sqlite"
+    record "$file" sqlite "$volume" "$namespace" "$image" "$(size "$file")" ok
+}
+
+# invariant: the whole volume, with each SQLite database at most three levels down replaced by its
+# consistent copy; a database deeper than that is archived as the file it is.
+# outside: GNU tar exits 1 when a file changed while it was read, which a live volume does; 2 is a failure.
+export_files() {
+    local volume=$1 path=$2 namespace=$3 image=$6 file="$1.files.tar.gz.age" candidate relative status
+    local excludes=(--exclude .DS_Store)
+    while IFS= read -r candidate; do
+        [ "$(head -c 15 "$candidate")" = "SQLite format 3" ] || continue
+        relative=${candidate#"$path"/}
+        export_sqlite "$volume" "$path" "$namespace" "$image" "$relative"
+        excludes+=(--exclude "./$relative" --exclude "./$relative-wal" --exclude "./$relative-shm" --exclude "./$relative-journal")
+    done < <(find "$path" -maxdepth 3 -type f \( -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.db' \) | sort)
+    set +e
+    tar -czvf - "${excludes[@]}" -C "$path" . 2> "$work/tar.log" | seal "$file"
+    status=${PIPESTATUS[0]}
+    set -e
+    [ "$status" -le 1 ] || { cat "$work/tar.log" >&2; return 1; }
+    printf '%s\t(entries)\t%s\n' "$file" "$(grep -vc '^tar: ' "$work/tar.log")" >> "$work/counts.tsv"
+    record "$file" files "$volume" "$namespace" "$image" "$(size "$file")" ok
+}
+
+plan > "$work/plan.tsv"
+[ -s "$work/plan.tsv" ] || { echo "no persistent volume found: refusing to call an empty export a success" >&2; exit 1; }
+: > "$work/index.tsv"
+: > "$work/counts.tsv"
+
+failed=0
+while IFS='	' read -r volume kind path namespace pod container image <&3; do
+    case $kind in
+        skip:*)
+            record - "$kind" "$volume" "$namespace" "$image" 0 skipped
+            continue ;;
+    esac
+    # hazard: errexit is off inside a function called from `if` or `||`, so the status is read after the subshell.
+    set +e
+    (set -e; "export_$kind" "$volume" "$path" "$namespace" "$pod" "$container" "$image")
+    status=$?
+    set -e
+    if [ "$status" -ne 0 ]; then
+        failed=$((failed + 1))
+        rm -f "$night/$volume".*.partial
+        record - "$kind" "$volume" "$namespace" "$image" 0 failed
+        echo "FAILED $volume ($kind)" >&2
+    fi
+done 3< "$work/plan.tsv"
+
+seal counts.tsv.age < "$work/counts.tsv"
+# invariant: index.tsv is written last: a night without one was cut short.
+cp "$work/index.tsv" "$night/index.tsv"
+chmod 600 "$night/index.tsv"
+
+# invariant: node-exporter's textfile collector reads it; the platform-export-stale alert fires on
+# the age of the last run in which every export succeeded.
+now=$(date +%s)
+previous="$EXPORT_TEXTFILE/studio_export.prom"
+{
+    if [ "$failed" -eq 0 ]; then
+        echo "studio_export_last_success_timestamp_seconds $now"
+    elif [ -f "$previous" ]; then
+        grep '^studio_export_last_success_timestamp_seconds ' "$previous" || true
+    fi
+    echo "studio_export_last_run_timestamp_seconds $now"
+    echo "studio_export_last_run_failed $failed"
+    while IFS='	' read -r file kind volume _ _ bytes status; do
+        [ "$status" = skipped ] && continue
+        if [ "$status" = ok ]; then
+            echo "studio_export_volume_last_success_timestamp_seconds{volume=\"$volume\",kind=\"$kind\"} $now"
+            echo "studio_export_volume_bytes{volume=\"$volume\",kind=\"$kind\"} $bytes"
+        elif [ -f "$previous" ]; then
+            grep "^studio_export_volume_last_success_timestamp_seconds{volume=\"$volume\"," "$previous" || true
+        fi
+    done < <(awk -F'\t' '{ key = $3 "\t" $2; bytes[key] += $6; if ($7 != "ok" || !(key in status)) status[key] = $7 }
+        END { for (key in status) { split(key, part, "\t"); print "-\t" part[2] "\t" part[1] "\t-\t-\t" bytes[key] "\t" status[key] } }' \
+        "$work/index.tsv" | sort)
+} > "$EXPORT_TEXTFILE/studio_export.prom.tmp"
+mv "$EXPORT_TEXTFILE/studio_export.prom.tmp" "$EXPORT_TEXTFILE/studio_export.prom"
+
+total=$(du -sh "$night" | cut -f1)
+if [ "$failed" -ne 0 ]; then
+    echo "wrote $night ($total) with $failed export(s) FAILED" >&2
+    exit 1
+fi
+
+# value: the EXPORT_KEEP newest nights in which every export succeeded stay, with any failed night
+# among them; pruned only by a night that succeeded, so a broken export never ages the last good one out.
+kept=0
+while IFS= read -r old; do
+    if [ "$kept" -ge "$EXPORT_KEEP" ]; then
+        rm -rf "$old"
+    elif [ -f "$old/index.tsv" ] && ! grep -q '	failed$' "$old/index.tsv"; then
+        kept=$((kept + 1))
+    fi
+done < <(find "$out" -mindepth 1 -maxdepth 1 -type d -name '2*Z' | sort -r)
+echo "wrote $night ($total, $(grep -c '	ok$' "$work/index.tsv") exports)"

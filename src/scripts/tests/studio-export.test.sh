@@ -1,0 +1,205 @@
+#!/bin/bash
+# invariant: proves the node's nightly export (roles/backup/files/studio-export.sh) against a fake
+# cluster: a stub kubectl, real jq, sqlite3, tar and age, a throwaway key. No cluster, no docker.
+#
+#   ./src/scripts/tests/studio-export.test.sh
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+EXPORT="$SCRIPT_DIR/../../ansible/roles/backup/files/studio-export.sh"
+
+for tool in jq sqlite3 age age-keygen tar gzip; do
+    command -v "$tool" > /dev/null || { echo "✗ $tool is required"; exit 1; }
+done
+
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+root=$(cd "$root" && pwd -P)
+checks=0
+failures=0
+
+check() {
+    checks=$((checks + 1))
+    if "${@:2}"; then echo "  ✓ $1"; else failures=$((failures + 1)); echo "  ✗ $1"; fi
+}
+equals() { [ "$1" = "$2" ] || { echo "      expected: $2"; echo "      actual:   $1"; return 1; }; }
+contains() { grep -qF -- "$2" "$1" || { echo "      missing in $1: $2"; return 1; }; }
+absent() { ! grep -qF -- "$2" "$1" || { echo "      unexpected in $1: $2"; return 1; }; }
+
+# outside: age 1.3 and later default to a post-quantum key the node's age 1.2 cannot read.
+age-keygen -pq=false -o "$root/key.txt" 2> /dev/null || age-keygen -o "$root/key.txt" 2> /dev/null
+open() { age -d -i "$root/key.txt" "$1" 2> /dev/null; }
+
+data="$root/data"
+mkdir -p "$root/bin" "$root/textfile" "$root/work" \
+    "$data/pg" "$data/ch" "$data/app-prod/database" "$data/app-prod/locks/a/b/c" "$data/app-staging" \
+    "$data/metrics" "$data/declared" "$data/orphan" "$root/grafana"
+
+sqlite3 "$data/app-prod/database/main.sqlite" "PRAGMA journal_mode=WAL; CREATE TABLE \"Article\" (id); CREATE TABLE \"odd name\" (id);
+    INSERT INTO \"Article\" VALUES (1), (2), (3); INSERT INTO \"odd name\" VALUES (1);" > /dev/null
+echo "not a database" > "$data/app-prod/database/notes.db"
+echo "beside the database" > "$data/app-prod/database/repair.mjs"
+sqlite3 "$data/app-prod/locks/a/b/c/deep.lock.sqlite" "CREATE TABLE l (id);"
+sqlite3 "$root/grafana/grafana.db" "CREATE TABLE dashboard (id); INSERT INTO dashboard VALUES (1), (2);"
+echo "plugin" > "$root/grafana/plugin.txt"
+echo "secret" > "$data/orphan/master.key"
+echo "staging" > "$data/app-staging/file"
+echo "tsdb" > "$data/metrics/file"
+echo "declared" > "$data/declared/file"
+
+pv() { # name namespace claim path [environment] [backup annotation]
+    jq -n --arg name "$1" --arg namespace "$2" --arg claim "$3" --arg path "$4" --arg environment "${5:-}" --arg backup "${6:-}" '
+        { metadata: { name: $name,
+              labels: (if $environment == "" then {} else { "studio.jterrazz.com/environment": $environment } end),
+              annotations: (if $backup == "" then {} else { "studio.jterrazz.com/backup": $backup } end) },
+          spec: { hostPath: { path: $path }, claimRef: { namespace: $namespace, name: $claim } } }'
+}
+pod() { # namespace name claim image [phase]
+    jq -n --arg namespace "$1" --arg name "$2" --arg claim "$3" --arg image "$4" --arg phase "${5:-Running}" '
+        { metadata: { namespace: $namespace, name: $name }, status: { phase: $phase },
+          spec: { volumes: [{ name: "data", persistentVolumeClaim: { claimName: $claim } }, { name: "tmp", emptyDir: {} }],
+                  containers: [{ name: "sidecar", image: "quay.io/kiwigrid/k8s-sidecar:2.14.1", volumeMounts: [{ name: "tmp", mountPath: "/tmp" }] },
+                               { name: "main", image: $image, volumeMounts: [{ name: "data", mountPath: "/data" }] }] } }'
+}
+{
+    pv plan-postgres platform-planning plan-postgres "$data/pg"
+    pv openpanel-clickhouse platform-analytics openpanel-clickhouse "$data/ch"
+    pv app-prod-data app-prod app-data "$data/app-prod" prod
+    pv app-staging-data app-staging app-data "$data/app-staging" staging
+    pv grafana-data platform-telemetry grafana-data "$root/grafana"
+    pv victoria-metrics-data platform-telemetry victoria-metrics-data "$data/metrics"
+    pv declared-data platform-x declared-data "$data/declared" "" none
+    pv orphan-data platform-agents orphan-data "$data/orphan"
+} | jq -s '{ items: . }' > "$root/pv.json"
+{
+    pod platform-planning plan-postgres-0 plan-postgres postgres:17-alpine
+    pod platform-analytics op-clickhouse-0 openpanel-clickhouse clickhouse/clickhouse-server:26.3.60.2
+    pod app-prod app-0 app-data registry.internal.example/app@sha256:abc
+    pod app-staging app-0 app-data registry.internal.example/app@sha256:abc
+    pod platform-telemetry grafana-0 grafana-data docker.io/grafana/grafana:13.2.4-distroless
+    pod platform-telemetry victoria-metrics-0 victoria-metrics-data victoriametrics/victoria-metrics:v1.153.0
+    pod platform-agents orphan-0 orphan-data ghcr.io/example/orphan:1 Pending
+} | jq -s '{ items: . }' > "$root/pods.json"
+
+# invariant: the stub answers exactly the calls the export makes; an unknown call fails the test.
+cat > "$root/bin/kubectl" << 'STUB'
+#!/bin/bash
+set -euo pipefail
+case "$1 $2" in
+    "get pods") cat "$STUB_ROOT/pods.json"; exit ;;
+    "get pv") [ -z "${STUB_NO_VOLUMES:-}" ] || { echo '{"items":[]}'; exit; }; cat "$STUB_ROOT/pv.json"; exit ;;
+esac
+[ "$1" = exec ] || { echo "stub kubectl: unexpected $*" >&2; exit 64; }
+pod=$4
+while [ "$1" != -- ]; do shift; done
+shift
+case "$pod:$*" in
+    plan-postgres-0:*"select datname"*) printf 'itsaplan\npostgres\n' ;;
+    plan-postgres-0:*"count(*)"*) [ "$5" = itsaplan ] && printf 'itsaplan/public.task\t42\n' || true ;;
+    plan-postgres-0:*pg_dumpall*)
+        echo "CREATE ROLE itsaplan;"
+        [ -n "${STUB_CUT_DUMP:-}" ] || printf '%s\n' "--" "-- PostgreSQL database cluster dump complete" "--"
+        ;;
+    op-clickhouse-0:*"FROM system.databases"*) printf 'default\nopenpanel\n' ;;
+    op-clickhouse-0:*"FROM system.tables"*) printf 'openpanel.events\t120046\n' ;;
+    op-clickhouse-0:*BACKUP*)
+        [ "$3" = "BACKUP DATABASE \`default\`, DATABASE \`openpanel\` TO File('${3##*File(\'}" ] || exit 65
+        archive=${3##*File(\'}
+        mkdir -p "$STUB_ROOT/data/ch/backups"
+        echo "clickhouse backup" > "$STUB_ROOT/data/ch/backups/${archive%\')}"
+        ;;
+    *) echo "stub kubectl: unexpected exec in $pod: $*" >&2; exit 64 ;;
+esac
+STUB
+chmod +x "$root/bin/kubectl"
+
+cat > "$root/export.conf" << CONF
+EXPORT_RECIPIENT=$(age-keygen -y "$root/key.txt")
+EXPORT_KEEP=3
+EXPORT_SKIP_VOLUMES="victoria-metrics-data registry-zot"
+CONF
+
+run() {
+    STUB_ROOT="$root" STUDIO_EXPORT_CONF="$root/export.conf" EXPORT_DATA="$data" EXPORT_WORK="$root/work" \
+        EXPORT_TEXTFILE="$root/textfile" EXPORT_KUBECTL="$root/bin/kubectl" bash "$EXPORT" > "$root/stdout" 2> "$root/stderr"
+}
+newest() { find "$root/exports" -mindepth 1 -maxdepth 1 -type d | sort | tail -1; }
+count_nights() { find "$root/exports" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' '; }
+status_of() { awk -F'\t' -v volume="$1" -v kind="$2" '$3 == volume && $2 == kind { print $7 }' "$night/index.tsv"; }
+
+echo "▶ Every volume exported the way its content asks"
+for old in 20200101T000000Z 20200102T000000Z 20200103T000000Z 20200104T000000Z 20200105T000000Z; do
+    mkdir -p "$root/exports/$old"
+    printf 'file\tfiles\tvolume\t-\t-\t1\tok\n' > "$root/exports/$old/index.tsv"
+done
+printf -- '-\tfiles\tvolume\t-\t-\t0\tfailed\n' > "$root/exports/20200104T000000Z/index.tsv"
+check "the run succeeds" run
+night=$(newest)
+open "$night/counts.tsv.age" > "$root/counts.tsv"
+
+check "postgres: pg_dumpall, sealed" equals "$(open "$night/plan-postgres.pgdumpall.sql.gz.age" | gunzip | head -1)" "CREATE ROLE itsaplan;"
+check "postgres: row counts recorded per database" contains "$root/counts.tsv" "plan-postgres.pgdumpall.sql.gz.age	itsaplan/public.task	42"
+check "clickhouse: BACKUP picked up from the volume" equals "$(open "$night/openpanel-clickhouse.clickhouse.tar.age")" "clickhouse backup"
+check "clickhouse: the archive leaves the volume" equals "$(find "$data/ch/backups" -type f | wc -l | tr -d ' ')" 0
+check "clickhouse: row counts recorded" contains "$root/counts.tsv" "openpanel-clickhouse.clickhouse.tar.age	openpanel.events	120046"
+
+open "$night/app-prod-data.database_main.sqlite.sqlite.gz.age" | gunzip > "$root/restored.sqlite"
+check "sqlite: a consistent copy that opens" equals "$(sqlite3 "$root/restored.sqlite" 'select count(*) from "Article"')" 3
+check "sqlite: row counts recorded, odd names included" contains "$root/counts.tsv" "app-prod-data.database_main.sqlite.sqlite.gz.age	odd name	1"
+open "$night/app-prod-data.files.tar.gz.age" | tar -tzf - > "$root/listing"
+check "files: what sits beside the database is archived" contains "$root/listing" "./database/repair.mjs"
+check "files: a .db that is no database is archived as a file" contains "$root/listing" "./database/notes.db"
+check "files: the live database and its WAL are left to the copy" absent "$root/listing" "main.sqlite"
+check "files: a database more than three levels down is archived as a file" contains "$root/listing" "./locks/a/b/c/deep.lock.sqlite"
+check "files: entries recorded" contains "$root/counts.tsv" "app-prod-data.files.tar.gz.age	(entries)	$(wc -l < "$root/listing" | tr -d ' ')"
+check "a volume outside the data tree (Grafana) is exported" equals "$(status_of grafana-data sqlite)" ok
+check "a volume no running pod mounts is exported as files" equals "$(status_of orphan-data files)" ok
+check "its content is in the archive" equals "$(open "$night/orphan-data.files.tar.gz.age" | tar -xzOf - ./master.key)" secret
+
+check "skipped: listed in EXPORT_SKIP_VOLUMES" equals "$(status_of victoria-metrics-data skip:listed)" skipped
+check "skipped: a staging volume" equals "$(status_of app-staging-data skip:staging)" skipped
+check "skipped: declared by the PV annotation" equals "$(status_of declared-data skip:declared)" skipped
+check "nothing is written for a skipped volume" equals "$(find "$night" -name 'app-staging*' -o -name 'victoria*' -o -name 'declared*' | wc -l | tr -d ' ')" 0
+
+check "no plaintext outlives the run" equals "$(find "$root/work" -type f | wc -l | tr -d ' ')" 0
+check "every export is readable by root alone" equals "$(find "$night" -type f ! -perm 600 | wc -l | tr -d ' ')" 0
+check "metric: the last success" contains "$root/textfile/studio_export.prom" "studio_export_last_success_timestamp_seconds "
+check "metric: nothing failed" contains "$root/textfile/studio_export.prom" "studio_export_last_run_failed 0"
+check "metric: one series per volume and kind" contains "$root/textfile/studio_export.prom" 'studio_export_volume_last_success_timestamp_seconds{volume="plan-postgres",kind="postgres"} '
+check "metric: no series for a skipped volume" absent "$root/textfile/studio_export.prom" "victoria-metrics-data"
+check "retention: the EXPORT_KEEP newest good nights stay, and the failed night among them" equals \
+    "$(find "$root/exports" -mindepth 1 -maxdepth 1 -type d | sort | xargs -n1 basename | tr '\n' ' ')" \
+    "20200103T000000Z 20200104T000000Z 20200105T000000Z $(basename "$night") "
+
+echo "▶ A failed export is loud and costs nothing already saved"
+success_before=$(grep '^studio_export_last_success_timestamp_seconds ' "$root/textfile/studio_export.prom")
+volume_before=$(grep '^studio_export_volume_last_success_timestamp_seconds{volume="plan-postgres"' "$root/textfile/studio_export.prom")
+# invariant: stamps are to the second, so the failing run is given a later one.
+cat > "$root/bin/date" << 'STUB'
+#!/bin/bash
+if [ "$*" = "-u +%Y%m%dT%H%M%SZ" ]; then echo 29990101T000000Z; elif [ "$*" = "+%s" ]; then echo 32472144000; else exec /bin/date "$@"; fi
+STUB
+chmod +x "$root/bin/date"
+failing() { ! PATH="$root/bin:$PATH" STUB_CUT_DUMP=1 run; }
+check "a dump cut short fails the run" failing
+night=$(newest)
+check "the failure names the volume" contains "$root/stderr" "FAILED plan-postgres (postgres)"
+check "the index records it" equals "$(status_of plan-postgres postgres)" failed
+check "no half-written export is left" equals "$(find "$night" -name '*.partial' | wc -l | tr -d ' ')" 0
+check "the other volumes are still exported" equals "$(status_of openpanel-clickhouse clickhouse)" ok
+check "metric: the last success keeps its age" contains "$root/textfile/studio_export.prom" "$success_before"
+check "metric: the failed volume keeps its age" contains "$root/textfile/studio_export.prom" "$volume_before"
+check "metric: the failure is counted" contains "$root/textfile/studio_export.prom" "studio_export_last_run_failed 1"
+check "retention: a failed night prunes nothing" equals "$(count_nights)" 5
+
+echo "▶ An empty cluster is not a success"
+rm -f "$root/bin/date"
+empty() { ! STUB_NO_VOLUMES=1 run; }
+check "no volume found fails the run" empty
+check "and says why" contains "$root/stderr" "no persistent volume found"
+
+echo
+if [ "$failures" -ne 0 ]; then
+    echo "✗ $failures of $checks checks failed"
+    exit 1
+fi
+echo "✓ $checks checks passed"

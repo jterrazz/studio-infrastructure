@@ -1,5 +1,5 @@
 {
-  "description": "The one machine everything runs on, an OrbStack VM: is it the bottleneck, and is anything about to run out? Open it when every app is slow at once, or a disk or backup alert fires.",
+  "description": "The one machine everything runs on, an OrbStack VM: is it the bottleneck, and is anything about to run out? Open it when every app is slow at once, or a disk, export or snapshot alert fires.",
   "editable": true,
   "graphTooltip": 1,
   "panels": [
@@ -359,8 +359,72 @@
     },
     {
       "type": "stat",
-      "title": "Last backup",
-      "description": "Time since the weekly snapshot last succeeded (ADR-024); past 8 days a Sunday was missed.",
+      "title": "Last export",
+      "description": "Time since a nightly export last succeeded for every volume (ADR-031); past 30 hours a night was missed or an export failed: read the studio-export unit's journal.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "time() - max(studio_export_last_success_timestamp_seconds)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 108000
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 2
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Last snapshot",
+      "description": "Time since the monthly cold snapshot last succeeded (ADR-024); past 36 days a first Sunday was missed.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -389,7 +453,7 @@
               },
               {
                 "color": "red",
-                "value": 691200
+                "value": 3110400
               }
             ]
           },
@@ -416,9 +480,9 @@
       "id": 7,
       "gridPos": {
         "x": 20,
-        "y": 1,
+        "y": 3,
         "w": 4,
-        "h": 4
+        "h": 2
       }
     },
     {

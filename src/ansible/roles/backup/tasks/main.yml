@@ -1,7 +1,10 @@
 ---
-- name: Install age
+# outside: the node's own sqlite3 copies a SQLite database consistently; no app image ships one.
+- name: Install age and sqlite3
   ansible.builtin.apt:
-    name: age
+    name:
+      - age
+      - sqlite3
     state: present
 
 - name: Create node-exporter's textfile directory
@@ -10,13 +13,26 @@
     state: directory
     mode: "0755"
 
-- name: Install the backup script
+- name: Install the snapshot script
   ansible.builtin.template:
     src: studio-backup.sh.j2
     dest: /usr/local/bin/studio-backup
     mode: "0755"
 
-- name: Install the backup service
+- name: Install the export script
+  ansible.builtin.copy:
+    src: studio-export.sh
+    dest: /usr/local/bin/studio-export
+    mode: "0755"
+
+- name: Configure the export
+  ansible.builtin.template:
+    src: studio-export.conf.j2
+    dest: /etc/studio-export.conf
+    mode: "0644"
+
+# invariant: one lock for both units: the snapshot stops k3s, and an export in flight would lose its pods.
+- name: Install the snapshot service
   ansible.builtin.copy:
     dest: /etc/systemd/system/studio-backup.service
     mode: "0644"
@@ -25,19 +41,51 @@
       Description=Encrypted snapshot of the persistent volumes (roles/backup)
       [Service]
       Type=oneshot
-      ExecStart=/usr/local/bin/studio-backup
+      ExecStart=/usr/bin/flock /run/lock/studio-backup.lock /usr/local/bin/studio-backup
   notify: Reload systemd
 
-# value: Sunday 03:30, when nobody reads the sites; Persistent catches a run the Mac slept through.
-- name: Install the backup timer
+# value: the first Sunday of the month at 03:30, when nobody reads the sites; Persistent catches a
+# run the Mac slept through.
+- name: Install the snapshot timer
   ansible.builtin.copy:
     dest: /etc/systemd/system/studio-backup.timer
     mode: "0644"
     content: |
       [Unit]
-      Description=Weekly backup of the persistent volumes (roles/backup)
+      Description=Monthly snapshot of the persistent volumes (roles/backup)
       [Timer]
-      OnCalendar=Sun *-*-* 03:30:00
+      OnCalendar=Sun *-*-1..7 03:30:00
+      Persistent=true
+      [Install]
+      WantedBy=timers.target
+  notify: Reload systemd
+
+# value: idle I/O and a low CPU priority: the export shares the node with everything it exports.
+- name: Install the export service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/studio-export.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Encrypted export of every persistent volume, nothing stopped (roles/backup)
+      After=k3s.service
+      [Service]
+      Type=oneshot
+      Nice=10
+      IOSchedulingClass=idle
+      ExecStart=/usr/bin/flock /run/lock/studio-backup.lock /usr/local/bin/studio-export
+  notify: Reload systemd
+
+# value: 02:30, an hour before the monthly snapshot, which waits on the lock if the export runs long.
+- name: Install the export timer
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/studio-export.timer
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Nightly export of every persistent volume (roles/backup)
+      [Timer]
+      OnCalendar=*-*-* 02:30:00
       Persistent=true
       [Install]
       WantedBy=timers.target
@@ -46,8 +94,11 @@
 - name: Flush the systemd reload
   ansible.builtin.meta: flush_handlers
 
-- name: Enable the backup timer
+- name: Enable the backup timers
   ansible.builtin.systemd_service:
-    name: studio-backup.timer
+    name: "{{ item }}"
     enabled: true
     state: started
+  loop:
+    - studio-backup.timer
+    - studio-export.timer

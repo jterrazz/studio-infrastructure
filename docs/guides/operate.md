@@ -137,25 +137,134 @@ with its repository.
 
 ## Backups
 
-The node snapshots every persistent volume but the registry each Sunday at
-03:30, stopping every workload for two to four minutes
-([TODO](../../TODO.md)), encrypted with age to a
-public key, into `~/.studio-infrastructure/backups/`, the four newest kept
-([ADR-024](../decisions/024-backups-are-weekly-consistent-and-encrypted-to-a-public-key.md)).
-`make backup` takes one now; `make backup ARGS=--verify` decrypts the newest
-with `BACKUP_AGE_IDENTITY` and lists what it holds.
+Two copies, both taken by the node (`roles/backup`), both encrypted with age to
+one public key, both on the Mac under `~/.studio-infrastructure/`:
+
+| Copy     | When                           | Holds                                                                  | Stops           | Kept         |
+| -------- | ------------------------------ | ---------------------------------------------------------------------- | --------------- | ------------ |
+| export   | every night, 02:30             | every volume the way its content asks, `exports/<stamp>/`              | nothing         | seven nights |
+| snapshot | the first Sunday of the month, 03:30 | a tar of the whole data tree but the registry, `backups/`        | every workload, two to four minutes | three |
+
+The export
+([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md))
+reads the cluster each night: a volume mounted by a PostgreSQL pod is a
+`pg_dumpall`, by a ClickHouse pod a `BACKUP`, and any other volume a tar of its
+directory in which each SQLite database is a consistent copy. A new volume is
+exported without anyone listing it. One is left out only by a decision:
+`backup_export_skip_volumes` in `group_vars/all/backup.yml` (the telemetry
+stores, the registry, OpenPanel's Redis, Plan's pre-migration dumps), a
+`staging` environment label, or `studio.jterrazz.com/backup: none` on its PV.
+
+A night holds one file per export, plus two that describe it:
+
+```text
+exports/20261215T023000Z/
+├── index.tsv                                     file · kind · volume · namespace · image · bytes · ok|skipped|failed
+├── counts.tsv.age                                the row counts read at the source, per export
+├── plan-postgres.pgdumpall.sql.gz.age            postgres
+├── openpanel-clickhouse.clickhouse.tar.age       clickhouse
+├── signews-api-prod-data.database_main.sqlite.sqlite.gz.age    sqlite, one per database
+└── signews-api-prod-data.files.tar.gz.age        files: the volume without its live databases
+```
+
+The snapshot
+([ADR-024](../decisions/024-backups-are-weekly-consistent-and-encrypted-to-a-public-key.md))
+is the only copy of the telemetry stores and the restore of last resort.
+
+| Gesture                           | Does                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------- |
+| `make backup ARGS=--export`       | an export now                                                                     |
+| `make export-drill`               | the restore drill on the newest night ([below](#the-restore-drill))               |
+| `make backup`                     | a snapshot now: every workload stops for two to four minutes                      |
+| `make backup ARGS=--verify`       | decrypts the newest snapshot with `BACKUP_AGE_IDENTITY` and lists what it holds   |
+
+Freshness is two series node-exporter reads from
+`/var/lib/node-exporter/textfile/` and VictoriaMetrics scrapes:
+`studio_export_last_success_timestamp_seconds`, written only when every export
+of a night succeeded (the `platform-export-stale` rule, past 30 hours), and
+`studio_backup_last_success_timestamp_seconds` (`platform-backup-stale`, past
+36 days). When the export alert fires, `journalctl -u studio-export` on the
+node names the volume, and that night's `index.tsv` carries `failed` on its
+line; the other volumes were still exported.
+
+### The restore drill
+
+`make export-drill` proves a night restores, on the Mac, touching nothing live.
+It decrypts each export with `BACKUP_AGE_IDENTITY`, loads it into a throwaway
+docker container of the image it was exported from (PostgreSQL, ClickHouse) or
+opens it (SQLite, file archives), and compares row counts with the ones
+recorded at the source. SQLite and file archives must match exactly; a
+PostgreSQL or ClickHouse table may drift by ten rows or 2%, since the source
+was live between its count and its dump. Run it after any change to the
+export, and before trusting a night for a migration.
+
+```bash
+make export-drill                                  # the newest night
+make export-drill ARGS="--night 20261215T023000Z"
+make export-drill ARGS="--only postgres,sqlite"    # the ClickHouse container takes 1.5 GB
+```
 
 ## Restoring from backup
 
-All persistent state is `/var/lib/k8s-data` on the node, a symlink to
-`~/.studio-infrastructure/data` on the Mac. To restore, stop the consumer,
-replace its directory from a snapshot, and start it again:
+Restore one thing from an export; reach for the snapshot when a whole tree is
+gone. Every command reads the private key from a file holding
+`BACKUP_AGE_IDENTITY`; age is on the node (`orb -m studio-infrastructure -u
+root`), which sees the exports under `/mnt/mac`. Stop the consumer first and
+start it after, each time.
+
+**PostgreSQL** (`<volume>.pgdumpall.sql.gz.age`). The dump recreates roles and
+databases, so it loads into an empty server: stop the pod, move the volume's
+`pgdata/` aside, start the pod (the image runs `initdb`), then load. It
+restores into the same or a newer major.
+
+```bash
+age -d -i <identity file> plan-postgres.pgdumpall.sql.gz.age | gunzip \
+  | kubectl exec -i -n platform-planning deploy/plan-postgres -- sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
+```
+
+**ClickHouse** (`<volume>.clickhouse.tar.age`). Put the archive back where
+ClickHouse reads backups, as its user, and restore into a server that does not
+hold the databases (`DROP DATABASE openpanel` first, or an emptied volume):
+
+```bash
+age -d -i <identity file> openpanel-clickhouse.clickhouse.tar.age \
+  > /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
+chown 101:101 /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
+kubectl exec -n platform-analytics deploy/op-clickhouse -- \
+  clickhouse-client --query "RESTORE ALL FROM File('restore.tar')"
+rm /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
+```
+
+**SQLite** (`<volume>.<path>.sqlite.gz.age`; `database_main.sqlite` is
+`database/main.sqlite`). Scale the app to zero, replace the file, and remove
+the old database's `-wal` and `-shm`, which belong to the file being replaced:
+
+```bash
+age -d -i <identity file> signews-api-prod-data.database_main.sqlite.sqlite.gz.age | gunzip \
+  > /var/lib/k8s-data/signews-api-prod/database/main.sqlite
+rm -f /var/lib/k8s-data/signews-api-prod/database/main.sqlite-{wal,shm}
+```
+
+Grafana's is `grafana-data.grafana.db.sqlite.gz.age`, restored to
+`/var/lib/grafana-node-local/grafana.db` and owned by `472:472`.
+
+**Files** (`<volume>.files.tar.gz.age`: Plan's object store, Paperclip's home,
+and what sits beside a SQLite database). It holds the volume's directory
+without its live SQLite databases, so restore those from their own export:
+
+```bash
+age -d -i <identity file> paperclip-home.files.tar.gz.age | tar -xzf - -C /var/lib/k8s-data/paperclip/home
+```
+
+**The whole tree**, from a snapshot. All persistent state is
+`/var/lib/k8s-data` on the node, a symlink to `~/.studio-infrastructure/data`
+on the Mac:
 
 ```bash
 age -d -i <identity file> k8s-data-<stamp>.tar.gz.age | tar -xzf - -C <target>
 ```
 
-The registry is not in a snapshot: after restoring onto a new node,
+The registry is in neither copy: after restoring onto a new node,
 `make redeploy-apps` rebuilds every image.
 
 ```text
@@ -169,9 +278,9 @@ data/
 ```
 
 Grafana's volume lives in the VM (`/var/lib/grafana-node-local`), and a repave
-resets it. Every directory here survives a repave, so deleting one is the
-deletion the `Retain` policy protects against. Database-consistent dumps are
-in [the OpenPanel README](../../src/kubernetes/services/openpanel/README.md#backup-and-restore).
+resets it: its database comes back from the nightly export, never from a
+snapshot. Every directory here survives a repave, so deleting one is the
+deletion the `Retain` policy protects against.
 
 ## Rotating credentials
 
