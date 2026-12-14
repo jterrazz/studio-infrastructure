@@ -1,167 +1,32 @@
-import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
-import { parse } from 'yaml';
 
-import { kubectl, REPOSITORY_ROOT } from '../../__setup__/kubectl.ts';
+import { kubectl } from '../../__setup__/kubectl.ts';
+import {
+    A,
+    appLabels,
+    B,
+    binding,
+    chartRegistryTemplate,
+    identity,
+    infisicalSecret,
+    KEY,
+    middleware,
+    namespace,
+    NS_A,
+    NS_B,
+    OWN,
+    PAIRED,
+    PULL,
+    pullReference,
+    record,
+    route,
+    service,
+    SHARED_LABELS,
+    volume,
+} from './__setup__/objects.ts';
 
-// invariant: two repositories that exist nowhere but here, `a` acting and `b` the neighbour it must not touch;
-// every request of `a` is a server-side dry run, so admission judges it and nothing is written.
-const A = 'contract-probe-a';
-const B = 'contract-probe-b';
-const KEY = 'studio.jterrazz.com/repository';
-// invariant: the fixtures are app namespaces like any other (ADR-023): `<app>-test`, tier app, and
-// `<app>` for a shared one; each app is named after its repository (ADR-029).
-const NS_A = `${A}-test`;
-const NS_B = `${B}-test`;
+// invariant: a shared app's namespace is the app's own name (ADR-023).
 const SHARED = A;
-const appLabels = (app: string, environment: string): Record<string, string> => ({
-    'studio.jterrazz.com/app': app,
-    'studio.jterrazz.com/environment': environment,
-    'studio.jterrazz.com/tier': 'app',
-});
-const SHARED_LABELS = {
-    'studio.jterrazz.com/app': SHARED,
-    'studio.jterrazz.com/scope': 'shared',
-    'studio.jterrazz.com/tier': 'app',
-};
-const identity = (repository: string): string[] => [
-    `--as=github:jterrazz/${repository}`,
-    '--as-group=github-actions:jterrazz',
-    '--as-group=system:authenticated',
-];
-// invariant: the one repository the policy pairs with an app named apart from it.
-const PAIRED = { app: 'studio-console', repository: 'studio-os' };
-
-const namespace = (name: string, labels: Record<string, string>): object => ({
-    apiVersion: 'v1',
-    kind: 'Namespace',
-    metadata: { labels, name },
-});
-
-const volume = (name: string, path: string, owner: string, unit?: string): object => ({
-    apiVersion: 'v1',
-    kind: 'PersistentVolume',
-    metadata: {
-        labels: { [KEY]: owner, ...(unit === undefined ? {} : { 'studio.jterrazz.com/unit': unit }) },
-        name,
-    },
-    spec: {
-        accessModes: ['ReadWriteOnce'],
-        capacity: { storage: '1Mi' },
-        hostPath: { path },
-        persistentVolumeReclaimPolicy: 'Retain',
-    },
-});
-
-// invariant: a record as the manifest chart renders it: a ConfigMap labelled with its kind and its unit.
-const record = (unit: string): object => ({
-    apiVersion: 'v1',
-    data: { 'unit.yaml': `name: ${unit}\n` },
-    kind: 'ConfigMap',
-    metadata: {
-        labels: { 'studio.jterrazz.com/record': 'catalog', 'studio.jterrazz.com/unit': unit },
-        name: 'contract-probe-catalog',
-        namespace: NS_A,
-    },
-});
-
-type Reference = { name: string; namespace?: string; port?: number };
-const route = (service: Reference, middleware?: Reference): object => ({
-    apiVersion: 'traefik.io/v1alpha1',
-    kind: 'IngressRoute',
-    metadata: { name: 'contract-probe', namespace: NS_A },
-    spec: {
-        entryPoints: ['websecure'],
-        routes: [
-            {
-                kind: 'Rule',
-                match: 'Host(`contract-probe.internal.jterrazz.com`)',
-                ...(middleware === undefined ? {} : { middlewares: [middleware] }),
-                services: [service],
-            },
-        ],
-    },
-});
-
-const binding = (inNamespace: string, role: string, user: string): object => ({
-    apiVersion: 'rbac.authorization.k8s.io/v1',
-    kind: 'RoleBinding',
-    metadata: { name: 'contract-probe', namespace: inNamespace },
-    roleRef: { apiGroup: 'rbac.authorization.k8s.io', kind: 'ClusterRole', name: role },
-    subjects: [{ apiGroup: 'rbac.authorization.k8s.io', kind: 'User', name: user }],
-});
-
-// invariant: the registry template the manifest chart renders, read off the chart test that pins it,
-// so the policy's copy of it is checked against the chart's.
-type Suite = { tests: { asserts?: { equal?: { path: string; value: unknown } }[] }[] };
-
-function isSuite(value: unknown): value is Suite {
-    return (
-        typeof value === 'object' &&
-        value !== null &&
-        'tests' in value &&
-        Array.isArray(value.tests)
-    );
-}
-
-function chartRegistryTemplate(): string {
-    const parsed: unknown = parse(
-        readFileSync(
-            `${REPOSITORY_ROOT}src/kubernetes/charts/manifest/tests/registry_pull_secret_test.yaml`,
-            'utf8',
-        ),
-    );
-    if (!isSuite(parsed)) {
-        throw new TypeError('registry_pull_secret_test.yaml is no helm-unittest suite');
-    }
-    const pin = parsed.tests
-        .flatMap(({ asserts = [] }) => asserts)
-        .find(({ equal }) => equal?.path.endsWith('[".dockerconfigjson"]') ?? false)?.equal?.value;
-    if (typeof pin !== 'string') {
-        throw new TypeError('registry_pull_secret_test.yaml pins no .dockerconfigjson template');
-    }
-
-    return pin;
-}
-
-type Scope = { env: string; path: string; project: string };
-const infisicalSecret = (
-    name: string,
-    { env, path, project }: Scope,
-    reference: Record<string, unknown>,
-    { hostAPI = 'https://eu.infisical.com', inNamespace = NS_A } = {},
-): object => ({
-    apiVersion: 'secrets.infisical.com/v1alpha1',
-    kind: 'InfisicalSecret',
-    metadata: { name, namespace: inNamespace },
-    spec: {
-        authentication: {
-            universalAuth: {
-                credentialsRef: {
-                    secretName: 'infisical-credentials',
-                    secretNamespace: 'platform-secrets',
-                },
-                secretsScope: { envSlug: env, projectSlug: project, secretsPath: path },
-            },
-        },
-        hostAPI,
-        managedKubeSecretReferences: [
-            {
-                creationPolicy: 'Orphan',
-                secretName: name,
-                secretNamespace: inNamespace,
-                ...reference,
-            },
-        ],
-    },
-});
-const OWN = { env: 'test', path: `/applications/${A}`, project: 'studio-infrastructure' };
-// invariant: `prod` is the pull project's env slug, whatever the namespace's environment.
-const PULL = { env: 'prod', path: '/', project: 'studio-ci' };
-const pullReference = (template: string): Record<string, unknown> => ({
-    secretType: 'kubernetes.io/dockerconfigjson',
-    template: { data: { '.dockerconfigjson': template } },
-});
 const PULL_THROUGH_THE_CHART = pullReference(chartRegistryTemplate());
 const PULL_OF_THE_PUSH_PASSWORD = pullReference('{{ .DOCKER_REGISTRY_PASSWORD.Value }}');
 const SECRET_DENIAL = `denied: an app InfisicalSecret reads /applications/${A} in env test, or the registry pull pair, into its own namespace`;
@@ -169,6 +34,10 @@ const VOLUME_DENIAL =
     'denied: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, for an instance of its own app';
 const ROUTE_DENIAL =
     'denied: an app route names Services and Middlewares of its own namespace only';
+const ENTRYPOINT_DENIAL =
+    "denied: an app route listens on websecure or tunnel, with the platform's TLS options";
+const MIDDLEWARE_DENIAL = 'denied: an app Middleware strips a prefix or redirects, nothing else';
+const SERVICE_DENIAL = 'denied: an app Service is a ClusterIP with no external address';
 const NAMING_DENIAL =
     'denied: an app namespace is <app>-<environment>, or <app> when shared, as its studio.jterrazz.com/ labels state';
 
@@ -323,14 +192,20 @@ const CASES: [string, Request, string][] = [
         'creates a namespace for the app the policy pairs it with',
         {
             ...create(
-                namespace(`${PAIRED.app}-contract-probe`, {
-                    ...appLabels(PAIRED.app, 'contract-probe'),
+                namespace(`${PAIRED.app}-probe`, {
+                    ...appLabels(PAIRED.app, 'probe'),
                     [KEY]: PAIRED.repository,
                 }),
             ),
             as: PAIRED.repository,
         },
         'admitted',
+    ],
+    [
+        // hazard: `<app>-<a>-<b>` would also be the instance of an app named `<app>-<a>`.
+        'creates a namespace whose environment holds a hyphen',
+        create(namespace(`${A}-web-prod`, { ...appLabels(A, 'web-prod'), [KEY]: A })),
+        NAMING_DENIAL,
     ],
     [
         "creates its volume at its instance's directory",
@@ -343,20 +218,17 @@ const CASES: [string, Request, string][] = [
         'admitted',
     ],
     [
-        'publishes a record that speaks for itself',
-        create(record(A)),
+        "creates its volume for a claim of its instance's namespace",
+        create(volume(`${A}-test-data`, `/var/lib/k8s-data/${A}-test`, A, { claimedIn: NS_A })),
         'admitted',
     ],
+    ['publishes a record that speaks for itself', create(record(A)), 'admitted'],
     [
         'publishes a record that speaks for a platform service',
         create(record('grafana')),
         `denied: a record in ${NS_A} speaks for ${A} alone`,
     ],
-    [
-        'routes a host to its own Service',
-        create(route({ name: A, port: 3000 })),
-        'admitted',
-    ],
+    ['routes a host to its own Service', create(route({ name: A, port: 3000 })), 'admitted'],
     [
         "routes a host to another namespace's Service",
         create(route({ name: 'grafana', namespace: 'platform-telemetry', port: 3000 })),
@@ -364,8 +236,61 @@ const CASES: [string, Request, string][] = [
     ],
     [
         "routes a host through another namespace's Middleware",
-        create(route({ name: A, port: 3000 }, { name: 'security-headers', namespace: 'kube-system' })),
+        create(
+            route({ name: A, port: 3000 }, { name: 'security-headers', namespace: 'kube-system' }),
+        ),
         ROUTE_DENIAL,
+    ],
+    [
+        "routes a host through another namespace's Middleware, named by its provider",
+        create(
+            route(
+                { name: A, port: 3000 },
+                { name: 'platform-networking-rate-limit@kubernetescrd' },
+            ),
+        ),
+        ROUTE_DENIAL,
+    ],
+    [
+        "routes a host to Traefik's own API",
+        create(route({ kind: 'TraefikService', name: 'api@internal' })),
+        ROUTE_DENIAL,
+    ],
+    [
+        'routes a host on the tunnel entrypoint',
+        create(route({ name: A, port: 3000 }, undefined, ['tunnel'])),
+        'admitted',
+    ],
+    [
+        "routes a host on an entrypoint of the platform's own",
+        create(route({ name: A, port: 3000 }, undefined, ['metrics'])),
+        ENTRYPOINT_DENIAL,
+    ],
+    [
+        'strips a prefix in a Middleware of its own',
+        create(middleware({ stripPrefix: { prefixes: ['/api'] } })),
+        'admitted',
+    ],
+    [
+        'forwards the authentication of its route to an address it names',
+        create(middleware({ forwardAuth: { address: 'http://grafana.platform-telemetry:3000' } })),
+        MIDDLEWARE_DENIAL,
+    ],
+    ['fronts its own pods with a ClusterIP Service', create(service({})), 'admitted'],
+    [
+        "opens a port on the node through k3s' ServiceLB",
+        create(service({ type: 'LoadBalancer' })),
+        SERVICE_DENIAL,
+    ],
+    [
+        "names another unit's Service as its own, by ExternalName",
+        create(
+            service({
+                externalName: 'plan-postgres.platform-workspace.svc.cluster.local',
+                type: 'ExternalName',
+            }),
+        ),
+        SERVICE_DENIAL,
     ],
     [
         "binds itself in another app's namespace",
@@ -430,7 +355,19 @@ const CASES: [string, Request, string][] = [
     ],
     [
         'creates a volume labelled as another unit',
-        create(volume(`${A}-data`, `/var/lib/k8s-data/${A}`, A, B)),
+        create(volume(`${A}-data`, `/var/lib/k8s-data/${A}`, A, { unit: B })),
+        VOLUME_DENIAL,
+    ],
+    [
+        // hazard: the audit's first high. `a`'s name starts this instance's, which is not its own:
+        // an app named `<a>-web` in `prod` owns it.
+        'creates a volume at the directory of an app whose name starts with its own',
+        create(volume(`${A}-web-prod-data`, `/var/lib/k8s-data/${A}-web-prod`, A)),
+        VOLUME_DENIAL,
+    ],
+    [
+        "creates a volume of its own for a claim of another app's namespace",
+        create(volume(`${A}-test-data`, `/var/lib/k8s-data/${A}-test`, A, { claimedIn: NS_B })),
         VOLUME_DENIAL,
     ],
     [

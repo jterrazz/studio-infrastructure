@@ -106,10 +106,13 @@ spec:
         addServicesLabels: true
         buckets: "0.05,0.1,0.25,0.5,1,2.5,5,10,30,60"
 
-    # invariant: the websecure middlewares live in platform-networking; no route is an Ingress.
+    # invariant: a route names Services and Middlewares of its own namespace alone, so no unit
+    # publishes another; the ownership policy says the same at admission. The entrypoints'
+    # middlewares above are named by provider (`<namespace>-<name>@kubernetescrd`), which is not
+    # a cross-namespace reference. No route is an Ingress.
     providers:
       kubernetesCRD:
-        allowCrossNamespace: true
+        allowCrossNamespace: false
       kubernetesIngress:
         enabled: false
 

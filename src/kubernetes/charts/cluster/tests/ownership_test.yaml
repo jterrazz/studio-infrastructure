@@ -41,7 +41,7 @@ tests:
           content:
             name: secretsPaths
       - matchRegex:
-          path: spec.validations[8].expression
+          path: spec.validations[11].expression
           pattern: secretsPath in variables\.secretsPaths
 
   - it: hands the policy an application's temporary folder, and never a service's or the host's
@@ -77,6 +77,34 @@ tests:
           path: spec.validations[5].expression
           pattern: "!object\\.spec\\.hostPath\\.path\\.contains\\('\\.\\.'\\)"
 
+  - it: binds a volume to an instance of the repository's own app, and its claim to that instance's namespace
+    # hazard: the security audit's first high: a volume's name and path alone let a repository
+    # whose name starts another app's take that app's directory.
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.validations[5].expression
+          pattern: variables\.volumeInstanceIsOwn
+      - matchRegex:
+          path: spec.validations[5].expression
+          pattern: object\.spec\.claimRef\.namespace == variables\.volumeInstance
+      - contains:
+          path: spec.variables
+          any: true
+          content:
+            name: volumeInstanceIsOwn
+
+  - it: holds an environment to one word, so an instance's name splits one way
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.validations[4].expression
+          pattern: "labels\\['studio\\.jterrazz\\.com/environment'\\]\\.matches\\('\\^\\[a-z0-9\\]\\+\\$'\\)"
+
   - it: lets a record speak for the namespace's own app alone
     documentSelector:
       path: kind
@@ -86,7 +114,7 @@ tests:
           path: spec.validations[6].expression
           pattern: object\.metadata\.labels\['studio\.jterrazz\.com/unit'\] == variables\.app
 
-  - it: refuses a route that names another namespace's Service or Middleware
+  - it: refuses a route that names another namespace's Service or Middleware, by any spelling
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy
@@ -94,6 +122,45 @@ tests:
       - equal:
           path: spec.validations[7].message
           value: an app route names Services and Middlewares of its own namespace only
+      - matchRegex:
+          path: spec.validations[7].expression
+          pattern: "!s\\.name\\.contains\\('@'\\)"
+      - matchRegex:
+          path: spec.validations[7].expression
+          pattern: "!m\\.name\\.contains\\('@'\\)"
+      - matchRegex:
+          path: spec.validations[7].expression
+          pattern: s\.kind == 'Service'
+
+  - it: holds a route to the two entrypoints a unit may listen on
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.validations[8].message
+          value: an app route listens on websecure or tunnel, with the platform's TLS options
+      - matchRegex:
+          path: spec.validations[8].expression
+          pattern: e in \['websecure', 'tunnel'\]
+
+  - it: holds a Middleware to the two kinds the charts render
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.validations[9].message
+          value: an app Middleware strips a prefix or redirects, nothing else
+
+  - it: holds a Service to a ClusterIP
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.validations[10].message
+          value: an app Service is a ClusterIP with no external address
 
   - it: pins the registry pull template the manifest chart renders
     # hazard: hand-synced with charts/manifest/tests/registry_pull_secret_test.yaml.

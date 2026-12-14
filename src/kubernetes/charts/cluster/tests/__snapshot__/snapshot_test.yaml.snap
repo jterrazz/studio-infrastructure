@@ -46,16 +46,18 @@ matches the recorded render:
                     !('studio.jterrazz.com/environment' in object.metadata.labels) &&
                     object.metadata.name == object.metadata.labels['studio.jterrazz.com/app']
                   : 'studio.jterrazz.com/environment' in object.metadata.labels &&
+                    object.metadata.labels['studio.jterrazz.com/environment'].matches('^[a-z0-9]+$') &&
                     object.metadata.name == object.metadata.labels['studio.jterrazz.com/app'] + '-' + object.metadata.labels['studio.jterrazz.com/environment']
               )
             )
           message: an app namespace is <app>-<environment>, or <app> when shared, as its studio.jterrazz.com/ labels state
         - expression: |-
             !variables.isVolume || object == null || (
-              variables.volumeInstance != '' &&
+              variables.volumeInstanceIsOwn &&
               !object.spec.hostPath.path.contains('..') && !object.spec.hostPath.path.endsWith('/') &&
               object.metadata.name.startsWith(variables.volumeInstance + '-') &&
-              variables.repositoryOwnApps.exists(a, variables.volumeInstance == a || variables.volumeInstance.startsWith(a + '-')) &&
+              (!has(object.spec.claimRef) || !has(object.spec.claimRef.namespace) ||
+               object.spec.claimRef.namespace == variables.volumeInstance) &&
               (!has(object.metadata.labels) || !('studio.jterrazz.com/unit' in object.metadata.labels) ||
                object.metadata.labels['studio.jterrazz.com/unit'] in variables.repositoryOwnApps)
             )
@@ -68,10 +70,28 @@ matches the recorded render:
           messageExpression: '''a record in '' + request.namespace + '' speaks for '' + variables.app + '' alone'''
         - expression: |-
             !variables.isRoute || object == null || object.spec.routes.all(r,
-              (!has(r.services) || r.services.all(s, !has(s.namespace) || s.namespace == request.namespace)) &&
-              (!has(r.middlewares) || r.middlewares.all(m, !has(m.namespace) || m.namespace == request.namespace))
+              (!has(r.services) || r.services.all(s,
+                (!has(s.namespace) || s.namespace == request.namespace) &&
+                (!has(s.kind) || s.kind == 'Service') && !s.name.contains('@'))) &&
+              (!has(r.middlewares) || r.middlewares.all(m,
+                (!has(m.namespace) || m.namespace == request.namespace) && !m.name.contains('@')))
             )
           message: an app route names Services and Middlewares of its own namespace only
+        - expression: |-
+            !variables.isRoute || object == null || (
+              has(object.spec.entryPoints) && object.spec.entryPoints.size() > 0 &&
+              object.spec.entryPoints.all(e, e in ['websecure', 'tunnel']) &&
+              (!has(object.spec.tls) || (!has(object.spec.tls.options) && !has(object.spec.tls.store)))
+            )
+          message: an app route listens on websecure or tunnel, with the platform's TLS options
+        - expression: '!variables.isMiddleware || object == null || object.spec.all(k, k in [''stripPrefix'', ''redirectRegex''])'
+          message: an app Middleware strips a prefix or redirects, nothing else
+        - expression: |-
+            !variables.isService || object == null || (
+              (!has(object.spec.type) || object.spec.type == 'ClusterIP') &&
+              (!has(object.spec.externalIPs) || object.spec.externalIPs.size() == 0)
+            )
+          message: an app Service is a ClusterIP with no external address
         - expression: |-
             !variables.isInfisicalSecret || object == null || (
               object.spec.hostAPI == 'https://eu.infisical.com' &&
@@ -120,6 +140,10 @@ matches the recorded render:
           name: isRecord
         - expression: request.resource.group == 'traefik.io' && request.resource.resource == 'ingressroutes'
           name: isRoute
+        - expression: request.resource.group == 'traefik.io' && request.resource.resource == 'middlewares'
+          name: isMiddleware
+        - expression: request.resource.group == '' && request.resource.resource == 'services'
+          name: isService
         - expression: 'namespaceObject == null || !has(namespaceObject.metadata.labels) || !(''studio.jterrazz.com/app'' in namespaceObject.metadata.labels) ? '''' : namespaceObject.metadata.labels[''studio.jterrazz.com/app'']'
           name: app
         - expression: variables.app != '' && (variables.app == variables.repo || (variables.repo in variables.repositoryApps && variables.app in variables.repositoryApps[variables.repo]))
@@ -138,6 +162,12 @@ matches the recorded render:
           name: repositoryOwnApps
         - expression: '!variables.isVolume || object == null || !has(object.spec.hostPath) || !object.spec.hostPath.path.startsWith(''/var/lib/k8s-data/'') ? '''' : object.spec.hostPath.path.substring(18).split(''/'')[0]'
           name: volumeInstance
+        - expression: |-
+            variables.volumeInstance != '' && variables.repositoryOwnApps.exists(a,
+              variables.volumeInstance == a ||
+              (variables.volumeInstance.startsWith(a + '-') &&
+               variables.volumeInstance.substring(a.size() + 1).matches('^[a-z0-9]+$')))
+          name: volumeInstanceIsOwn
         - expression: '''{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'''
           name: registryTemplate
   2: |
