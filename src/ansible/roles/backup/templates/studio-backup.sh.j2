@@ -1,7 +1,8 @@
 #!/bin/bash
 # Managed by Ansible (roles/backup).
 # invariant: a consistent, encrypted snapshot of every persistent volume but the registry, which
-# `make redeploy-apps` rebuilds from git; encrypted to a public key, so the node holds no secret (ADR-024).
+# `make redeploy-apps` rebuilds from git; encrypted to a public key, so the node holds no secret
+# (ADR-024). Monthly: studio-export carries the nights (ADR-031).
 set -euo pipefail
 
 data=$(readlink -f /var/lib/k8s-data)
@@ -27,6 +28,5 @@ textfile=/var/lib/node-exporter/textfile
 echo "studio_backup_last_success_timestamp_seconds $(date +%s)" > "$textfile/studio_backup.prom.tmp"
 mv "$textfile/studio_backup.prom.tmp" "$textfile/studio_backup.prom"
 
-# value: four weekly snapshots, a month of history on a disk shared with the data.
-ls -1t "$out"/k8s-data-*.tar.gz.age | tail -n +5 | xargs -r rm -f --
+ls -1t "$out"/k8s-data-*.tar.gz.age | tail -n +{{ backup_snapshot_keep + 1 }} | xargs -r rm -f --
 echo "wrote $archive ($(du -h "$archive" | cut -f1))"

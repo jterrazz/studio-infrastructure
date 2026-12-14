@@ -12,7 +12,8 @@ two vantages. The workflows that carry them are [CI](../reference/ci.md).
 
 | Check                                                                     | Proves                                                                                           |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `shellcheck src/scripts/*.sh src/scripts/lib/*.sh`                        | the shell is not quietly wrong: quoting, unset variables, word splitting                         |
+| `shellcheck` on `src/scripts/`, its `lib/` and `tests/`, and `roles/backup/files/` | the shell is not quietly wrong: quoting, unset variables, word splitting                |
+| `src/scripts/tests/studio-export.test.sh`                                 | the node's nightly export against a fake cluster: what is exported, skipped, sealed, counted, pruned, and what a failure leaves |
 | `ansible-lint -c src/ansible/.ansible-lint src/ansible/`                  | the whole Ansible tree, roles, templates and inventories                                         |
 | `helm lint` of `common` and `cluster`, then `app` and `platform` against their fixtures | the charts render, and render something                                                          |
 | `helm unittest --strict` on `app`, `platform` and `cluster`               | what the templates computed; `--strict` makes a typo'd assertion an error                        |
@@ -125,6 +126,12 @@ make test-host               # the node, as root through orb
 make test-admission KUBECONFIG=<a k3d kubeconfig>   # a throwaway cluster only
 ```
 
+`make test-export` is the one test of the backups that runs real engines: with
+docker, it starts the PostgreSQL and ClickHouse images the cluster runs, puts
+a kubectl shim in front of them, runs the node's export, then
+`export-drill.sh` on what it wrote, and checks the drill fails on a falsified
+count. It touches no cluster, and CI does not run it.
+
 `make smoke CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then `./kubeconfig.yaml`,
 instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset.
 
@@ -132,6 +139,9 @@ instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset.
 
 - **That a deploy changes only what it should.** `make diff` previews it from a
   tailnet client; it is a habit before a deploy, not a gate.
+- **That last night's export restores.** The alert proves a night was
+  written; only `make export-drill`, by hand with the private key, proves it
+  loads ([Operate](operate.md#the-restore-drill)).
 - **The admission policies on the live cluster.** Their cases impersonate apps
   and offer host-touching pods, so they run on k3d against the same manifests.
 - **A template branch no fixture reaches** ([above](#the-fixtures-are-the-validation-contract)).

@@ -283,15 +283,15 @@ groups:
             params:
             - 14
   - uid: platform-backup-stale
-    title: Backup older than 8 days
+    title: Snapshot older than 36 days
     condition: C
     for: 1h
     noDataState: Alerting
     labels:
       severity: warning
     annotations:
-      summary: 'The last successful weekly backup is over 8 days old: run make backup ARGS=--verify, and read the studio-backup unit''s journal.'
-      value: '{{ humanize $values.B.Value }} days since the last backup (alert over 8)'
+      summary: 'The last successful monthly snapshot is over 36 days old: run make backup ARGS=--verify, and read the studio-backup unit''s journal.'
+      value: '{{ humanize $values.B.Value }} days since the last snapshot (alert over 36)'
       __dashboardUid__: platform-node
       __panelId__: '7'
     data:
@@ -321,4 +321,44 @@ groups:
         - evaluator:
             type: gt
             params:
-            - 8
+            - 36
+  - uid: platform-export-stale
+    title: Export older than 30 hours
+    condition: C
+    for: 1h
+    noDataState: Alerting
+    labels:
+      severity: warning
+    annotations:
+      summary: 'No nightly export has succeeded for every volume in over 30 hours, so a loss now costs more than a day: read the studio-export unit''s journal, then run make backup ARGS=--export.'
+      value: '{{ humanize $values.B.Value }} hours since the last complete export (alert over 30)'
+      __dashboardUid__: platform-node
+      __panelId__: '16'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: (time() - max(studio_export_last_success_timestamp_seconds)) / 3600
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 30

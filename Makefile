@@ -1,7 +1,7 @@
 # outside: one k3s cluster on an OrbStack VM on this Mac; src/scripts/deploy.sh is the entry point.
 
 .DEFAULT_GOAL := help
-.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff catalog backup smoke test-host test test-admission check-tools check lint check-docs check-specs print-helm-unittest-version
+.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff catalog image backup export-drill test-export smoke test-host test test-admission check-tools check lint check-docs check-specs print-helm-unittest-version
 
 VM_NAME := studio-infrastructure
 KUBECONFIG_FILE := kubeconfig.yaml
@@ -57,8 +57,19 @@ render-diff: ## What the tree changes against a git ref, without a cluster (REF=
 catalog: ## Regenerate the catalog the manifest chart ships (charts/manifest/files/catalog.yaml)
 	@./src/scripts/catalog.sh
 
-backup: ## Snapshot every persistent volume now (ARGS=--verify decrypts the newest)
+image: ## Build and scan an image this tree builds, from this Mac (UNIT=openknowledge ARGS=--push)
+	@./src/scripts/image.sh $(UNIT) $(ARGS)
+
+backup: ## Snapshot every persistent volume now (ARGS=--export exports them hot instead, --verify decrypts the newest snapshot)
 	@./src/scripts/backup.sh $(ARGS)
+
+export-drill: ## Restore the newest night's exports into throwaway containers and compare row counts (ARGS="--night <stamp>" | "--only postgres,sqlite")
+	@./src/scripts/export-drill.sh $(ARGS)
+
+# outside: needs docker, and pulls the PostgreSQL and ClickHouse images the cluster runs.
+test-export: ## The export and its drill, end to end, against real engines in docker (no cluster)
+	./src/scripts/tests/studio-export.test.sh
+	./src/scripts/tests/export-roundtrip.test.sh
 
 smoke: specs/node_modules/.install ## The platform contract from this Mac, from the vantage its Tailscale gives it
 	cd specs && npx vitest --run $(SPECS_$(VANTAGE))
@@ -75,14 +86,15 @@ test-admission: specs/node_modules/.install ## The admission policies' cases: ap
 	cd specs && CLUSTER_KUBECTL= npx vitest --run specs/admission
 
 check-tools: ## Check the required tools are installed
-	@for tool in ansible ansible-lint kubectl orbctl helm helmfile shellcheck node; do \
+	@for tool in ansible ansible-lint kubectl orbctl helm helmfile shellcheck node jq sqlite3 age; do \
 		command -v $$tool >/dev/null 2>&1 && echo "✓ $$tool" || echo "✗ $$tool"; \
 	done
 
 # invariant: a missing tool fails; actionlint, helm-unittest and node are soft skips only
 # because check.yaml runs them unconditionally.
 check: ## Run the checks CI runs on the tree
-	shellcheck src/scripts/*.sh src/scripts/lib/*.sh
+	shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
+	./src/scripts/tests/studio-export.test.sh
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
 	helm lint src/kubernetes/charts/cluster
 	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml

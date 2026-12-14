@@ -15,8 +15,8 @@ resources:
   limits:
     memory: 64Mi
 
-# invariant: metrics the host writes as files, read-only here; the weekly backup's last success
-# is one (roles/backup, the platform-backup-stale alert).
+# invariant: metrics the host writes as files, read-only here; the snapshot's and the export's
+# last success are two (roles/backup, the platform-backup-stale and platform-export-stale alerts).
 # hazard: extraArgs replaces the chart's list, so its two filesystem filters are carried here.
 extraArgs:
   - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
