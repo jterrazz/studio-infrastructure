@@ -96,6 +96,8 @@ check-tools: ## Check the required tools are installed
 check: ## Run the checks CI runs on the tree
 	shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
 	./src/scripts/tests/studio-export.test.sh
+	./src/scripts/tests/cutover-order.test.sh
+	./src/scripts/tests/helmfile-passes.test.sh
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
 	helm lint src/kubernetes/charts/cluster
 	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml

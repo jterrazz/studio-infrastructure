@@ -174,6 +174,15 @@ is the procedure built on it; where the two disagree, this one describes the tre
   `-e platform_cutover_pending=none` (it holds no old release, so nothing is pending); CI
   and `render-diff` do. Once the file is deleted this is the default.
 
+- **An empty cluster** (a repave after the cutover) was rehearsed on 2026-12-14: control plane
+  destroyed, data directory kept, everything deployed again from this tree. It found one
+  order to fix: an operator's own objects (`cert-manager-manifest`, `infisical-manifest`:
+  their NetworkPolicy) now land in the operators pass, before the operator, whose install
+  waits on a check that must reach the API server
+  (`src/scripts/tests/helmfile-passes.test.sh`). And one fact nothing here fixes:
+  `signews-api-staging` cannot start on an empty cluster while its Infisical folder is
+  missing in `staging`; today it lives on a Secret synced before.
+
 ### Order
 
 0. **Before anything**
@@ -184,7 +193,12 @@ is the procedure built on it; where the two disagree, this one describes the tre
      directory.
    - Publish the OpenKnowledge image (below): `openknowledge:0.89.22-1` is not in the
      registry.
-   - The failed `agentgateway` release needs no repair: step `mcp-gateway` uninstalls it.
+   - Repair the failed `agentgateway` release (platform-agents) **before step 2**: every
+     platform deploy ends by asserting that no release is failed (`roles/releases`,
+     `apply.yml`), so it stops step 2 and every step after it, long before step
+     `mcp-gateway` uninstalls it. Sync it again, alone, from the tree at `pre-restructure`
+     (`helmfile sync --skip-needs -l name=agentgateway`). Rehearsed: the release returns to
+     `deployed` and no pod is replaced.
 1. **Host layer** (`make deploy`, or the roles one by one). It carries three things that are
    not Helm: the nightly export (`roles/backup`), the OIDC rule on the account's id
    (`roles/k3s`; restarts the API server), and Traefik's `allowCrossNamespace: false`
@@ -198,7 +212,7 @@ is the procedure built on it; where the two disagree, this one describes the tre
    traffic; without `cutover.yaml` they lose DNS (the negative control).
 3. **Units, in the order of `pending`**: platform, kube-state-metrics, node-exporter,
    cert-manager, infisical, external-dns, traefik, cloudflared, otel-collector,
-   victoria-metrics, victoria-logs, victoria-traces, grafana, openpanel, plan,
+   victoria-traces, victoria-logs, victoria-metrics, grafana, openpanel, plan,
    openknowledge, mcp-gateway, paperclip, cli-proxy-api, zot. Zot is last: every pull of an
    in-house image depends on it.
 4. **Applications**, each from its own repository once it holds a `manifest.yaml` and pins

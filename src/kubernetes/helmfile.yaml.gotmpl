@@ -148,14 +148,20 @@ releases:
   - name: {{ $unit.name }}{{ if $external }}-manifest{{ end }}
     namespace: {{ $unit.namespace }}
     chart: ./charts/manifest
+    {{- $operator := dig "crds" false ($unit.chart | default dict) }}
     {{- if $external }}
     labels:
-      pass: claims
+      # invariant: an operator's own objects go in its pass and before it: the namespace denies
+      # everything until this release brings the unit's policy, and the operator's install
+      # waits on a check that must reach the API server. It renders no custom resource.
+      pass: {{ if $operator }}operators{{ else }}claims{{ end }}
     {{- end }}
     needs:
       - kube-system/cluster
+      {{- if not $operator }}
       {{- range $operators }}
       - {{ . }}
+      {{- end }}
       {{- end }}
       {{- if not $external }}
       {{- range $needs | uniq | sortAlpha }}
@@ -181,8 +187,8 @@ releases:
     {{- end }}
     needs:
       - kube-system/cluster
-      {{- if not (dig "crds" false $unit.chart) }}
       - {{ $unit.namespace }}/{{ $unit.name }}-manifest
+      {{- if not (dig "crds" false $unit.chart) }}
       {{- range $needs | uniq | sortAlpha }}
       - {{ . }}
       {{- end }}

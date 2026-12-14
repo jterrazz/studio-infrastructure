@@ -59,9 +59,10 @@ cutover:
     - traefik
     - cloudflared
     - otel-collector
-    - victoria-metrics
-    - victoria-logs
+    # invariant: traces first of the three: the store whose loss costs least proves the volume step.
     - victoria-traces
+    - victoria-logs
+    - victoria-metrics
     - grafana
     - openpanel
     - plan

@@ -73,6 +73,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends age sqlite3 jq
           ./src/scripts/tests/studio-export.test.sh
+          # hazard: temporary (src/kubernetes/cutover.yaml): the order, in the file and in the notes.
+          ./src/scripts/tests/cutover-order.test.sh
 
   docs:
     name: Docs
@@ -258,6 +260,11 @@ jobs:
           # shellcheck disable=SC2086
           helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
             | kubeconform -strict -skip CustomResourceDefinition $KUBECONFORM_SCHEMA_ARGS -summary -
+
+      # invariant: a unit's own objects land before its upstream release, operators included: the
+      # order an empty cluster needs, which the upgrade test (never empty) does not prove.
+      - name: Helmfile passes
+        run: ./src/scripts/tests/helmfile-passes.test.sh
 
       # invariant: a raw manifest is a file of a service's upstream/ with a top-level
       # `apiVersion:` and `kind:`; no file list.
