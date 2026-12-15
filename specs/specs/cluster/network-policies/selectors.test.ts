@@ -76,8 +76,11 @@ function namesAnAbsentApp({ namespaceSelector }: Peer, hasApps: boolean): boolea
         (name !== undefined && !PLATFORM_NAMESPACE.test(name)) ||
         matchLabels[APP] !== undefined ||
         matchLabels[TIER] === 'app' ||
+        matchLabels[TIER] === 'application' ||
         matchExpressions.some(
-            ({ key, values = [] }) => key === APP || (key === TIER && values.includes('app')),
+            ({ key, values = [] }) =>
+                key === APP ||
+                (key === TIER && (values.includes('app') || values.includes('application'))),
         )
     );
 }

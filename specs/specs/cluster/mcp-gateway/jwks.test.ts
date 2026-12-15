@@ -45,7 +45,14 @@ const TIER = 'studio.jterrazz.com/tier';
 // with its own key, so there the comparison would only say it is not production; a cluster that
 // runs an application is the one the key was read from, and judges it.
 async function runsAnApplication(): Promise<boolean> {
-    const namespaces = await kubectl(['get', 'namespaces', '-l', `${TIER}=app`, '-o', 'name']);
+    const namespaces = await kubectl([
+        'get',
+        'namespaces',
+        '-l',
+        `${TIER} in (app,application)`,
+        '-o',
+        'name',
+    ]);
     expect(namespaces.code).toBe(0);
 
     return namespaces.stdout.trim() !== '';
