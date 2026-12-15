@@ -155,21 +155,21 @@ units:
       - name: api
         port: 3000
         selector:
-          app.kubernetes.io/name: op-api
+          app.kubernetes.io/name: openpanel-api
           studio.jterrazz.com/unit: openpanel
         to:
           - tailnet
       - name: ingest
         port: 3000
         selector:
-          app.kubernetes.io/name: op-api
+          app.kubernetes.io/name: openpanel-api
           studio.jterrazz.com/unit: openpanel
         to:
           - internet
       - name: dashboard
         port: 3000
         selector:
-          app.kubernetes.io/name: op-dashboard
+          app.kubernetes.io/name: openpanel-dashboard
           studio.jterrazz.com/unit: openpanel
         to:
           - tailnet

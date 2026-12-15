@@ -47,8 +47,8 @@ getent hosts registry.internal.jterrazz.com ; tailscale status
 
 Logs are queried in Grafana's VictoriaLogs datasource in
 [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/), not LogQL:
-`{k8s.namespace.name="platform-analytics"}`, `{app="op-api"} error`,
-`{app="op-api"} | stats by (k8s.container.name) count()`. The stream fields are
+`{k8s.namespace.name="platform-analytics"}`, `{app="openpanel-api"} error`,
+`{app="openpanel-api"} | stats by (k8s.container.name) count()`. The stream fields are
 `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` and `app`; every
 other attribute filters without narrowing the scan.
 
@@ -257,7 +257,7 @@ hold the databases (`DROP DATABASE openpanel` first, or an emptied volume):
 age -d -i <identity file> openpanel-clickhouse.clickhouse.tar.age \
   > /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
 chown 101:101 /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
-kubectl exec -n platform-analytics deploy/op-clickhouse -- \
+kubectl exec -n platform-analytics deploy/openpanel-clickhouse -- \
   clickhouse-client --query "RESTORE ALL FROM File('restore.tar')"
 rm /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
 ```

@@ -24,4 +24,7 @@ type: application
 # name, renames them first.
 # Its ConfigMap keys each rules document `<unit>.<file>.yaml` (was `<file>.yaml`): the sidecar
 # writes every unit's into one directory, where two units' file names met.
-version: 2.3.0
+# value: 2.4.1 is the catalog alone: OpenPanel's workloads are openpanel-* (were op-*), so its
+# entries select app.kubernetes.io/name: openpanel-api and openpanel-dashboard. No application
+# consumes OpenPanel: an application on 2.4.0 renders as before and needs no redeploy.
+version: 2.4.1
