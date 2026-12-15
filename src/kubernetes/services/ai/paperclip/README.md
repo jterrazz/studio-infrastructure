@@ -7,7 +7,7 @@ every user signs in.
 
 ```text
 tailnet ─► paperclip.internal.jterrazz.com ─► Traefik ─► paperclip ─► paperclip-postgres
-                                                            └─► ssh ─► agent-mac ─► agent CLIs
+                                                            └─► ssh ─► studio-vm-linux ─► agent CLIs
 ```
 
 | Workload             | Role                                                              |
@@ -18,16 +18,16 @@ tailnet ─► paperclip.internal.jterrazz.com ─► Traefik ─► paperclip �
 It is here because the agents need one place that holds their company, their tasks
 and their schedules, on the founder's machine. Its boundary: the tailnet and signed-in
 users for people, one ssh target for its agents (it is not behind `mcp-gateway` yet). What
-is not in code, the agent company and agent-mac, is below.
+is not in code, the agent company and studio-vm-linux, is below.
 
-The agents run on **agent-mac** (`jterrazz-mac-mini-new`, user `jterrazz.ops`,
+The agents run on **studio-vm-linux** (`studio-vm-linux` on the tailnet, user `jterrazz.ops`,
 `100.101.233.46`) through a Paperclip SSH environment set in the UI: the server
 opens ssh across the tailnet, bundles the workspace over, runs the agent's CLI
 there, and relays the agent's API calls back through its callback bridge. The
 pod's egress opens that one address on port 22 and nothing else private; the
 tailnet policy grants `tag:cluster` the same host and port. An agent with no
 environment would run inside the pod, as uid 1000, under its 2560Mi limit; every
-agent of the company is bound to agent-mac.
+agent of the company is bound to studio-vm-linux.
 
 ## The agent company
 
@@ -59,7 +59,7 @@ Chief of Staff (Fable)            the founder's one interlocutor, the sync bus t
 - **State:** all 12 agents are paused, on `claude_local`. Nothing runs until
   the founder validates the setup end to end. JTE-2, the CEO strategy, is
   parked in backlog; the Chief of Staff redoes it. JTE-3 is the setup check
-  that proved a run on agent-mac.
+  that proved a run on studio-vm-linux.
 - **Spwn is out of bounds** (spwn, spwn-web, spwn-motion, studio-fleet):
   another agent builds it on the Mac.
 - **Agents never push or merge** without the founder.
@@ -67,13 +67,13 @@ Chief of Staff (Fable)            the founder's one interlocutor, the sync bus t
 The company package (agents' `AGENTS.md`, `SOUL.md`, skills, `COMPANY.md`
 0.4.1) is not versioned yet; the live instance is its home.
 
-## agent-mac
+## studio-vm-linux
 
 The host the agents run on, set up 2026-12-13. None of it is in this repository:
 
 | What                     | Where, and why                                                                                                           |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Paperclip environment    | `agent-mac` (`cbe911f3-…`), driver ssh, `jterrazz.ops@100.101.233.46:22`, strict host key, network `direct`               |
+| Paperclip environment    | `studio-vm-linux` (`cbe911f3-…`), driver ssh, `jterrazz.ops@100.101.233.46:22`, strict host key, network `direct`               |
 | Key                      | ed25519 `paperclip-environment`, stored in the environment; its public half in `~jterrazz.ops/.ssh/authorized_keys`      |
 | Workspaces               | `/Users/jterrazz.ops/paperclip-workspaces`; each run gets `.paperclip-runtime/runs/<id>/workspace`                       |
 | Claude                   | the CLI in `~/.local/bin`; no login on the host: Paperclip injects the subscription's `CLAUDE_CODE_OAUTH_TOKEN`          |
@@ -108,14 +108,14 @@ The source of truth is the Tailscale admin console; this is the part Paperclip
 needs, and the tests that guard it:
 
 ```jsonc
-"hosts": { "agent-mac": "100.101.233.46" },
-// The cluster's one outbound exception: ssh to agent-mac.
-{"src": ["tag:cluster"], "dst": ["agent-mac"], "ip": ["tcp:22"]},
+"hosts": { "studio-vm-linux": "100.101.233.46" },
+// The cluster's one outbound exception: ssh to studio-vm-linux.
+{"src": ["tag:cluster"], "dst": ["studio-vm-linux"], "ip": ["tcp:22"]},
 // tests
-{"src": "tag:cluster", "accept": ["agent-mac:22"],
- "deny": ["agent-mac:443", "agent-mac:5900", "100.122.88.89:22", "100.98.133.14:22"]},
-{"src": "tag:ci", "deny": ["agent-mac:22"]},
-{"src": "tag:ci-deploy", "accept": ["tag:cluster:6443"], "deny": ["tag:cluster:22", "tag:cluster:443", "agent-mac:22"]},
+{"src": "tag:cluster", "accept": ["studio-vm-linux:22"],
+ "deny": ["studio-vm-linux:443", "studio-vm-linux:5900", "100.122.88.89:22", "100.98.133.14:22"]},
+{"src": "tag:ci", "deny": ["studio-vm-linux:22"]},
+{"src": "tag:ci-deploy", "accept": ["tag:cluster:6443"], "deny": ["tag:cluster:22", "tag:cluster:443", "studio-vm-linux:22"]},
 ```
 
 A new address for the Mac means three edits: the policy's `hosts` line, this

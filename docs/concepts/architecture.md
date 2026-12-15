@@ -112,8 +112,20 @@ boundary as what it does.
 ## The machine
 
 A single OrbStack VM (`studio-infrastructure`, Debian 13 trixie, arm64) on
-the dev Mac, running single-node k3s on SQLite
+the cluster Mac, running single-node k3s on SQLite
 ([ADR-007](../decisions/007-k3s-runs-single-node-on-sqlite.md)).
+
+Machines are named by role, on the tailnet and in macOS alike:
+
+| Name               | Is                                                                              | Tailnet IP       | User             |
+| ------------------ | ------------------------------------------------------------------------------- | ---------------- | ---------------- |
+| `studio-nucleus`   | the cluster Mac: runs the VM, holds the data root and the snapshots              | `100.122.88.89`  | `jterrazz.agent` |
+| `studio-infrastructure` | the VM itself, its own tailnet node (`tag:cluster`)                         | `100.88.232.46`  | `root`           |
+| `studio-vm-linux`  | where agents and MCP clients run: a Mac today, a Linux VM one day               | `100.101.233.46` | `jterrazz.ops`   |
+
+Every address in code is the tailnet IP or the VM's MagicDNS name, never a
+Mac's name, so renaming a Mac changes no deploy. The OrbStack VM `jterrazz-relay`
+is not part of the estate and keeps its name.
 `src/scripts/deploy.sh` creates it with one `orbctl create` when it does not
 exist, Ansible configures it, and Helmfile deploys onto it.
 

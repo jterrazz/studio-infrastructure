@@ -50,7 +50,7 @@ Work deliberately left for later. Each line says what unblocks it.
   the owner on 2026-12-15 until the Mac or the VM changes). They run as
   `jterrazz.ops` (key `paperclip-environment` in `authorized_keys`, with no
   `from=` or `command=`), which can read `~/.config/studio-mcp/keys.env` (the
-  founder's MCP token) and holds the ssh key of the cluster's Mac, so
+  founder's MCP token) and holds the ssh key of the cluster Mac (studio-nucleus), so
   cluster-admin, every Secret and Infisical's credential. The fix is a
   separate user that sees `agents.mcp.json` and `MCP_TOKEN_AGENTS` alone,
   `from=` on the key, and no `source` of `keys.env` in `.zprofile`; set up

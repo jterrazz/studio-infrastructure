@@ -9,7 +9,7 @@ adding a server is [Expose an MCP](../guides/expose-an-mcp.md).
 ## The shape
 
 ```text
-Claude Code, the founder's agent, Paperclip's agents (CLIs on agent-mac)
+Claude Code, the founder's agent, Paperclip's agents (CLIs on studio-vm-linux)
         │ one identity per client
         ▼
 mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`, rights per client
@@ -33,7 +33,7 @@ mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`,
   ServiceAccount per client (`connections.clients` of the gateway), its token
   validated by the gateway offline against the cluster's public key:
   `mcp-client-founder` reaches every tool, `mcp-client-agents` a subset (both
-  in `platform-ai`, one-year tokens minted on agent-mac), and the prober's own
+  in `platform-ai`, one-year tokens minted on studio-vm-linux), and the prober's own
   lists and calls nothing.
 - **A server waiting on its credential** is declared by its unit all the same,
   and written whole in the gateway's `upstream/inactive.yaml`: the key, its
