@@ -829,16 +829,12 @@ signews-api in prod:
           secretsScope:
             envSlug: prod
             projectSlug: studio-infrastructure
-            secretsPath: /signews-api
+            secretsPath: /applications/signews-api
       hostAPI: https://eu.infisical.com
       managedKubeSecretReferences:
         - secretName: signews-api-secrets
           secretNamespace: signews-api-prod
           secretType: Opaque
-          template:
-            data:
-              MAPBOX_ACCESS_TOKEN: '{{ .MAPBOX_ACCESS_TOKEN.Value }}'
-              WORLD_NEWS_API_KEY: '{{ .WORLD_NEWS_API_KEY.Value }}'
       syncConfig:
         resyncInterval: 5m
   12: |
@@ -1367,16 +1363,12 @@ signews-api in staging:
           secretsScope:
             envSlug: staging
             projectSlug: studio-infrastructure
-            secretsPath: /signews-api
+            secretsPath: /applications/signews-api
       hostAPI: https://eu.infisical.com
       managedKubeSecretReferences:
         - secretName: signews-api-secrets
           secretNamespace: signews-api-staging
           secretType: Opaque
-          template:
-            data:
-              MAPBOX_ACCESS_TOKEN: '{{ .MAPBOX_ACCESS_TOKEN.Value }}'
-              WORLD_NEWS_API_KEY: '{{ .WORLD_NEWS_API_KEY.Value }}'
       syncConfig:
         resyncInterval: 5m
   8: |
@@ -2177,17 +2169,12 @@ studio-alerts in shared:
           secretsScope:
             envSlug: prod
             projectSlug: studio-infrastructure
-            secretsPath: /studio-alerts
+            secretsPath: /applications/studio-alerts
       hostAPI: https://eu.infisical.com
       managedKubeSecretReferences:
         - secretName: studio-alerts-secrets
           secretNamespace: studio-alerts
           secretType: Opaque
-          template:
-            data:
-              SLACK_BOT_TOKEN: '{{ .SLACK_BOT_TOKEN.Value }}'
-              SLACK_CHANNEL_CRITICAL: '{{ .SLACK_CHANNEL_CRITICAL.Value }}'
-              SLACK_CHANNEL_WARNING: '{{ .SLACK_CHANNEL_WARNING.Value }}'
       syncConfig:
         resyncInterval: 5m
   6: |

@@ -1,0 +1,199 @@
+#!/bin/bash
+# invariant: the deploy's last Grafana task (roles/releases, grafana-folders.py) never fails on what
+# Grafana holds, and converges: run against a stand-in of Grafana's folder, search and provisioning
+# API that refuses what Grafana refuses (a folder holding a provisioned dashboard or a rule: 400),
+# from the states production has known:
+#   - production on 2026-12-15: two root `studio-prober`, one holding only the provisioned
+#     dashboard, the other the 5 rules; two orphaned `studio-intelligence` rules; flat folders;
+#   - after the units render into their derived paths (charts/manifest 2.2.0): flat folders empty;
+#   - an empty-state rebuild whose race made twins that hold dashboards (`Applications` twice,
+#     `Applications/signews-api` twice: dashboards in one, the rule in the other);
+#   - a twin holding a dashboard made by hand (not provisioned): never deleted with its folder.
+# Each run exits 0, deletes nothing that holds content, and a second run deletes nothing.
+#
+#   ./src/scripts/tests/grafana-folders.test.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+SCRIPT="$ROOT/src/ansible/roles/releases/files/grafana-folders.py"
+command -v python3 > /dev/null || { echo "✗ python3 is required"; exit 1; }
+
+checks=0
+failures=0
+check() {
+    checks=$((checks + 1))
+    if "${@:2}"; then echo "  ✓ $1"; else failures=$((failures + 1)); echo "  ✗ $1"; fi
+}
+has() { grep -q -- "$2" "$1" || { echo "      no line matches: $2"; sed 's/^/      | /' "$1"; return 1; }; }
+lacks() { ! grep -q -- "$2" "$1" || { echo "      a line matches: $2"; sed 's/^/      | /' "$1"; return 1; }; }
+equals() { [ "$1" = "$2" ] || { echo "      expected: $2"; echo "      actual:   $1"; return 1; }; }
+
+work=$(mktemp -d)
+server=""
+trap '[ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$work"' EXIT
+
+# outside: the stand-in of Grafana: Grafana's state in $work/state.json (folders, dashboards, rules), served on a free
+# port, with Grafana's refusals. A reload applies every deleteRules of the rule files' folder.
+cat > "$work/grafana.py" << 'EOF'
+import glob, json, os, sys, urllib.parse
+from http.server import BaseHTTPRequestHandler, HTTPServer
+STATE, RULES_DIR = sys.argv[1], sys.argv[2]
+def load(): return json.load(open(STATE))
+def save(s): json.dump(s, open(STATE, "w"))
+def subtree(s, uid):
+    out = [uid]
+    for f in s["folders"]:
+        if f["parent"] == uid: out += subtree(s, f["uid"])
+    return out
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def reply(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def do_GET(self):
+        s, u = load(), urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query))
+        if u.path == "/api/folders":
+            if q.get("parentUid") and q["parentUid"] not in [f["uid"] for f in s["folders"]]:
+                return self.reply(404, {"message": "folder not found"})
+            return self.reply(200, [{"uid": f["uid"], "title": f["title"]} for f in s["folders"] if f["parent"] == q.get("parentUid")])
+        if u.path == "/api/search":
+            return self.reply(200, [{"uid": d["uid"], "title": d["title"]} for d in s["dashboards"] if d["folder"] == q.get("folderUIDs")])
+        if u.path == "/api/v1/provisioning/alert-rules":
+            return self.reply(200, [{"uid": r["uid"], "orgID": 1, "folderUID": r["folder"], "provenance": "file"} for r in s["rules"]])
+        if u.path == "/api/library-elements":
+            return self.reply(200, {"result": {"elements": []}})
+        self.reply(404, {"message": "not found"})
+    def do_POST(self):
+        s, u = load(), urllib.parse.urlparse(self.path)
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
+        if u.path == "/api/admin/provisioning/alerting/reload":
+            gone = set()
+            for p in glob.glob(os.path.join(RULES_DIR, "*.yaml")):
+                doc = json.load(open(p)) if open(p).read(1) == "{" else {}
+                gone |= {r["uid"] for r in doc.get("deleteRules", [])}
+            s["rules"] = [r for r in s["rules"] if r["uid"] not in gone]; save(s)
+            return self.reply(200, {"message": "reloaded"})
+        if u.path.startswith("/api/folders/") and u.path.endswith("/move"):
+            uid = u.path.split("/")[3]
+            for f in s["folders"]:
+                if f["uid"] == uid: f["parent"] = body["parentUid"]
+            save(s); return self.reply(200, {})
+        self.reply(404, {"message": "not found"})
+    def do_DELETE(self):
+        s, uid = load(), self.path.split("/")[3]
+        tree = subtree(s, uid)
+        if any(d["folder"] in tree and d["provisioned"] for d in s["dashboards"]):
+            return self.reply(400, {"message": "provisioned dashboard cannot be deleted"})
+        if any(r["folder"] in tree for r in s["rules"]):
+            return self.reply(400, {"message": "folder cannot be deleted: folder contains alert rules"})
+        s["log"].append("deleted folder " + uid)
+        s["log"] += ["deleted dashboard " + d["uid"] for d in s["dashboards"] if d["folder"] in tree]
+        s["folders"] = [f for f in s["folders"] if f["uid"] not in tree]
+        s["dashboards"] = [d for d in s["dashboards"] if d["folder"] not in tree]
+        save(s); self.reply(200, {"message": "deleted"})
+srv = HTTPServer(("127.0.0.1", 0), H)
+print(srv.server_address[1], flush=True)
+srv.serve_forever()
+EOF
+
+mkdir -p "$work/rules"
+: > "$work/state.json"
+python3 "$work/grafana.py" "$work/state.json" "$work/rules" > "$work/port" &
+server=$!
+disown "$server"
+for _ in $(seq 50); do [ -s "$work/port" ] && break; sleep 0.1; done
+GRAFANA_FOLDERS_URL="http://127.0.0.1:$(cat "$work/port")"
+export GRAFANA_FOLDERS_URL FOLDER="$work/rules" REQ_USERNAME=admin REQ_PASSWORD=test
+
+# invariant: `state <json>` is all Grafana holds; `provide <uid...>` is every rule file the sidecar wrote.
+state() { python3 -c 'import json,sys; s=json.loads(sys.argv[1]); s.setdefault("log", []); json.dump(s, open(sys.argv[2], "w"))' "$1" "$work/state.json"; }
+provide() { rm -f "$work/rules"/*.yaml; printf 'groups:\n' > "$work/rules/units.yaml"; for uid in "$@"; do printf '  - uid: %s\n' "$uid" >> "$work/rules/units.yaml"; done; }
+run() { local code=0; python3 "$SCRIPT" > "$work/$1.out" 2> "$work/$1.err" || code=$?; echo "$code" > "$work/$1.code"; }
+q() { python3 -c "import json,sys; s=json.load(open('$work/state.json')); print($1)"; }
+tree() { q '" ".join(sorted(f["title"] + "@" + str(next((p["title"] for p in s["folders"] if p["uid"] == f["parent"]), "")) for f in s["folders"]))'; }
+
+PROBER_RULES="studio-check-failing studio-prober-silent studio-prober-blind studio-prober-empty studio-prober-refusing"
+
+echo "grafana-folders.py"
+# outside: 1. production, 2026-12-15, after infra#32's deploy moved platform and cli-proxy-api
+state '{"folders": [
+  {"uid": "sv", "title": "Services", "parent": null}, {"uid": "te", "title": "telemetry", "parent": "sv"},
+  {"uid": "pl", "title": "platform", "parent": "te"}, {"uid": "ai", "title": "ai", "parent": "sv"},
+  {"uid": "cp", "title": "cli-proxy-api", "parent": "ai"},
+  {"uid": "oldpl", "title": "platform", "parent": null}, {"uid": "oldcp", "title": "cli-proxy-api", "parent": null},
+  {"uid": "si", "title": "studio-intelligence", "parent": null},
+  {"uid": "sa", "title": "signews-api", "parent": null}, {"uid": "jw", "title": "jterrazz-web", "parent": null},
+  {"uid": "ag7crwuhnfx1cd", "title": "studio-prober", "parent": null},
+  {"uid": "ag7crwuimehvkb", "title": "studio-prober", "parent": null}],
+ "dashboards": [
+  {"uid": "platform-node", "title": "platform / Node", "folder": "pl", "provisioned": true},
+  {"uid": "cli-proxy-api-service", "title": "cli-proxy-api / Service", "folder": "cp", "provisioned": true},
+  {"uid": "signews-api-service", "title": "signews-api / Service", "folder": "sa", "provisioned": true},
+  {"uid": "jterrazz-web-service", "title": "jterrazz-web / Service", "folder": "jw", "provisioned": true},
+  {"uid": "studio-prober-studio", "title": "studio-prober / Studio", "folder": "ag7crwuhnfx1cd", "provisioned": true}],
+ "rules": [
+  {"uid": "platform-node-disk", "folder": "pl"}, {"uid": "cli-proxy-api-refresh-failing", "folder": "cp"},
+  {"uid": "studio-intelligence-refresh-failing", "folder": "si"}, {"uid": "studio-intelligence-callers-failing", "folder": "si"},
+  {"uid": "signews-api-eventloop-lag", "folder": "sa"},
+  {"uid": "studio-check-failing", "folder": "ag7crwuimehvkb"}, {"uid": "studio-prober-silent", "folder": "ag7crwuimehvkb"},
+  {"uid": "studio-prober-blind", "folder": "ag7crwuimehvkb"}, {"uid": "studio-prober-empty", "folder": "ag7crwuimehvkb"},
+  {"uid": "studio-prober-refusing", "folder": "ag7crwuimehvkb"}]}'
+# shellcheck disable=SC2086
+provide platform-node-disk cli-proxy-api-refresh-failing signews-api-eventloop-lag $PROBER_RULES
+run prod
+check "production's state: exits 0" equals "$(cat "$work/prod.code")" 0
+check "production's state: nothing on stderr" equals "$(cat "$work/prod.err")" ""
+check "the studio-prober twin with the provisioned dashboard is left, and says why" has "$work/prod.out" "^left twin folder studio-prober (ag7crwuhnfx1cd) beside ag7crwuimehvkb: it holds dashboards"
+check "no DELETE reached a folder holding a provisioned dashboard" lacks "$work/prod.out" "kept folder"
+check "the orphaned studio-intelligence rules are deleted" has "$work/prod.out" "^deleted rule studio-intelligence-callers-failing"
+check "the emptied flat folders are deleted" equals "$(grep -c '^deleted empty folder' "$work/prod.out")" 3
+check "the tree after production's first run" equals "$(tree)" "Services@ ai@Services cli-proxy-api@ai jterrazz-web@ platform@telemetry signews-api@ studio-prober@ studio-prober@ telemetry@Services"
+check "the deploy task reads it as changed (a deletion)" has "$work/prod.out" "^deleted "
+check "no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
+run prod2
+check "second run: exits 0" equals "$(cat "$work/prod2.code")" 0
+check "second run: deletes nothing (idempotent)" lacks "$work/prod2.out" "^deleted "
+check "second run: names the twin it leaves" has "$work/prod2.out" "^left twin folder studio-prober (ag7crwuhnfx1cd)"
+
+# outside: 2. the applications deployed on 2.2.0: studio-prober, signews-api and jterrazz-web render into
+# Applications/<app>; their flat folders, the twins included, are empty
+state "$(q 'json.dumps(s)' | python3 -c '
+import json, sys
+s = json.load(sys.stdin)
+s["folders"] += [{"uid": "ap", "title": "Applications", "parent": None}, {"uid": "apsp", "title": "studio-prober", "parent": "ap"},
+                 {"uid": "apsa", "title": "signews-api", "parent": "ap"}, {"uid": "apjw", "title": "jterrazz-web", "parent": "ap"}]
+move = {"ag7crwuhnfx1cd": "apsp", "ag7crwuimehvkb": "apsp", "sa": "apsa", "jw": "apjw"}
+for d in s["dashboards"]: d["folder"] = move.get(d["folder"], d["folder"])
+for r in s["rules"]: r["folder"] = move.get(r["folder"], r["folder"])
+print(json.dumps(s))')"
+run moved
+check "after the applications move: exits 0" equals "$(cat "$work/moved.code")" 0
+check "the empty studio-prober twin is deleted, then the other one" equals "$(grep -c 'studio-prober (ag7crwu' "$work/moved.out")" 2
+check "the tree once every unit moved" equals "$(tree)" "Applications@ Services@ ai@Services cli-proxy-api@ai jterrazz-web@Applications platform@telemetry signews-api@Applications studio-prober@Applications telemetry@Services"
+run moved2
+check "then: a run prints nothing" equals "$(cat "$work/moved2.out")" ""
+
+# outside: 3. an empty-state rebuild whose race made twins holding dashboards, at every level
+state '{"folders": [
+  {"uid": "a1", "title": "Applications", "parent": null}, {"uid": "a2", "title": "Applications", "parent": null},
+  {"uid": "a1s", "title": "signews-api", "parent": "a1"}, {"uid": "a2s", "title": "signews-api", "parent": "a2"},
+  {"uid": "a2w", "title": "signews-web", "parent": "a2"}, {"uid": "h1", "title": "hand", "parent": null},
+  {"uid": "h2", "title": "hand", "parent": null}],
+ "dashboards": [
+  {"uid": "signews-api-service", "title": "signews-api / Service", "folder": "a2s", "provisioned": true},
+  {"uid": "signews-web-service", "title": "signews-web / Service", "folder": "a2w", "provisioned": true},
+  {"uid": "by-hand", "title": "made in the UI", "folder": "h2", "provisioned": false}],
+ "rules": [{"uid": "signews-api-eventloop-lag", "folder": "a1s"}]}'
+provide signews-api-eventloop-lag
+run rebuilt
+check "twins holding dashboards: exits 0" equals "$(cat "$work/rebuilt.code")" 0
+check "twins holding dashboards: nothing on stderr" equals "$(cat "$work/rebuilt.err")" ""
+check "the Applications/signews-api twin with the dashboard is left, and says why" has "$work/rebuilt.out" "^left twin folder signews-api (a2s) beside a1s: it holds dashboards"
+check "a twin holding a dashboard made by hand is left, its dashboard kept" equals "$(q '[d["uid"] for d in s["dashboards"] if d["folder"] == "h2"]')" "['by-hand']"
+check "no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
+check "the empty hand twin is deleted" has "$work/rebuilt.out" "^deleted empty folder hand (h1)"
+run rebuilt2
+check "second run: exits 0, deletes nothing" equals "$(cat "$work/rebuilt2.code") $(grep -c '^deleted ' "$work/rebuilt2.out" || true)" "0 0"
+
+echo "$checks checks, $failures failed"
+[ "$failures" = 0 ]

@@ -811,7 +811,7 @@ matches the recorded render of the Application fixture, in prod:
     kind: ConfigMap
     metadata:
       annotations:
-        grafana_folder: ci-test-app
+        grafana_folder: Applications/ci-test-app
       labels:
         app.kubernetes.io/instance: ci-test-app-prod
         app.kubernetes.io/managed-by: Helm
@@ -827,19 +827,19 @@ matches the recorded render of the Application fixture, in prod:
       ci-test-app-extra.yaml: |
         apiVersion: 1
         groups:
-          - orgId: 1
-            name: ci-test-app-extra
-            folder: ci-test-app
-            interval: 5m
-            rules: []
+        - folder: Applications/ci-test-app
+          interval: 5m
+          name: ci-test-app-extra
+          orgId: 1
+          rules: []
       ci-test-app.yaml: |
         apiVersion: 1
         groups:
-          - orgId: 1
-            name: ci-test-app
-            folder: ci-test-app
-            interval: 1m
-            rules: []
+        - folder: Applications/ci-test-app
+          interval: 1m
+          name: ci-test-app
+          orgId: 1
+          rules: []
     kind: ConfigMap
     metadata:
       labels:
@@ -2465,7 +2465,7 @@ matches the recorded render of the multi-workload Service fixture:
     kind: ConfigMap
     metadata:
       annotations:
-        grafana_folder: ci-unit
+        grafana_folder: Services/workspace/ci-unit
       labels:
         app.kubernetes.io/instance: ci-unit
         app.kubernetes.io/managed-by: Helm
@@ -3228,7 +3228,7 @@ matches the recorded render of the shared Application fixture:
     kind: ConfigMap
     metadata:
       annotations:
-        grafana_folder: ci-shared
+        grafana_folder: Applications/ci-shared
       labels:
         app.kubernetes.io/instance: ci-shared
         app.kubernetes.io/managed-by: Helm
@@ -3244,11 +3244,11 @@ matches the recorded render of the shared Application fixture:
       ci-shared.yaml: |
         apiVersion: 1
         groups:
-          - orgId: 1
-            name: ci-shared
-            folder: ci-shared
-            interval: 1m
-            rules: []
+        - folder: Applications/ci-shared
+          interval: 1m
+          name: ci-shared
+          orgId: 1
+          rules: []
     kind: ConfigMap
     metadata:
       labels:

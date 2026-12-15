@@ -58,6 +58,10 @@ sidecar:
     # invariant: ConfigMaps only, matching the RBAC below.
     resource: configmap
     labelValue: "1"
+    # invariant: the annotation is the path charts/manifest derives, `Services/<capability>/<service>`
+    # or `Applications/<app>`: the sidecar writes the file into that directory, removing it from the
+    # old one when the path changes, and Grafana makes one nested folder per directory, by title
+    # inside its parent, the folders rule groups name by the same path (ADR-041).
     folderAnnotation: grafana_folder
     provider:
       foldersFromFilesStructure: true

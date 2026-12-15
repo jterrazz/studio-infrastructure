@@ -23,8 +23,8 @@ Adding one, step by step, is [Add an application](../guides/add-an-application.m
 - **Its telemetry files in Grafana's format**, under `.infrastructure/telemetry/`:
   `dashboards/<kind>.json`, named by audience (`service.json`, `business.json`,
   a subsystem's name; never `overview`), and `alerts/<name>.yaml`. The chart
-  derives the uid (`<app>-<kind>`), title, tags, folder and links, so a
-  dashboard holds panels only, and the CPU, memory and log panels every
+  derives the uid (`<app>-<kind>`), title, tags, folder (`Applications/<app>`,
+  rule groups included, ADR-041) and links: a dashboard holds panels only, and the CPU, memory and log panels every
   workload shares are `studio-infrastructure / Workload`'s, linked rather than
   copied ([ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
   An alert rule carries `__dashboardUid__` and `__panelId__` for the panel

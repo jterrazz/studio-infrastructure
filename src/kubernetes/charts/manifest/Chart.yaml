@@ -11,4 +11,7 @@ type: application
 # still moved, and never published; a pin of it names content that never existed.
 # value: 2.1.0 adds `connections.clients` and `smoke: false` on an mcp entry (ADR-038), and the
 # catalog's plan `mcp` and mcp-gateway `metrics`; an application on 2.0.0 renders as before.
-version: 2.1.0
+# value: 2.2.0 derives the Grafana folder from the unit, nested as the tree is (Services/<capability>/
+# <service>, Applications/<app>), for dashboards and rule groups alike; a group's `folder` is
+# replaced, and one that is not the unit's own flat name fails (ADR-041).
+version: 2.2.0

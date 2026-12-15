@@ -268,6 +268,11 @@ jobs:
       - name: MCP gateway
         run: ./src/scripts/tests/mcp-gateway.test.sh
 
+      # invariant: the deploy's Grafana task never fails on what Grafana holds (a twin folder
+      # holding a provisioned dashboard: production, 2026-12-15) and converges (ADR-041).
+      - name: Grafana folders
+        run: ./src/scripts/tests/grafana-folders.test.sh
+
       - name: Install helmfile
         run: |
           set -euo pipefail
