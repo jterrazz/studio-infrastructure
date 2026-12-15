@@ -3,7 +3,7 @@ suite: every volume keeps the directory its data is in
 # one of the five applications (ci/applications), and pins, by hand, the directory of the node its
 # volume has always been: the 18 PersistentVolumes of 2026-12-14. A path that moves is a datastore
 # that starts empty beside its data. A new volume adds its line here; a line here never changes
-# without a migration of the data it names (MIGRATION-NOTES.md, Cutover).
+# without a migration of the data it names.
 # invariant: every volume is kept when its claim is released, none shrinks, and a Service's
 # directory must already exist.
 templates:

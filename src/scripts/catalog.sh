@@ -5,7 +5,7 @@
 # invariant: generated, never edited: the tree is the source, and `--check` (make check) refuses a
 # copy that is behind it. It is a file inside the chart so `helm template`, the unit tests and an
 # application's own repository all see what a deploy sees; a `lookup` against the cluster would be
-# invisible to every one of them (MIGRATION-NOTES.md).
+# invisible to every one of them.
 # hazard: an application deploys with the published chart: a change here reaches it only once the
 # chart's version is bumped and published (charts/manifest/Chart.yaml).
 set -euo pipefail

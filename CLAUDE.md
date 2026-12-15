@@ -23,10 +23,6 @@ prober and the portal only list. Dashboards and rules are Grafana's files in
 through `ai/mcp-gateway` alone. `specs/` is the platform contract, a
 TypeScript suite on `@jterrazz/test` run against the live cluster.
 
-The restructure of 2026-12 is built but not yet applied to the cluster:
-[MIGRATION-NOTES.md](MIGRATION-NOTES.md) holds the cutover and every clause
-marked `hazard: temporary`.
-
 Two properties explain most of the tree. There is no provisioning state: the
 VM's existence is the state. And there is no second target: a `target`,
 `manageDns` or `deployment_target` branch is never the answer. Prometheus,
@@ -68,7 +64,6 @@ rejected; a list that names one is stale, never a cue to bring it back.
 | I am building a dashboard or an alert rule                   | the `studio-observability` skill, [ADR-027](docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md) |
 | How do I bring a rented target back?                         | [docs/guides/resurrect-hetzner.md](docs/guides/resurrect-hetzner.md)   |
 | Why was a choice made?                                       | [docs/decisions/](docs/decisions/)                                     |
-| What the restructure changed, and the cutover                | [MIGRATION-NOTES.md](MIGRATION-NOTES.md)                               |
 
 ## Gestures
 

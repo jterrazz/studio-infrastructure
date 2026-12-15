@@ -54,8 +54,8 @@ database, taken before each migration for want of a restorable export.
   `studio.jterrazz.com/environment: staging`: the telemetry stores, the
   registry, OpenPanel's Redis and Plan's pre-migration dumps. A volume nobody
   thought about is exported, never forgotten. `backup_export_skip_volumes`
-  repeats those decisions for the volumes of the pre-restructure releases, which
-  carry no annotation, and is emptied with the cutover.
+  repeated those decisions for the pre-restructure volumes until the
+  restructure was applied; it is empty.
 - **A night that failed does not pile up.** The seven newest nights in which
   every export succeeded stay; a night with a failure stays only while it is
   the newest, to be read. Pruning runs after a failed run too.
@@ -99,5 +99,4 @@ database, taken before each migration for want of a restorable export.
 - The drill is run by hand, since it needs the private key; nothing alerts on
   a drill nobody ran.
 - The alert `platform-export-stale` fires on a missing metric: the host role
-  and one export come before the release that carries the rule
-  (`MIGRATION-NOTES.md`, The cutover).
+  and one export come before the release that carries the rule.

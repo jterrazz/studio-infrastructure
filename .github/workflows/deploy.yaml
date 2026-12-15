@@ -39,12 +39,6 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      # hazard: temporary (src/kubernetes/cutover.yaml): while a unit is pending on the commit, the
-      # cutover's own steps are the only deployer; a merge or a dispatch fails here, red, and
-      # applies nothing (merged before step 00 included).
-      - name: Refuse a tree whose cutover is under way
-        run: ./src/scripts/cutover-gate.sh
-
       - name: Read the Check run
         id: plan
         env:

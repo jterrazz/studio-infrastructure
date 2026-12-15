@@ -3,8 +3,6 @@
 # invariant: the baseline is the same everywhere: nothing enters a pod, and it dials nothing but
 # DNS. Every flow beyond that is a unit's own policy, rendered from the `connections` of its
 # manifest (charts/manifest/README.md); nothing here names a workload.
-# invariant: this file is the cluster once the cutover is over; what the cutover still needs on top
-# of it is ../../cutover.yaml, alone (MIGRATION-NOTES.md, The cutover).
 namespaces:
   platform-networking:
     podSecurity: baseline
@@ -64,14 +62,3 @@ grants:
 # admits either path. Empty once that table is.
 secretsPathOverrides: {}
 
-# hazard: temporary: what the cutover adds; ../../cutover.yaml sets it and says when each line goes.
-cutover:
-  # invariant: cert-manager's and external-dns's pre-restructure allowances, which lived in this chart.
-  cloudflareClients: false
-  # invariant: the pre-restructure cloudflared, which carries no unit label, on the tunnel entrypoint.
-  tunnel: false
-  # invariant: the units whose pre-restructure releases still run; the helmfile reads it (no release
-  # for a pending unit), this chart only to know when an alias may exist.
-  pending: []
-  # invariant: {unit, name, from, to}: Service `name` of `unit` moved from namespace `from` to `to`.
-  aliases: []

@@ -82,7 +82,7 @@ storage:
 - **`hostPath.type` cannot be changed on a PersistentVolume that exists** (the API server
   refuses any change to a volume's source). The volumes the pre-restructure releases
   created are `DirectoryOrCreate`: a Service's PersistentVolume object is deleted and
-  created again at its cutover (`Retain` and a hostPath: the directory and what it holds
+  created again when its unit moved to this chart (`Retain` and a hostPath: the directory and what it holds
   are untouched), never patched and never re-annotated to a new release.
 - `backup: none` says the nightly export leaves the volume out (a cache, a queue, a
   registry, what its owner already exports). The chart writes it on the PersistentVolume
@@ -170,7 +170,7 @@ Why probes and checks are two things, and the role of each reader, is
 A fact is a check or an alert rule, never both: a rule that already names its culprit (a
 certificate, a scrape target, a crash loop) stays a rule. **The chart writes the Record;
 the prober is another unit and is not built here**, and ships the one generic alert rule
-over its own metric. `MIGRATION-NOTES.md` (Health) lists the checks that wait on code
+over its own metric. [TODO.md](../../../../TODO.md) lists the checks that wait on code
 elsewhere.
 
 ## Records

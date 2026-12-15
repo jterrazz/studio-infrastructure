@@ -14,7 +14,6 @@ two vantages. The workflows that carry them are [CI](../reference/ci.md).
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `shellcheck` on `src/scripts/`, its `lib/` and `tests/`, and `roles/backup/files/` | the shell is not quietly wrong: quoting, unset variables, word splitting                |
 | `src/scripts/tests/studio-export.test.sh`                                 | the node's nightly export against a fake cluster: what is exported, skipped, sealed, counted, pruned, and what a failure leaves |
-| `src/scripts/tests/cutover-order.test.sh`                                 | `cutover.pending` and MIGRATION-NOTES.md give the units in the same order, and name every unit   |
 | `src/scripts/tests/alert-relay-port.test.sh`                              | Grafana's contact point, the Service the chart renders for studio-alerts and the old chart's port agree |
 | `src/scripts/tests/helmfile-passes.test.sh`                               | each release lands in the right pass: an operator's own objects before the operator              |
 | `ansible-lint -c src/ansible/.ansible-lint src/ansible/`                  | the whole Ansible tree, roles, templates and inventories                                         |
@@ -77,12 +76,6 @@ never `specs/specs/health`. It does not prove pods start: with dummy secrets
 most cannot, nothing syncs and no certificate issues, so
 `platform_helm_wait: false` keeps helm from waiting
 ([ADR-021](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md)).
-
-From the pre-restructure tree to this one the upgrade cannot pass: an old
-release owns the objects a new one creates (a volume, a claim), and moving them
-is what the cutover does, unit by unit. Until the cutover is over, a branch is proved
-by a manual Check run with `base=HEAD`, and the cutover itself by its
-rehearsal ([MIGRATION-NOTES.md](../../MIGRATION-NOTES.md)).
 
 ## What a deploy proves
 

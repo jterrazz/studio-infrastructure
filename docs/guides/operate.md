@@ -171,8 +171,7 @@ A volume is left out only by a decision: `storage.<volume>.backup: none` in its 
 telemetry stores, the registry, OpenPanel's Redis, Plan's pre-migration
 dumps), which the chart writes on the PV as `studio.jterrazz.com/backup: none`,
 or a `staging` environment label. `backup_export_skip_volumes` in
-`group_vars/all/backup.yml` repeats those decisions for the pre-restructure
-releases, which carry no annotation, and is emptied when the cutover ends.
+`group_vars/all/backup.yml` skips a volume by name; it is empty.
 
 A night holds one file per export, plus two that describe it:
 
