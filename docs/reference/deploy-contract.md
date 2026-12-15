@@ -29,8 +29,7 @@ Adding one, step by step, is [Add an application](../guides/add-an-application.m
   are `Host > Workload`'s, linked rather than copied
   ([ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
   The folder is `telemetry/` and nothing else
-  ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)),
-  but for spwn-web, still on the frozen `app` chart.
+  ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 - **No name twice under the app's folder**: a rules file is one rule group,
   named by the file (`alerts/runtime.yaml` is `runtime`), and a rule's title
   says the problem (`Event-loop lag high`), never the app's name. An alert rule

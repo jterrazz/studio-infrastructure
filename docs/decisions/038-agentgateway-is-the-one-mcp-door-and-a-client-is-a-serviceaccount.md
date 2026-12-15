@@ -1,7 +1,9 @@
 # ADR-038: agentgateway is the one MCP door, and a client is a ServiceAccount
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-15
+
+The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
 

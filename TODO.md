@@ -21,10 +21,6 @@ Work deliberately left for later. Each line says what unblocks it.
   term, the helmfile, the `secrets` role's defaults, `src/scripts/lib/identity.sh` and
   `chart-pin.test.sh` still read them. Deleting the chart's file is a new
   version, so it waits for the next chart change.
-- **cli-proxy-api's runbook** (`log-in-to-claude.md`) still lives in the
-  retired `jterrazz/studio-intelligence` repository, where its two alert
-  rules' `runbook_url` point; it moves into the unit's README, then that
-  repository is archived.
 - **jterrazz-web's server analytics**: its server reads
   `OPENPANEL_CLIENT_SECRET`, but its manifest declares no secret and its keys
   sit in the Infisical folder `/jterrazz-web`, outside the tree; they move to
@@ -35,9 +31,10 @@ Work deliberately left for later. Each line says what unblocks it.
   every application deploys with 2.3.0: 2.3.0 names a group by its file and
   still accepts `name: <the file's name>`, which 2.2.0 requires (`hazard:
   temporary`, templates/telemetry.yaml); the next version drops that clause.
-- **spwn-web moves to `charts/manifest`**, by its own repository; then
-  `legacyChartApps` is empty, its two admission clauses and the frozen
-  `app` chart go, and its dashboard link to `/d/platform-workload` is fixed.
+- **The frozen `app` chart**: no application deploys through it since
+  spwn-web's manifest; once spwn-web's first Deploy on `charts/manifest` is
+  green, delete `charts/app` from the registry and studio-actions' branch
+  `legacy/spwn-web`.
 - **The founder's configuration**: one registry push account and one Infisical identity per repository; the
   Tailscale ACL and GitHub environment rules the security audit listed.
 - **Checks that wait on code elsewhere**, not written as checks until then:
@@ -49,6 +46,19 @@ Work deliberately left for later. Each line says what unblocks it.
   scraped); OpenPanel's queue depth (op-worker's metrics); an InfisicalSecret
   that stopped syncing (a kube-state-metrics `customResourceState` entry);
   disk used per hostPath volume (nothing offers it).
+- **Paperclip's agents get their own macOS account** (security S1, deferred by
+  the owner on 2026-12-15 until the Mac or the VM changes). They run as
+  `jterrazz.ops` (key `paperclip-environment` in `authorized_keys`, with no
+  `from=` or `command=`), which can read `~/.config/studio-mcp/keys.env` (the
+  founder's MCP token) and holds the ssh key of the cluster's Mac, so
+  cluster-admin, every Secret and Infisical's credential. The fix is a
+  separate user that sees `agents.mcp.json` and `MCP_TOKEN_AGENTS` alone,
+  `from=` on the key, and no `source` of `keys.env` in `.zprofile`; set up
+  with the new machine rather than retrofitted.
+- **Rulesets on the public repositories' `main`** (security audit F6, deferred
+  by the owner on 2026-12-15): studio-infrastructure and studio-actions have
+  none, so `main` takes a force push or a deletion. A ruleset forbidding both,
+  and requiring the `Check` status, keeps the owner's direct merges.
 - **The Record CRD outlives its release.** It is a template of `cluster`, so
   an uninstall of that release deletes every Record; moving it to its own
   release or a `crds/` file is a chart change.
@@ -56,14 +66,16 @@ Work deliberately left for later. Each line says what unblocks it.
 
 ## Standing work
 
-- **Offsite backup.** The exports and the snapshots sit on the Mac, beside
-  the data: a lost disk loses both. Backblaze B2 is the pick (10 GB free, then
-  $6/TB/month, restores free up to 3x the stored volume; a provider other than
-  Cloudflare, so losing that account loses no backup); R2 is the simpler
-  fallback (10 GB free, same account as DNS and the tunnel). Needs the account
-  and a bucket-scoped key in Infisical; the archives are already
-  age-encrypted. Ships each night's `exports/<stamp>/` (ADR-031), not the
-  snapshots: the telemetry stays home.
+- **Offsite backup** (deferred by the owner, 2026-12-15). The exports and the
+  snapshots sit on the Mac, beside the data: a lost disk loses both. Backblaze
+  B2 is the pick (10 GB free, then $6/TB/month; a provider other than
+  Cloudflare, so losing that account loses no backup). The owner creates a
+  private bucket (30-day lifecycle, Object Lock if offered), a key scoped to it
+  with `writeFiles` and `listFiles` alone (a compromised node can neither read
+  nor erase the history), and `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`
+  under `/host`. Then `rclone copy` of each night's `exports/<stamp>/` after a
+  good export (ADR-031, already age-encrypted, not the snapshots) and a metric
+  `studio_export_offsite_last_success_timestamp_seconds` with its rule.
 - **The restore drill runs by hand.** `make export-drill` needs
   `BACKUP_AGE_IDENTITY`, so nothing alerts when nobody ran it. Unblocked by a
   place that may hold the private key and run docker: the station server, or

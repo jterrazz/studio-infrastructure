@@ -115,6 +115,7 @@ needs, and the tests that guard it:
 {"src": "tag:cluster", "accept": ["agent-mac:22"],
  "deny": ["agent-mac:443", "agent-mac:5900", "100.122.88.89:22", "100.98.133.14:22"]},
 {"src": "tag:ci", "deny": ["agent-mac:22"]},
+{"src": "tag:ci-deploy", "accept": ["tag:cluster:6443"], "deny": ["tag:cluster:22", "tag:cluster:443", "agent-mac:22"]},
 ```
 
 A new address for the Mac means three edits: the policy's `hosts` line, this

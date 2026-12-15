@@ -1,7 +1,9 @@
 # ADR-041: Grafana's folders mirror the tree and are derived
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-15
+
+The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
 
@@ -83,5 +85,6 @@ therefore land in the same nested folders, by title, with no folder uid written.
   since it already dropped a title's copy of the unit. A rule whose title
   changes starts new alert instances (`alertname` is a label), so one that
   fires during the change resolves and fires again, once.
-- spwn-web renders through the frozen `app` chart: its dashboard stays in the
-  top-level folder `spwn-web` until it moves to `charts/manifest`.
+- spwn-web rendered through the frozen `app` chart, its dashboard in the
+  top-level folder `spwn-web`, until it moved to `charts/manifest`
+  (2026-12-15): `Applications/spwn-web`.

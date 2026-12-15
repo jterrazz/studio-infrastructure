@@ -1,7 +1,9 @@
 # ADR-039: An application writes only what its own manifest renders
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-15
+
+The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
 
