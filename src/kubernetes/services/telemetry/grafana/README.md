@@ -29,6 +29,10 @@ chart, so a rebuilt Grafana loses logins and history only
   data restore. It lives in the VM (`/var/lib/grafana-node-local`), off virtiofs.
 - The admin password is read by the deploy from `/services/telemetry/grafana`; the Slack
   webhook, optional, is rendered into the contact point by the Infisical operator.
+- Folders are nested and mirror the tree: `Services/<capability>/<service>`,
+  `Applications/<app>`, created by title from the paths the chart derives
+  ([ADR-041](../../../../../docs/decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 - A rule removed from a file stays in Grafana's database until a `deleteRules` file
-  deletes it; empty folders are removed by `roles/releases` after each deploy.
+  deletes it; `roles/releases` does that after each deploy, merges twin folders (a
+  twin holding dashboards or rules is left and named) and removes every emptied folder.
 - Its contact point dials studio-alerts on port 80 until `v1-http` goes.

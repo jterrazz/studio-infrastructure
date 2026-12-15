@@ -23,6 +23,10 @@ Work deliberately left for later. Each line says what unblocks it.
   then sits in `/host`, which is the node's, beside the backups' key.
 - **`v1-http`** (charts/manifest, next major) once Grafana's contact point
   dials studio-alerts on its pod port and no application is named on port 80.
+- **`charts/manifest` refuses every rule group's `folder`** (ADR-041), once
+  signews-api and studio-prober no longer write it: 2.2.0 still accepts a
+  group's flat `folder: <its unit's name>` and replaces it (`hazard:
+  temporary`, templates/telemetry.yaml); the next version drops that clause.
 - **spwn-web moves to `charts/manifest`**, by its own repository; then
   `legacyChartApps` is empty, its two admission clauses and the frozen
   `app` chart go, and its dashboard link to `/d/platform-workload` is fixed.

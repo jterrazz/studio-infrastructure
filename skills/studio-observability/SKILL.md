@@ -21,7 +21,9 @@ spans, metrics) is the `studio-telemetry` skill's, not this one's.
   `overview`: the render refuses it. Value decides what stays, not a count.
 - **Write panels, never identity.** The chart derives uid `<owner>-<kind>`, title
   `<owner> / <Kind>`, tags, folder and links from the owner and the file name,
-  and overwrites whatever the file says.
+  and overwrites whatever the file says. The folder is the tree's:
+  `Services/<capability>/<service>` or `Applications/<app>`; a rule group writes
+  no `folder` (ADR-041).
 - **Do not copy what the platform already shows.** CPU, memory, restarts and
   a container's logs are `platform / Workload` (uid `platform-workload`, linked
   from every app dashboard); request rate, errors and latency of a routed app

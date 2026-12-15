@@ -41,7 +41,6 @@ context:
         groups:
           - orgId: 1
             name: ci-shared
-            folder: ci-shared
             interval: 1m
             rules: []
   catalog:

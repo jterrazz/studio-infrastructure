@@ -140,12 +140,14 @@
   changed_when: false
   when: platform_helm_wait | default(true) | bool
 
-# hazard: nothing else removes a folder: a fresh database races the two sidecars into twin
-# folders of one title, and a renamed owner or a removed app leaves its own (2026-10-26).
-- name: Remove Grafana's empty folders
+# hazard: nothing else removes a folder or an orphaned rule: a fresh database can race the two
+# sidecars into twin folders of one title, a unit that moves folder (charts/manifest 2.2.0, a
+# renamed owner) leaves its old one, and a removed rule file leaves its rules (ADR-041).
+- name: Bring Grafana's folders back to the tree
   ansible.builtin.command:
     argv: [kubectl, exec, -i, -n, platform-telemetry, deploy/grafana, -c, grafana-sc-alerts, --, python3, "-"]
     stdin: "{{ lookup('ansible.builtin.file', 'grafana-folders.py') }}"
   register: grafana_folders
-  changed_when: grafana_folders.stdout | trim | length > 0
+  # invariant: only a deletion is a change; a twin it leaves is named on every run, and is no change.
+  changed_when: grafana_folders.stdout_lines | select('match', '^deleted ') | list | length > 0
   when: platform_helm_wait | default(true) | bool
