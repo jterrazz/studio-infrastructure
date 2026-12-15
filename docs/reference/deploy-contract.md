@@ -29,8 +29,7 @@ Adding one, step by step, is [Add an application](../guides/add-an-application.m
   copied ([ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
   An alert rule carries `__dashboardUid__` and `__panelId__` for the panel
   that explains it. The folder is `telemetry/` and nothing else
-  ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)),
-  but for spwn-web, still on the frozen `app` chart.
+  ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 - **No secret at all.** The calling job grants
   `permissions: { contents: read, id-token: write }`; Infisical, Tailscale and
   the cluster each accept the job's GitHub OIDC token.

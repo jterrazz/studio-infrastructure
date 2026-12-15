@@ -59,10 +59,6 @@ spec:
     # hazard: a grant: the hosts each application may route (values.yaml, applicationHosts).
     - name: applicationHosts
       expression: {{ .Values.applicationHosts | toJson | quote }}
-    # hazard: temporary: the applications on the published `app` chart (values.yaml,
-    # legacyChartApps): spwn-web, until its repository deploys through charts/manifest.
-    - name: legacyChartApps
-      expression: {{ .Values.legacyChartApps | toJson | quote }}
     # hazard: a grant: the Applications that read the Records, through the API server (values.yaml, grants).
     - name: recordReaders
       expression: {{ index .Values.grants "records" | toJson | quote }}
@@ -94,14 +90,11 @@ spec:
     # (src/kubernetes/secrets-path-overrides.yaml, through the helmfile); empty afterwards.
     - name: secretsPathOverrides
       expression: {{ $overrides | toJson | quote }}
-    # hazard: temporary, its last term: the `app` chart reads /<app>, admitted for the applications
-    # still on it and for no other (values.yaml, legacyChartApps).
     - name: secretsPaths
       expression: >-
         ['/applications/' + variables.app] +
         (('/applications/' + variables.app) in variables.secretsPathOverrides
-          ? [variables.secretsPathOverrides['/applications/' + variables.app]] : []) +
-        (variables.app in variables.legacyChartApps ? ['/' + variables.app] : [])
+          ? [variables.secretsPathOverrides['/applications/' + variables.app]] : [])
     - name: hosts
       expression: "variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []"
     # invariant: the apps the repository may act as, for an object no namespace speaks for.
@@ -111,16 +104,10 @@ spec:
     # namespace of the one claim it names (charts/manifest, storage.yaml): the claim's namespace is
     # the key, since a name or a path can be spelled to look like anybody's and a claim can be
     # bound from its own namespace alone.
-    # hazard: temporary, the fallback: the `app` chart names no claim, so for its volumes the
-    # instance is read off the directory, as before (values.yaml, legacyChartApps).
     - name: volumeClaimed
       expression: "variables.isVolume && object != null && has(object.spec.claimRef) && has(object.spec.claimRef.namespace)"
     - name: volumeInstance
-      expression: >-
-        !variables.isVolume || object == null ? '' :
-        variables.volumeClaimed ? object.spec.claimRef.namespace :
-        !has(object.spec.hostPath) || !object.spec.hostPath.path.startsWith('/var/lib/k8s-data/') ? '' :
-        object.spec.hostPath.path.substring(18).split('/')[0]
+      expression: "variables.volumeClaimed ? object.spec.claimRef.namespace : ''"
     # invariant: the apps of the deploying repository the instance is one of: <app>, or
     # <app>-<environment> for an environment of the closed list. A pattern here once let a
     # repository named `shop` own the directory of `shop-web-prod`.
@@ -174,7 +161,6 @@ spec:
     # hazard: a hostPath is the node's filesystem: an app's volume is a directory of its own
     # instance, /var/lib/k8s-data/<instance> or below, named <instance>-<volume>, and reserved for
     # a claim of that instance's namespace, the only one that can then bind it.
-    # hazard: temporary, the last clause but one: a volume of the `app` chart names no claim.
     - expression: >-
         !variables.isVolume || object == null || (
           variables.volumeApps.size() > 0 &&
@@ -183,7 +169,7 @@ spec:
            object.spec.hostPath.path.startsWith('/var/lib/k8s-data/' + variables.volumeInstance + '/')) &&
           !object.spec.hostPath.path.contains('..') && !object.spec.hostPath.path.endsWith('/') &&
           object.metadata.name.startsWith(variables.volumeInstance + '-') &&
-          (variables.volumeClaimed || variables.volumeApps.exists(a, a in variables.legacyChartApps)) &&
+          variables.volumeClaimed &&
           (!has(object.metadata.labels) || !('studio.jterrazz.com/unit' in object.metadata.labels) ||
            object.metadata.labels['studio.jterrazz.com/unit'] in variables.repositoryOwnApps)
         )

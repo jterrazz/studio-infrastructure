@@ -66,5 +66,4 @@ the only list, and a folder missing here is a page to fix.
 The applications the estate runs are each in their own repository, and in
 the portal: signews-api, signews-web, jterrazz-web, studio-console,
 studio-alerts (Grafana's Slack relay), studio-prober (the checks' runner),
-studio-portal (the view of the estate), and spwn-web, which this repository
-only admits.
+studio-portal (the view of the estate), and spwn-web (spwn.sh).
