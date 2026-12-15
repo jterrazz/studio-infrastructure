@@ -120,4 +120,4 @@ tests:
     asserts:
       - notMatchRegex:
           path: data["ci-chart-service.json"]
-          pattern: platform-workload
+          pattern: host-workload

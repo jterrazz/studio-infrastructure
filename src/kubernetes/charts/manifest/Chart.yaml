@@ -29,4 +29,7 @@ type: application
 # namespace whose tier is app or application, the prober's egress app, application, platform or
 # service. Every namespace still carries the old value; studio-actions and the cluster chart move
 # them once every application runs 2.4.0. An application on 2.3.0 selects the old values alone.
+# 2.4.0 also links a unit's dashboards to the generic Workload dashboard by its new uid,
+# host-workload (was platform-workload): the host unit is `host` (src/kubernetes/host/), deployed
+# with this version, so an application on 2.3.0 links a uid that is gone until it redeploys.
 version: 2.4.0
