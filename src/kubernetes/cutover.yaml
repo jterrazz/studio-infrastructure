@@ -50,7 +50,6 @@ cutover:
   # A step of the cutover is: stop and uninstall a unit's old releases, delete its line, deploy.
   # MIGRATION-NOTES.md (The cutover) holds the order and what each step owes. Listed in that order.
   pending:
-    - external-dns
     - traefik
     - cloudflared
     - otel-collector
