@@ -217,8 +217,6 @@ skills/             the agent skills other repositories load
 Each clause below is marked `hazard: temporary` where it lives, and
 [TODO.md](../../TODO.md) says what removes it:
 
-- `legacyChartApps: [spwn-web]` in `charts/cluster/values.yaml`: spwn-web
-  still deploys through the frozen `app` chart;
 - `v1-http`: an Application's Service also answers on port 80 while anything
   written against the `app` chart dials it there;
 - a rule group's flat `folder: <unit>`, which `charts/manifest` 2.2.0 still

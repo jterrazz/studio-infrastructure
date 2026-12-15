@@ -97,44 +97,22 @@ tests:
           path: spec.validations[6].expression
           pattern: variables\.volumeApps\.size\(\) > 0
 
-  - it: requires a volume to name its claim, except for an application still on the published app chart
-    # hazard: temporary, the exception: values.yaml (legacyChartApps) says for whom and until when.
+  - it: requires a volume to name its claim, and reads no secrets folder but the derived one and its override
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy
     asserts:
       - matchRegex:
           path: spec.validations[6].expression
-          pattern: variables\.volumeClaimed \|\| variables\.volumeApps\.exists\(a, a in variables\.legacyChartApps\)
-      - contains:
-          path: spec.variables
-          any: true
-          content:
-            name: legacyChartApps
-            expression: '["spwn-web"]'
-
-  - it: admits the app chart's secrets folder, /<app>, to the applications still on it and to no other
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - matchRegex:
+          pattern: variables\.volumeClaimed &&
+      - notMatchRegex:
           path: spec.variables[?(@.name == "secretsPaths")].expression
-          pattern: variables\.app in variables\.legacyChartApps \? \['/' \+ variables\.app\] \x3A \[\]
-
-  - it: has no clause left for the app chart once no application deploys through it
-    set:
-      legacyChartApps: []
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - contains:
+          pattern: "'/' \\+ variables\\.app\\]"
+      - notContains:
           path: spec.variables
           any: true
           content:
             name: legacyChartApps
-            expression: "[]"
 
   - it: holds an environment to the closed list, so an instance's name splits one way
     documentSelector:
@@ -213,8 +191,7 @@ tests:
             name: hosts
             expression: "variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []"
 
-  - it: grants spwn-web its host, which it routes through the published app chart
-    # outside: spwn-web is not this estate's to migrate; the cluster keeps serving it as it is.
+  - it: grants spwn-web its host
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy

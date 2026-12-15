@@ -35,9 +35,10 @@ Work deliberately left for later. Each line says what unblocks it.
   signews-api and studio-prober no longer write it: 2.2.0 still accepts a
   group's flat `folder: <its unit's name>` and replaces it (`hazard:
   temporary`, templates/telemetry.yaml); the next version drops that clause.
-- **spwn-web moves to `charts/manifest`**, by its own repository; then
-  `legacyChartApps` is empty, its two admission clauses and the frozen
-  `app` chart go, and its dashboard link to `/d/platform-workload` is fixed.
+- **The frozen `app` chart**: no application deploys through it since
+  spwn-web's manifest; once spwn-web's first Deploy on `charts/manifest` is
+  green, delete `charts/app` from the registry and studio-actions' branch
+  `legacy/spwn-web`.
 - **The founder's configuration**: one registry push account and one Infisical identity per repository; the
   Tailscale ACL and GitHub environment rules the security audit listed.
 - **Checks that wait on code elsewhere**, not written as checks until then:

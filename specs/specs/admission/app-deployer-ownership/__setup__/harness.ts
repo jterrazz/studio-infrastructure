@@ -14,7 +14,6 @@ import {
     SHARED_LABELS,
     volume,
 } from './objects.ts';
-import { SPWN } from './spwn-web.ts';
 
 // invariant: a shared app's namespace is the app's own name (ADR-023).
 export const SHARED = A;
@@ -54,11 +53,6 @@ const DEPLOY_BINDING = {
 };
 
 const FIXTURES = [
-    namespace(SPWN.namespace, { ...appLabels(SPWN.app, 'prod'), [KEY]: SPWN.app }),
-    {
-        ...binding(SPWN.namespace, 'app-namespace-admin', `github:jterrazz/${SPWN.app}`),
-        metadata: { name: 'contract-probe-deploy', namespace: SPWN.namespace },
-    },
     namespace(NS_A, { ...appLabels(A, 'staging'), [KEY]: A }),
     DEPLOY_BINDING,
     namespace(SHARED, { ...SHARED_LABELS, [KEY]: A }),

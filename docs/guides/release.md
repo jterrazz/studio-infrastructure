@@ -48,8 +48,8 @@ The deploy's `publish` role pushes `src/kubernetes/charts/manifest` to
 - **A version that removes or renames a key** is a major, and applications
   move to it one by one.
 
-`charts/app`, the chart applications deployed through before, stays in the
-registry as last published, read-only, for spwn-web alone.
+`charts/app`, the chart applications deployed through before, deploys nothing
+any more: its last user, spwn-web, deploys a manifest.
 
 ## Images built here
 

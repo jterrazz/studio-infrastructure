@@ -43,14 +43,6 @@ applicationHosts:
   studio-portal: [portal.internal.jterrazz.com]
   spwn-web: [spwn.sh]
 
-# hazard: temporary: the applications that deploy through the published `app` chart, the one this
-# tree no longer holds. The ownership policy admits these alone what that chart renders and the
-# manifest chart does not: a secrets folder named /<app>, and a volume that names no claim. Every
-# other rule is the same for both charts, and specs/specs/admission holds spwn-web's objects to them.
-# outside: spwn-web is not this estate's to migrate; it stays here until its repository holds a
-# manifest.yaml and deploys through charts/manifest. Then this list is empty and both clauses go.
-legacyChartApps: [spwn-web]
-
 # hazard: a grant: the Applications that may consume `records` and `checked-units`; the helmfile
 # fills it from charts/manifest/files/grants.yaml, the one home of both lists.
 grants:
