@@ -51,6 +51,17 @@ Work deliberately left for later. Each line says what unblocks it.
   scraped); OpenPanel's queue depth (op-worker's metrics); an InfisicalSecret
   that stopped syncing (a kube-state-metrics `customResourceState` entry);
   disk used per hostPath volume (nothing offers it).
+- **Each machine carries its role's name.** The founder deferred the rename
+  until further notice. The cluster Mac `jterrazz-mac-mini` (100.122.88.89)
+  becomes `studio-nucleus`. The agents Mac `jterrazz-mac-mini-new`
+  (100.101.233.46) becomes `studio-vm-linux`, a role a VM will take over.
+  Infrastructure uses the same IPs throughout. Leave `jterrazz-relay` alone.
+  In the Tailscale admin console, uncheck the auto-generated name and rename
+  each Mac. On each Mac, use `scutil --set` for `ComputerName`, `LocalHostName`
+  and `HostName`. Replace `agent-mac` with `studio-vm-linux` in the tailnet
+  policy (four uses, three in tests), then rename the Paperclip environment
+  from `agent-mac` to `studio-vm-linux`. Merge [#66](https://github.com/jterrazz/studio-infrastructure/pull/66)
+  to update every mention in this repository, then update the agent memory files.
 - **Paperclip's agents get their own macOS account** (security S1, deferred by
   the owner on 2026-12-15 until the Mac or the VM changes). They run as
   `jterrazz.ops` (key `paperclip-environment` in `authorized_keys`, with no
