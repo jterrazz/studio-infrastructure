@@ -180,8 +180,10 @@ jobs:
           set -euo pipefail
           helm lint src/kubernetes/charts/cluster
           # shellcheck disable=SC2086
+          # outside: no catalog kubeconform reads holds CustomResourceDefinition's own schema; the
+          # Record CRD is judged by the API server of the upgrade test below, which installs it.
           helm template cluster src/kubernetes/charts/cluster \
-            | kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -summary -
+            | kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -skip CustomResourceDefinition -summary -
           # invariant: the Record schema kubeconform reads is the CRD's, CEL rules aside: a
           # change to crds/record.yaml regenerates it (the command is this one).
           helm template cluster src/kubernetes/charts/cluster -s templates/crds/record.yaml \
