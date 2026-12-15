@@ -4,7 +4,7 @@ kind: Service
 identity:
   name: mcp-gateway
   title: MCP gateway
-  description: The one door to every MCP server the founder and his agents use; a client sees the groups its key opens.
+  description: The one door to every MCP server the founder and his agents use; a client is a ServiceAccount and sees the groups and tools its rules open.
   owner: studio
   links:
     - name: Gateway
@@ -17,11 +17,13 @@ runtime:
     image: ghcr.io/agentgateway/agentgateway:v1.8.1
     port: 8080
     args: ["-f", "/app/config.yaml"]
-    # invariant: the catalogue: which servers, which group, which client. A client key is never
-    # there, only its sha256; the keys live with their clients (README.md, Clients).
+    # invariant: the catalogue: which servers, which group, which client may call which tool. It
+    # holds no secret: a client is a ServiceAccount (`clients` below) judged against the cluster's
+    # public key, written in the file (README.md, Clients).
     files:
       /app/config.yaml: upstream/config.yaml
-    # invariant: the UI's htpasswd, read as a file by the config.
+    # invariant: the UI's htpasswd, read as a file by the config; a server's credential joins it
+    # here when the server is activated (upstream/inactive.yaml).
     secretFiles:
       /secrets/UI_HTPASSWD: UI_HTPASSWD
     resources:
@@ -36,7 +38,18 @@ connections:
       kind: http
       host: agentgateway.internal.jterrazz.com
       to: [tailnet]
-  consumes: [openknowledge]
+    # value: per group, server, tool and client: requests, refusals and their reason.
+    - name: metrics
+      kind: http
+      port: 15020
+      scrape: /metrics
+      to: [victoria-metrics]
+  # invariant: a client from outside the cluster: a token minted for it (README.md, Clients) is the
+  # one way into a group; config.yaml names each in its rules, the test holds both lists equal.
+  clients: [mcp-client-founder, mcp-client-agents]
+  # invariant: the servers the gateway dials, each consenting by its own `exposes ... to:
+  # [mcp-gateway]`; plan's is declared, its target waits on its key (upstream/inactive.yaml).
+  consumes: [openknowledge, plan]
 
 health:
   probes:
@@ -50,3 +63,10 @@ health:
       http:
         connection: web
         path: /health
+    # value: the Prometheus listener the scrape reads also says the config file is loaded.
+    - name: config-synchronized
+      level: detail
+      severity: warning
+      metric:
+        query: min(agentgateway_config_synchronized{namespace="platform-ai"})
+        below: 1

@@ -694,7 +694,8 @@
                       }
                     }
                   }
-                ]
+                ],
+                "description": "http: the route's smoke contract, derived when absent. mcp: `false` drops the derived `mcp` check, for a server the prober cannot list without a credential it never holds."
               },
               "capability": {
                 "type": "object",
@@ -791,6 +792,16 @@
               }
             ]
           }
+        },
+        "clients": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "description": "A Service's callers that run outside the cluster: one ServiceAccount each, in the unit's namespace, with no pod and no right; a token of it is minted by hand (`kubectl create token`) and judged by the unit itself."
         }
       }
     },

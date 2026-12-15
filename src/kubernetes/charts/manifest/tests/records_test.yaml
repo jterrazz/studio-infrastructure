@@ -191,6 +191,23 @@ tests:
           any: true
           content: { name: mcp-mcp, type: mcp, severity: warning }
 
+  # invariant: a server that answers no one without a credential is listed by the gateway, which
+  # holds it, never by the prober, which holds none (ADR-038).
+  - it: "derives no check for a `kind: mcp` entry whose smoke is off"
+    set:
+      health.checks: []
+      connections.exposes:
+        - { name: mcp, kind: mcp, path: /mcp, to: [internet], host: ci-test-app.jterrazz.com, smoke: false }
+    asserts:
+      - notContains:
+          path: spec.checks
+          any: true
+          content: { name: mcp-mcp }
+      - contains:
+          path: spec.exposes
+          any: true
+          content: { name: mcp, kind: mcp }
+
   - it: checks every route by its smoke contract unless the manifest checks it itself, and never a route whose smoke writes
     asserts:
       # invariant: the smoke contract's own path and codes, restated for the inside.

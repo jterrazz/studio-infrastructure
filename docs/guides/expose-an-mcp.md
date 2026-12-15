@@ -23,6 +23,10 @@ gateway's pod alone, lists the server in the unit's Record, and gives it an
 serves the same host, leave the path off it with `except: [/mcp]`, so the
 tailnet cannot reach the server around the gateway.
 
+**A server that answers no one without a credential** (Plan) takes
+`smoke: false`: the prober holds no credential, so a direct check would only
+ever say 401.
+
 **A server that checks its Host** must accept its own fully qualified Service
 name, `<service>.<namespace>.svc.cluster.local`, the only name the gateway
 sends. Most take it by configuration (`PAPERCLIP_ALLOWED_HOSTNAMES`,
@@ -42,13 +46,16 @@ In `src/kubernetes/services/ai/mcp-gateway/`:
   as a file through `backendAuth`; a client never sees it.
 - **Who may call it**: the group's client rules, and a tool rule when one
   client must not reach every tool.
+- **Its credential does not exist yet**: the server goes to
+  `upstream/inactive.yaml` instead, whole (target, rules, key, Infisical folder,
+  where to create it, scope), and moves to `config.yaml` the day the key exists.
 
 Validate before pushing: `agentgateway -f config.yaml --validate-only` with the
-pinned binary. A literal `$` is written doubled in that file.
+pinned binary, every file under `/secrets/` present. A literal `$` is written
+doubled in that file. `make check` runs `src/scripts/tests/mcp-gateway.test.sh`.
 
 ## 3. Prove it
 
 After the deploy, a client of the group lists the server's tools, prefixed by
 its target name (`openknowledge_search`), and the unit's `mcp` check passes
-once the prober runs. Nothing yet checks that a group names only servers some
-unit declares: read the two files together in review.
+once the prober runs.

@@ -1,25 +1,78 @@
+# invariant: the whole catalogue (README.md): the groups, their servers, who enters which group and
+# which tools each client may call. A server here is one a unit declares (`exposes kind: mcp`,
+# `to: [mcp-gateway]`); a declared server whose credential does not exist yet waits in
+# inactive.yaml. src/scripts/tests/mcp-gateway.test.sh holds the three files to each other.
+# hazard: agentgateway expands environment variables across this file: a literal dollar is doubled.
+
+config:
+  # value: the ServiceAccount of the caller on every series, refusals included: who called what is
+  # read here, never guessed from an address.
+  metrics: {fields: {add: {client: 'jwt["kubernetes.io"].serviceaccount.name'}}}
+  # invariant: no session crosses the door (statefulMode below), so there is nothing to seal; set,
+  # since the gateway otherwise tries to write a generated key into this read-only file.
+  session: {key: disabled}
+
+# value: the same caller on every access log line.
+frontendPolicies:
+  accessLog:
+    add: {client: 'jwt["kubernetes.io"].serviceaccount.name'}
+
 gateways:
   main: {port: 8080}
 
-# invariant: the groups: one endpoint each, its servers, the keys it admits.
 mcp:
   gateways: main
+  # invariant: a tool is named <server>_<tool> (openknowledge_search): the server is in the name,
+  # so two servers never collide and a tool rule can name its server.
   prefixMode: always
+  # invariant: a dead server leaves its group instead of failing it; the gateway's `mcp` check
+  # (manifest.yaml) counts one tool per server, which is what sees it gone.
+  failureMode: failOpen
+  # value: no session at the door: a `tools/list` is one request, and a restart of the gateway cuts
+  # no client. The gateway still opens and closes a session with a server that keeps one.
+  statefulMode: stateless
+  policies:
+    # invariant: a client is a Kubernetes ServiceAccount (ADR-038). Its token is judged offline
+    # against the cluster's signing key below; the gateway never calls the API server, and never
+    # passes the token on to a server.
+    # hazard: the key is the cluster's: rebuilt without /var/lib/rancher/k3s/server/tls/service.key,
+    # the cluster signs with another, and every client gets 401 until this JWKS is the new one
+    # (`kubectl get --raw /openid/v1/jwks`; specs/specs/cluster/mcp-gateway compares them).
+    jwtAuth:
+      mode: strict
+      issuer: https://kubernetes.default.svc.cluster.local
+      audiences: [mcp-gateway]
+      # value: production's, read on 2026-12-15 (`kubectl get --raw /openid/v1/jwks`).
+      jwks: |-
+        {"keys":[{"use":"sig","kty":"RSA","kid":"_tMQthV2eWGGfaJLk5YQiSw7hxN191Pf5492DR_fN8w","alg":"RS256","n":"pzdeHWDF5z-hm3Ys-1zfuAHUobfIfEBFW98XfUcIdHdAWk9beGJ9RZpGtIccHeTd_Wp8J_xrIort9WPbhgCLHdi046tg_0V4kR87lHqzX53KkfW5NABwMFVqV0zyWCuChcICbgiyahtVfiRY03tbRWL_3NvEQtYz0K-mJas7rKIbEBsSQMmVRFhCt91bUiIV8_Z7rMdBUAAugWT1Vn6YEX6Z0qWWsZO6t7xIr-H-s1bqvYCcCD42DXPCQYKa_hWD4oE6ydyRYgZ1knhXTIGeou1WY4Ef53583bht0H9vsiBIcOYHVMSkxkHhX6Y4e8-eEaQJ4W8f1pAKyRC9K1kO5w","e":"AQAB"}]}
+
   endpoints:
+  # invariant: the studio group: the estate's own servers.
   - path: /studio/mcp
     targets:
+    # invariant: by its Service's full name, which OpenKnowledge takes as its own Host (its manifest,
+    # OK_BIND); the short name is refused.
     - name: openknowledge
-      # invariant: by its Service name, which OpenKnowledge takes as a Host of its own
-      # (services/workspace/openknowledge/manifest.yaml, OK_BIND).
-      mcp: {host: "http://openknowledge.platform-workspace.svc.cluster.local:8080/mcp"}
+      mcp: {host: openknowledge.platform-workspace.svc.cluster.local, port: 8080, path: /mcp}
     policies:
-      apiKey:
-        mode: strict
-        keys:
-        - keyHash: "sha256:300d1f076a358a020b84fb415d748b7fe2085d8c729e0dfe351b16ead41110c3"
-          metadata: {client: founder}
-        - keyHash: "sha256:e6597de9314e2569ca086ee81e0b6c6ba3cf9ada0cbdb0cd6922245bb9403345"
-          metadata: {client: agents}
+      # invariant: who enters: 403 for any other identity, before a server is reached.
+      authorization:
+        rules:
+        - allow: 'jwt["kubernetes.io"].namespace == "platform-ai" && jwt["kubernetes.io"].serviceaccount.name in ["mcp-client-founder", "mcp-client-agents"]'
+        - allow: 'jwt["kubernetes.io"].namespace == "studio-prober" && jwt["kubernetes.io"].serviceaccount.name == "studio-prober"'
+      # invariant: what each client may list and call; a tool no rule allows is neither listed nor
+      # callable (`unknown resource`).
+      mcpAuthorization:
+        rules:
+        # invariant: the founder, everything of the group.
+        - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder"'
+        # value: the agents read and write the knowledge base; they do not delete, move, restore
+        # an old version, or bring in content from outside it (import, install).
+        - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openknowledge" && !(mcp.tool.name in ["delete", "move", "restore_version", "import", "install"])'
+        # invariant: the prober lists and calls nothing.
+        - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
+  # invariant: the home group (/home/mcp) is not served while every server of it is inactive: a
+  # group with no target answers 500 to a listing. It is written, whole, in inactive.yaml.
 
 # invariant: the UI edits nothing: config.yaml is a read-only ConfigMap mount, so a save from
 # the UI fails; it reads the catalogue and the policies, and runs the tool playground.

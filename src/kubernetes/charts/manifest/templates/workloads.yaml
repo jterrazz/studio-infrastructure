@@ -15,6 +15,19 @@ metadata:
     {{- include "manifest.labels" (dict "root" $ "unit" $unit) | nindent 4 }}
 automountServiceAccountToken: false
 {{- end }}
+{{- range $client := $unit.clients }}
+---
+# invariant: a caller from outside the cluster (connections.clients): no pod carries it and nothing
+# binds it; its one use is a token minted for it, which the unit judges itself (ADR-038).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $client }}
+  labels:
+    {{- include "manifest.labels" (dict "root" $ "unit" $unit) | nindent 4 }}
+    studio.jterrazz.com/client: "true"
+automountServiceAccountToken: false
+{{- end }}
 {{- range $name, $w := $unit.workloads }}
 {{- $labels := include "manifest.labels" (dict "root" $ "unit" $unit "name" $name) }}
 {{- $ports := fromJsonArray (include "manifest.ports" (dict "unit" $unit "workload" $w)) }}

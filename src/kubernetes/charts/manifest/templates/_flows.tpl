@@ -93,7 +93,8 @@ everything this unit checks: a routed entry, an mcp entry, what `health.checks` 
 {{- if and $entry.scrape (not (has "victoria-metrics" $entry.to)) -}}
 {{- fail (printf "connections.exposes.%s: `scrape` asks VictoriaMetrics to read it, so its `to` names victoria-metrics" $entry.name) -}}
 {{- end -}}
-{{- if or (has $entry.name $checked) (eq $entry.kind "mcp") $entry.host -}}
+{{- $unchecked := and (eq $entry.kind "mcp") (hasKey $entry "smoke") (kindIs "bool" $entry.smoke) (not $entry.smoke) -}}
+{{- if or (has $entry.name $checked) (and (eq $entry.kind "mcp") (not $unchecked)) $entry.host -}}
 {{- $peers = concat $peers $probers -}}
 {{- end -}}
 {{- $byPort := index $admitted $target -}}

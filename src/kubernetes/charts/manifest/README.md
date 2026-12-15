@@ -129,6 +129,10 @@ Why a flow needs both sides is [Connections](../../../../docs/concepts/connectio
 - **The scrape annotations.** `scrape: /path` on an entry whose `to` names
   `victoria-metrics` writes `prometheus.io/*` on the workload's pods; one scraped entry per
   workload. An upstream chart's pods are annotated by its own values.
+- **The clients.** `clients` renders one ServiceAccount per name, labelled
+  `studio.jterrazz.com/client`, with no pod and no binding: the identity of a caller from
+  outside the cluster, whose token the unit judges itself (the MCP gateway, ADR-038). A
+  Service's alone.
 - **The grants.** `records` and `checked-units`, held in `files/grants.yaml` (read by both
   charts), are honoured for the Applications named there alone: the portal and the prober.
   `records` gives the unit a ServiceAccount the cluster chart binds to `record-reader`, and
@@ -158,7 +162,8 @@ Why probes and checks are two things, and the role of each reader, is
   Service, a port `exposes` does not name joining it; never a pod, and never through
   Traefik, so an ingress outage reddens Traefik and not every unit behind it;
 - adds a check per route from its smoke contract when the unit has no `http` check on that
-  entry, and one per `kind: mcp` entry with no `mcp` check; a route whose smoke contract is a
+  entry, and one per `kind: mcp` entry with no `mcp` check unless its `smoke` is `false` (a
+  server that answers no one without a credential, which the prober never holds); a route whose smoke contract is a
   `POST` gets none, since a check is read-only (`GET` or `HEAD`, in the schema and in the CRD);
 - admits the Applications granted `checked-units` on each checked port.
 

@@ -135,7 +135,9 @@ its workload's. Input dict: unit, check (the name), target (the http or tcp bloc
 {{- $checks = append $checks $derived -}}
 {{- end -}}
 {{- end -}}
-{{- if and (eq $entry.kind "mcp") (not (has $entry.name $probed)) -}}
+{{- /* invariant: `smoke: false` on an mcp entry is a server that answers no one without a
+       credential, which the prober never holds: its check is the gateway's (ADR-038). */ -}}
+{{- if and (eq $entry.kind "mcp") (not (has $entry.name $probed)) (not (and (hasKey $entry "smoke") (kindIs "bool" $entry.smoke) (not $entry.smoke))) -}}
 {{- $checks = append $checks (merge (dict "name" (printf "%s-mcp" $entry.name) "level" "service" "severity" "warning" "for" "5m" "type" "mcp" "connection" $entry.name) (pick $target "internal" "host" "url")) -}}
 {{- end -}}
 {{- end -}}

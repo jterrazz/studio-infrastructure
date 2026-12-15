@@ -9,4 +9,6 @@ type: application
 # twice, and the publisher refuses a digest that is not recorded (README.md, Versions).
 # value: 2.0.0, the first version published: 1.0.0 was pinned by studio-actions while the chart
 # still moved, and never published; a pin of it names content that never existed.
-version: 2.0.0
+# value: 2.1.0 adds `connections.clients` and `smoke: false` on an mcp entry (ADR-038), and the
+# catalog's plan `mcp` and mcp-gateway `metrics`; an application on 2.0.0 renders as before.
+version: 2.1.0

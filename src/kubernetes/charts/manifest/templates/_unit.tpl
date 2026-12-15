@@ -94,6 +94,16 @@ nothing fails. A Service names its directory in full; an Application names one i
 {{- $_ := set $storage $volume (dict "size" $size "path" $path "backup" ($spec.backup | default "") "pv" (printf "%s-%s" $instance $volume) "claim" (printf "%s-%s" $name $volume)) -}}
 {{- end -}}
 
+{{- /* invariant: a client is a Service's caller from outside the cluster, a ServiceAccount with no
+       pod; an Application's identities are its pods' own (ADR-038). */ -}}
+{{- $clients := $m.connections.clients | default list -}}
+{{- if and $clients $isApp -}}
+{{- fail (printf "connections.clients: a Service's callers from outside the cluster; %s is an Application, whose callers are units that consume it" $name) -}}
+{{- end -}}
+{{- if has $name $clients -}}
+{{- fail (printf "connections.clients: %q is the unit's own name, the ServiceAccount its pods may carry; a client is named apart" $name) -}}
+{{- end -}}
+
 {{- dict
       "name" $name
       "kind" $v.kind
@@ -115,6 +125,7 @@ nothing fails. A Service names its directory in full; an Application names one i
       "storageRoot" $root
       "exposes" $m.connections.exposes
       "consumes" $m.connections.consumes
+      "clients" $clients
       "probes" $m.health.probes
       "checks" $m.health.checks
     | toYaml -}}

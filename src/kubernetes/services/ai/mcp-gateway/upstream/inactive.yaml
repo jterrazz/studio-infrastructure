@@ -1,0 +1,159 @@
+# invariant: the servers the gateway will hold once the founder creates their credential, and the
+# whole of what activating one takes. Nothing reads this file at runtime: it is not mounted, and
+# the gateway knows only config.yaml. src/scripts/tests/mcp-gateway.test.sh holds it to the tree:
+# every `exposes kind: mcp, to: [mcp-gateway]` is a target of config.yaml or an entry here, never
+# both, and an entry's `target` is what config.yaml will hold.
+#
+# Activating one (README.md, Activate a server), in one pull request:
+#   1. the founder creates `credential.key` in Infisical `credential.folder` (the gateway's own
+#      folder unless said), with the scope written below, and nothing wider;
+#   2. `target` moves into its group's `targets` in config.yaml (the group from `groups` below
+#      first, if config.yaml does not serve it yet), and its `rules` join the group's
+#      mcpAuthorization;
+#   3. `credential.key` joins `secretFiles` in manifest.yaml, under /secrets/;
+#   4. what `manifest` says changes in manifest.yaml (a `consumes`, a unit to create);
+#   5. the entry leaves this file.
+
+# invariant: a group none of whose servers is active yet: its endpoint joins config.yaml's
+# `mcp.endpoints` with its first server (a group with no target answers 500).
+groups:
+  home:
+    path: /home/mcp
+    # value: the founder's own mail, calendar and drive: the founder's alone, the prober lists.
+    policies:
+      authorization:
+        rules:
+        - allow: 'jwt["kubernetes.io"].namespace == "platform-ai" && jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder"'
+        - allow: 'jwt["kubernetes.io"].namespace == "studio-prober" && jwt["kubernetes.io"].serviceaccount.name == "studio-prober"'
+      mcpAuthorization:
+        rules:
+        - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder"'
+        - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
+
+servers:
+  # value: It's a Plan, the tracker; its unit already declares the server (services/workspace/plan).
+  - name: plan
+    group: studio
+    unit: workspace/plan
+    credential:
+      key: PLAN_API_KEY
+      folder: /services/ai/mcp-gateway
+      create: https://plan.internal.jterrazz.com/account/api-keys, signed in as a user made for the gateway
+      # hazard: a personal key has every right of its user, and Plan has no narrower key: the
+      # scope is the user. A user `mcp-gateway`, member of the teams the agents plan in and no other.
+      scope: a dedicated user `mcp-gateway`, member of the agents' teams alone
+    # invariant: the short catalogue (`?tools=catalog`), so a group listing stays small; the
+    # {host, port, path} form keeps the query string, which the URL form drops.
+    target:
+      name: plan
+      mcp: {host: plan-api.platform-workspace.svc.cluster.local, port: 3000, path: "/mcp?tools=catalog"}
+      policies:
+        backendAuth: {key: {file: /secrets/PLAN_API_KEY}}
+    rules:
+      - 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "plan"'
+    manifest: >-
+      consumes already names plan; after the switch, plan's `api` route takes `except: [/mcp]`
+      so the tailnet reaches Plan's server through the gateway alone.
+
+  # value: GitHub's own remote server; nothing to host.
+  - name: github
+    group: studio
+    unit: external
+    credential:
+      key: GITHUB_MCP_TOKEN
+      folder: /services/ai/mcp-gateway
+      create: https://github.com/settings/personal-access-tokens/new (fine-grained)
+      scope: >-
+        resource owner jterrazz, only the repositories the agents work in; Metadata read, Contents
+        read, Issues read and write, Pull requests read and write, Actions read; nothing else
+    target:
+      name: github
+      mcp: {host: "https://api.githubcopilot.com/mcp/"}
+      policies:
+        backendAuth: {key: {file: /secrets/GITHUB_MCP_TOKEN}}
+        # value: the toolsets the studio uses; the token's own permissions bound them again.
+        requestHeaderModifier: {set: {X-MCP-Toolsets: "repos,issues,pull_requests,actions"}}
+    rules:
+      - 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "github" && mcp.tool.name in ["get_file_contents", "search_code", "list_pull_requests", "pull_request_read", "issue_read", "list_issues"]'
+    manifest: consumes gains `internet` (api.githubcopilot.com).
+
+  # value: Grafana's MCP server, read-only, as a unit of the telemetry capability.
+  - name: grafana
+    group: studio
+    unit: telemetry/grafana-mcp
+    credential:
+      key: GRAFANA_SERVICE_ACCOUNT_TOKEN
+      # invariant: the server holds it, not the gateway: it is the unit's own folder.
+      folder: /services/telemetry/grafana-mcp
+      create: https://grafana.internal.jterrazz.com/org/serviceaccounts/create, then Add service account token
+      scope: a service account `mcp-grafana`, role Viewer; the server also runs --disable-write
+    target:
+      name: grafana
+      mcp: {host: grafana-mcp.platform-telemetry.svc.cluster.local, port: 8000, path: /mcp}
+    rules:
+      - 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "grafana"'
+    manifest: >-
+      the unit services/telemetry/grafana-mcp is created with the token (below), and the gateway's
+      consumes gains grafana-mcp. It does not exist before: a pod with no token would answer
+      nothing, and a Service with no pod fails the endpoints spec.
+    unitManifest:
+      runtime:
+        grafana-mcp:
+          image: grafana/mcp-grafana:2.8.0
+          port: 8000
+          # hazard: the server refuses any Host but these on every path of its port, /healthz too:
+          # its Service name for the gateway, nothing else; the kubelet probes the second port.
+          args: ["-t", "streamable-http", "--address", "0.0.0.0:8000", "--allowed-hosts", "grafana-mcp.platform-telemetry.svc.cluster.local", "--healthz-address", "0.0.0.0:8001", "--disable-write"]
+          env: {GRAFANA_URL: "http://grafana.platform-telemetry.svc.cluster.local:3000"}
+          secrets: [GRAFANA_SERVICE_ACCOUNT_TOKEN]
+          resources: {cpu: 10m, memory: 48Mi, memoryLimit: 128Mi}
+      connections:
+        exposes:
+          - {name: mcp, kind: mcp, path: /mcp, to: [mcp-gateway], smoke: false}
+          - {name: healthz, kind: tcp, port: 8001, to: [kube-system]}
+        consumes: [grafana]
+
+  # invariant: the home group: Google's own remote servers, one per product. The gateway holds one
+  # refresh token and mints access tokens itself (backendAuth.gcp).
+  # hazard: proven against a fake token endpoint, never against Google: try one call by hand with
+  # an access token of this client before creating the key (reports/mcp-upstreams.md).
+  - name: gmail
+    group: home
+    unit: external
+    credential:
+      key: GOOGLE_ADC_JSON
+      folder: /services/ai/mcp-gateway
+      create: >-
+        Google Cloud console: a project, its consent screen Internal (or published: a Testing
+        screen expires the refresh token in 7 days), the APIs gmailmcp, calendarmcp, drivemcp,
+        Gmail, Calendar and Drive enabled, an OAuth client with "Use this client for an AI-powered
+        agent", then one consent that writes an `authorized_user` file
+      scope: gmail.readonly, calendar.events.readonly, calendar.calendarlist.readonly, drive.readonly
+    target:
+      name: gmail
+      mcp: {host: "https://gmailmcp.googleapis.com/mcp/v1"}
+      policies: {backendAuth: {gcp: {type: accessToken, credential: {file: /secrets/GOOGLE_ADC_JSON}}}}
+    rules: []
+    manifest: consumes gains `internet` (*.googleapis.com, oauth2.googleapis.com).
+  - name: calendar
+    group: home
+    unit: external
+    # invariant: the one credential of the three Google servers, as gmail's.
+    credential: {key: GOOGLE_ADC_JSON, folder: /services/ai/mcp-gateway, create: as gmail, scope: as gmail}
+    target:
+      name: calendar
+      mcp: {host: "https://calendarmcp.googleapis.com/mcp/v1"}
+      policies: {backendAuth: {gcp: {type: accessToken, credential: {file: /secrets/GOOGLE_ADC_JSON}}}}
+    rules: []
+    manifest: as gmail.
+  - name: drive
+    group: home
+    unit: external
+    # invariant: the one credential of the three Google servers, as gmail's.
+    credential: {key: GOOGLE_ADC_JSON, folder: /services/ai/mcp-gateway, create: as gmail, scope: as gmail}
+    target:
+      name: drive
+      mcp: {host: "https://drivemcp.googleapis.com/mcp/v1"}
+      policies: {backendAuth: {gcp: {type: accessToken, credential: {file: /secrets/GOOGLE_ADC_JSON}}}}
+    rules: []
+    manifest: as gmail.

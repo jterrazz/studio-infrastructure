@@ -84,7 +84,7 @@ unit's folder into `<unit>-secrets`, the only Secret the unit's workloads read.
 | openknowledge    | `GH_TOKEN`                                                                                  |
 | paperclip        | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `PAPERCLIP_AGENT_JWT_SECRET`, `PAPERCLIP_TOOL_ACTION_SIGNING_SECRET`, `POSTGRES_PASSWORD` |
 | cli-proxy-api    | `MANAGEMENT_PASSWORD`                                                                       |
-| mcp-gateway      | `UI_HTPASSWD`, as a file                                                                    |
+| mcp-gateway      | `UI_HTPASSWD`, as a file; each server's credential once it is active (`upstream/inactive.yaml`: `PLAN_API_KEY`, `GITHUB_MCP_TOKEN`, `GOOGLE_ADC_JSON`) |
 | an application   | the keys its manifest lists, from `/applications/<app>` in the release's environment       |
 
 Beside it, a unit whose image is in our registry (every application) gets a

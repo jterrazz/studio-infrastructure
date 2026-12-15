@@ -100,6 +100,7 @@ check: ## Run the checks CI runs on the tree
 	./src/scripts/tests/cutover-gate.test.sh
 	./src/scripts/tests/alert-relay-port.test.sh
 	./src/scripts/tests/application-hosts.test.sh
+	./src/scripts/tests/mcp-gateway.test.sh
 	./src/scripts/tests/helmfile-passes.test.sh
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
 	helm lint src/kubernetes/charts/cluster

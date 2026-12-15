@@ -109,9 +109,15 @@ data.**
 | `stripPrefix`  | `true`, or the prefix to strip                                                               |
 | `redirectTo`   | a redirect's target                                                                          |
 | `preservePath` | a redirect keeps the path                                                                    |
-| `smoke`        | `false`, or `{ path, expect, method }`: what the outside probe expects (`method` `GET`, `POST`, `HEAD`; `expect` statuses below 500) |
+| `smoke`        | `false`, or `{ path, expect, method }`: what the outside probe expects (`method` `GET`, `POST`, `HEAD`; `expect` statuses below 500); on `kind: mcp`, `false` drops the derived `mcp` check, for a server that answers no one without a credential |
 | `capability`   | `{ env: {} }`: the entry's name becomes a capability, and its consumers get that env          |
 | `scrape`       | the path VictoriaMetrics scrapes on this entry's port; `to` names `victoria-metrics`         |
+
+`clients` (a Service's alone) lists its callers from outside the cluster: one
+ServiceAccount each, in the unit's namespace, mounted by no pod and bound to no
+right; a token minted for it (`kubectl create token`) is judged by the unit
+itself. The MCP gateway's two clients are the one use
+([ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)).
 
 `consumes` is a list. An item is a name (`internet`, `apiserver`, `anywhere`,
 `records`, `checked-units`, a capability, a unit), or an object with exactly
