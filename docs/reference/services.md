@@ -64,6 +64,6 @@ the only list, and a folder missing here is a page to fix.
 
 ## Not here
 
-The applications the estate runs are each in their own repository; the portal
+The applications the estate runs are each in their own repository. The os app
 lists them, live, from their Records. The platform names one only in its own
 grants ([architecture](../concepts/architecture.md#the-platform-knows-an-application-by-its-grants-and-its-records)).

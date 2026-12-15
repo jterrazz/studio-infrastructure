@@ -34,7 +34,7 @@ connections:
 Why both sides: several stores authenticate nothing (VictoriaMetrics,
 ClickHouse, Redis, the model gateway), so the network is their boundary, and a
 boundary a consumer can open for itself is none. The provider decides who it
-serves; the consumer states what it depends on, which is also what the portal
+serves; the consumer states what it depends on, which is also what os
 draws.
 
 ## The words
@@ -54,7 +54,7 @@ draws.
 | a capability               | its provider, plus the env it injects                         | anyone           |
 | `{ application: <name> }`  | an Application, which no catalog lists                        | anyone           |
 | `internet`                 | the public internet, private ranges left out                  | anyone           |
-| `records`, `checked-units` | a grant, by name ([Health](health.md))                        | the portal, the prober |
+| `records`, `checked-units` | a grant, by name ([Health](health.md))                        | os, the prober |
 | `apiserver`, `anywhere`, an address | the API server, any address, one address with ports  | a Service only   |
 
 ## Capabilities

@@ -53,7 +53,7 @@ Most applications need nothing here; what does:
   application's pin. A capability (`telemetry`, `intelligence`) whose `to`
   already says `applications`, or names it, needs nothing.
 - **A grant.** `records` and `checked-units` are given by name in
-  `charts/manifest/files/grants.yaml` to the portal and the prober alone.
+  `charts/manifest/files/grants.yaml`.
 - **A repository named apart from its app.** An app is named after its
   repository; a repository that deploys an app of another name is paired with
   it in `repositoryApplications`, `src/kubernetes/charts/cluster/values.yaml`.
@@ -76,4 +76,4 @@ It creates the namespace (`<app>-<env>`, or `<app>`), labels it with its
 repository, binds the app's identity inside it, and installs the release. An
 application's volume is `DirectoryOrCreate`: its directory,
 `/var/lib/k8s-data/<app>-<env>/<path>`, is created on the first deploy. Its
-Record appears in its namespace, and the portal shows it.
+Record appears in its namespace, and os shows it.

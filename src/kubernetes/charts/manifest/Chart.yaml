@@ -25,4 +25,7 @@ type: application
 # Its ConfigMap keys each rules document `<unit>.<file>.yaml` (was `<file>.yaml`): the sidecar
 # writes every unit's into one directory, where two units' file names met.
 # value: 2.3.1 adds the health relay to the catalog so a verdict listener can admit its pods alone.
-version: 2.3.1
+# value: 2.6.0 grants studio-os the Records (files/grants.yaml) and admits it on victoria-metrics'
+# query path (the catalog): os, the one app that replaces studio-console and studio-portal. An
+# application on 2.5.0 renders as before; studio-portal keeps its grant until its release is gone.
+version: 2.6.0

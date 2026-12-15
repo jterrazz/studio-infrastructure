@@ -1,7 +1,7 @@
 # Health
 
 How the estate knows it works: each unit says what healthy means, one prober
-checks it, Grafana alerts, the portal shows. Why the roles are cut this way is
+checks it, Grafana alerts, os shows. Why the roles are cut this way is
 [ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md);
 the keys are [the manifest reference](../reference/manifest.md#health), the
 published shape [Records](../reference/records.md), and adding one
@@ -37,12 +37,12 @@ manifest.yaml  health.checks ──► charts/manifest ──► Record (one per
                                         │ scraped
                                         ▼
          VictoriaMetrics ──► Grafana: one generic rule ──► studio-alerts ──► Slack
-                       └───► studio-portal: the estate, unit by unit
+                       └───► studio-os: the estate, unit by unit
 ```
 
-The prober and the portal are Applications of their own repositories
-(`jterrazz/studio-prober`, `jterrazz/studio-portal`); the portal is
-`portal.internal.jterrazz.com`, on the tailnet.
+The prober and os are Applications of their own repositories
+(`jterrazz/studio-prober`, `jterrazz/studio-os`); os is
+`os.internal.jterrazz.com`, on the tailnet.
 
 Nothing in it lists a unit. The chart turns each declaration into a Record;
 the prober lists Records and runs what they say; the one Grafana rule
@@ -63,7 +63,7 @@ loop) stays a rule of `host/` (the unit `platform`), never also a check.
 | publish it              | the chart, as a Record                       | be overridden by another namespace's writer    |
 | run it                  | `studio-prober`                              | hold a credential, write, reach an undeclared port |
 | store and alert         | VictoriaMetrics, Grafana, studio-alerts      | know a unit by name                            |
-| show                    | `studio-portal`, Grafana                     | store a state of its own                       |
+| show                    | `studio-os`, Grafana                         | store a state of the estate                    |
 
 These hold by construction, not by convention:
 
@@ -80,8 +80,8 @@ These hold by construction, not by convention:
   lists Records, and an egress that reaches the ports checks name, the API
   server and VictoriaMetrics, nothing else.
 - **Records are listed, never read one by one or watched**: `record-reader`
-  grants `list records` alone, to the two Applications `files/grants.yaml`
-  names. The portal and the prober read nothing else of the cluster.
+  grants `list records` alone, to the Applications `files/grants.yaml`
+  names. os and the prober read nothing else of the cluster.
 
 ## What is not there yet
 

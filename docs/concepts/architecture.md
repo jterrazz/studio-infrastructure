@@ -40,7 +40,7 @@ Both kinds write the same file and get the same treatment: one schema, one
 chart, one Record, one way to declare health and flows. What differs is only
 who deploys and where the image comes from: a Service pins an upstream image
 (or builds one here from `upstream/Dockerfile` when the tool ships none); an
-Application's CI builds its own. The portal and the prober are Applications
+Application's CI builds its own. os and the prober are Applications
 like any other, granted by name what they may read.
 
 ## The unit folder
@@ -105,7 +105,7 @@ boundary as what it does.
 | A Record                  | one per unit: what it is, exposes, consumes, and its checks, resolved                 | is written by anything but the chart          |
 | studio-prober             | runs every declared check, exposes the results                                       | holds a credential of a unit                  |
 | Grafana                   | shows every unit's dashboards; alerts on the prober's results and the platform's rules | knows a unit by name in its generic rule      |
-| studio-portal             | shows the estate from Records and VictoriaMetrics                                    | stores a state                                |
+| studio-os                 | shows the estate from Records and VictoriaMetrics (and holds the posts)              | stores a state of the estate                  |
 | The MCP gateway           | the one door to every MCP server, by group and client                                | is bypassed                                   |
 | The Infisical operator    | syncs each unit's own folder into `<unit>-secrets`                                    | reads a folder the unit did not derive        |
 
@@ -211,7 +211,7 @@ Every name says who owns the thing
 A platform namespace is `platform-<capability>`, declared in
 `charts/cluster/values.yaml`; which service runs in which is
 [Services](../reference/services.md). An application is `<brand>-<role>`
-(`studio-console`, `signews-api`): that one name is its release, image, volume,
+(`studio-os`, `signews-api`): that one name is its release, image, volume,
 data directory and Infisical folder, with a namespace `<app>-<env>` per
 environment, created by its own deploy, or one `<app>` when `scope: shared`.
 

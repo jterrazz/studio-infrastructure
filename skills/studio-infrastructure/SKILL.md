@@ -66,7 +66,7 @@ orb -m studio-infrastructure -u root kubectl get pod -A   # cluster access from 
   `src/kubernetes/charts/cluster/values.yaml`, and an app's are created by its
   deploy as `<app>-<env>`, or `<app>` for a shared app.
 - **Never name an app after anything but its owner**: `<brand>-<role>`
-  (`studio-console`, `signews-api`), one name for its release, image,
+  (`studio-os`, `signews-api`), one name for its release, image,
   volume, data directory and Infisical folder (ADR-023).
 - **Never commit a secret**: Infisical holds them; `.env` holds only the
   identity that reads it.

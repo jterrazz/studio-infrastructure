@@ -86,7 +86,7 @@ and deploys the image by digest.
   endpoint and open the egress; a Service it names must name it back
   ([Connections](../concepts/connections.md)).
 - **Health by declaration**: its routes are probed from their smoke contract,
-  its checks run by the prober, its Record shown by the portal, with nothing
+  its checks run by the prober, its Record shown by os, with nothing
   listed here ([Health](../concepts/health.md)).
 - **Its data kept**: every volume exported nightly unless it says
   `backup: none`, restorable by [Operate](../guides/operate.md#restoring-from-backup).

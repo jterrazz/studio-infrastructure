@@ -34,11 +34,11 @@ connections:
       to: [grafana, otel-collector]
     # invariant: the read path: vmauth beside the store (upstream/values.yaml) forwards the query
     # API alone to 8428; an import, a write or a deletion on this port answers 4xx and reaches
-    # nothing. The prober's metric checks and the portal's verdicts read here, never on `api`.
+    # nothing. The prober's metric checks and os's verdicts read here, never on `api`.
     - name: query
       kind: http
       port: 8427
-      to: [studio-prober, studio-portal]
+      to: [studio-prober, studio-os, studio-portal]
   # invariant: scrape targets are discovered at runtime, the kubelet and the API server among them;
   # each namespace guards its own ingress.
   consumes: [anywhere]
