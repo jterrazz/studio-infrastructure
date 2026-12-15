@@ -1,16 +1,17 @@
 ---
 name: studio-observability
-description: "Grafana dashboards and alert rules for jterrazz apps and the platform: the kinds, the derived identity, the shared infrastructure dashboards, LogsQL and PromQL against the Victoria stores. Use when creating, changing or reviewing a dashboard or an alert rule, in an app repository's .infrastructure/ or in studio-infrastructure's."
+description: "Grafana dashboards and alert rules for jterrazz apps and the platform: the kinds, the derived identity, the shared platform dashboards, LogsQL and PromQL against the Victoria stores. Use when creating, changing or reviewing a dashboard or an alert rule, in a unit's telemetry/ folder (an app's .infrastructure/telemetry/ or a service's in studio-infrastructure)."
 ---
 
 # studio-observability
 
-Every repository ships its dashboards as `.infrastructure/dashboards/<kind>.json`
-and its alert rules as `.infrastructure/alerts/<name>.yaml`; app CI hands them to
-the `app` chart, which renders them into Grafana
-(`grafana.internal.jterrazz.com`, tailnet only). This repository ships the
-platform's the same way, from its own root. Instrumenting code (logs, spans,
-metrics) is the `studio-telemetry` skill's, not this one's.
+Every unit ships its dashboards as `telemetry/dashboards/<kind>.json` and its
+alert rules as `telemetry/alerts/<name>.yaml`, beside its `manifest.yaml`: an
+app in `.infrastructure/telemetry/`, a platform service in its folder of
+studio-infrastructure. The `manifest` chart renders them into Grafana
+(`grafana.internal.jterrazz.com`, tailnet only). The folder is `telemetry/`,
+never `dashboards/` or `observability/` (ADR-033). Instrumenting code (logs,
+spans, metrics) is the `studio-telemetry` skill's, not this one's.
 
 ## The rules, in one breath
 
@@ -21,10 +22,10 @@ metrics) is the `studio-telemetry` skill's, not this one's.
 - **Write panels, never identity.** The chart derives uid `<owner>-<kind>`, title
   `<owner> / <Kind>`, tags, folder and links from the owner and the file name,
   and overwrites whatever the file says.
-- **Do not copy what `studio-infrastructure` already shows.** CPU, memory, restarts and
-  a container's logs are `studio-infrastructure / Workload` (linked from every app
-  dashboard); request rate, errors and latency of a routed app are
-  `studio-infrastructure / Ingress`. An app dashboard holds what is its own: its
+- **Do not copy what the platform already shows.** CPU, memory, restarts and
+  a container's logs are `platform / Workload` (uid `platform-workload`, linked
+  from every app dashboard); request rate, errors and latency of a routed app
+  are `platform / Ingress`. An app dashboard holds what is its own: its
   domain, its dependencies, its runtime.
 - **Top row first**: four to six numbers with thresholds; then symptoms before
   causes; a description and a unit on every panel; datasources by uid.
@@ -44,12 +45,13 @@ metrics) is the `studio-telemetry` skill's, not this one's.
 | Need                                                 | Read (in studio-infrastructure)                                                      |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Why the rules are what they are                      | `docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md` |
-| The layout of `.infrastructure/`, and why            | `docs/decisions/025-dashboards-and-alerts-ship-as-files-in-dot-infrastructure.md`    |
+| The unit folder, and why `telemetry/`                | `docs/decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md`     |
 | What an app repo owes                                | `docs/reference/deploy-contract.md`                                                  |
-| `spec.dashboards` and `spec.alerts`                  | `src/kubernetes/charts/manifest/README.md`                                           |
-| The derivation itself                                | `src/kubernetes/charts/manifest/templates/observability.yaml`                        |
-| The platform's own dashboards and rules, as examples | `src/kubernetes/services/telemetry/platform/observability/`                          |
-| What each store holds and how to reach it            | `docs/reference/platform-services.md`                                                |
+| What the chart does with the files                   | `src/kubernetes/charts/manifest/README.md`                                           |
+| The derivation itself                                | `src/kubernetes/charts/manifest/templates/telemetry.yaml`                            |
+| The platform's own dashboards and rules, as examples | `src/kubernetes/services/telemetry/platform/telemetry/`                              |
+| What each store holds                                | `docs/reference/services.md`, then the store's README                                |
+| A check instead of a rule                            | `docs/guides/add-a-check.md`                                                         |
 
 ## Rendering, as reviewed on screen
 
@@ -93,7 +95,7 @@ metrics) is the `studio-telemetry` skill's, not this one's.
 - In LogsQL a filter after a pipe needs `| filter`; a Go duration (`3.82s`) turns
   into seconds with `| math dur / 1e9 as seconds` once its padding is stripped.
 - Traefik's `service` label is `<namespace>-<route>-<hash>@kubernetescrd`;
-  `studio-infrastructure / Ingress` shows how to group it by app.
+  `platform / Ingress` shows how to group it by app.
 - Traefik's access lines are fields in `{k8s.namespace.name="kube-system"}`:
   filter on `KubernetesIngressRouteNamespace:="<app>-prod"`, read
   `RequestPath`, `DownstreamStatus`, `Duration` (nanoseconds). Fold ids into
@@ -105,4 +107,4 @@ metrics) is the `studio-telemetry` skill's, not this one's.
 Run every query against the store with the variables filled in, and open the
 dashboard: an empty panel is either a bug or a panel nobody needs. Preview an
 app's dashboard without publishing anything by upgrading its release from the
-local chart with `--reuse-values --set-file spec.dashboards.<kind>=<file>`.
+local chart with `--reuse-values --set-file context.telemetry.dashboards.<kind>=<file>`.

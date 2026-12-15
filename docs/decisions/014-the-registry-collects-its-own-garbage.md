@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-15: the unit is `registry/zot`, and `charts/**` is read and create, never update: a published chart version is final ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
 Rewritten on 2026-10-24 when Zot replaced distribution. The distribution-era
 record (a weekly `registry-gc` CronJob, the blob-descriptor cache turned off,
 a boot panic on the read-only key) is in git history before commit 26ff18c.
@@ -31,7 +33,7 @@ carry a tag.
 
 The registry is **Zot** (`ghcr.io/project-zot/zot`), an OCI-native registry
 whose garbage collection and retention are built in, configured in
-`src/kubernetes/services/registry/app.yaml`:
+`src/kubernetes/services/registry/zot/upstream/config.json`:
 
 - `gc` every 6h with a 1h delay; `retention` removes untagged manifests and
   their referrers (attestations, SBOMs) 24h after they lose their tag.

@@ -172,7 +172,7 @@ From `reports/security-audit.md` and its verification. In `charts/cluster`
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | F1: a volume's name and path were not bound to the app          | the instance is the namespace of the claim the volume names (`claimRef.namespace`), which must be `<app>` or `<app>-<environment>` for an app of the deploying repository and an environment of the closed list (`environments`: prod, staging); a volume with no claim is refused |
 | F2: a route could reach what is not the app's                   | Services and Middlewares by plain name in the route's own namespace, `kind: Service` only (no `TraefikService`, so no `api@internal`), no `name@provider`; a route and its references hold the keys the charts write and no other (no `serversTransport`, no `priority`); entrypoints `websecure` or `tunnel`; no TLS option, store, resolver or domain; Traefik's `allowCrossNamespace` is `false` |
-| F2, wider: a route could answer for any host                    | `match` is ``Host(`h`)`` with at most one `PathPrefix` and excluded prefixes, for a host granted to the app in `applicationHosts`. This ends "nothing owns a hostname" for applications (ADR-017 needs a successor) |
+| F2, wider: a route could answer for any host                    | `match` is ``Host(`h`)`` with at most one `PathPrefix` and excluded prefixes, for a host granted to the app in `applicationHosts`. This ends "nothing owns a hostname" for applications (ADR-039) |
 | F2: a Middleware could forward a request anywhere               | `stripPrefix` or `redirectRegex` only: no `forwardAuth`, `chain`, `errors`, `plugin`                |
 | F19: the Infisical operator writes wherever a CR says           | an InfisicalSecret holds the keys the charts write and no other, at every level (an allowlist): no `managedKubeConfigMapReferences`, no `tokenSecretReference`, no `recursive`, no other auth method, no template key but `data` |
 | A certificate for any name of the zone                          | `app-namespace-admin` grants nothing on `cert-manager.io`: an application asks for no Certificate   |
@@ -519,21 +519,8 @@ Not verified:
 - `images.yaml` and the `publish` role have never run; `image.sh --push` has not pushed.
 - Whether any secret's value spells an old namespace.
 
-## Pages of `docs/` this invalidates
+## The manual
 
-`make check-docs` fails on the broken links among them; the pages themselves still describe
-the two-chart world.
-
-| Page                                                   | What is stale                                                   |
-| ------------------------------------------------------ | --------------------------------------------------------------- |
-| `docs/concepts/architecture.md`                        | the three charts, `<svc>-platform` releases, `.infrastructure/` |
-| `docs/concepts/security.md`                            | admission rules, cross-namespace routes                         |
-| `docs/guides/develop.md`, `release.md`, `test.md`      | chart names, fixtures, unversioned publishing                   |
-| `docs/guides/operate.md`                               | "add a service" (`service.yaml`), README links, namespaces      |
-| `docs/reference/deploy-contract.md`, `dockerfile.md`   | `application.yaml`, the app chart, "an app never pins a chart"  |
-| `docs/reference/platform-services.md`                  | namespaces, release names, README links                         |
-| `docs/reference/secrets.md`, `hand-synced-pairs.md`    | paths, `charts/app`, `src/kubernetes/schemas`                   |
-| `docs/reference/ci.md`                                 | the path filter, the chart steps, `images.yaml`                 |
-| ADR-001, 002, 003, 009, 010, 011, 013, 014, 016, 017, 018, 019, 020, 025, 029 | paths and chart names in their text; 010 and 025 are superseded and need a new ADR for this design |
-| `skills/studio-infrastructure`, `skills/studio-observability` | `application.yaml` vocabulary beyond the pointers fixed here |
-| `services/*/*/README.md` (openpanel, plan, paperclip, mcp-gateway, cloudflared) | per-workload values files, old release names |
+`docs/` describes this design since 2026-12-15: ADR-032 to ADR-039 (Proposed) record its
+decisions, ADR-010, 025 and 029 are superseded by ADR-033, and every service folder holds a
+README. What is still open after the cutover is in [TODO.md](TODO.md).

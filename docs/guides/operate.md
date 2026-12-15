@@ -1,7 +1,7 @@
 # Operating
 
-What to run when something is down, how to rebuild from nothing, and the
-gestures that rotate a credential or add a service. Where each secret lives is
+What to run when something is down, how to rebuild from nothing, how the data
+is saved and restored, and the gestures that rotate a credential. Where each secret lives is
 [Secrets](../reference/secrets.md), the boundary is
 [Security](../concepts/security.md), and the rules a change follows are
 [Develop](develop.md).
@@ -86,13 +86,14 @@ orb -m studio-infrastructure -u root resolvectl status eth0                 # no
 - **The cluster's own objects are a release** (`charts/cluster`): a file removed
   is an object removed on the next deploy, except a namespace, which
   `helm.sh/resource-policy: keep` leaves standing with its data; delete one by
-  hand. A release dropped from the helmfile stays installed: set
-  `installed: false` for one deploy, then remove its entry.
+  hand. A unit whose folder is deleted stays installed, since the
+  helmfile no longer renders it: `helm uninstall` its releases by hand, after
+  checking its volumes are `Retain` (they are, always).
 - **Helm adopts an existing object** only with the annotations
   `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace` and the label
   `app.kubernetes.io/managed-by=Helm`. A Deployment whose selector changes
   cannot be adopted at all: delete it right before the deploy, an outage for
-  that workload. Never do this to `registry`: the deploy workflow logs in to it
+  that workload. Never do this to `zot`: the deploy workflow logs in to it
   first, so recreate it with `make deploy-platform` from the Mac.
 
 ### Test the tailnet path from a peer
@@ -152,11 +153,14 @@ reads the cluster each night: a volume mounted by a PostgreSQL pod is a
 directory in which each SQLite database is a consistent copy. A new volume is
 exported without anyone listing it. After a boot or a snapshot the export
 waits up to ten minutes for the database pods; one that is still not ready
-fails its volume's export and is never copied as files. A volume is left out
-only by a decision:
-`backup_export_skip_volumes` in `group_vars/all/backup.yml` (the telemetry
-stores, the registry, OpenPanel's Redis, Plan's pre-migration dumps), a
-`staging` environment label, or `studio.jterrazz.com/backup: none` on its PV.
+fails its volume's export and is never copied as files.
+
+A volume is left out only by a decision: `storage.<volume>.backup: none` in its manifest (the
+telemetry stores, the registry, OpenPanel's Redis, Plan's pre-migration
+dumps), which the chart writes on the PV as `studio.jterrazz.com/backup: none`,
+or a `staging` environment label. `backup_export_skip_volumes` in
+`group_vars/all/backup.yml` repeats those decisions for the pre-restructure
+releases, which carry no annotation, and is emptied when the cutover ends.
 
 A night holds one file per export, plus two that describe it:
 
@@ -224,7 +228,7 @@ restores into the same or a newer major.
 
 ```bash
 age -d -i <identity file> plan-postgres.pgdumpall.sql.gz.age | gunzip \
-  | kubectl exec -i -n platform-planning deploy/plan-postgres -- sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
+  | kubectl exec -i -n platform-workspace deploy/plan-postgres -- sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
 ```
 
 Two errors are expected and harmless, `role "<user>" already exists` and
@@ -296,7 +300,8 @@ data/
 ├── openpanel/           postgres/ · clickhouse/ · redis/
 ├── plan/                postgres/ · objects/ · backups/
 ├── paperclip/           postgres/ · home/
-└── <app>-<env>/         one per app volume, from the app chart (<app>/ when shared)
+├── openknowledge/ · studio-intelligence/ (cli-proxy-api's)
+└── <app>-<env>/         one per application instance (<app>/ when shared)
 ```
 
 Grafana's volume lives in the VM (`/var/lib/grafana-node-local`), and a repave
@@ -306,12 +311,16 @@ deletion the `Retain` policy protects against.
 
 ## Rotating credentials
 
+Every folder below is the derived one ([Secrets](../reference/secrets.md));
+until the founder moves it, the key sits where
+`charts/manifest/files/secrets-path-overrides.yaml` says.
+
 | What                       | How                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Any Infisical-held secret  | Change it in Infisical. The operator resyncs every 5 minutes (its default; no CR sets `syncConfig`), and `kubectl delete pod -n platform-secrets -l control-plane=controller-manager` forces it. A consumer reading it as env still needs a rollout restart, and a deploy secret a `make deploy-platform`. |
-| `CLOUDFLARE_TUNNEL_TOKEN`  | A new connector token in Zero Trust, stored at `/studio-infrastructure`, a resync, then `kubectl rollout restart deploy/cloudflared -n platform-networking`.                                                                                                                                               |
-| `CLOUDFLARE_DNS01_TOKEN`   | A new token (Zone, DNS, Edit on `jterrazz.com`) at `/studio-infrastructure`, then `make deploy-platform`, which rewrites `cloudflare-api-token`; revoke the old one.                                                                                                                                       |
-| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on every public zone; Account, Cloudflare Tunnel, Edit) at `/studio-infrastructure`, a resync, then `kubectl rollout restart deploy/external-dns -n platform-networking`; revoke the old one.                                                                                 |
+| `CLOUDFLARE_TUNNEL_TOKEN`  | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n platform-networking`.                                                                                                                                               |
+| `CLOUDFLARE_DNS01_TOKEN`   | A new token (Zone, DNS, Edit on `jterrazz.com`) in `/host`, then `make deploy-platform`, which rewrites `cloudflare-api-token`; revoke the old one.                                                                                                                                       |
+| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on every public zone; Account, Cloudflare Tunnel, Edit) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n platform-networking`; revoke the old one.                                                                                 |
 | The registry accounts      | Two accounts overlapping, never a swap: [below](#rotating-the-registry-password).                                                                                                                                                                                                                          |
 | CI deploy SSH key          | `ssh-keygen -t ed25519`, the public half into `security_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy`.                                                                                                                                    |
 
@@ -354,7 +363,7 @@ it from Infisical and pass it through the environment.
    kubectl create secret generic registry-auth -n platform-registry \
      --from-file=htpasswd=/tmp/htpasswd --dry-run=client -o yaml | kubectl apply -f -
    rm -f /tmp/htpasswd
-   kubectl rollout restart deploy/registry -n platform-registry   # Zot reads it at start
+   kubectl rollout restart deploy/zot -n platform-registry   # Zot reads it at start
    ```
 
 2. **Store the new pair in `studio-ci`**, generated without whitespace: a
@@ -378,7 +387,7 @@ control-plane=controller-manager`; no app redeploy is needed.
 
    ```bash
    gh workflow run deploy.yaml -R jterrazz/studio-infrastructure   # or make deploy-platform
-   kubectl rollout restart deploy/registry -n platform-registry
+   kubectl rollout restart deploy/zot -n platform-registry
    ```
 
 The workflow logs in to the registry before anything else, so it is safe while
@@ -399,39 +408,17 @@ regctl repo ls registry.internal.jterrazz.com
 regctl tag ls registry.internal.jterrazz.com/<app>
 ```
 
-## Add a platform service
+## Adding things
 
-A platform service is a directory under `src/kubernetes/services/` holding one
-values file per release, named after the chart that renders it
-([Architecture](../concepts/architecture.md#four-layers)). Prefer a maintained
-upstream chart, else the app chart; a raw manifest is the last resort.
-
-1. **Namespace**: add it to `src/kubernetes/charts/cluster/values.yaml` with its
-   Pod Security level and baseline flags; a rule for a workload goes there,
-   under `templates/network-policies/`, only when no release of ours can
-   declare it (cert-manager's).
-2. **Values**: `service.yaml` for the route, certificate, volumes, credentials
-   and policy, plus `values.yaml` for an upstream chart or one app-chart file
-   per workload. `registry/` is the single-workload example, `openpanel/` the
-   multi-workload one.
-3. **Release**: one block in `src/kubernetes/helmfile.yaml.gotmpl` with its pinned
-   `version:`; the `<svc>-platform` sibling inherits the `platform`
-   template. That block is the whole declaration.
-4. **Route**: `access` defaults to `private`, under `*.internal`. A public zone is
-   [two steps](develop.md#dns-has-exactly-three-owners). Add `smoke:` only
-   when `GET /` does not answer 200.
-5. **Network**: a `network:` block in `service.yaml` for an upstream chart, with
-   the pod labels read off the running pods; `spec.network` for an app-chart
-   workload, where a datastore is `isolated: true`. Ports are pod ports.
-6. **Secrets**: `secrets: { path, secretName }` in `service.yaml` for a name a
-   chart reads literally, `spec.secrets` for env vars.
-7. `make check`, then merge: `deploy.yaml` deploys it.
+Each has its own guide: [a service](add-a-service.md),
+[an application](add-an-application.md), [a check](add-a-check.md),
+[an MCP server](expose-an-mcp.md).
 
 ## Remove a public route
 
 external-dns runs `upsert-only` ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)):
 it publishes a public route's record and never deletes one, so a route
-removed from an `ingress` list or an app retired leaves its records behind, a
+removed from a manifest's `exposes` or an application retired leaves its records behind, a
 CNAME to the tunnel that answers 404. Delete them by hand in the zone, both
 of them:
 

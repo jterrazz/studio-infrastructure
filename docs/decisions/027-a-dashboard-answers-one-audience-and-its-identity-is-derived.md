@@ -7,6 +7,8 @@ Revised 2026-10-26: what this repository runs is owned by `studio-infrastructure
 repository's name, like every app's (studio-os ADR-012); its uids are
 `studio-infrastructure-<kind>`.
 
+Revised 2026-12-15: the owner is the unit, a platform service's included, and the files are `telemetry/dashboards/<kind>.json` of each unit; the shared dashboards are the unit `telemetry/platform`, uids `platform-*` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
 ## Context
 
 Five dashboards existed, written by hand with no shared rule: titles
@@ -34,7 +36,7 @@ nothing else.
   returning to it (`pipeline`), never because a dashboard grew long. A panel
   nobody reads is deleted, not moved.
 - **The file name is the kind, and the identity is derived from it.**
-  `common.dashboards` stamps uid `<owner>-<kind>`, title `<owner> / <Kind>`,
+  `charts/manifest` (`templates/telemetry.yaml`) stamps uid `<owner>-<kind>`, title `<owner> / <Kind>`,
   tags `[<owner>, <kind>]`, folder `<owner>`, a link to every dashboard of the
   owner and, for an app, a link to `studio-infrastructure / Workload` on its prod
   namespace. The owner is the app's name, or `studio-infrastructure` for what this

@@ -5,34 +5,18 @@ One chart renders one `manifest.yaml`: a **Service** of this repository
 **Application** of its own repository (`.infrastructure/manifest.yaml`, deployed by its CI).
 Both are a _unit_: one release, one identity, one set of rules.
 
-`values.yaml` holds every default, `values.schema.json` judges a manifest strictly (an
-unknown key fails the render), and `tests/` pins each behaviour. This page says what the
-sections mean; the schema is the reference for every key.
-
-## The file
-
-```yaml
-apiVersion: studio.jterrazz.com/v2
-kind: Service # or Application
-
-identity: # who the unit is: name, title, description, owner, links
-runtime: # what runs: one key per workload, or `chart`, or `bundled`
-storage: # what it keeps: one key per volume
-connections: # who reaches it (`exposes`) and what it reaches (`consumes`)
-health: # how it is judged: probes and checks
-environments: # an Application's: what differs per environment
-```
+This page says what the chart **renders** from a manifest and why. What each key means is
+[the manifest reference](../../../../docs/reference/manifest.md), read off
+`values.schema.json`, which judges a manifest strictly (an unknown key fails the render);
+`values.yaml` holds every default and `tests/` pins each behaviour.
 
 | Kind        | Namespace                                         | Release               | Secrets folder                 |
 | ----------- | ------------------------------------------------- | --------------------- | ------------------------------ |
 | Service     | `platform-<capability>`, from the folder above it | `<service>`           | `/services/<capability>/<svc>` |
 | Application | `<app>-<environment>`, or `<app>` when shared     | the namespace's name  | `/applications/<app>`          |
 
-An Application declares `environments.<name>` (one word, lowercase) and each key is one
-release; `scope: shared` makes it one release for every environment, deployed on `deploy:
-push` or `deploy: release`. An environment's block holds any of `runtime`, `storage`,
-`connections`, `health`: maps merge key by key into the base, a list replaces it.
-
+An Application's `environments.<name>` is one release each, its block merged into the base
+(maps key by key, a list replaces); `scope: shared` makes one release for every environment.
 The deployer hands the chart what a manifest cannot know, under `context`: the environment
 and image digest (an Application), the capability and node (a Service), and the content of
 every file the manifest names by path. A manifest never writes `context`.
@@ -60,7 +44,7 @@ What a workload gets without asking:
 | `PORT`           | the workload's `port`                                                                   |
 | Telemetry names  | `OTEL_SERVICE_NAME` and resource attributes, for an Application                         |
 | Strategy         | `Recreate` when it mounts a volume (one writer), `RollingUpdate` otherwise              |
-| Security context | non-root uid 1000, read-only root, no capabilities; `runAsRoot` and `securityContext` are the two declared exceptions |
+| Security context | uid and gid 1000, non-root, no privilege escalation, every capability dropped, the runtime's seccomp profile; `runAsRoot` and `securityContext` are the two declared exceptions, and the render refuses privilege or an added capability but `NET_BIND_SERVICE`. The root filesystem stays writable |
 | Pull secret      | `registry-credentials`, synced only when an image comes from the in-house registry      |
 | `migrate`        | an argv run as an init container of the same image, before the workload                 |
 | `files`          | `<path in the pod>: <file in the unit's folder>`, mounted from a ConfigMap, one file each |
@@ -124,53 +108,32 @@ the same file; it ends as `{}`.
 
 ## Connections
 
-`exposes` lists what the unit offers, `consumes` what it uses. **A flow exists only when
-both sides declare it.**
+Why a flow needs both sides is [Connections](../../../../docs/concepts/connections.md). From
+`connections` the chart renders:
 
-```yaml
-connections:
-  exposes:
-    - name: web # a route: host, optional path
-      kind: http
-      host: plan.internal.jterrazz.com
-      to: [tailnet]
-    - name: postgres # no host: reachable in the cluster by whom `to` names
-      kind: tcp
-      port: 5432
-      to: [openpanel]
-  consumes: [telemetry, internet]
-```
-
-- `to` names who may reach the entry: `internet` (the tunnel entrypoint, a public DNS
-  record), `tailnet` (the websecure entrypoint), `applications` (every app namespace), a
-  unit, or a capability's consumers. It renders the ingress half of the NetworkPolicy,
-  with the peer's namespace and pod labels.
-- `consumes` names `internet`, `apiserver`, `anywhere`, `records`, `checked-units`, a unit,
-  a capability (`telemetry`, `intelligence`), or `{ application: <name> }`: the egress half,
-  and the env a capability injects. A consumer the provider does not admit fails the render
-  instead of timing out at runtime.
-- `scrape: /path` on an entry asks VictoriaMetrics to read it: its `to` names
-  `victoria-metrics`, and the workload's pods carry the `prometheus.io/*` annotations
-  VictoriaMetrics discovers. One scraped entry per workload; an upstream chart's pods are
-  annotated by its own values.
-- An entry with a `host` is a Traefik route: `path`, `stripPrefix`, `redirectTo`,
-  `preservePath` shape it, `except: [/prefix]` leaves path prefixes out of it (what listens
-  there is then reached in the cluster alone), `smoke` states what its probe expects
-  (derived when absent). A `*.zone` host issues that zone's wildcard certificate instead.
-- An Application's host must be granted to it in `charts/cluster/values.yaml`
-  (`applicationHosts`): the ownership policy refuses a route for any other host.
-- An Application consumes units, capabilities and `internet`. An address, `apiserver` and
-  `anywhere` are a Service's alone, and fail an Application's render.
-- **`records` and `checked-units` are grants**, held in `files/grants.yaml` (read by both
-  charts), each to named `scope: shared` Applications: the portal and the prober. `records`
-  gives the unit a ServiceAccount the cluster chart binds to `list` Records (nothing else)
-  and opens the API server's port, 6443, at any address (kube-router judges egress after
-  DNAT, so the API server is the node's address). `checked-units` opens every app and
-  platform namespace and Traefik's pod; each checked unit admits the prober on the ports it
-  checks and nothing else. Any other Application naming either fails its render.
-- `kind: mcp` states an MCP endpoint: it is in the Record's `exposes`, and checked.
-- Every namespace is default-deny. Workloads of one unit reach each other; nothing else
-  does unless declared.
+- **The NetworkPolicy halves.** Each `exposes` entry's `to` becomes the ingress half on the
+  provider's pods, with each peer's namespace and pod labels; each `consumes` item the
+  egress half on the consumer's. A consumer the provider does not admit, read from the
+  catalog, fails the render instead of timing out at runtime. An Application's namespace
+  also gets `default-deny` and `allow-dns`; a platform namespace's baseline is the
+  `cluster` chart's.
+- **The routes.** An entry with a `host` is an IngressRoute on `tunnel` (`to: [internet]`,
+  with external-dns' annotations) or `websecure` (`to: [tailnet]`), its Middlewares, and its
+  `studio.jterrazz.com/smoke-*` annotations, derived when `smoke` is absent. `except`
+  becomes a negated `PathPrefix`. A `*.zone` host renders that zone's wildcard Certificate
+  instead of a route.
+- **The injected env.** A consumed capability adds its `capability.env` to every consuming
+  workload, beneath the workload's own value of the same name.
+- **The scrape annotations.** `scrape: /path` on an entry whose `to` names
+  `victoria-metrics` writes `prometheus.io/*` on the workload's pods; one scraped entry per
+  workload. An upstream chart's pods are annotated by its own values.
+- **The grants.** `records` and `checked-units`, held in `files/grants.yaml` (read by both
+  charts), are honoured for the Applications named there alone: the portal and the prober.
+  `records` gives the unit a ServiceAccount the cluster chart binds to `record-reader`, and
+  opens port 6443 at any address (kube-router judges egress after DNAT, so the API server is
+  the node's address). `checked-units` opens every app and platform namespace and Traefik's
+  pod; each checked unit admits the prober on the ports its checks name and nothing else.
+  Any other Application naming either fails its render.
 
 ### How `consumes` is resolved: the catalog
 
@@ -183,91 +146,31 @@ Service exposes reaches an Application when the chart version it pins contains i
 
 ## Health
 
-Two things, with two readers.
+Why probes and checks are two things, and the role of each reader, is
+[Health](../../../../docs/concepts/health.md); every key is the reference's. The chart:
 
-**`health.probes.<workload>`** is the kubelet's: `ready` (readiness), `alive` (startup and
-liveness; `ready` serves all three when `alive` is absent), or an `exec` argv for a
-workload with no HTTP listener. Readiness may depend on what the workload needs; **`alive`
-must not**: a liveness probe that fails on a dependency restarts a healthy process and hides
-the outage behind a crash loop.
+- renders `health.probes` as the kubelet's probes: `ready` as readiness, `alive` as startup
+  and liveness (`ready` serves all three when `alive` is absent), `exec` as a command probe;
+- resolves every check into the unit's Record, with what the prober dials: a target that is
+  a `connection` dials that entry's Service, a `workload` (and `port`) dials that workload's
+  Service, a port `exposes` does not name joining it; never a pod, and never through
+  Traefik, so an ingress outage reddens Traefik and not every unit behind it;
+- adds a check per route from its smoke contract when the unit has no `http` check on that
+  entry, and one per `kind: mcp` entry with no `mcp` check; a route whose smoke contract is a
+  `POST` gets none, since a check is read-only (`GET` or `HEAD`, in the schema and in the CRD);
+- admits the Applications granted `checked-units` on each checked port.
 
-**`health.checks`** is the prober's: what must be true for the unit to be called healthy,
-judged from outside the pod. One vocabulary, the same for a Service and an Application:
-
-| Key        | On a check                                                                              |
-| ---------- | --------------------------------------------------------------------------------------- |
-| `name`     | unique in the unit; it becomes a series                                                 |
-| `level`    | `service` (the unit is down without it; the default) or `detail` (it explains why)      |
-| `severity` | `critical` or `warning` (the default)                                                   |
-| `for`      | how long it must fail before it counts (`5m` by default; `0m` for a fact that is never a blip) |
-
-and exactly one of:
-
-| Check    | Keys                                                                                                |
-| -------- | --------------------------------------------------------------------------------------------------- |
-| `http`   | a target, `path`, `method`, `expect`, `contentType`, `match`, `maxAge`                              |
-| `tcp`    | a target                                                                                            |
-| `mcp`    | `connection` (a `kind: mcp` entry), `minTools`                                                      |
-| `metric` | `query`, then `below` or `above`, and `absent: ok \| fail` (what no series means; `fail` by default) |
-
-- **A target** is `connection: <name of an exposes entry>`, or `workload: <name>` (with
-  `port` when it is not the workload's own) for a listener `exposes` does not name: that
-  port joins the workload's Service. Never both. A check dials a Service of the unit's own
-  namespace, never a pod and never through Traefik, so an ingress outage reddens Traefik and
-  not every unit behind it. An upstream chart's or k3s' listener is checked through a
-  `connection`.
-- **A check is read-only by construction**: `method` is `GET` (the default) or `HEAD`, in the
-  schema and in the Record's CRD. A route whose smoke contract is a `POST` gets no derived
-  check; what proves it is the smoke contract, from outside.
-- `path` is the workload's own path, past any prefix its route strips.
-- `expect` is the statuses that pass, as `smoke.expect` writes them: `"200"`, `"200,307"`.
-- `match` is `<path in the JSON body>: <value>`, every pair required. A path is dotted, and
-  a bracketed number indexes a list: `data[0].object: model` (the schema refuses `data.0`).
-- `maxAge` is `<path>: <duration>`: the timestamp there is no older than that.
-- `minTools` is the fewest tools `tools/list` may answer.
-
-A route with no `http` check of its own gets one from its smoke contract, and a `kind: mcp`
-entry with no `mcp` check gets one. A fact is a check or an alert rule, never both: a rule
-that already names its culprit (a certificate, a scrape target, a crash loop) stays a rule.
-**The chart writes the Record; the prober is another unit and is not built here.** Every
-checked port admits the Applications `files/grants.yaml` grants `checked-units`, and the
-prober ships the one generic alert rule over its own metric. Every unit of the tree declares the checks that hold on the cluster today;
-`MIGRATION-NOTES.md` (Health) lists the ones that wait on code elsewhere.
+A fact is a check or an alert rule, never both: a rule that already names its culprit (a
+certificate, a scrape target, a crash loop) stays a rule. **The chart writes the Record;
+the prober is another unit and is not built here**, and ships the one generic alert rule
+over its own metric. `MIGRATION-NOTES.md` (Health) lists the checks that wait on code
+elsewhere.
 
 ## Records
 
-What the estate's readers discover instead of holding a list: **one `Record`
-(`studio.jterrazz.com/v1`, `charts/cluster`, `crds/record.yaml`) per unit**, named after the
-unit, in the unit's own namespace. Its identity is (namespace, unit). The cluster's policy
-`record-identity` binds every field that says who it is to that namespace, whoever writes
-it: `spec.namespace` is the namespace, an app namespace's Record is that app in that
-environment, a `platform-<capability>` Record is a Service of that capability, and every
-check dials a Service of that namespace. No namespace can shadow or green-wash another's
-unit. The portal reads all of it, the prober `spec.checks`; both `list` Records, the one
-cross-namespace read an Application is granted (`records`, above).
-
-| Field         | Holds                                                                                             |
-| ------------- | ------------------------------------------------------------------------------------------------- |
-| `namespace`   | the namespace, as the chart writes it                                                             |
-| `kind`        | `Service` or `Application`                                                                        |
-| `capability`  | a Service's capability; `application` for an Application                                          |
-| `environment` | an Application's environment, or `shared`; `prod` for a Service                                   |
-| `title`, `description`, `owner`, `repository`, `links` | identity                                                 |
-| `workloads`   | `name`, `image`, `kind` (Deployment or CronJob)                                                   |
-| `chart`       | an upstream chart's `name` and `version`                                                          |
-| `volumes`     | the volume names                                                                                  |
-| `exposes`     | each entry: `name`, `kind`, `to`, `address`, `internal`, `host`, `url`, `redirectTo`, `certificate`, `scrape` |
-| `consumes`    | the names consumed                                                                                |
-| `dashboards`  | `uid`, `title` of each dashboard the primary release provisions (none on a staging Record)        |
-| `checks`      | each check resolved                                                                               |
-
-A resolved check carries `name`, `type`, `level`, `severity`, `for`, then what the prober
-dials: `internal` (`http://<service>.<namespace>.svc.cluster.local:<port><path>`) with `host`
-(the Host header to send) and `url` (the public address) when it is routed, or `address`
-(`<service>.<namespace>.svc.cluster.local:<port>`) for tcp; `connection` when it checks an
-`exposes` entry; and what it judges: `method`, `expect`, `contentType`, `match`, `maxAge`,
-`minTools`, `query`, `below`, `above`, `absent`. A Record with no check is a unit that is
-unchecked, and says so.
+One `Record` per release, named after the unit, in its namespace (`templates/records.yaml`):
+what it is, exposes, consumes and checks, resolved. Its fields, who may read it and what the
+API server guarantees are [Records](../../../../docs/reference/records.md).
 
 ## Telemetry
 
@@ -289,15 +192,8 @@ applications deployed through before, stays in the registry as last published.
 
 ## Fixtures and tests
 
-| File                           | Branch                                                          |
-| ------------------------------ | --------------------------------------------------------------- |
-| `ci/test-values.yaml`          | an Application, every key, in `prod` and `staging`              |
-| `ci/application-shared.yaml`   | a shared Application                                            |
-| `ci/service-workloads.yaml`    | a Service of several workloads and volumes                      |
-| `ci/service-chart.yaml`        | a Service beside an upstream chart                              |
-| `ci/service-bundled.yaml`      | a Service k3s bundles                                           |
-| `ci/applications/*.yaml`       | the five applications, and the prober and the portal (the two grants), as their repositories will hold them |
-
+What the fixtures under `ci/` reach, and what each suite proves, is
+[Test](../../../../docs/guides/test.md#the-fixtures-are-the-validation-contract).
 `helm unittest --strict .` runs the suites; `tests/snapshot_test.yaml` and
 `tests/applications_test.yaml` pin full renders, re-recorded with `-u` and read in review.
 `src/scripts/render-diff.sh` shows what a change does to what the cluster runs.

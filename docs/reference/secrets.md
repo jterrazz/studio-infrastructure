@@ -2,23 +2,58 @@
 
 Every secret this system reads, where it lives and who reads it. None is in
 this repository; Infisical holds them, and `.env` holds only the identity that
-reads Infisical. Rotating one is [Operate](../guides/operate.md#rotating-credentials).
+reads Infisical. Why the tree is cut this way is
+[ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md);
+rotating one is [Operate](../guides/operate.md#rotating-credentials).
+
+## The tree
+
+One Infisical project, `studio-infrastructure`, whose folders mirror the
+repository, plus `studio-ci` for what CI reads:
+
+| Folder                              | Whose                                                          | Environments            |
+| ----------------------------------- | -------------------------------------------------------------- | ----------------------- |
+| `/host`                             | the node's own: Tailscale, cert-manager's DNS-01 token, the backups' key | `prod`         |
+| `/services/<capability>/<service>`  | one Service's, derived from its folder                         | `prod`                  |
+| `/applications/<app>`               | one Application's                                              | each it deploys to; `prod` for a shared app |
+| `studio-ci`, `/`                    | the registry's two accounts                                    | `prod`                  |
+
+A unit never names its folder: the chart derives it from the unit's kind,
+capability and name, and the ownership policy refuses an application's
+`InfisicalSecret` for any other folder or environment. Moving a unit moves its
+folder.
+
+### Where they are today
+
+The founder has not yet moved the secrets into this tree.
+`src/kubernetes/charts/manifest/files/secrets-path-overrides.yaml` maps each
+derived folder to the one its keys are in today; the chart, the ownership
+policy, the `secrets` role and `src/scripts/lib/identity.sh` all read that one
+table (`hazard: temporary`). A folder it does not list is read where derived.
+Moving a folder is: copy its keys to the derived folder, delete its line, bump
+the chart's version, deploy. The table is empty when the move is done.
 
 ## Read by the deploy
 
 `src/ansible/roles/secrets`, the first role of both playbooks, fetches the list
-`infisical_secrets` in group_vars on the controller (the Mac or the runner),
-each folder explicitly, and stops on a missing key before anything deploys
+`infisical_secrets` of `group_vars/all/secrets.yml` on the controller (the Mac
+or the runner), and stops on a missing key before anything deploys
 ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
+What it fetches is what the cluster's own operator cannot provide: the tokens
+of units installed before the operator, Grafana's admin password, which its
+upstream chart takes as a value, and the registry's accounts, from which the
+deploy writes `registry-auth` and the pull Secret.
 
-| Project, path                                             | Keys                                                                            | Read by                      |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------- |
-| `studio-infrastructure`, `/studio-infrastructure`         | `CLOUDFLARE_DNS01_TOKEN`, `CLOUDFLARE_RECORDS_TOKEN`, `CLOUDFLARE_TUNNEL_TOKEN` | both playbooks               |
-|                                                           | `TAILSCALE_OAUTH_CLIENT_ID`, `TAILSCALE_OAUTH_CLIENT_SECRET`                    | `site.yml` only              |
-|                                                           | `BACKUP_AGE_IDENTITY`                                                           | `make backup`, `make export-drill` |
-| `studio-infrastructure`, `/studio-infrastructure/grafana` | `ADMIN_PASSWORD`                                                                | both playbooks               |
-| `studio-ci`, `/`                                          | `DOCKER_REGISTRY_USERNAME`, `DOCKER_REGISTRY_PASSWORD`: the push account        | both playbooks, app CI       |
-|                                                           | `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD`: the read-only account       | both playbooks, the operator |
+| Folder                              | Keys                                                                            | Read by                      |
+| ----------------------------------- | ------------------------------------------------------------------------------- | ---------------------------- |
+| `/host`                             | `CLOUDFLARE_DNS01_TOKEN`                                                        | both playbooks               |
+|                                     | `TAILSCALE_OAUTH_CLIENT_ID`, `TAILSCALE_OAUTH_CLIENT_SECRET`                    | `site.yml` only              |
+|                                     | `BACKUP_AGE_IDENTITY`                                                           | `make backup`, `make export-drill` |
+| `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN`                                                      | both playbooks (the DNS records of no release) |
+| `/services/networking/cloudflared`  | `CLOUDFLARE_TUNNEL_TOKEN`                                                       | both playbooks               |
+| `/services/telemetry/grafana`       | `ADMIN_PASSWORD`                                                                | both playbooks               |
+| `studio-ci`, `/`                    | `DOCKER_REGISTRY_USERNAME`, `DOCKER_REGISTRY_PASSWORD`: the push account        | both playbooks, app CI       |
+|                                     | `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD`: the read-only account       | both playbooks               |
 
 The Infisical identity itself (`INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`)
 comes from `.env` locally and from the repository's GitHub secrets in CI; the
@@ -33,20 +68,31 @@ is a Viewer of that project and of nothing else.
 
 ## Synced into the cluster
 
-The operator syncs an `InfisicalSecret` rendered by the release that needs it
-(a `service.yaml`'s `secrets:`, an app's `spec.secrets`):
+A unit lists the keys each workload reads (`runtime.<workload>.secrets`,
+`secretFiles`, or `runtime.chart.secrets` beside an upstream chart); the chart
+renders one `InfisicalSecret` for the unit, which the operator syncs from the
+unit's folder into `<unit>-secrets`, the only Secret the unit's workloads read.
 
-| Infisical path                          | Secret                                       | Keys                                                                                             |
-| --------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `/studio-infrastructure`                | `cloudflared-secrets`                        | `CLOUDFLARE_TUNNEL_TOKEN`                                                                        |
-| `/studio-infrastructure`                | `external-dns-secrets`                       | `CF_API_TOKEN`, from `CLOUDFLARE_RECORDS_TOKEN`                                                  |
-| `/studio-infrastructure/openpanel`      | `op-{api,worker,dashboard,postgres}-secrets` | the keys each release names, through the platform-only `spec.secrets.path`                       |
-| `/studio-infrastructure/plan`           | `plan-{api,worker,postgres}-secrets`, `plan-objects-credentials`| the keys each release names; the object store's two as files, through a template                 |
-| `/studio-infrastructure/paperclip`      | `paperclip{,-postgres}-secrets`                                 | the keys each release names                                                                      |
-| `/studio-infrastructure/otel-collector` | `otel-collector-secrets`                     | `LANGFUSE_BASIC_AUTH`                                                                            |
-| `/studio-infrastructure/grafana`        | `grafana-alerting`                           | `contact-point-slack.yaml`, from the optional `SLACK_WEBHOOK_URL`                                |
-| `studio-ci`, `/`                        | `registry-credentials`                       | `.dockerconfigjson` from the read-only account, in every app namespace pulling from our registry |
-| `/<app>`, the release's environment     | `<app>-secrets`                              | the app's `spec.secrets.env`; `prod` for a shared app, never another environment's               |
+| Unit             | Keys                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| cloudflared      | `CLOUDFLARE_TUNNEL_TOKEN`, as a file                                                        |
+| external-dns     | `CLOUDFLARE_RECORDS_TOKEN`                                                                  |
+| grafana          | `contact-point-slack.yaml`, rendered from the optional `SLACK_WEBHOOK_URL`                  |
+| otel-collector   | `LANGFUSE_BASIC_AUTH`                                                                       |
+| openpanel        | `DATABASE_URL`, `DATABASE_URL_DIRECT`, `COOKIE_SECRET`, `POSTGRES_PASSWORD`                 |
+| plan             | `DATABASE_URL`, `APP_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (the object store's as files), `POSTGRES_PASSWORD` |
+| openknowledge    | `GH_TOKEN`                                                                                  |
+| paperclip        | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `PAPERCLIP_AGENT_JWT_SECRET`, `PAPERCLIP_TOOL_ACTION_SIGNING_SECRET`, `POSTGRES_PASSWORD` |
+| cli-proxy-api    | `MANAGEMENT_PASSWORD`                                                                       |
+| mcp-gateway      | `UI_HTPASSWD`, as a file                                                                    |
+| an application   | the keys its manifest lists, from `/applications/<app>` in the release's environment       |
+
+Beside it, a unit whose image is in our registry (every application) gets a
+second `InfisicalSecret`, from `studio-ci`'s `/`, rendered into
+`registry-credentials` (`.dockerconfigjson` from the read-only account, in a
+template the ownership policy holds byte for byte). The deploy itself writes
+cert-manager's `cloudflare-api-token`, since cert-manager is installed before
+the operator.
 
 ## GitHub and local secrets
 

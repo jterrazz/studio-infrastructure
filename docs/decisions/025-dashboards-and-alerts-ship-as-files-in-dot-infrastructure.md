@@ -1,6 +1,6 @@
 # ADR-025: Dashboards and alerts ship as files in `.infrastructure/`
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)
 **Date:** 2026-10-25
 
 Revised 2026-10-25: a file is named by its kind and the chart derives each

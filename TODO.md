@@ -1,6 +1,51 @@
 # TODO
 
-Work deliberately left for later. Each line says what unblocks it.
+Work deliberately left for later. Each line says what unblocks it. The
+cutover of the 2026-12 restructure itself is [MIGRATION-NOTES.md](MIGRATION-NOTES.md);
+what follows it is here.
+
+## After the restructure
+
+- **studio-actions renders 2.0.0 and passes `context.telemetry`.** Its
+  `chart.sh` pins 1.0.0, never published, and its deploy reads
+  `.infrastructure/observability/`. No application deploys through the new
+  chart until it moves; each application's folder becomes `telemetry/` in the
+  same change (signews-api, signews-web, jterrazz-web, studio-console,
+  studio-alerts).
+- **The prober and the portal read Records.** Both branches list ConfigMaps;
+  the portal's manifest consumes `metrics-query`, which no Service exposes
+  (VictoriaMetrics' entry is `victoria-metrics`). Unblocked by their own
+  repositories; until the prober runs, no declared check alerts.
+- **A read-only door on VictoriaMetrics.** Its port takes deletions without a
+  key, and four readers are admitted. A vmauth admitting them on the query
+  path alone; unblocked by nothing but the work.
+- **The MCP gateway admits ServiceAccount tokens** (ADR-038): one SA per client
+  in `platform-ai`, the cluster's JWKS in its config, `failOpen`, `stateless`,
+  then the two hashed keys go. The JWKS changes when the cluster is rebuilt, so
+  it needs a check that compares it with the API server's, and the station move
+  re-issues it. Then the `home` group, and Plan, Grafana and signews-api as
+  servers.
+- **The Infisical folders move to the derived tree** (ADR-036), one unit at a
+  time, then `secrets-path-overrides.yaml` is `{}`; cert-manager's DNS-01 token
+  then sits in `/host`, which is the node's, beside the backups' key.
+- **The cutover's clean-up**: `cutover.yaml`, the aliases, the old namespaces,
+  `backup_export_skip_volumes`, and `v1-http` once Grafana's contact point
+  dials studio-alerts on its pod port.
+- **spwn-web moves to `charts/manifest`**, by its own repository; then
+  `legacyChartApps` is empty, its two admission clauses and the frozen
+  `app` chart go, and its dashboard link to `/d/platform-workload` is fixed.
+- **The founder's configuration**: `chmod 600` on the cluster Mac's `.env`;
+  one registry push account and one Infisical identity per repository; the
+  Tailscale ACL and GitHub environment rules the security audit listed.
+- **Checks that wait on code elsewhere**: the list in MIGRATION-NOTES.md,
+  "Health"; and scraping cloudflared, external-dns, the Infisical operator and
+  the gateway, which several of them need.
+- **The Record CRD outlives its release.** It is a template of `cluster`, so
+  an uninstall of that release deletes every Record; moving it to its own
+  release or a `crds/` file is a chart change.
+- **`render-diff` compares `matchExpressions`** and knows renames.
+
+## Standing work
 
 - **Offsite backup.** The exports and the snapshots sit on the Mac, beside
   the data: a lost disk loses both. Backblaze B2 is the pick (10 GB free, then
@@ -55,7 +100,7 @@ Work deliberately left for later. Each line says what unblocks it.
   - I2, k3s asserts the resolver file before its install (break 1 becomes a
     red play, not a 515 s hang) and gains `RequiresMountsFor=/srv/data`.
   - I3, chart ownership, needed on the ext4 data disk (break 2): a root init
-    container with CHOWN alone in the app chart, allowed by the enforced
+    container with CHOWN alone in the manifest chart, allowed by the enforced
     baseline (`k3s/templates/pod-security.yaml.j2`, whose
     "fix-permissions" note is stale), and the `cluster` role creating each
     platform PV's directory with its owner. Proof: helm unittest snapshots,
@@ -74,7 +119,7 @@ Work deliberately left for later. Each line says what unblocks it.
     dashboard, the skill, the README, and the write-through unit if
     station's fsync measure on the data disk says so (HYPOTHESIS,
     2026-11-20: tart pays OrbStack's tax).
-  - I7, the ADRs, Proposed until the owner accepts: a new ADR-031 (one
+  - I7, the ADRs, Proposed until the owner accepts: a new ADR (one
     station server is the only target, CI deploys all of it), superseding
     004 and 008; amendments to 006 (the guard's addresses from the default
     route, sshd's hardening the Machinefile's) and 015 (the OAuth pair

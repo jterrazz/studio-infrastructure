@@ -1,0 +1,34 @@
+# Grafana
+
+`grafana.internal.jterrazz.com`: every unit's dashboards and alert rules, read from
+VictoriaMetrics, VictoriaLogs and VictoriaTraces, with notifications to Slack through
+the relay `studio-alerts`.
+
+## Why it is here
+
+One place to look and one place that alerts. It stores no telemetry of its own; its
+dashboards and rules are files in each unit's `telemetry/` folder, provisioned by the
+chart, so a rebuilt Grafana loses logins and history only
+([ADR-013](../../../../../docs/decisions/013-grafana-gets-768mi-and-configmap-only-reach.md),
+[ADR-027](../../../../../docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md),
+[ADR-028](../../../../../docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
+
+## Boundaries
+
+- It reads dashboards and rules from labelled ConfigMaps of every namespace, through its
+  two sidecars, and nothing else of the cluster.
+- It owns no dashboard: each unit owns its own; the platform's are `telemetry/platform`.
+  A rule changed in the UI is overwritten by the next deploy.
+- It alerts on what the platform's rules and the prober's generic rule say; it knows no
+  unit by name in that rule.
+- It cannot report that notifications themselves are down: that alert takes the same road.
+
+## Not in code
+
+- The database migrates on first boot of a new version, irreversibly: a rollback is a
+  data restore. It lives in the VM (`/var/lib/grafana-node-local`), off virtiofs.
+- The admin password is read by the deploy from `/services/telemetry/grafana`; the Slack
+  webhook, optional, is rendered into the contact point by the Infisical operator.
+- A rule removed from a file stays in Grafana's database until a `deleteRules` file
+  deletes it; empty folders are removed by `roles/releases` after each deploy.
+- Its contact point dials studio-alerts on port 80 until `v1-http` goes.

@@ -26,7 +26,7 @@ state=$(NODE_NAME=test GRAFANA_ADMIN_PASSWORD=test PLATFORM_CUTOVER_PENDING=none
     helmfile --file "$ROOT/src/kubernetes/helmfile.yaml.gotmpl" build 2> /dev/null | yq -o=json '.releases')
 [ "$(jq length <<< "$state")" -gt 1 ] || { echo "✗ helmfile build gave no release"; exit 1; }
 
-# an upstream release is one whose chart is not a folder of this tree
+# invariant: an upstream release is one whose chart is not a folder of this tree
 upstream_without_its_manifest=$(jq -r '
     .[] | select(.chart | startswith("./") | not)
     | (.namespace + "/" + .name + "-manifest") as $own

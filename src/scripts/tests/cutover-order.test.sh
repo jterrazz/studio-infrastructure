@@ -24,7 +24,7 @@ position() { local i=0 w; for w in $2; do i=$((i + 1)); [ "$w" = "$1" ] && { ech
 before() { [ "$(position "$1" "$3")" -gt 0 ] && [ "$(position "$1" "$3")" -lt "$(position "$2" "$3")" ] || { echo "      $1 does not come before $2 in: $3"; return 1; }; }
 
 pending=$(yq -r '.cutover.pending[]' "$FILE" | tr '\n' ' ' | sed 's/ $//')
-# the notes' sentence: the list item that opens with "Units, in the order of `pending`", from its
+# invariant: the notes' sentence, the list item that opens with "Units, in the order of `pending`", from its
 # colon to its first full stop
 # shellcheck disable=SC2016
 marker='Units, in the order of `pending`'

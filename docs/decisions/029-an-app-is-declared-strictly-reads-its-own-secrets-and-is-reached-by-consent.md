@@ -1,6 +1,6 @@
 # ADR-029: An app is declared strictly, reads its own secrets, and is reached by consent
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)
 **Date:** 2026-10-27
 
 Revised 2026-10-27: `branch` (`main`, `next`, or an image tag a dispatch pins) is

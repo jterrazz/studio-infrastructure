@@ -1,0 +1,58 @@
+# MCP
+
+How the founder's agents reach their tools: one gateway, groups of servers,
+one identity per client. Why agentgateway, why ServiceAccount tokens and why
+no ToolHive is [ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md);
+operating the gateway is [its README](../../src/kubernetes/services/ai/mcp-gateway/README.md);
+adding a server is [Expose an MCP](../guides/expose-an-mcp.md).
+
+## The shape
+
+```text
+Claude Code, the founder's agent, Paperclip's agents (CLIs on agent-mac)
+        │ one identity per client
+        ▼
+mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`, rights per client
+        │
+        ├── servers units declare: `exposes` kind: mcp, to: [mcp-gateway]
+        │   (OpenKnowledge today; Plan, Grafana, signews-api next)
+        └── external servers the gateway holds a credential for (GitHub, Google)
+```
+
+## Who declares what
+
+- **A unit declares that it serves MCP**, in its connections: an `exposes`
+  entry `kind: mcp` with `to: [mcp-gateway]`. That is all it knows. The entry
+  is in its Record, and gets an `mcp` check that lists its tools.
+- **The gateway declares the catalogue**, in one file
+  (`services/ai/mcp-gateway/upstream/config.yaml`): which servers form which
+  group, which client reaches which group, which tools a client may call.
+  One place answers "what can this agent reach", reviewed in a pull request.
+- **A client is an identity**, not a shared password. The decision is a
+  Kubernetes ServiceAccount per client, its token validated by the gateway
+  offline against the cluster's public key; today's tree still admits two
+  hashed API keys until that switch.
+
+## The door is the only way in
+
+The gateway is worth something only if nothing goes around it. An upstream's
+MCP path is left off every Traefik route (`except: [/mcp]`), and its
+NetworkPolicy admits the gateway's pod alone. OpenKnowledge's `/mcp`, which
+has no authentication and whose tools write, delete and import, answered
+anyone on the tailnet until this rule.
+
+A server that answers only to its own name (OpenKnowledge, Paperclip,
+mcp-grafana) is reached by its fully qualified Service name, which it is
+configured to accept: no adapter route and no pinned address. OpenKnowledge
+has no setting for that, so its one listen entry is its Service name, which a
+`hostAliases` entry resolves to every interface (`hazard:` in its manifest).
+
+## What it does not do
+
+- It hosts no stdio server: the one candidate, Paperclip's package, is not
+  needed while Paperclip serves its own endpoint and API.
+- claude.ai's web connectors stay outside: every client runs on the tailnet.
+- Today one dead upstream fails its whole group; the decision is `failOpen`,
+  where it drops out without an error, so the per-server `mcp` check is what
+  notices.
+- The `home` group (mail, calendar, drive) is not configured yet.

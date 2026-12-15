@@ -10,11 +10,15 @@ tailnet ─► paperclip.internal.jterrazz.com ─► Traefik ─► paperclip �
                                                             └─► ssh ─► agent-mac ─► agent CLIs
 ```
 
-| Release              | Role                                                              |
+| Workload             | Role                                                              |
 | -------------------- | ----------------------------------------------------------------- |
 | `paperclip`          | the server, UI and API; migrates on boot; drives the agents over ssh |
-| `paperclip-postgres` | PostgreSQL 17, `isolated`                                         |
-| `paperclip-platform` | the two volumes (`service.yaml`)                                  |
+| `paperclip-postgres` | PostgreSQL 17, reached by `paperclip` alone                       |
+
+It is here because the agents need one place that holds their company, their tasks
+and their schedules, on the founder's machine. Its boundary: the tailnet and signed-in
+users for people, one ssh target for its agents (it is not behind `mcp-gateway` yet). What
+is not in code, the agent company and agent-mac, is below.
 
 The agents run on **agent-mac** (`jterrazz-mac-mini-new`, user `jterrazz.ops`,
 `100.101.233.46`) through a Paperclip SSH environment set in the UI: the server
@@ -127,10 +131,10 @@ updated by POST to the same path; PATCH answers 404.
 
 ## Data
 
-| PVC                  | Size | Path under `/var/lib/k8s-data`                          |
-| -------------------- | ---- | ------------------------------------------------------- |
-| `paperclip-postgres` | 2Gi  | `paperclip/postgres` (PGDATA in `pgdata/`)              |
-| `paperclip-home`     | 20Gi | `paperclip/home`, `PAPERCLIP_HOME`                      |
+| Volume     | Size | Directory                                                    |
+| ---------- | ---- | ------------------------------------------------------------ |
+| `postgres` | 2Gi  | `/var/lib/k8s-data/paperclip/postgres` (PGDATA in `pgdata/`) |
+| `home`     | 20Gi | `/var/lib/k8s-data/paperclip/home`, `PAPERCLIP_HOME`         |
 
 `home/instances/default/` holds `secrets/master.key`, which encrypts every
 credential stored in the UI, and `data/backups/`, the server's own database
@@ -138,7 +142,7 @@ dump, hourly, kept 7 days. The agents' workspaces sit beside them.
 
 ## Secrets
 
-Infisical `/studio-infrastructure/paperclip` (env `prod`), each from
+Infisical `/services/ai/paperclip` (env `prod`), each from
 `openssl rand -hex 32`:
 
 | Key                                    | Read by                                                                         |

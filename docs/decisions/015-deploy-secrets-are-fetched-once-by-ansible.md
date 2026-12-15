@@ -7,6 +7,8 @@ Written 2026-10-24 from the comments in `group_vars`, `src/ansible/roles/secrets
 `roles/platform` and the app chart's registry pull-secret tests (commits
 52aa825 and c711e12) that this record replaces.
 
+Revised 2026-12-15: every folder is derived (`/host`, `/services/<capability>/<service>`, `/applications/<app>`), and a unit's keys sync into `<unit>-secrets` ([ADR-036](036-the-infisical-tree-mirrors-the-repository.md)).
+
 ## Context
 
 Every secret lives in Infisical (project `studio-infrastructure`, environment `prod`). Two

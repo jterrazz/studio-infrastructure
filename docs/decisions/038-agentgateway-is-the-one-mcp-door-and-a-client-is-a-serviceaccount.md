@@ -1,0 +1,68 @@
+# ADR-038: agentgateway is the one MCP door, and a client is a ServiceAccount
+
+**Status:** Proposed
+**Date:** 2026-12-15
+
+## Context
+
+agentgateway (one Rust binary, one YAML file, no database) was chosen on
+2026-12-14 as the gateway in front of every MCP server the founder and his
+agents use: groups (`/studio/mcp`, `/home/mcp`), a client per key admitted by
+its sha256, tool rules in CEL. Three questions stayed open: whether ToolHive,
+which models each MCP server as a Kubernetes resource, should replace or
+complement it; whether clients could carry an identity with an expiry rather
+than a static key; and how to reach upstreams that refuse any Host but their
+own (OpenKnowledge, Paperclip, mcp-grafana).
+
+The evidence, gathered on 2026-12-14 against throwaway k3s v1.37.1 clusters:
+
+- **ToolHive v0.79.1**, installed in an isolated namespace and uninstalled:
+  ServiceAccount tokens and per-client Cedar rules passed; the Host guard of
+  OpenKnowledge could only be passed by pinning a Service's IP, since
+  ToolHive refuses to set `Host`. Its weight: an operator, 14 CRDs, a vMCP per
+  group restarted on every change, 30 releases in 8 weeks.
+- **agentgateway v1.8.1** validated real ServiceAccount tokens (wrong audience,
+  issuer or expiry: 401; an unlisted ServiceAccount: 403), applied per-client
+  and per-tool rules, labelled its metrics with the client, and never passed
+  the client's token upstream.
+- **OpenKnowledge accepts its own Service name** when that name is its one
+  `OK_BIND` entry and `hostAliases` resolves it to `0.0.0.0`; the fully
+  qualified name is required. The other guarded upstreams take their Service
+  name by configuration. No adapter route and no pinned address are needed.
+- The one thing ToolHive does better, hosting a stdio server, has one
+  candidate (Paperclip's package), and Paperclip already offers its own MCP
+  endpoint to the founder and its API to the agents.
+
+## Decision
+
+- **agentgateway is the only MCP door**, the unit `services/ai/mcp-gateway`.
+  ToolHive is not installed.
+- **A client is a Kubernetes ServiceAccount**: `mcp-client-founder` and
+  `mcp-client-agents` in `platform-ai`, and the prober's own (`studio-prober`
+  in its namespace) for `tools/list` alone, each presenting a
+  token of audience `mcp-gateway`; the gateway validates it against the
+  cluster's JWKS, committed in its config (a public key). A pod gets a
+  projected token renewed by the kubelet; a CLI on the Mac holds a one-year
+  token issued by `kubectl create token`.
+- **A server declares itself**: an `exposes` entry `kind: mcp` with
+  `to: [mcp-gateway]`. **The gateway declares the rest** in its one file:
+  which servers form which group, which client reaches which group and which
+  tools. A server is reached by its fully qualified Service name.
+- **No way around the door**: an upstream's MCP path is off every route
+  (`except`), and its NetworkPolicy admits the gateway alone.
+- Groups use `failureMode: failOpen` and `statefulMode: stateless`, so one dead
+  upstream does not take its group down and a `tools/list` is one request.
+
+## Consequences
+
+- No key hash in the repository, an expiry on every client, and one identity
+  for pods and the Mac. Revoking a token is removing its ServiceAccount from
+  the gateway's `authorization` rule; deleting the ServiceAccount revokes
+  nothing, since validation is offline.
+- The committed JWKS breaks every client if the cluster is rebuilt without
+  its signing key (`/var/lib/rancher/k3s/server/tls/service.key`): a check
+  that compares it with the live one is owed.
+- `failOpen` hides a dead upstream from clients: the MCP check per server is
+  what sees it.
+- On 2026-12-15 the tree still admits clients by hashed API key; the switch is
+  one deploy that also issues the two tokens and updates both clients.

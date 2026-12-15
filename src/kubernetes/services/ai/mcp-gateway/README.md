@@ -1,10 +1,11 @@
-# agentgateway
+# MCP gateway
 
-The MCP gateway ([agentgateway.dev](https://agentgateway.dev), Apache-2.0, a
-Linux Foundation project) in `platform-ai`, private on the tailnet at
-`agentgateway.internal.jterrazz.com`. Every MCP server the founder and his
-agents use sits behind it, in groups; a client holds one key, and the key
-opens the groups it is listed in and nothing else.
+agentgateway ([agentgateway.dev](https://agentgateway.dev), Apache-2.0, a Linux
+Foundation project), private on the tailnet at `agentgateway.internal.jterrazz.com`.
+Every MCP server the founder and his agents use sits behind it, in groups; a client is
+admitted to the groups it is listed in and nothing else. The concept is
+[MCP](../../../../../docs/concepts/mcp.md); the decision, and why not ToolHive, Obot or ContextForge, is
+[ADR-038](../../../../../docs/decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md).
 
 ```text
 founder's agents ─┐                                        ┌─► openknowledge
@@ -13,35 +14,41 @@ CLIs on agent-mac ┘                                        └
                      agentgateway.internal…/home/mcp ─────►  (later: mail, calendar, drive)
 ```
 
-| Release        | Role                                                         |
-| -------------- | ------------------------------------------------------------ |
-| `agentgateway` | one Rust binary; its whole catalogue is `config.yaml` (below) |
+One workload, `mcp-gateway`: one Rust binary, whose whole catalogue is
+`upstream/config.yaml`, mounted read-only. No database, no state.
+
+## Boundaries
+
+- It is the only way to an MCP server: each upstream's MCP entry is `to: [mcp-gateway]`
+  and left off every route (`except`). Plan's and Paperclip's endpoints are not behind it
+  yet.
+- It holds the upstreams' credentials; a client never sees one.
+- It hosts no stdio server and brokers no OAuth to SaaS servers.
+- One dead upstream fails its whole group until `failOpen` is set; each server's own
+  `mcp` check is what names it.
 
 ## The catalogue is the config
 
-`agentgateway.yaml`'s `configFiles` holds the gateway's one file, and that file
-is the answer to "what can each agent reach":
+`upstream/config.yaml` is the answer to "what can each agent reach":
 
 - **A group** is an entry of `mcp.endpoints`: its path (`/studio/mcp`,
   `/home/mcp`), its servers, and the keys it admits. Its servers are
   multiplexed into one, their tools prefixed by the server's name
   (`openknowledge_search`).
-- **A client** is a key, admitted by its **sha256** under the group's
+- **A client** is today a key, admitted by its **sha256** under the group's
   `policies.apiKey.keys`, with `metadata.client` naming it in the logs and in
-  `mcpAuthorization` rules. The key itself is never in this repository.
+  `mcpAuthorization` rules. The key itself is never in this repository. The decision is
+  a ServiceAccount token per client instead (below).
 - **A tool rule** is a CEL expression under the group's
   `policies.mcpAuthorization.rules` (`mcp.tool.name`, `apiKey.client`), for a
   client that must not reach every tool of a group.
 - **An upstream's own credential** (Plan's agent key, a GitHub token) lives in
-  Infisical `/agentgateway` and reaches the server as a
+  Infisical `/services/ai/mcp-gateway` and reaches the server as a
   file through `backendAuth.key.value.file`; the client never sees it.
 
-Adding a server: a target in its group pointing at the server's Service by its
-full name (`http://<service>.<namespace>.svc.cluster.local:<port>/mcp`), the
-unit in `consumes` here, and `mcp-gateway` in the `to` of that unit's entry.
-agentgateway sets a hostname target's Host itself, over any header rule: a
-server that guards its Host must accept its own Service name (OpenKnowledge
-does, through `OK_BIND`). There is no adapter route any more.
+Adding a server is [Expose an MCP](../../../../../docs/guides/expose-an-mcp.md). agentgateway sets a
+hostname target's Host itself, over any header rule: a server that guards its Host must
+accept its own Service name (OpenKnowledge does, through `OK_BIND`).
 
 agentgateway expands environment variables across the whole file: a literal
 dollar sign is written doubled.
@@ -50,7 +57,7 @@ dollar sign is written doubled.
 
 `https://agentgateway.internal.jterrazz.com/ui`, user `admin@jterrazz.com`, the password
 `UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on agent-mac. Its htpasswd
-line lives in Infisical, `/agentgateway` `UI_HTPASSWD`,
+line lives in Infisical, `/services/ai/mcp-gateway` `UI_HTPASSWD`,
 mounted as a file: even a bcrypt hash stays out of this repository. The UI
 shows the groups, their servers and policies, the raw config, and a tool
 playground that calls a group with a client key. It edits nothing: the config
@@ -74,18 +81,19 @@ claude mcp add --transport http studio https://agentgateway.internal.jterrazz.co
   --header "Authorization: Bearer $MCP_KEY_FOUNDER"
 ```
 
-## Why agentgateway, and why no way around it
+The switch (ADR-038): one ServiceAccount per client in `platform-ai`
+(`mcp-client-founder`, `mcp-client-agents`), a token minted with audience `mcp-gateway`,
+validated offline against the cluster's JWKS committed in the config; the prober's own
+token for `tools/list`. The JWKS changes when the cluster is rebuilt: the switch brings
+a check that compares it with the API server's.
 
-Chosen 2026-12-14 against Obot, ContextForge and ToolHive (the founder's call,
-on a Fable survey): one binary and one YAML file, so the catalogue is code
-reviewed in a pull request, and no database. What it does not do in open
-source is broker OAuth to SaaS servers; those run in the cluster with their
-own credential from Infisical, and the gateway proxies them.
+## Not in code
 
-There is no fallback path: the gateway is meant to be the one place that says
-what an agent can reach, so each upstream admits it alone once it is behind
-it, and the cluster is one node anyway. claude.ai's web connectors stay
-outside: every client runs on the tailnet.
+- The client keys, in `~/.config/studio-mcp/keys.env` on agent-mac (above).
+- Its upstreams' and the UI's secrets, in `/services/ai/mcp-gateway` (today where
+  `charts/manifest/files/secrets-path-overrides.yaml` says).
+- claude.ai's web connectors stay outside: every client runs on the tailnet.
+- Its `/metrics` are not scraped yet: config sync and the 5xx rate are not checked.
 
 ## Operations
 

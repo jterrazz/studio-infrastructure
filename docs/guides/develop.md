@@ -1,35 +1,40 @@
 # Developing
 
 How a change to this tree is made: what it owes before a commit, the rules for
-editing any values file, and the conventions the layout implies but does not
-state. What the system is lives in [Architecture](../concepts/architecture.md),
+editing any manifest or values file, and the conventions the layout implies but
+does not state. What the system is lives in [Architecture](../concepts/architecture.md),
 what proves a change in [Test](test.md), what to type when something is down
 in [Operate](operate.md).
 
 ## Before you commit
 
 `make check` (alias `make lint`) runs what CI runs on the tree: shellcheck,
-ansible-lint, helm lint and helm-unittest on the charts, actionlint, the
-content check (`make check-docs`) and the specs project's own check
-(`make check-specs`). What each proves, and what CI adds, is [Test](test.md).
+the script tests, ansible-lint, helm lint and helm-unittest on both charts,
+the catalog's freshness, actionlint, the content check (`make check-docs`) and
+the specs project's own check (`make check-specs`). What each proves, and what
+CI adds, is [Test](test.md).
 
-A change to a chart template that changes what it renders bumps `version:` in
-that chart's `Chart.yaml`: apps pull the app chart unversioned and the
-publisher never overwrites a version, so a forgotten bump ships nothing,
-silently ([Hand-synced pairs](../reference/hand-synced-pairs.md)).
+A change to `charts/manifest` (templates, schema, `values.yaml`, anything under
+`files/`: the catalog, the grants, the secrets table) bumps `version:` in its
+`Chart.yaml`. The registry never takes a version twice and the publisher fails
+a deploy whose chart differs from the one published at its version, so a
+forgotten bump fails the next deploy, loudly; an application gets the change
+when its repository moves its pin ([Release](release.md#the-manifest-chart)).
+
+A change to what a Service exposes regenerates the catalog: `make catalog`,
+and the chart's version moves with it.
 
 ## Editing config
 
 The best comment is a deleted line of config. Apply these rules to every
-values file, manifest, template, role and workflow.
+manifest, values file, template, role and workflow.
 
 1. **Check the upstream default before writing a value** (`helm show values
-<chart> --version <pin>`, the binary's `--help`, the Kubernetes API
+   <chart> --version <pin>`, the binary's `--help`, the Kubernetes API
    defaults). A value equal to the default is deleted with its comment; one
    that differs keeps one line naming the reason.
 2. **A knob nothing sets is dead weight.** Grep before adding a key, and never
-   default one key in two places: `values.yaml` owns the defaults and templates
-   read them plainly.
+   default one key in two places: `values.yaml` owns the chart's defaults.
 3. **Prefer the default when it fails faster, uses less memory or is one fewer
    moving part**, and say the improvement in numbers.
 4. **A comment states a live fact the line cannot.** Each opens with its kind,
@@ -39,7 +44,11 @@ values file, manifest, template, role and workflow.
    possible. History, measurements and alternatives belong in a decision record
    under [decisions/](../decisions/), which the comment names as `(ADR-NNN)`.
 5. **Say it once.** The ADR owns the why, the guide the how, the comment the
-   line-level hazard. When you delete a value, grep for what pointed at it.
+   line-level hazard, a service's README what is not in code. When you delete a
+   value, grep for what pointed at it.
+6. **A file goes where its format's owner says** ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)):
+   our vocabulary in `manifest.yaml`, Grafana's in `telemetry/`, a tool's own in
+   `upstream/`. A setting the manifest can say is never a raw object.
 
 Comments inside a file rendered onto the node (the k3s templates, the nftables
 guard, the systemd units) are file content: editing one re-renders the file and
@@ -47,46 +56,44 @@ fires its handler, a k3s restart for the k3s templates.
 
 ## Conventions the layout implies
 
+- **A unit is a folder.** A platform service is
+  `src/kubernetes/services/<capability>/<service>/`, its `identity.name` the
+  folder's name; the helmfile finds it and nothing else lists it
+  ([Add a service](add-a-service.md)).
 - **`src/ansible/inventories/group_vars/all/` is the config surface**, one
-  file per concern (`versions`, `k3s`, `dns`, `secrets`), and it must stay
-  beside the inventories, the only place Ansible loads it from.
-  Role `defaults/` hold what nobody should touch (`k3s_data_dir`,
-  `infisical_api`); a knob, such as `k3s_version`, lives in group_vars alone.
+  file per concern (`versions`, `k3s`, `dns`, `secrets`, `backup`), and it must
+  stay beside the inventories, the only place Ansible loads it from. Role
+  `defaults/` hold what nobody should touch (`k3s_data_dir`, `infisical_api`);
+  a knob, such as `k3s_version`, lives in group_vars alone.
 - **A role is one responsibility against one system.** The host play is
-  `base`, `security`, `resolved`, `tailscale`, `k3s`; the platform play is
-  `cluster` (the objects of no release and CoreDNS), `cloudflare` (the records
-  nothing else creates, from the controller), `helm` (the node's tools),
-  `releases` (every helmfile pass) and `publish` (the app chart). Each role's
-  name is its tag.
-- **One directory per app** under `/var/lib/k8s-data`; a multi-component
-  service nests its volumes (`openpanel/{postgres,clickhouse,redis}`).
-- **A new name follows the owner**: `platform-<capability>` for the platform,
-  `<brand>-<role>` for an app, and the app's one name everywhere
-  ([Architecture](../concepts/architecture.md#names)).
+  `base`, `security`, `resolved`, `tailscale`, `k3s`, `backup`; the platform
+  play is `cluster` (the objects of no release, and CoreDNS), `cloudflare` (the
+  records nothing else creates), `helm` (the node's tools), `releases` (every
+  helmfile pass) and `publish` (the manifest chart). Each role's name is its
+  tag.
+- **A volume's directory is written, never derived**: `storage.<volume>.path`,
+  absolute for a Service, relative to `/var/lib/k8s-data/<instance>` for an
+  Application. `charts/manifest/tests/storage_paths_test.yaml` pins every live
+  one; a line there changes only with a migration of the data it names.
 - **Immutable fields mean delete and recreate**: a Deployment selector, a PV's
-  `hostPath.type`, a binding's `roleRef`. A changed `pathSuffix`, PV name or
-  `<svc>-platform` release name moves or orphans live data.
-- **One helmfile, four passes.** Every platform release is declared in
-  `src/kubernetes/helmfile.yaml.gotmpl` and nowhere else; its `.gotmpl` suffix
-  is what renders its `requiredEnv` calls. The play applies it four times:
-  `pass: cluster` (the namespaces the bootstrap Secrets land in),
-  `pass: operators` (cert-manager and the Infisical operator, whose CRDs the
-  rest uses), `pass: claims` (the `<svc>-platform` releases: volumes,
-  certificates and Secrets that workloads mount by name), then every release
+  `hostPath.type`, a binding's `roleRef`. A changed unit name, capability,
+  volume name or path moves or orphans live data.
+- **One helmfile, four passes**, all derived: `cluster`, `operators` (a
+  `runtime.chart` with `crds: true`), `claims` (the `<service>-manifest`
+  releases an upstream chart mounts), then every release
   ([ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md)).
-  A new release needs no label unless something in an earlier pass reads it.
-  One release is redeployed with `helmfile apply -l name=<release>`.
+  Its `.gotmpl` suffix is what renders its `requiredEnv` calls. One release is
+  redeployed with `./src/scripts/helmfile.sh apply -l name=<release>`.
 - **CI never runs the host layer**: those roles restart sshd and tailscaled
   under the runner's own session, and creating the VM is `orbctl` on the Mac.
-- **A workload is an app-chart release or an upstream chart.** cloudflared,
-  the registry and OpenPanel's services are app-chart releases; no workload is
-  a raw manifest.
 - **The cluster is discovered, never listed.** The platform contract
   (`specs/specs/api`) probes what each IngressRoute's `studio.jterrazz.com/smoke-*`
-  annotations say, and `make redeploy-apps` reads `studio.jterrazz.com/repository`
-  off the app Deployments
-  ([ADR-016](../decisions/016-every-fact-has-one-home.md)). An unannotated route
-  is probed with `GET / -> 200` and named `fallback`.
+  annotations say, the prober runs what each Record says, and
+  `make redeploy-apps` reads `studio.jterrazz.com/repository` off the app
+  Deployments ([ADR-016](../decisions/016-every-fact-has-one-home.md)).
+- **`make render-diff`** shows what a change does to what the cluster runs,
+  against a git ref, with no cluster: read it before any change that touches a
+  name, a port or a volume.
 
 ## The VM is built one way
 
@@ -115,10 +122,10 @@ tuning on this host spends fewer fsyncs, never fewer bytes: a guest fsync is a
 - **Private**: one wildcard per private zone, `*.internal.jterrazz.com` for
   products and platform services (`console.internal`, `grafana.internal`) and
   `*.staging.jterrazz.com` for staging environments. A new private host needs
-  no change here, only `public: false` on its route: CoreDNS answers both
-  zones in-cluster, the public wildcards outside.
-- **Public**: external-dns owns each public host's record. A route with
-  `public: true` sits on Traefik's `tunnel` entrypoint and carries the
+  no change here, only `to: [tailnet]` on its `exposes` entry: CoreDNS answers
+  both zones in-cluster, the public wildcards outside.
+- **Public**: external-dns owns each public host's record. An entry with
+  `to: [internet]` sits on Traefik's `tunnel` entrypoint and carries the
   annotation external-dns reads, which writes a proxied CNAME to
   `tunnel.jterrazz.com` within seconds of the deploy; nothing lands here
   ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
@@ -138,7 +145,7 @@ tuning on this host spends fewer fsyncs, never fewer bytes: a guest fsync is a
 The wildcards only make a name resolve to a `100.x` address; the route's
 entrypoint is the enforcement ([Security](../concepts/security.md)): a private
 route sits on `websecure`, which cloudflared cannot reach, so a staging host
-marked `public: true` is the mistake to look for, and the platform contract
+exposed `to: [internet]` is the mistake to look for, and the platform contract
 fails on it. A wildcard matches one label: `svc.internal`, never
 `a.b.internal`. Why each record exists is
 [ADR-012](../decisions/012-private-hostnames-are-wildcard-zones.md).

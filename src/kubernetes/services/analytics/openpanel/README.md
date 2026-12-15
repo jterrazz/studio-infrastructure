@@ -1,12 +1,8 @@
 # OpenPanel
 
-Self-hosted product analytics in `platform-analytics`: the dashboard is private at
+Self-hosted product analytics: the dashboard is private at
 `openpanel.internal.jterrazz.com`, the ingest is public at
-`analytics.jterrazz.com/api/track`. Why it is six app-chart releases, and what
-`API_URL_SSR` replaced, is
-[ADR-010](../../../../../docs/decisions/010-every-workload-renders-through-two-charts.md);
-the datastore versions are
-[ADR-019](../../../../../docs/decisions/019-openpanel-datastores-run-supported-versions.md).
+`analytics.jterrazz.com/api/track`. Six workloads, one unit.
 
 ```text
 browser ─► analytics.jterrazz.com/api/track ─► tunnel ─► Traefik ─► op-api (/track)
@@ -15,37 +11,45 @@ tailnet ─► openpanel.internal.jterrazz.com ───────────
 op-api, op-worker ─► op-postgres · op-clickhouse · op-redis
 ```
 
-| Release                                    | Role                                                           |
+| Workload                                   | Role                                                           |
 | ------------------------------------------ | -------------------------------------------------------------- |
 | `op-api`                                   | the API; runs the Prisma and ClickHouse migrations on boot     |
 | `op-worker`                                | the BullMQ queues and crons                                    |
 | `op-dashboard`                             | the Next.js UI, rendering server-side through op-api's Service |
-| `op-postgres`, `op-clickhouse`, `op-redis` | the datastores, `isolated`: reachable from this namespace only |
-| `openpanel-platform`                       | the three volumes and the two certificates (`service.yaml`)    |
+| `op-postgres`, `op-clickhouse`, `op-redis` | the datastores, reached by the unit's own workloads alone      |
 
-The three applications load `_common.yaml` first. The public host serves
-`/api/track` alone; the dashboard, `/api/export` and `/api/live` stay on the
-tailnet.
+## Why it is here
+
+The applications' product analytics, self-hosted so the events stay on the machine.
+The datastore versions are
+[ADR-019](../../../../../docs/decisions/019-openpanel-datastores-run-supported-versions.md).
+
+## Boundaries
+
+- The public host serves `/api/track` alone (the `ingest` entry, `to: [internet]`); the
+  dashboard, `/api/export` and `/api/live` stay on the tailnet.
+- ClickHouse and Redis hold no credential: the network is their boundary.
+- Redis is a rebuildable queue (`backup: none`); PostgreSQL and ClickHouse are exported
+  every night.
 
 ## Data
 
-| PVC                    | Size | Path under `/var/lib/k8s-data`             |
-| ---------------------- | ---- | ------------------------------------------ |
-| `openpanel-postgres`   | 3Gi  | `openpanel/postgres` (PGDATA in `pgdata/`) |
-| `openpanel-clickhouse` | 10Gi | `openpanel/clickhouse`                     |
-| `openpanel-redis`      | 1Gi  | `openpanel/redis`                          |
+| Volume       | Size | Directory                                                       |
+| ------------ | ---- | --------------------------------------------------------------- |
+| `postgres`   | 3Gi  | `/var/lib/k8s-data/openpanel/postgres` (PGDATA in `pgdata/`)    |
+| `clickhouse` | 10Gi | `/var/lib/k8s-data/openpanel/clickhouse`                        |
+| `redis`      | 1Gi  | `/var/lib/k8s-data/openpanel/redis`                             |
 
-## Secrets and config
+## Not in code
 
-Infisical `/studio-infrastructure/openpanel` (env `prod`) holds
-`POSTGRES_PASSWORD`, `COOKIE_SECRET`, `DATABASE_URL` and `DATABASE_URL_DIRECT`
-(`postgresql://openpanel:<POSTGRES_PASSWORD>@op-postgres:5432/openpanel`). Each
-release projects only the keys it names. ClickHouse and Redis hold no
-credential.
+`/services/analytics/openpanel` (env `prod`) holds `POSTGRES_PASSWORD`, `COOKIE_SECRET`,
+`DATABASE_URL` and `DATABASE_URL_DIRECT`
+(`postgresql://openpanel:<POSTGRES_PASSWORD>@op-postgres:5432/openpanel`). Each workload
+reads only the keys it lists.
 
 A new sending site adds every origin a browser can be on (`https://x.com` and
-`https://www.x.com`) to `API_CORS_ORIGINS` in `_common.yaml`; a missing one is
-refused at the CORS preflight with nothing in op-api's logs.
+`https://www.x.com`) to `API_CORS_ORIGINS` in the manifest; a missing one is refused at
+the CORS preflight with nothing in op-api's logs.
 
 ## Operations
 
@@ -58,18 +62,16 @@ kubectl exec -n platform-analytics deploy/op-clickhouse -- \
 - **Upgrade OpenPanel**: bump the tag of op-api, op-worker and op-dashboard
   together and watch op-api's log for "Migrations finished". A PostgreSQL major
   is the dump and restore [below](#the-postgresql-major-migration).
-- **Add a user**: set `ALLOW_REGISTRATION: "true"` in `op-api.yaml`, the only
+- **Add a user**: set `ALLOW_REGISTRATION: "true"` on op-api in the manifest, the only
   reader, deploy, invite, set it back. Always keep a password login: OAuth-only
   with signup disabled locks you out (upstream #363).
-- **Public ingest**: op-api's `analytics.jterrazz.com/api/track` entry is
-  `public: true`, so external-dns writes its record like any public route's.
 
 ## Backup and restore
 
 The node exports both stores every night, `openpanel-postgres` as a
 `pg_dumpall` and `openpanel-clickhouse` as a ClickHouse `BACKUP`; the commands
 that restore each are in
-[the operate guide](../../../../docs/guides/operate.md#restoring-from-backup).
+[the operate guide](../../../../../docs/guides/operate.md#restoring-from-backup).
 Redis is a rebuildable queue, exported by nothing.
 
 ## The PostgreSQL major migration
@@ -96,7 +98,7 @@ mv ~/.studio-infrastructure/data/openpanel/postgres/pgdata \
    ~/.studio-infrastructure/data/openpanel/postgres/pgdata-pg<old>-$(date +%F)
 mkdir -p ~/.studio-infrastructure/data/openpanel/postgres/pgdata
 
-# 4. Bump the image in src/kubernetes/services/openpanel/op-postgres.yaml and deploy it.
+# 4. Bump op-postgres' image in the manifest and deploy it.
 kubectl rollout status -n platform-analytics deploy/op-postgres --timeout=180s
 
 # 5. Restore, then bring the writers back; op-api migrates on boot.

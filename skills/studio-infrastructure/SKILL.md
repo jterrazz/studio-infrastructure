@@ -8,13 +8,18 @@ description: "Infrastructure and deployment for jterrazz projects: k3s, Helm, Tr
 One k3s cluster on one machine: an OrbStack VM (`studio-infrastructure`,
 Debian 13 trixie, arm64) on the dev Mac, in the `studio-infrastructure`
 repository. `src/scripts/deploy.sh` creates it, Ansible configures it, and
-Helmfile deploys every platform release declared in
-`src/kubernetes/helmfile.yaml.gotmpl`. Public traffic enters through a
-Cloudflare tunnel onto Traefik's `tunnel` entrypoint, and external-dns writes
-each public host's record off its IngressRoute; private hosts sit on
-`websecure`, which only the tailnet reaches. Apps live in their own
-repositories and deploy themselves, as their GitHub OIDC identity, through the
-`app` chart published there.
+Helmfile deploys one release per unit folder. Everything that runs is a unit
+with one `manifest.yaml` (`apiVersion: studio.jterrazz.com/v2`): a
+third-party tool is a `Service` in
+`src/kubernetes/services/<capability>/<service>/` (namespace
+`platform-<capability>`); the founder's code is an `Application` in its own
+repository's `.infrastructure/`, which deploys itself, as its GitHub OIDC
+identity, through the `manifest` chart published there at a version it pins.
+
+Public traffic enters through a Cloudflare tunnel onto Traefik's `tunnel`
+entrypoint, and external-dns writes each public host's record off its
+IngressRoute; private hosts sit on `websecure`, which only the tailnet
+reaches.
 
 ## Where things are documented
 
@@ -23,10 +28,13 @@ repositories and deploy themselves, as their GitHub OIDC identity, through the
 | The map of the manual                             | `docs/README.md`                      |
 | How it fits together, and how things are named    | `docs/concepts/architecture.md`       |
 | What keeps a request out, and what proves it      | `docs/concepts/security.md`           |
+| Who may talk to whom, health, MCP                 | `docs/concepts/{connections,health,mcp}.md` |
 | Deploying an app: what the contract is            | `docs/reference/deploy-contract.md`   |
-| The `manifest.yaml` schema                        | `src/kubernetes/charts/manifest/README.md` |
-| Editing a values file, manifest, template or role | `docs/guides/develop.md`              |
-| Secrets, troubleshooting, repave, restore         | `docs/guides/operate.md`              |
+| Every `manifest.yaml` key                         | `docs/reference/manifest.md`          |
+| Adding a service, an app, a check, an MCP server  | `docs/guides/add-*.md`, `expose-an-mcp.md` |
+| Editing a manifest, values file, template or role | `docs/guides/develop.md`              |
+| Where a secret lives                              | `docs/reference/secrets.md`           |
+| Troubleshooting, repave, backup, restore          | `docs/guides/operate.md`              |
 | What proves a change, and what a deploy proves    | `docs/guides/test.md`                 |
 | Why a choice was made                             | `docs/decisions/`                     |
 | Dashboards and alert rules                        | the `studio-observability` skill      |
@@ -49,9 +57,9 @@ orb -m studio-infrastructure -u root kubectl get pod -A   # cluster access from 
 
 - **Never unpin `debian:trixie`** in `src/scripts/deploy.sh`: a bare `debian`
   is bookworm, and every role is Debian-13-native.
-- **Never edit a chart template without bumping `version:`** in its
-  `Chart.yaml`: the app chart is pulled unversioned and never overwritten, so
-  a forgotten bump ships nothing.
+- **Never change `charts/manifest` without bumping `version:`** in its
+  `Chart.yaml`: a published version is never overwritten, and the deploy fails
+  on a chart that differs from the one published at its version.
 - **Never reintroduce a second deployment target** (`target`, `manageDns`,
   `deployment_target`).
 - **Never `kubectl create ns`**: platform namespaces are declared in
@@ -62,11 +70,16 @@ orb -m studio-infrastructure -u root kubectl get pod -A   # cluster access from 
   volume, data directory and Infisical folder (ADR-023).
 - **Never commit a secret**: Infisical holds them; `.env` holds only the
   identity that reads it.
-- **Never rename a `<svc>-platform` release, a PV, or a `pathSuffix`**: they
-  address live data.
+- **Never change a unit's name, capability, volume name or `storage.<v>.path`
+  without moving its data**: they address live data, and `path` is always
+  written, never derived.
+- **Never let a flow be one-sided**: the provider's `to` and the consumer's
+  `consumes` both name it (ADR-034).
+- **Never route an MCP server around `ai/mcp-gateway`**: its path is left off
+  every route (`except`), its entry `to: [mcp-gateway]` (ADR-038).
 - **Never add a Public Hostname in the Cloudflare dashboard**: the tunnel has
   one catch-all rule the deploy converges, and a route is public by
-  `public: true` on its ingress entry (ADR-026).
+  `to: [internet]` on its `exposes` entry (ADR-026).
 - **Never add a hostname table to the platform contract**: each route's
-  `studio.jterrazz.com/smoke-*` annotations are its check, set in the values file or
-  `application.yaml` that owns the route.
+  `studio.jterrazz.com/smoke-*` annotations are its check, set by `smoke:` in
+  the manifest that owns the route.

@@ -1,0 +1,59 @@
+# ADR-034: A flow exists when both sides consent
+
+**Status:** Proposed
+**Date:** 2026-12-15
+
+## Context
+
+Who could talk to whom was written four ways: an app's `ingress`, its `uses`
+of a capability, a provider's `serves`, and a platform service's
+`network.exposeTo`. A consumer could grant itself access (a pod label the
+provider admitted from any namespace), and a consumer the provider did not
+admit timed out at runtime instead of failing its deploy. Several stores
+authenticate nothing (VictoriaMetrics, ClickHouse, Redis, cli-proxy-api), so
+the network is their whole boundary.
+
+## Decision
+
+One block, `connections`, the same for a Service and an Application:
+
+- **`exposes`** lists what the unit offers: `name`, `kind` (`http`, `mcp`,
+  `tcp`), and `to`, who may reach it: `internet`, `tailnet`, `applications`
+  (every app namespace), `apiserver`, a unit, or a capability's consumers. An
+  `http` or `mcp` entry with a `host` is a Traefik route; `internet` puts it on
+  the tunnel and publishes its DNS record.
+- **`consumes`** lists what the unit uses: a unit, a capability (`telemetry`,
+  `intelligence`), `{ application: <name> }`, `internet`, and for a Service
+  alone `apiserver`, `anywhere` or an address.
+- **A flow exists only when both sides declare it**: the provider's `to` names
+  the consumer and the consumer's `consumes` names the provider. The chart
+  renders the ingress half on the provider and the egress half on the
+  consumer, and a consumer the provider does not admit fails the render.
+- **A capability is consumed by its name** and injects its env (an
+  `exposes` entry with `capability.env`).
+- **What `consumes` resolves against is a file in the chart**,
+  `files/catalog.yaml`, generated from the tree (`make catalog`, checked by
+  `make check`), never a `lookup`: `helm template`, the unit tests and an
+  application's CI see what a deploy sees.
+- **Two words are grants, not consents**: `records` and `checked-units`,
+  given by name in `files/grants.yaml` to the portal and the prober
+  ([ADR-035](035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md)).
+- **A scrape is consent too**: `scrape: /path` on an entry whose `to` names
+  `victoria-metrics`.
+- **Every namespace is default-deny**, an application's included (the chart
+  renders `default-deny` and `allow-dns` there); the workloads of one unit
+  reach each other, and nothing else is open unless declared.
+
+## Consequences
+
+- Revises [ADR-011](011-every-namespace-is-default-deny.md) (the vocabulary
+  moves into the manifest) and replaces item 10 of ADR-029.
+- A Service's port is its pod's port everywhere: on the Service, the route and
+  the policy. An Application's Service also answers on 80 (`v1-http`,
+  `hazard: temporary`) while anything written against the old `app` chart
+  dials it there.
+- A host an Application routes is granted twice: in its manifest, and in
+  `applicationHosts` of `charts/cluster/values.yaml`, which the ownership
+  policy reads. Two repositories change for one new host.
+- `except: [/prefix]` keeps a path off a route, so a listener behind it (an
+  MCP server) is reached only by whom another entry admits.

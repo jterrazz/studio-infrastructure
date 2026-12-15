@@ -44,6 +44,7 @@ health:
 
 environments:
   prod:
+    deploy: release
     connections:
       exposes:
         - name: web
@@ -52,8 +53,11 @@ environments:
           to: [internet]
 ```
 
-The full schema is [the manifest chart's README](src/kubernetes/charts/manifest/README.md);
-what an app owes the cluster is [the deploy contract](docs/reference/deploy-contract.md).
+Every key is [the manifest reference](docs/reference/manifest.md); what an app
+owes the cluster is [the deploy contract](docs/reference/deploy-contract.md).
+A platform service writes the same file with `kind: Service`; its capability
+(networking, secrets, registry, telemetry, analytics, workspace, ai) is its
+folder, its namespace and its secrets folder.
 
 ## Quick start
 
