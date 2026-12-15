@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
 done
 
 # value: old workload or Service name -> new, and old namespace -> new.
-RENAMES='{"registry": "zot", "agentgateway": "mcp-gateway", "studio-intelligence": "cli-proxy-api"}'
+RENAMES='{"registry": "zot", "mcp-gateway": "agentgateway", "studio-intelligence": "cli-proxy-api"}'
 NAMESPACES='{"platform-planning": "platform-workspace", "platform-agents": "platform-ai", "openknowledge": "platform-workspace", "studio-intelligence": "platform-ai"}'
 
 for tool in helmfile helm yq jq; do

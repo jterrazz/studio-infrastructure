@@ -2,7 +2,7 @@ apiVersion: studio.jterrazz.com/v2
 kind: Service
 
 identity:
-  name: mcp-gateway
+  name: agentgateway
   title: MCP gateway
   description: The one door to every MCP server the founder and his agents use; a client is a ServiceAccount and sees the groups and tools its rules open.
   owner: studio
@@ -13,7 +13,7 @@ identity:
       url: https://agentgateway.dev
 
 runtime:
-  mcp-gateway:
+  agentgateway:
     image: ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
     port: 8080
     args: ["-f", "/app/config.yaml"]
@@ -60,12 +60,12 @@ connections:
   # one way into a group; config.yaml names each in its rules, the test holds both lists equal.
   clients: [mcp-client-founder, mcp-client-agents]
   # invariant: the servers the gateway dials, each consenting by its own `exposes ... to:
-  # [mcp-gateway]`; plan's is declared, its target waits on its key (upstream/inactive.yaml).
+  # [agentgateway]`; plan's is declared, its target waits on its key (upstream/inactive.yaml).
   consumes: [openknowledge, plan]
 
 health:
   probes:
-    mcp-gateway:
+    agentgateway:
       ready: /health
   checks:
     # invariant: /health is a direct response of the gateway's own config: the listener is up and the config loaded.

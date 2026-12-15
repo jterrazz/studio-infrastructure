@@ -23,10 +23,10 @@ fails its render, at review time, instead of timing out in production.
 connections:
   exposes:
     - { name: web, kind: http, host: openknowledge.internal.jterrazz.com, except: [/mcp], to: [tailnet] }
-    - { name: mcp, kind: mcp, path: /mcp, to: [mcp-gateway] }
+    - { name: mcp, kind: mcp, path: /mcp, to: [agentgateway] }
   consumes: [internet]
 ---
-# mcp-gateway's: the other side of the second flow
+# agentgateway's: the other side of the second flow
 connections:
   consumes: [openknowledge]
 ```

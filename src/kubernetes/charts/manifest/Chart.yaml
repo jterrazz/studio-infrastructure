@@ -29,4 +29,7 @@ type: application
 # transition `gateway-ai` and `intelligence`, its former name, each inject both GATEWAY_AI_BASE_URL and
 # STUDIO_INTELLIGENCE_BASE_URL, so an application moves to the new names on its own schedule. An
 # application on 2.4.0 renders as before.
-version: 2.5.0
+# value: 2.7.0: the MCP gateway's unit is agentgateway, named after its software as every Service is
+# (ADR-037); the catalog says so, and `to: [agentgateway]` replaces `to: [mcp-gateway]`. No
+# application names it: an application on 2.6.0 renders as before.
+version: 2.7.0

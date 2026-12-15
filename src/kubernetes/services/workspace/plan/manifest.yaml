@@ -149,7 +149,7 @@ connections:
       host: plan-api.internal.jterrazz.com
       to: [tailnet]
     # invariant: the MCP server, for the gateway, which holds the key it answers to
-    # (services/ai/mcp-gateway, upstream/inactive.yaml until the founder creates it).
+    # (services/ai/agentgateway, upstream/inactive.yaml until the founder creates it).
     # hazard: without a key it answers 401 to anyone, the prober included, so it has no check of its
     # own, and the gateway has no listing check yet (TODO.md: the prober lists through the gateway):
     # activated before that check, a refused key drops it from /studio/mcp silently (failOpen). It
@@ -158,7 +158,7 @@ connections:
       kind: mcp
       workload: plan-api
       path: /mcp
-      to: [mcp-gateway]
+      to: [agentgateway]
       smoke: false
     - name: web
       kind: http

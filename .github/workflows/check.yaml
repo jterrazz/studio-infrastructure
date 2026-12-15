@@ -269,7 +269,7 @@ jobs:
       # invariant: every MCP server a unit declares is held by the gateway, or waits for its
       # credential, at its unit's address; a client is a ServiceAccount (ADR-038).
       - name: MCP gateway
-        run: ./src/scripts/tests/mcp-gateway.test.sh
+        run: ./src/scripts/tests/agentgateway.test.sh
 
       - name: Install helmfile
         run: |

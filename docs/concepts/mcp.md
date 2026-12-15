@@ -3,7 +3,7 @@
 How the founder's agents reach their tools: one gateway, groups of servers,
 one identity per client. Why agentgateway, why ServiceAccount tokens and why
 no ToolHive is [ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md);
-operating the gateway is [its README](../../src/kubernetes/services/ai/mcp-gateway/README.md);
+operating the gateway is [its README](../../src/kubernetes/services/ai/agentgateway/README.md);
 adding a server is [Expose an MCP](../guides/expose-an-mcp.md).
 
 ## The shape
@@ -12,9 +12,9 @@ adding a server is [Expose an MCP](../guides/expose-an-mcp.md).
 Claude Code, the founder's agent, Paperclip's agents (CLIs on agent-mac)
         │ one identity per client
         ▼
-mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`, rights per client
+agentgateway (platform-ai)              one door: groups `studio` and `home`, rights per client
         │
-        ├── servers units declare: `exposes` kind: mcp, to: [mcp-gateway]
+        ├── servers units declare: `exposes` kind: mcp, to: [agentgateway]
         │   (OpenKnowledge; Plan declared, waiting on its key; Grafana, signews-api next)
         └── external servers the gateway will hold a credential for (GitHub, Google),
             written in upstream/inactive.yaml until the founder creates it
@@ -23,10 +23,10 @@ mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`,
 ## Who declares what
 
 - **A unit declares that it serves MCP**, in its connections: an `exposes`
-  entry `kind: mcp` with `to: [mcp-gateway]`. That is all it knows. The entry
+  entry `kind: mcp` with `to: [agentgateway]`. That is all it knows. The entry
   is in its Record, and gets an `mcp` check that lists its tools.
 - **The gateway declares the catalogue**, in one file
-  (`services/ai/mcp-gateway/upstream/config.yaml`): which servers form which
+  (`services/ai/agentgateway/upstream/config.yaml`): which servers form which
   group, which client reaches which group, which tools a client may call.
   One place answers "what can this agent reach", reviewed in a pull request.
 - **A client is an identity**, not a shared password: a Kubernetes
@@ -37,7 +37,7 @@ mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`,
   lists and calls nothing.
 - **A server waiting on its credential** is declared by its unit all the same,
   and written whole in the gateway's `upstream/inactive.yaml`: the key, its
-  Infisical folder, its narrowest scope. `src/scripts/tests/mcp-gateway.test.sh`
+  Infisical folder, its narrowest scope. `src/scripts/tests/agentgateway.test.sh`
   holds the declarations, the config and that file together.
 
 ## The door is the only way in

@@ -15,6 +15,34 @@ capabilities:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.platform-telemetry:4318
     unit: otel-collector
 units:
+  agentgateway:
+    capability: ai
+    exposes:
+      - name: web
+        port: 8080
+        selector:
+          app.kubernetes.io/name: agentgateway
+          studio.jterrazz.com/unit: agentgateway
+        to:
+          - tailnet
+      - name: retired-agentgateway
+        port: 8080
+        selector:
+          app.kubernetes.io/name: agentgateway
+          studio.jterrazz.com/unit: agentgateway
+        to:
+          - tailnet
+      - name: metrics
+        port: 15020
+        selector:
+          app.kubernetes.io/name: agentgateway
+          studio.jterrazz.com/unit: agentgateway
+        to:
+          - victoria-metrics
+    namespace: platform-ai
+    selector:
+      studio.jterrazz.com/unit: agentgateway
+    volumes: []
   cert-manager:
     capability: networking
     exposes:
@@ -133,34 +161,6 @@ units:
     selector:
       app.kubernetes.io/instance: kube-state-metrics
     volumes: []
-  mcp-gateway:
-    capability: ai
-    exposes:
-      - name: web
-        port: 8080
-        selector:
-          app.kubernetes.io/name: mcp-gateway
-          studio.jterrazz.com/unit: mcp-gateway
-        to:
-          - tailnet
-      - name: retired-agentgateway
-        port: 8080
-        selector:
-          app.kubernetes.io/name: mcp-gateway
-          studio.jterrazz.com/unit: mcp-gateway
-        to:
-          - tailnet
-      - name: metrics
-        port: 15020
-        selector:
-          app.kubernetes.io/name: mcp-gateway
-          studio.jterrazz.com/unit: mcp-gateway
-        to:
-          - victoria-metrics
-    namespace: platform-ai
-    selector:
-      studio.jterrazz.com/unit: mcp-gateway
-    volumes: []
   node-exporter:
     capability: telemetry
     exposes: []
@@ -184,7 +184,7 @@ units:
           app.kubernetes.io/name: openknowledge
           studio.jterrazz.com/unit: openknowledge
         to:
-          - mcp-gateway
+          - agentgateway
     namespace: platform-workspace
     selector:
       studio.jterrazz.com/unit: openknowledge
@@ -278,7 +278,7 @@ units:
           app.kubernetes.io/name: plan-api
           studio.jterrazz.com/unit: plan
         to:
-          - mcp-gateway
+          - agentgateway
       - name: web
         port: 3001
         selector:

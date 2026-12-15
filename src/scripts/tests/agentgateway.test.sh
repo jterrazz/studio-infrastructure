@@ -1,6 +1,6 @@
 #!/bin/bash
 # invariant: the MCP door's three files agree with the tree (ADR-038). A server is declared by the
-# unit that serves it (`exposes kind: mcp, to: [mcp-gateway]`); the gateway holds it in
+# unit that serves it (`exposes kind: mcp, to: [agentgateway]`); the gateway holds it in
 # upstream/config.yaml, or in upstream/inactive.yaml while its credential does not exist. A server
 # written twice, or in neither, or at another address than its unit's, is how a group silently
 # loses a server: failOpen drops a target that answers nothing, and no client sees an error.
@@ -8,11 +8,11 @@
 # client named by the rules a ServiceAccount the manifest renders, and every credential file the
 # config reads mounted by the manifest.
 #
-#   ./src/scripts/tests/mcp-gateway.test.sh
+#   ./src/scripts/tests/agentgateway.test.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SERVICES="$ROOT/src/kubernetes/services"
-UNIT="$SERVICES/ai/mcp-gateway"
+UNIT="$SERVICES/ai/agentgateway"
 CONFIG="$UNIT/upstream/config.yaml"
 INACTIVE="$UNIT/upstream/inactive.yaml"
 MANIFEST="$UNIT/manifest.yaml"
@@ -37,7 +37,7 @@ for manifest in "$SERVICES"/*/*/manifest.yaml; do
         [ "$workload" != "-" ] || workload=$(yq -r '.runtime | keys | .[0]' "$manifest")
         [ "$port" != "-" ] || port=$(yq -r ".runtime[\"$workload\"].port" "$manifest")
         declared+="$capability/$unit $workload.platform-$capability.svc.cluster.local:$port$path"$'\n'
-    done < <(yq -r '.connections.exposes[]? | select(.kind == "mcp" and ((.to // []) | contains(["mcp-gateway"]))) | [(.workload // "-"), (.port // "-"), (.path // "/")] | @tsv' "$manifest")
+    done < <(yq -r '.connections.exposes[]? | select(.kind == "mcp" and ((.to // []) | contains(["agentgateway"]))) | [(.workload // "-"), (.port // "-"), (.path // "/")] | @tsv' "$manifest")
 done
 declared=$(printf '%s' "$declared" | sed '/^$/d' | LC_ALL=C sort)
 
@@ -154,7 +154,7 @@ check "the agents' OpenKnowledge tools are named one by one" test -n \
     "$(yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].allow' "$CONFIG" | grep -F "$SA == \"mcp-client-agents\" && mcp.tool.target == \"openknowledge\" && mcp.tool.name in [" || true)"
 
 read_files=$(grep -ohE '/secrets/[A-Z0-9_]+' "$CONFIG" | sorted)
-mounted=$(yq -r '.runtime["mcp-gateway"].secretFiles | keys | .[]' "$MANIFEST" | sorted)
+mounted=$(yq -r '.runtime["agentgateway"].secretFiles | keys | .[]' "$MANIFEST" | sorted)
 check "every file the config reads under /secrets/ is mounted from the unit's secrets" equals "$read_files" "$mounted"
 
 echo "$checks checks, $failures failed"

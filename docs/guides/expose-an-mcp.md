@@ -2,7 +2,7 @@
 
 How an MCP server becomes a tool the agents can call, through the one door.
 Why there is one door is [MCP](../concepts/mcp.md); operating the gateway is
-[its README](../../src/kubernetes/services/ai/mcp-gateway/README.md).
+[its README](../../src/kubernetes/services/ai/agentgateway/README.md).
 
 ## 1. The unit declares it
 
@@ -14,7 +14,7 @@ connections:
     - name: mcp
       kind: mcp
       path: /mcp
-      to: [mcp-gateway]
+      to: [agentgateway]
 ```
 
 That entry is the server's whole declaration: it opens the unit's port to the
@@ -34,7 +34,7 @@ mcp-grafana's `--allowed-hosts`); OpenKnowledge's way is in its manifest.
 
 ## 2. The gateway admits it
 
-In `src/kubernetes/services/ai/mcp-gateway/`:
+In `src/kubernetes/services/ai/agentgateway/`:
 
 - **`manifest.yaml`**: the unit in `connections.consumes` (an Application as
   `{ application: <name> }`), the other half of the flow.
@@ -42,7 +42,7 @@ In `src/kubernetes/services/ai/mcp-gateway/`:
   name. Prefer the `{host, port, path}` form when the path carries a query
   string, which the URL form drops.
 - **A credential the server needs** (an API key, a token for an external
-  server) goes to Infisical `/services/ai/mcp-gateway` and reaches the server
+  server) goes to Infisical `/services/ai/agentgateway` and reaches the server
   as a file through `backendAuth`; a client never sees it.
 - **Who may call it**: the group's client rules, and a tool rule when one
   client must not reach every tool.
@@ -52,7 +52,7 @@ In `src/kubernetes/services/ai/mcp-gateway/`:
 
 Validate before pushing: `agentgateway -f config.yaml --validate-only` with the
 pinned binary, every file under `/secrets/` present. A literal `$` is written
-doubled in that file. `make check` runs `src/scripts/tests/mcp-gateway.test.sh`.
+doubled in that file. `make check` runs `src/scripts/tests/agentgateway.test.sh`.
 
 ## 3. Prove it
 

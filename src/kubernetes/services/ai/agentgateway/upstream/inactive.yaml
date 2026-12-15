@@ -1,7 +1,7 @@
 # invariant: the servers the gateway will hold once the founder creates their credential, and the
 # whole of what activating one takes. Nothing reads this file at runtime: it is not mounted, and
-# the gateway knows only config.yaml. src/scripts/tests/mcp-gateway.test.sh holds it to the tree:
-# every `exposes kind: mcp, to: [mcp-gateway]` is a target of config.yaml or an entry here, never
+# the gateway knows only config.yaml. src/scripts/tests/agentgateway.test.sh holds it to the tree:
+# every `exposes kind: mcp, to: [agentgateway]` is a target of config.yaml or an entry here, never
 # both, and an entry's `target` is what config.yaml will hold.
 #
 # Activating one (README.md, Activate a server), in one pull request:
@@ -37,11 +37,11 @@ servers:
     unit: workspace/plan
     credential:
       key: PLAN_API_KEY
-      folder: /services/ai/mcp-gateway
+      folder: /services/ai/agentgateway
       create: https://plan.internal.jterrazz.com/account/api-keys, signed in as a user made for the gateway
       # hazard: a personal key has every right of its user, and Plan has no narrower key: the
-      # scope is the user. A user `mcp-gateway`, member of the teams the agents plan in and no other.
-      scope: a dedicated user `mcp-gateway`, member of the agents' teams alone
+      # scope is the user. A user `agentgateway`, member of the teams the agents plan in and no other.
+      scope: a dedicated user `agentgateway`, member of the agents' teams alone
     # invariant: the short catalogue (`?tools=catalog`), so a group listing stays small; the
     # {host, port, path} form keeps the query string, which the URL form drops.
     target:
@@ -61,7 +61,7 @@ servers:
     unit: external
     credential:
       key: GITHUB_MCP_TOKEN
-      folder: /services/ai/mcp-gateway
+      folder: /services/ai/agentgateway
       create: https://github.com/settings/personal-access-tokens/new (fine-grained)
       scope: >-
         resource owner jterrazz, only the repositories the agents work in; Metadata read, Contents
@@ -109,7 +109,7 @@ servers:
           resources: {cpu: 10m, memory: 48Mi, memoryLimit: 128Mi}
       connections:
         exposes:
-          - {name: mcp, kind: mcp, path: /mcp, to: [mcp-gateway], smoke: false}
+          - {name: mcp, kind: mcp, path: /mcp, to: [agentgateway], smoke: false}
           - {name: healthz, kind: tcp, port: 8001, to: [kube-system]}
         consumes: [grafana]
 
@@ -122,7 +122,7 @@ servers:
     unit: external
     credential:
       key: GOOGLE_ADC_JSON
-      folder: /services/ai/mcp-gateway
+      folder: /services/ai/agentgateway
       create: >-
         Google Cloud console: a project, its consent screen Internal (or published: a Testing
         screen expires the refresh token in 7 days), the APIs gmailmcp, calendarmcp, drivemcp,
@@ -139,7 +139,7 @@ servers:
     group: home
     unit: external
     # invariant: the one credential of the three Google servers, as gmail's.
-    credential: {key: GOOGLE_ADC_JSON, folder: /services/ai/mcp-gateway, create: as gmail, scope: as gmail}
+    credential: {key: GOOGLE_ADC_JSON, folder: /services/ai/agentgateway, create: as gmail, scope: as gmail}
     target:
       name: calendar
       mcp: {host: "https://calendarmcp.googleapis.com/mcp/v1"}
@@ -150,7 +150,7 @@ servers:
     group: home
     unit: external
     # invariant: the one credential of the three Google servers, as gmail's.
-    credential: {key: GOOGLE_ADC_JSON, folder: /services/ai/mcp-gateway, create: as gmail, scope: as gmail}
+    credential: {key: GOOGLE_ADC_JSON, folder: /services/ai/agentgateway, create: as gmail, scope: as gmail}
     target:
       name: drive
       mcp: {host: "https://drivemcp.googleapis.com/mcp/v1"}

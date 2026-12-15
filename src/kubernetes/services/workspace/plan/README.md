@@ -31,7 +31,7 @@ compose file and a chart; the compose stack is what this manifest renders, as fo
 - Its datastores take no traffic from outside the unit: the workloads of one unit reach
   each other, nothing else does.
 - Its `/mcp` is still reached on the API's tailnet host, not through the gateway; it moves
-  behind `mcp-gateway` with the others ([MCP](../../../../../docs/concepts/mcp.md)).
+  behind `agentgateway` with the others ([MCP](../../../../../docs/concepts/mcp.md)).
 
 ## Data
 
