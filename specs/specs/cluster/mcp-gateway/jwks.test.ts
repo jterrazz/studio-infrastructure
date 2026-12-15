@@ -39,9 +39,24 @@ function committedJwks(config: string): Jwks {
 
 const keysOf = ({ keys }: Jwks): string[] => keys.map(({ kid, n }) => `${kid}:${n}`).toSorted();
 
+const TIER = 'studio.jterrazz.com/tier';
+
+// hazard: the committed JWKS is production's. The upgrade test's k3d cluster deploys no app and signs
+// with its own key, so there the comparison would only say it is not production; a cluster that
+// runs an application is the one the key was read from, and judges it.
+async function runsAnApplication(): Promise<boolean> {
+    const namespaces = await kubectl(['get', 'namespaces', '-l', `${TIER}=app`, '-o', 'name']);
+    expect(namespaces.code).toBe(0);
+
+    return namespaces.stdout.trim() !== '';
+}
+
 describe('jwks', () => {
-    test("the JWKS the gateway judges clients against is the cluster's signing key", async () => {
+    test("the JWKS the gateway judges clients against is the cluster's signing key", async (context) => {
         // Given - the key the API server signs ServiceAccount tokens with, and the one the gateway's config holds
+        if (!(await runsAnApplication())) {
+            context.skip();
+        }
         const live = await kubectl(['get', '--raw', '/openid/v1/jwks']);
         const committed = committedJwks(await readFile(CONFIG, 'utf8'));
 

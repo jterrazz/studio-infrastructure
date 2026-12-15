@@ -1287,6 +1287,10 @@ matches the recorded render:
           - get
           - list
           - watch
+      - nonResourceURLs:
+          - /openid/v1/jwks
+        verbs:
+          - get
       - apiGroups:
           - authorization.k8s.io
         resources:
