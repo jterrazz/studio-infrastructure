@@ -7,7 +7,7 @@ set -euo pipefail
 
 data=$(readlink -f /var/lib/k8s-data)
 out="$(dirname "$data")/backups"
-archive="$out/k8s-data-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"
+archive="$out/snapshot-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"
 mkdir -p "$out"
 
 # hazard: `systemctl stop k3s` leaves the containers writing; only killall stops them.
@@ -25,8 +25,8 @@ trap - EXIT
 
 # invariant: node-exporter's textfile collector reads it; the host-snapshot-stale alert fires on its age.
 textfile=/var/lib/node-exporter/textfile
-echo "studio_backup_last_success_timestamp_seconds $(date +%s)" > "$textfile/studio_backup.prom.tmp"
-mv "$textfile/studio_backup.prom.tmp" "$textfile/studio_backup.prom"
+echo "studio_snapshot_last_success_timestamp_seconds $(date +%s)" > "$textfile/studio_snapshot.prom.tmp"
+mv "$textfile/studio_snapshot.prom.tmp" "$textfile/studio_snapshot.prom"
 
-ls -1t "$out"/k8s-data-*.tar.gz.age | tail -n +{{ backup_snapshot_keep + 1 }} | xargs -r rm -f --
+ls -1t "$out"/snapshot-*.tar.gz.age | tail -n +{{ backup_snapshot_keep + 1 }} | xargs -r rm -f --
 echo "wrote $archive ($(du -h "$archive" | cut -f1))"
