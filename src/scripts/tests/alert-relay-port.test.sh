@@ -3,7 +3,7 @@
 # point; if that URL names a port the relay's Service does not serve, every alert is lost and
 # nothing says so (the relay logs nothing it never received). The URL must be served by the
 # Service the published `app` chart rendered (port 80, before studio-alerts moves) AND by the one
-# this tree's manifest chart renders (after), so the cutover needs no step for it, in either order.
+# this tree's manifest chart renders (after).
 # hazard: temporary, with `v1-http` (charts/manifest, workloads.yaml): when the contact point names
 # the pod's port, this test still holds and the port-80 half of it can go with `v1-http`.
 #

@@ -88,10 +88,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends age sqlite3 jq
           ./src/scripts/tests/studio-export.test.sh
-          # hazard: temporary (src/kubernetes/cutover.yaml): the order, in the file and in the notes,
-          # and Deploy's refusal while a unit is pending.
-          ./src/scripts/tests/cutover-order.test.sh
-          ./src/scripts/tests/cutover-gate.test.sh
 
   docs:
     name: Docs
@@ -259,7 +255,7 @@ jobs:
       - name: Chart pin
         run: ./src/scripts/tests/chart-pin.test.sh
 
-      # hazard: temporary, with `v1-http`: Grafana's contact point is served before and after the cutover.
+      # hazard: temporary, with `v1-http`: Grafana's contact point is served on either chart.
       - name: Alert relay port
         run: ./src/scripts/tests/alert-relay-port.test.sh
 
@@ -292,11 +288,6 @@ jobs:
           set -euo pipefail
           # shellcheck disable=SC2086
           # outside: a CustomResourceDefinition has no schema in any of the three locations.
-          # hazard: temporary (src/kubernetes/cutover.yaml): the whole tree first, then what a deploy
-          # renders while units are pending, which is where a dangling `needs:` would hide.
-          PLATFORM_CUTOVER_PENDING=none helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
-            | kubeconform -strict -skip CustomResourceDefinition $KUBECONFORM_SCHEMA_ARGS -summary -
-          # shellcheck disable=SC2086
           helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
             | kubeconform -strict -skip CustomResourceDefinition $KUBECONFORM_SCHEMA_ARGS -summary -
 
@@ -400,7 +391,6 @@ jobs:
           kubeconfig: $RUNNER_TEMP/kubeconfig
           platform_helm_wait: false
           platform_cluster_values: charts/cluster/ci/admission-values.yaml
-          platform_cutover_pending: none
           tailscale_ip: 127.0.0.1
           tailscale_dns_hostname: k3d.invalid
           cloudflare_dns01_token: ci-dummy
@@ -422,62 +412,6 @@ jobs:
         run: >-
           ansible-playbook playbooks/platform.yml -i inventories/k3d.yml
           -e "@$RUNNER_TEMP/k3d-vars.yml" --skip-tags cloudflare,publish
-
-      # hazard: temporary (src/kubernetes/cutover.yaml): goes with that file. Each cutover step
-      # uninstalled its unit's old releases before the deploy that renders the unit (the cutover's
-      # aliases take the old Services' names, plan-postgres in platform-planning among them), so a
-      # base from before the restructure is upgraded the same way: every release the base tree
-      # deploys and this tree no longer names is uninstalled first. A base that already holds this
-      # tree's releases leaves nothing to uninstall.
-      - name: Uninstall what the cutover uninstalled
-        env:
-          KUBECONFIG: ${{ runner.temp }}/kubeconfig
-          NODE_NAME: ci-render
-          GRAFANA_ADMIN_PASSWORD: ci-render
-          PLATFORM_CUTOVER_PENDING: none
-        run: |
-          set -euo pipefail
-          if [ ! -f src/kubernetes/cutover.yaml ]; then echo "no cutover.yaml: nothing to uninstall"; exit 0; fi
-          releases() {
-            local list
-            list=$(cd "$1/src/kubernetes" && helmfile --file helmfile.yaml.gotmpl list --output json)
-            jq -r '.[] | "\(.namespace)/\(.name) \(.chart)"' <<< "$list" | sort -u
-          }
-          base=$(releases "$RUNNER_TEMP/base")
-          head=$(releases "$GITHUB_WORKSPACE")
-          # invariant: an empty list is a helmfile that failed to list, never a tree with no release.
-          [ -n "$base" ] && [ -n "$head" ] || { echo "helmfile listed no release"; exit 1; }
-          # invariant: also a release this tree keeps by name but that ran on the pre-restructure
-          # workload chart (./charts/app, cloudflared's): its Deployment's selector is immutable,
-          # so step 10 uninstalled it too. An upstream chart's release is upgraded in place.
-          old=$( (comm -23 <(cut -d' ' -f1 <<< "$base") <(cut -d' ' -f1 <<< "$head"); awk '$2 == "./charts/app" { print $1 }' <<< "$base") | sort -u)
-          echo "the base tree's releases this tree no longer names: $(echo "$old" | wc -w)"
-          # invariant: the workloads before the `-platform` releases that hold their claims, as the
-          # steps stopped a unit before uninstalling it: a claim still mounted stays Terminating,
-          # and its volume's name is the one the new release creates.
-          old="$(grep -v -- '-platform$' <<< "$old" || true) $(grep -- '-platform$' <<< "$old" || true)"
-          # outside: helm as the runner's user, kubeconfig named: `sudo -E` drops KUBECONFIG here.
-          for release in $old; do
-            if helm --kubeconfig "$KUBECONFIG" status -n "${release%%/*}" "${release##*/}" > /dev/null 2>&1; then
-              # invariant: a release kept in place (grafana, victoria-*) still mounts a claim the
-              # `-platform` release holds: stopped first, as the step stopped it; its upgrade
-              # starts it again on the new claim.
-              claims=$(helm --kubeconfig "$KUBECONFIG" get manifest -n "${release%%/*}" "${release##*/}" \
-                | yq -N 'select(.kind == "PersistentVolumeClaim") | .metadata.name')
-              for claim in $claims; do
-                kubectl -n "${release%%/*}" get deploy,statefulset -o json \
-                  | jq -r --arg c "$claim" '.items[] | select(any(.spec.template.spec.volumes[]?; .persistentVolumeClaim.claimName == $c)) | "\(.kind | ascii_downcase)/\(.metadata.name)"' \
-                  | while read -r workload; do
-                      echo "stop ${release%%/*}/$workload (mounts $claim)"
-                      kubectl -n "${release%%/*}" scale "$workload" --replicas=0
-                    done
-              done
-              echo "uninstall $release"
-              helm --kubeconfig "$KUBECONFIG" uninstall -n "${release%%/*}" "${release##*/}" --wait --timeout 180s
-            else
-              echo "absent $release"
-            fi
-          done
 
       - name: Upgrade to this tree
         working-directory: src/ansible

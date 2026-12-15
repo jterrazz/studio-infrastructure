@@ -1,8 +1,6 @@
 # TODO
 
-Work deliberately left for later. Each line says what unblocks it. The
-cutover of the 2026-12 restructure itself is [MIGRATION-NOTES.md](MIGRATION-NOTES.md);
-what follows it is here.
+Work deliberately left for later. Each line says what unblocks it.
 
 ## After the restructure
 
@@ -23,18 +21,23 @@ what follows it is here.
 - **The Infisical folders move to the derived tree** (ADR-036), one unit at a
   time, then `secrets-path-overrides.yaml` is `{}`; cert-manager's DNS-01 token
   then sits in `/host`, which is the node's, beside the backups' key.
-- **The cutover's clean-up**: `cutover.yaml`, the aliases, the old namespaces,
-  `backup_export_skip_volumes`, and `v1-http` once Grafana's contact point
-  dials studio-alerts on its pod port.
+- **`v1-http`** (charts/manifest, next major) once Grafana's contact point
+  dials studio-alerts on its pod port and no application is named on port 80.
 - **spwn-web moves to `charts/manifest`**, by its own repository; then
   `legacyChartApps` is empty, its two admission clauses and the frozen
   `app` chart go, and its dashboard link to `/d/platform-workload` is fixed.
 - **The founder's configuration**: `chmod 600` on the cluster Mac's `.env`;
   one registry push account and one Infisical identity per repository; the
   Tailscale ACL and GitHub environment rules the security audit listed.
-- **Checks that wait on code elsewhere**: the list in MIGRATION-NOTES.md,
-  "Health"; and scraping cloudflared, external-dns and the Infisical operator,
-  which several of them need.
+- **Checks that wait on code elsewhere**, not written as checks until then:
+  signews-web and jterrazz-web `alive: /healthz` (a route in each app);
+  signews-api's last pipeline run (a gauge
+  `signews_pipeline_last_success_timestamp_seconds`); studio-alerts'
+  deliveries (a counter `studio_alerts_deliveries_total{result}`);
+  cloudflared, external-dns, Infisical and mcp-gateway (their `/metrics`
+  scraped); OpenPanel's queue depth (op-worker's metrics); an InfisicalSecret
+  that stopped syncing (a kube-state-metrics `customResourceState` entry);
+  disk used per hostPath volume (nothing offers it).
 - **The Record CRD outlives its release.** It is a template of `cluster`, so
   an uninstall of that release deletes every Record; moving it to its own
   release or a `crds/` file is a chart change.

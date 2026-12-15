@@ -38,19 +38,6 @@
 {{- end }}
 {{- end }}
 {{- end }}
-{{- /* hazard: temporary (cutover.yaml, `cutover.pending`): the units whose pre-restructure
-       releases still run. This helmfile renders no release for them, so a deploy at any moment of
-       the cutover touches the units already cut over and no other. PLATFORM_CUTOVER_PENDING=none
-       is a node that never held the old releases: the upgrade test, a repave, a render. */}}
-{{- $pending := list }}
-{{- if and (isFile "cutover.yaml") (ne (env "PLATFORM_CUTOVER_PENDING") "none") }}
-{{- $pending = dig "cutover" "pending" list (readFile "cutover.yaml" | fromYaml) }}
-{{- range $name := $pending }}
-{{- $known := false }}
-{{- range $unit := $units }}{{ if eq $unit.name $name }}{{ $known = true }}{{ end }}{{ end }}
-{{- if not $known }}{{ fail (printf "cutover.yaml: cutover.pending names %q, which is no unit of services/" $name) }}{{ end }}
-{{- end }}
-{{- end }}
 {{- $byName := dict }}
 {{- $operators := list }}
 {{- $repositories := dict }}
@@ -58,7 +45,7 @@
 {{- $_ := set $byName $unit.name $unit }}
 {{- if $unit.chart }}
 {{- $_ := set $repositories $unit.chart.repository (regexReplaceAll "[^a-z0-9]+" (trimPrefix "https://" $unit.chart.repository | lower) "-" | trimSuffix "-") }}
-{{- if and (dig "crds" false $unit.chart) (not (has $unit.name $pending)) }}
+{{- if dig "crds" false $unit.chart }}
 {{- $operators = append $operators (printf "%s/%s" $unit.namespace $unit.name) }}
 {{- end }}
 {{- end }}
@@ -103,17 +90,12 @@ releases:
       # hazard: a grant, one home for both charts: who reads the Records, who dials checked units.
       - grants:
           {{- readFile "charts/manifest/files/grants.yaml" | fromYaml | toYaml | nindent 10 }}
-      {{- if isFile "cutover.yaml" }}
-      # hazard: temporary: the cutover's state, laid over the chart's values; gone with the file.
-      - cutover.yaml
-      {{- end }}
       {{- with env "PLATFORM_CLUSTER_VALUES" }}
       # invariant: the admission contract's fixtures (charts/cluster/ci/admission-values.yaml), on
       # the throwaway cluster of the upgrade test and nowhere else: a deploy sets no such variable.
       - {{ . }}
       {{- end }}
 {{- range $unit := $units }}
-{{- if not (has $unit.name $pending) }}
 {{- $external := or $unit.chart $unit.bundled }}
 {{- /* invariant: a unit starts after what it consumes; a cycle fails `helmfile template`. */}}
 {{- $needs := list }}
@@ -121,7 +103,7 @@ releases:
 {{- $name := $consumed }}
 {{- if kindIs "map" $consumed }}{{ $name = dig "name" "" $consumed }}{{ end }}
 {{- $name = dig $name $name $capabilities }}
-{{- if and (hasKey $byName $name) (ne $name $unit.name) (not (has $name $pending)) }}
+{{- if and (hasKey $byName $name) (ne $name $unit.name) }}
 {{- $provider := index $byName $name }}
 {{- $needs = append $needs (printf "%s/%s" $provider.namespace $provider.main) }}
 {{- end }}
@@ -152,7 +134,7 @@ releases:
 {{- end }}
 {{- end }}
 {{- /* hazard: temporary: the secrets table of the tree, not the chart's published copy, so deleting a
-       Service's line changes no packaged file (cutover step 26). An empty table falls back to the
+       Service's line changes no packaged file. An empty table falls back to the
        chart's copy, which names applications only. */}}
 {{- $overrides := readFile "secrets-path-overrides.yaml" | fromYaml | default dict }}
 {{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "telemetry" $telemetry "secretsPathOverrides" $overrides }}
@@ -209,6 +191,5 @@ releases:
     values:
       - {{ $unit.dir }}/{{ . }}
     {{- end }}
-{{- end }}
 {{- end }}
 {{- end }}

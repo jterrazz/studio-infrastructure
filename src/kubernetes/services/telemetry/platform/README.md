@@ -22,4 +22,4 @@ living at the repository's root
 ## Not in code
 
 - The folder kept the name `studio-infrastructure` before the restructure; alert rules
-  moved folder at the cutover, which restarted their firing state.
+  moved folder with the 2026-12 restructure, which restarted their firing state.

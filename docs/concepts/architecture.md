@@ -199,7 +199,6 @@ src/
 ├── kubernetes/     helmfile.yaml.gotmpl    every release, derived from services/ (ADR-009)
 │                   charts/                 manifest · cluster
 │                   services/<capability>/<service>/   one unit each
-│                   cutover.yaml            the restructure's state, temporary
 └── scripts/        deploy.sh · helmfile.sh · render-diff.sh · catalog.sh · image.sh · backup.sh · export-drill.sh
 specs/specs/        the platform contract on @jterrazz/test (ADR-022)
 docs/               this manual and its decisions
@@ -208,12 +207,10 @@ skills/             the agent skills other repositories load
 
 ## What is still temporary
 
-The restructure of 2026-12 is built but not yet applied to the cluster.
-Four clauses carry it, each marked `hazard: temporary` where it lives, each
-with the step that removes it ([MIGRATION-NOTES.md](../../MIGRATION-NOTES.md)):
+The restructure of 2026-12 is applied. Three clauses outlive it, each marked
+`hazard: temporary` where it lives, and [TODO.md](../../TODO.md) says what
+removes each:
 
-- `src/kubernetes/cutover.yaml`: the units whose old releases still run, the
-  old namespace baselines, the aliases of moved Services;
 - `src/kubernetes/secrets-path-overrides.yaml`: where each derived
   Infisical folder is until the founder moves it;
 - `legacyChartApps: [spwn-web]` in `charts/cluster/values.yaml`: spwn-web,

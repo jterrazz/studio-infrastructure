@@ -13,13 +13,5 @@ backup_export_keep: 7
 # invariant: every volume is exported unless its manifest says otherwise (`storage.<volume>.backup:
 # none`, which the chart writes on the PersistentVolume as studio.jterrazz.com/backup=none), or it
 # is a staging volume: the decision sits with the volume, in its unit (ADR-031).
-# hazard: temporary, this list: a volume of a pre-restructure release carries no such annotation
-# until its unit is cut over (src/kubernetes/cutover.yaml), so the same decisions are repeated
-# here under the names those volumes have today. Empty once `cutover.pending` is.
-backup_export_skip_volumes:
-  - victoria-metrics-data
-  - victoria-logs-data
-  - victoria-traces-data
-  - registry-zot
-  - openpanel-redis
-  - plan-backups
+# value: none: every volume carries its own decision. A PV name here is skipped as well.
+backup_export_skip_volumes: []

@@ -91,4 +91,4 @@ These hold by construction, not by convention:
   outside the machine would.
 - Some checks wait on code elsewhere (a freshness gauge in signews-api, a
   delivery counter in studio-alerts, metrics nobody scrapes yet): the list is
-  in [MIGRATION-NOTES.md](../../MIGRATION-NOTES.md).
+  in [TODO.md](../../TODO.md).

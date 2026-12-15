@@ -96,8 +96,6 @@ check-tools: ## Check the required tools are installed
 check: ## Run the checks CI runs on the tree
 	shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
 	./src/scripts/tests/studio-export.test.sh
-	./src/scripts/tests/cutover-order.test.sh
-	./src/scripts/tests/cutover-gate.test.sh
 	./src/scripts/tests/alert-relay-port.test.sh
 	./src/scripts/tests/application-hosts.test.sh
 	./src/scripts/tests/mcp-gateway.test.sh
