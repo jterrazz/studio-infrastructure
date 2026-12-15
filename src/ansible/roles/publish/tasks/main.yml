@@ -20,9 +20,9 @@
       - login
       - registry.internal.jterrazz.com
       - --username
-      - "{{ registry_username }}"
+      - "{{ registry_push_username }}"
       - --password-stdin
-    stdin: "{{ registry_password }}"
+    stdin: "{{ registry_push_password }}"
   no_log: true
   changed_when: false
 

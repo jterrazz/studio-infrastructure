@@ -77,7 +77,7 @@
     REGISTRY_PASSWORD: "{{ item.password }}"
     LIVE_HTPASSWD: "{{ (registry_auth_live.resources | first | default({})).get('data', {}).get('htpasswd', '') | b64decode }}"
   loop:
-    - { username: "{{ registry_username }}", password: "{{ registry_password }}" }
+    - { username: "{{ registry_push_username }}", password: "{{ registry_push_password }}" }
     - { username: "{{ registry_pull_username }}", password: "{{ registry_pull_password }}" }
   register: htpasswd_result
   changed_when: false

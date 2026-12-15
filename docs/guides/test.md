@@ -20,7 +20,7 @@ application's use of it in the application's own CI.
 | the contract the chart offers apps     | `charts/manifest/values.schema.json`                       | the schema, enforced at every render    | this repository (provider) |
 | an application's use of that contract  | the application's `.infrastructure/manifest.yaml`          | studio-actions `scripts/manifest.sh`, against the pinned chart and this repository's host grants | the application (consumer) |
 | a script's behaviour                   | `src/scripts/tests/<script>.test.sh`                       | bash, synthetic inputs                  | this repository           |
-| an Ansible role                        | `src/ansible/roles/<role>/` (no per-role test yet)         | ansible-lint, syntax check, the upgrade test | this repository      |
+| an Ansible role                        | `src/ansible/roles/<role>/tests/`                           | ansible-playbook on synthetic inputs, the upgrade test | this repository      |
 | the live platform contract             | `specs/specs/`                                             | vitest on `@jterrazz/test`              | this repository           |
 | an application's behaviour             | the application's repository                               | its own `make test`                     | the application           |
 

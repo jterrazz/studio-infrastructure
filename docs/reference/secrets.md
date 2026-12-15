@@ -32,7 +32,12 @@ or the runner), and stops on a missing key before anything deploys
 What it fetches is what the cluster's own operator cannot provide: the tokens
 of units installed before the operator, Grafana's admin password, which its
 upstream chart takes as a value, and the registry's accounts, from which the
-deploy writes `registry-auth` and the pull Secret.
+deploy writes `registry-auth`. The operator syncs the pull account into
+`registry-credentials`.
+
+For one release, each missing or empty push key falls back to its old name,
+`DOCKER_REGISTRY_USERNAME` or `DOCKER_REGISTRY_PASSWORD`. The pull account
+keeps its own keys.
 
 | Folder                              | Keys                                                                            | Read by                      |
 | ----------------------------------- | ------------------------------------------------------------------------------- | ---------------------------- |
@@ -42,7 +47,7 @@ deploy writes `registry-auth` and the pull Secret.
 | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN`                                                      | both playbooks (the DNS records of no release) |
 | `/services/networking/cloudflared`  | `CLOUDFLARE_TUNNEL_TOKEN`                                                       | both playbooks               |
 | `/services/telemetry/grafana`       | `ADMIN_PASSWORD`                                                                | both playbooks               |
-| `studio-ci`, `/`                    | `DOCKER_REGISTRY_USERNAME`, `DOCKER_REGISTRY_PASSWORD`: the push account        | both playbooks, app CI       |
+| `studio-ci`, `/`                    | `REGISTRY_PUSH_USERNAME`, `REGISTRY_PUSH_PASSWORD` (push)                        | both playbooks, app CI       |
 |                                     | `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD`: the read-only account       | both playbooks               |
 
 The Infisical identity itself (`INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`)
