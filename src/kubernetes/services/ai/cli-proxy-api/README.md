@@ -19,6 +19,16 @@ so it is a Service: nothing of its code is the founder's
 - Its check proves it lists models, not that the subscription answers: a completion
   would spend it on every probe. The two log rules of `telemetry/alerts` are the proof.
 
+## What a caller sees
+
+An OpenAI chat-completions API. `GET /v1/models` lists every upstream id plus one
+`<family>-latest` alias per family (`upstream/config.yaml`, `oauth-model-alias`): a caller
+that names an alias follows the family, and the alias moves only by a commit there.
+
+- **`response_format` is dropped** on the way to Claude: the call succeeds and answers
+  prose, with no error. A schema instruction in the **last user message** works (system
+  messages are ignored too); `@jterrazz/intelligence`'s `gateway` provider does it.
+
 ## Not in code
 
 - The login lives in its volume (`auth-dir`), made through the management panel, whose
