@@ -4,7 +4,7 @@ suite: dashboards and rules are Grafana's own files, checked at render
 values:
   - ../ci/test-values.yaml
 templates:
-  - templates/observability.yaml
+  - templates/telemetry.yaml
 release:
   name: ci-test-app-prod
   namespace: ci-test-app-prod
@@ -37,7 +37,7 @@ tests:
 
   - it: titles a kebab-case kind word by word
     set:
-      context.observability.dashboards:
+      context.telemetry.dashboards:
         report-pipeline: '{"panels": []}'
     documentSelector: { path: metadata.name, value: ci-test-app-dashboard-report-pipeline }
     asserts:
@@ -47,15 +47,15 @@ tests:
 
   - it: refuses a catch-all kind
     set:
-      context.observability.dashboards:
+      context.telemetry.dashboards:
         overview: '{"panels": []}'
     asserts:
       - failedTemplate:
-          errorPattern: 'observability/dashboards/overview.json: "overview" names no audience'
+          errorPattern: 'telemetry/dashboards/overview.json: "overview" names no audience'
 
   - it: refuses a file name that is not a kebab-case kind
     set:
-      context.observability.dashboards:
+      context.telemetry.dashboards:
         My_Dashboard: '{"panels": []}'
     asserts:
       - failedTemplate:
@@ -63,16 +63,16 @@ tests:
 
   - it: refuses a payload that is not JSON
     set:
-      context.observability.dashboards:
+      context.telemetry.dashboards:
         service: "not json"
     asserts:
       - failedTemplate:
-          errorPattern: "observability/dashboards/service.json: not a JSON dashboard"
+          errorPattern: "telemetry/dashboards/service.json: not a JSON dashboard"
 
   - it: refuses a payload that is not JSON in staging too, before it reaches prod
     set:
       context.environment: staging
-      context.observability.dashboards:
+      context.telemetry.dashboards:
         service: "not json"
     asserts:
       - failedTemplate:
@@ -80,8 +80,6 @@ tests:
 
   - it: puts every rules file in ONE ConfigMap named <unit>-alerts, each under its own key
     documentSelector: { path: metadata.name, value: ci-test-app-alerts }
-    set:
-      context.prober.enabled: false
     asserts:
       - equal:
           path: metadata.labels.grafana_alert
@@ -93,30 +91,26 @@ tests:
       - matchRegex:
           path: data["ci-test-app-extra.yaml"]
           pattern: "interval: 5m"
-      - notExists:
-          path: data["health-checks.yaml"]
 
   - it: renders nothing when the unit ships no dashboard and no rules
     set:
-      context.observability: { dashboards: null, alerts: null }
-      context.prober.enabled: false
+      context.telemetry: { dashboards: null, alerts: null }
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: adds the one generic rule of `health.checks` once the prober writes its metric
+  - it: renders no rule for `health.checks`, since the prober ships the one generic rule and a unit never doubles it
     documentSelector: { path: metadata.name, value: ci-test-app-alerts }
     asserts:
-      - matchRegex:
+      - notExists:
           path: data["health-checks.yaml"]
-          pattern: 'studio_check_up\{unit="ci-test-app", namespace="ci-test-app-prod"\}'
-      - matchRegex:
-          path: data["health-checks.yaml"]
-          pattern: "uid: ci-test-app-checks"
+      - notMatchRegex:
+          path: data["ci-test-app.yaml"]
+          pattern: studio_check
 
   - it: passes a rule whose uid is exactly 40 characters
     set:
-      context.observability.alerts:
+      context.telemetry.alerts:
         ci-test-app: |
           apiVersion: 1
           groups:
@@ -130,7 +124,7 @@ tests:
 
   - it: fails the render on a rule uid over 40 characters
     set:
-      context.observability.alerts:
+      context.telemetry.alerts:
         ci-test-app: |
           apiVersion: 1
           groups:
@@ -142,7 +136,7 @@ tests:
   - it: fails the render in staging too, before the rule reaches prod
     set:
       context.environment: staging
-      context.observability.alerts:
+      context.telemetry.alerts:
         ci-test-app: |
           apiVersion: 1
           groups:
@@ -153,7 +147,7 @@ tests:
 
   - it: fails the render on a rule with no uid
     set:
-      context.observability.alerts:
+      context.telemetry.alerts:
         ci-test-app: |
           apiVersion: 1
           groups:
@@ -164,7 +158,7 @@ tests:
 
   - it: fails the render on a uid outside [a-zA-Z0-9_-]
     set:
-      context.observability.alerts:
+      context.telemetry.alerts:
         ci-test-app: |
           apiVersion: 1
           groups:
@@ -175,7 +169,7 @@ tests:
 
   - it: fails the render on one uid used by two files
     set:
-      context.observability.alerts:
+      context.telemetry.alerts:
         ci-test-app: |
           apiVersion: 1
           groups:
@@ -186,11 +180,11 @@ tests:
             - { orgId: 1, name: h, folder: f, rules: [{ uid: same }] }
     asserts:
       - failedTemplate:
-          errorPattern: 'rule uid "same" is already used by observability/alerts/ci-test-app.yaml'
+          errorPattern: 'rule uid "same" is already used by telemetry/alerts/ci-test-app.yaml'
 
   - it: fails the render on a payload that is not an apiVersion 1 document
     set:
-      context.observability.alerts:
+      context.telemetry.alerts:
         ci-test-app: "groups: []"
     asserts:
       - failedTemplate:
@@ -198,7 +192,7 @@ tests:
 
   - it: fails the render on a group with no folder
     set:
-      context.observability.alerts:
+      context.telemetry.alerts:
         ci-test-app: |
           apiVersion: 1
           groups:
@@ -209,7 +203,7 @@ tests:
 
   - it: fails the render on a rule that hides its own query errors
     set:
-      context.observability.alerts:
+      context.telemetry.alerts:
         ci-test-app: |
           apiVersion: 1
           groups:

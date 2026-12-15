@@ -1,9 +1,9 @@
 {{- if not .Values.context.emit }}
-{{- /* invariant: what the estate's readers discover instead of holding a list: the portal reads
-`catalog`, the prober `checks`, the MCP gateway `mcp`. Each is a ConfigMap labelled
-studio.jterrazz.com/record=<kind>, one key, YAML; README.md documents the shapes.
-invariant: a record speaks for its own unit alone; the ownership policy refuses an Application a
-record that names another (charts/cluster). */ -}}
+{{- /* invariant: what the estate's readers discover instead of holding a list: one Record per unit
+(charts/cluster, crds/record.yaml), named after the unit, in its own namespace, so its identity is
+(namespace, unit); the portal reads all of it, the prober its checks. README.md, Records.
+invariant: `namespace` is written here and record-identity refuses a Record whose fields are not
+its namespace's: no namespace speaks for another's unit. */ -}}
 {{- $unit := fromYaml (include "manifest.unit" .) -}}
 {{- $labels := include "manifest.labels" (dict "root" . "unit" $unit) -}}
 {{- $namespace := .Release.Namespace -}}
@@ -39,6 +39,7 @@ record that names another (charts/cluster). */ -}}
 {{- $_ := set $record "host" $entry.host }}
 {{- end }}
 {{- with $entry.redirectTo }}{{ $_ := set $record "redirectTo" . }}{{ end }}
+{{- with $entry.scrape }}{{ $_ := set $record "scrape" . }}{{ end }}
 {{- end }}
 {{- $connections = append $connections $record }}
 {{- $_ := set $byName $entry.name $record }}
@@ -52,72 +53,39 @@ record that names another (charts/cluster). */ -}}
 {{- range $unit.consumes }}
 {{- if kindIs "map" . }}{{ $consumes = append $consumes (.name | default .application) }}{{ else }}{{ $consumes = append $consumes . }}{{ end }}
 {{- end }}
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ $unit.name }}-catalog
-  labels:
-    {{- $labels | nindent 4 }}
-    studio.jterrazz.com/record: catalog
-data:
-  unit.yaml: |
-    {{- dict
-          "name" $unit.name
-          "kind" $unit.kind
-          "title" (.Values.identity.title | default $unit.name)
-          "description" .Values.identity.description
-          "owner" .Values.identity.owner
-          "links" .Values.identity.links
-          "namespace" $namespace
-          "capability" $unit.capability
-          "environment" $unit.environment
-          "repository" .Values.context.repository
-          "workloads" $workloads
-          "chart" (ternary (dict "name" $unit.chart.name "version" $unit.chart.version) dict (not (empty $unit.chart)))
-          "volumes" (keys $unit.storage | sortAlpha)
-          "exposes" $connections
-          "consumes" ($consumes | uniq)
-        | toYaml | nindent 4 }}
-
+{{- /* invariant: the dashboards telemetry.yaml provisions, by the identity it derives, from the
+       primary release alone: a staging Record lists none, as Grafana holds none for it. */}}
+{{- $dashboards := list }}
+{{- if $unit.primary }}
+{{- range $kind := keys (.Values.context.telemetry.dashboards | default dict) | sortAlpha }}
+{{- $dashboards = append $dashboards (dict "uid" (printf "%s-%s" $unit.name $kind) "title" (printf "%s / %s" $unit.name (title (replace "-" " " $kind)))) }}
+{{- end }}
+{{- end }}
 {{- $health := fromYaml (include "manifest.checks" (dict "root" . "unit" $unit "connections" $byName)) }}
-{{- $checks := $health.checks }}
-{{- $mcp := list }}
-{{- range $entry := $unit.exposes }}
-{{- if eq $entry.kind "mcp" }}
-{{- $mcp = append $mcp (pick (index $byName $entry.name) "name" "internal" "host" "url" "to") }}
-{{- end }}
-{{- end }}
-{{- if $checks }}
+{{- $spec := dict
+      "namespace" $namespace
+      "kind" $unit.kind
+      "capability" ($unit.capability | default "application")
+      "environment" ($unit.environment | default "prod")
+      "title" (.Values.identity.title | default $unit.name)
+      "description" (.Values.identity.description | default "")
+      "owner" (.Values.identity.owner | default "")
+      "repository" (.Values.context.repository | default "")
+      "links" (.Values.identity.links | default list)
+      "workloads" $workloads
+      "volumes" (keys $unit.storage | sortAlpha)
+      "exposes" $connections
+      "consumes" ($consumes | uniq)
+      "dashboards" $dashboards
+      "checks" ($health.checks | default list) }}
+{{- with $unit.chart }}{{ $_ := set $spec "chart" (dict "name" .name "version" (toString .version)) }}{{ end }}
 ---
-apiVersion: v1
-kind: ConfigMap
+apiVersion: studio.jterrazz.com/v1
+kind: Record
 metadata:
-  name: {{ $unit.name }}-checks
+  name: {{ $unit.name }}
   labels:
     {{- $labels | nindent 4 }}
-    studio.jterrazz.com/record: checks
-data:
-  checks.yaml: |
-    {{- dict
-          "unit" $unit.name
-          "namespace" $namespace
-          "capability" ($unit.capability | default "application")
-          "environment" ($unit.environment | default "prod")
-          "checks" $checks
-        | toYaml | nindent 4 }}
-{{- end }}
-{{- if $mcp }}
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ $unit.name }}-mcp
-  labels:
-    {{- $labels | nindent 4 }}
-    studio.jterrazz.com/record: mcp
-data:
-  servers.yaml: |
-    {{- dict "unit" $unit.name "namespace" $namespace "servers" $mcp | toYaml | nindent 4 }}
-{{- end }}
+spec:
+  {{- toYaml $spec | nindent 2 }}
 {{- end }}

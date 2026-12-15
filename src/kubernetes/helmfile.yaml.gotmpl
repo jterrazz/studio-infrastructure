@@ -100,6 +100,9 @@ releases:
       # hazard: temporary, with the table itself: the ownership policy admits what the chart renders.
       - secretsPathOverrides:
           {{- readFile "charts/manifest/files/secrets-path-overrides.yaml" | fromYaml | toYaml | nindent 10 }}
+      # hazard: a grant, one home for both charts: who reads the Records, who dials checked units.
+      - grants:
+          {{- readFile "charts/manifest/files/grants.yaml" | fromYaml | toYaml | nindent 10 }}
       {{- if isFile "cutover.yaml" }}
       # hazard: temporary: the cutover's state, laid over the chart's values; gone with the file.
       - cutover.yaml
@@ -134,16 +137,21 @@ releases:
 {{- range $key, $source := dig "secretTemplates" dict $unit.chart }}
 {{- $_ := set $files $source (readFile (printf "%s/%s" $unit.dir $source)) }}
 {{- end }}
-{{- $observability := dict "dashboards" dict "alerts" dict }}
+{{- /* invariant: the folder is named after the capability that owns the format; a unit still
+       holding the old name would lose its dashboards and rules without a word. */}}
+{{- if isDir (printf "%s/observability" $unit.dir) }}
+{{- fail (printf "%s/observability/: the folder is telemetry/ (telemetry/dashboards, telemetry/alerts)" $unit.dir) }}
+{{- end }}
+{{- $telemetry := dict "dashboards" dict "alerts" dict }}
 {{- range $kind, $extension := dict "dashboards" ".json" "alerts" ".yaml" }}
-{{- $folder := printf "%s/observability/%s" $unit.dir $kind }}
+{{- $folder := printf "%s/telemetry/%s" $unit.dir $kind }}
 {{- if isDir $folder }}
 {{- range $file := readDirEntries $folder }}
-{{- $_ := set (index $observability $kind) ($file.Name | trimSuffix $extension) (readFile (printf "%s/%s" $folder $file.Name)) }}
+{{- $_ := set (index $telemetry $kind) ($file.Name | trimSuffix $extension) (readFile (printf "%s/%s" $folder $file.Name)) }}
 {{- end }}
 {{- end }}
 {{- end }}
-{{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "observability" $observability }}
+{{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "telemetry" $telemetry }}
 
   - name: {{ $unit.name }}{{ if $external }}-manifest{{ end }}
     namespace: {{ $unit.namespace }}

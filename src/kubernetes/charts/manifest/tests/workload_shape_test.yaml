@@ -14,7 +14,7 @@ tests:
           path: spec.strategy
           value: { type: Recreate }
 
-  - it: puts the workload's own ports on its Service, the numbers clients and routes dial
+  - it: puts the workload's own ports on its Service, the numbers clients, routes and checks dial
     documentSelector: { path: kind, value: Service }
     asserts:
       - equal:
@@ -22,6 +22,8 @@ tests:
           value:
             - { name: port-3000, port: 3000, targetPort: 3000 }
             - { name: port-9000, port: 9000, targetPort: 9000 }
+            # invariant: the listener `admin` checks, which `exposes` does not name.
+            - { name: port-9100, port: 9100, targetPort: 9100 }
             # hazard: temporary: the port the published app chart served, see the last case but one.
             - { name: v1-http, port: 80, targetPort: 3000 }
       - equal:

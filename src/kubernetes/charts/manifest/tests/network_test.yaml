@@ -38,8 +38,6 @@ tests:
   - it: admits Traefik's pod, never its namespace, on the pod port of every routed entry, once per port
     # hazard: every pod of kube-system would otherwise be admitted wherever a route is.
     documentSelector: { path: metadata.name, value: ci-test-app }
-    set:
-      context.prober.enabled: false
     asserts:
       - contains:
           path: spec.ingress
@@ -47,13 +45,13 @@ tests:
             from:
               - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
                 podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: studio-prober } }
+                podSelector: { matchLabels: { studio.jterrazz.com/unit: studio-prober } }
             ports: [{ port: 3000 }]
           count: 1
 
-  - it: admits an Application by its namespaces' app label, a unit by its namespace and pods, a capability by its namespace
+  - it: admits an Application by its namespaces' app label, a unit by its namespace and pods, a capability by its namespace, the prober on what is checked
     documentSelector: { path: metadata.name, value: ci-test-app }
-    set:
-      context.prober.enabled: false
     asserts:
       - contains:
           path: spec.ingress
@@ -63,28 +61,20 @@ tests:
               - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-analytics } }
                 podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-provider } }
               - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-analytics } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: studio-prober } }
+                podSelector: { matchLabels: { studio.jterrazz.com/unit: studio-prober } }
             ports: [{ port: 9000 }]
 
-  - it: admits the prober on what `health.checks` names, only once the prober exists
+  - it: admits the prober on a checked listener's port, and nobody else
     documentSelector: { path: metadata.name, value: ci-test-app }
     asserts:
       - contains:
           path: spec.ingress
-          any: true
           content:
-            ports: [{ port: 9000 }]
-      - matchRegex:
-          path: spec.ingress[2].from[3].podSelector.matchLabels["studio.jterrazz.com/unit"]
-          pattern: ^prober$
-
-  - it: names no prober while it does not exist, since a peer matching no pod proves nothing
-    documentSelector: { path: metadata.name, value: ci-test-app }
-    set:
-      context.prober.enabled: false
-    asserts:
-      - lengthEqual:
-          path: spec.ingress[2].from
-          count: 3
+            from:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: studio-prober } }
+                podSelector: { matchLabels: { studio.jterrazz.com/unit: studio-prober } }
+            ports: [{ port: 9100 }]
 
   - it: opens one egress rule per port a capability's unit exposes to it
     asserts:
@@ -116,7 +106,7 @@ tests:
       connections.consumes: [telemtry]
     asserts:
       - failedTemplate:
-          errorPattern: 'connections.consumes: unknown name "telemtry" \(valid: internet, apiserver, anywhere, a capability: telemetry; a unit: ci-collector, ci-provider'
+          errorPattern: 'connections.consumes: unknown name "telemtry" \(valid: internet, apiserver, anywhere, records, checked-units, a capability: telemetry; a unit: ci-collector, ci-provider'
 
   - it: hard-fails on a name introduced by an environment
     set:

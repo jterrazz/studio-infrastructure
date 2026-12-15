@@ -87,6 +87,12 @@ jterrazz-web in prod:
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 3000
       podSelector:
@@ -97,55 +103,8 @@ jterrazz-web in prod:
         - Ingress
         - Egress
   4: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: ""
-        chart: {}
-        consumes:
-        - internet
-        description: The founder's own site and its articles.
-        environment: prod
-        exposes:
-        - address: jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000
-          host: www.jterrazz.com
-          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
-          kind: http
-          name: www
-          to:
-          - internet
-          url: https://www.jterrazz.com/
-        - address: jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000
-          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
-          kind: http
-          name: apex
-          redirectTo: https://www.jterrazz.com
-          to:
-          - internet
-        - address: jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000
-          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
-          kind: http
-          name: blog
-          redirectTo: https://www.jterrazz.com/articles
-          to:
-          - internet
-        kind: Application
-        links:
-        - name: Site
-          url: https://www.jterrazz.com
-        - name: Repository
-          url: https://github.com/jterrazz/jterrazz-web
-        name: jterrazz-web
-        namespace: jterrazz-web-prod
-        owner: studio
-        repository: jterrazz/jterrazz-web
-        title: jterrazz.com
-        volumes: []
-        workloads:
-        - image: registry.internal.jterrazz.com/jterrazz-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          kind: Deployment
-          name: jterrazz-web
-    kind: ConfigMap
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
     metadata:
       labels:
         app.kubernetes.io/instance: jterrazz-web-prod
@@ -153,15 +112,11 @@ jterrazz-web in prod:
         app.kubernetes.io/name: jterrazz-web
         app.kubernetes.io/part-of: jterrazz-web
         studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: jterrazz-web
-      name: jterrazz-web-catalog
-  5: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: application
-        checks:
+      name: jterrazz-web
+    spec:
+      capability: application
+      checks:
         - connection: www
           contentType: text/html
           expect: "200"
@@ -173,21 +128,50 @@ jterrazz-web in prod:
           severity: critical
           type: http
           url: https://www.jterrazz.com/
-        environment: prod
-        namespace: jterrazz-web-prod
-        unit: jterrazz-web
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: jterrazz-web-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: jterrazz-web
-        app.kubernetes.io/part-of: jterrazz-web
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: jterrazz-web
-      name: jterrazz-web-checks
-  6: |
+      consumes:
+        - internet
+      dashboards: []
+      description: The founder's own site and its articles.
+      environment: prod
+      exposes:
+        - address: jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000
+          host: www.jterrazz.com
+          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: www
+          to:
+            - internet
+          url: https://www.jterrazz.com/
+        - address: jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000
+          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: apex
+          redirectTo: https://www.jterrazz.com
+          to:
+            - internet
+        - address: jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000
+          internal: http://jterrazz-web.jterrazz-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: blog
+          redirectTo: https://www.jterrazz.com/articles
+          to:
+            - internet
+      kind: Application
+      links:
+        - name: Site
+          url: https://www.jterrazz.com
+        - name: Repository
+          url: https://github.com/jterrazz/jterrazz-web
+      namespace: jterrazz-web-prod
+      owner: studio
+      repository: jterrazz/jterrazz-web
+      title: jterrazz.com
+      volumes: []
+      workloads:
+        - image: registry.internal.jterrazz.com/jterrazz-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: jterrazz-web
+  5: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -212,7 +196,7 @@ jterrazz-web in prod:
           services:
             - name: jterrazz-web
               port: 3000
-  7: |
+  6: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -229,7 +213,7 @@ jterrazz-web in prod:
         permanent: true
         regex: ^https?://jterrazz\.com/(.*)
         replacement: https://www.jterrazz.com/${1}
-  8: |
+  7: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -257,7 +241,7 @@ jterrazz-web in prod:
           services:
             - name: jterrazz-web
               port: 3000
-  9: |
+  8: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -274,7 +258,7 @@ jterrazz-web in prod:
         permanent: true
         regex: ^https?://blog\.jterrazz\.com/(.*)
         replacement: https://www.jterrazz.com/articles
-  10: |
+  9: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -302,7 +286,7 @@ jterrazz-web in prod:
           services:
             - name: jterrazz-web
               port: 3000
-  11: |
+  10: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -334,7 +318,7 @@ jterrazz-web in prod:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  12: |
+  11: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -424,7 +408,7 @@ jterrazz-web in prod:
             fsGroup: 1000
             runAsGroup: 1000
             runAsUser: 1000
-  13: |
+  12: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -564,6 +548,12 @@ signews-api in prod:
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 3000
       podSelector:
@@ -574,67 +564,8 @@ signews-api in prod:
         - Ingress
         - Egress
   4: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: ""
-        chart: {}
-        consumes:
-        - telemetry
-        - intelligence
-        - internet
-        description: The news pipeline and its API, which the mobile app, the site and MCP
-          clients read.
-        environment: prod
-        exposes:
-        - address: signews-api.signews-api-prod.svc.cluster.local:3000
-          host: signews.jterrazz.com
-          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/
-          kind: http
-          name: api
-          to:
-          - internet
-          url: https://signews.jterrazz.com/api
-        - address: signews-api.signews-api-prod.svc.cluster.local:3000
-          host: signews-next.jterrazz.com
-          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/
-          kind: http
-          name: api-next
-          to:
-          - internet
-          url: https://signews-next.jterrazz.com/api
-        - address: signews-api.signews-api-prod.svc.cluster.local:3000
-          host: signews.jterrazz.com
-          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/mcp
-          kind: mcp
-          name: mcp
-          to:
-          - internet
-          url: https://signews.jterrazz.com/mcp
-        - address: signews-api.signews-api-prod.svc.cluster.local:3000
-          host: signews.internal.jterrazz.com
-          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/
-          kind: http
-          name: internal
-          to:
-          - tailnet
-          url: https://signews.internal.jterrazz.com/
-        kind: Application
-        links:
-        - name: Repository
-          url: https://github.com/jterrazz/signews-api
-        name: signews-api
-        namespace: signews-api-prod
-        owner: studio
-        repository: jterrazz/signews-api
-        title: Signews API
-        volumes:
-        - data
-        workloads:
-        - image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          kind: Deployment
-          name: signews-api
-    kind: ConfigMap
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
     metadata:
       labels:
         app.kubernetes.io/instance: signews-api-prod
@@ -642,15 +573,11 @@ signews-api in prod:
         app.kubernetes.io/name: signews-api
         app.kubernetes.io/part-of: signews-api
         studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: signews-api
-      name: signews-api-catalog
-  5: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: application
-        checks:
+      name: signews-api
+    spec:
+      capability: application
+      checks:
         - connection: api
           expect: "200"
           for: 5m
@@ -692,45 +619,61 @@ signews-api in prod:
           severity: warning
           type: http
           url: https://signews.internal.jterrazz.com/
-        environment: prod
-        namespace: signews-api-prod
-        unit: signews-api
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: signews-api-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: signews-api
-        app.kubernetes.io/part-of: signews-api
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: signews-api
-      name: signews-api-checks
-  6: |
-    apiVersion: v1
-    data:
-      servers.yaml: |
-        namespace: signews-api-prod
-        servers:
-        - host: signews.jterrazz.com
+      consumes:
+        - telemetry
+        - intelligence
+        - internet
+      dashboards: []
+      description: The news pipeline and its API, which the mobile app, the site and MCP clients read.
+      environment: prod
+      exposes:
+        - address: signews-api.signews-api-prod.svc.cluster.local:3000
+          host: signews.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/
+          kind: http
+          name: api
+          to:
+            - internet
+          url: https://signews.jterrazz.com/api
+        - address: signews-api.signews-api-prod.svc.cluster.local:3000
+          host: signews-next.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/
+          kind: http
+          name: api-next
+          to:
+            - internet
+          url: https://signews-next.jterrazz.com/api
+        - address: signews-api.signews-api-prod.svc.cluster.local:3000
+          host: signews.jterrazz.com
           internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/mcp
+          kind: mcp
           name: mcp
           to:
-          - internet
+            - internet
           url: https://signews.jterrazz.com/mcp
-        unit: signews-api
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: signews-api-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: signews-api
-        app.kubernetes.io/part-of: signews-api
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: mcp
-        studio.jterrazz.com/unit: signews-api
-      name: signews-api-mcp
-  7: |
+        - address: signews-api.signews-api-prod.svc.cluster.local:3000
+          host: signews.internal.jterrazz.com
+          internal: http://signews-api.signews-api-prod.svc.cluster.local:3000/
+          kind: http
+          name: internal
+          to:
+            - tailnet
+          url: https://signews.internal.jterrazz.com/
+      kind: Application
+      links:
+        - name: Repository
+          url: https://github.com/jterrazz/signews-api
+      namespace: signews-api-prod
+      owner: studio
+      repository: jterrazz/signews-api
+      title: Signews API
+      volumes:
+        - data
+      workloads:
+        - image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: signews-api
+  5: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -746,7 +689,7 @@ signews-api in prod:
       stripPrefix:
         prefixes:
           - /api
-  8: |
+  6: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -773,7 +716,7 @@ signews-api in prod:
           services:
             - name: signews-api
               port: 3000
-  9: |
+  7: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -789,7 +732,7 @@ signews-api in prod:
       stripPrefix:
         prefixes:
           - /api
-  10: |
+  8: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -816,7 +759,7 @@ signews-api in prod:
           services:
             - name: signews-api
               port: 3000
-  11: |
+  9: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -840,7 +783,7 @@ signews-api in prod:
           services:
             - name: signews-api
               port: 3000
-  12: |
+  10: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -865,7 +808,7 @@ signews-api in prod:
             - name: signews-api
               port: 3000
       tls: {}
-  13: |
+  11: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -898,7 +841,7 @@ signews-api in prod:
               WORLD_NEWS_API_KEY: '{{ .WORLD_NEWS_API_KEY.Value }}'
       syncConfig:
         resyncInterval: 5m
-  14: |
+  12: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -930,7 +873,7 @@ signews-api in prod:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  15: |
+  13: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -956,7 +899,7 @@ signews-api in prod:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  16: |
+  14: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -976,7 +919,7 @@ signews-api in prod:
           storage: 1Gi
       storageClassName: manual
       volumeName: signews-api-prod-data
-  17: |
+  15: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -1148,7 +1091,7 @@ signews-api in prod:
             - name: data
               persistentVolumeClaim:
                 claimName: signews-api-data
-  18: |
+  16: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -1288,6 +1231,12 @@ signews-api in staging:
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 3000
       podSelector:
@@ -1298,43 +1247,8 @@ signews-api in staging:
         - Ingress
         - Egress
   4: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: ""
-        chart: {}
-        consumes:
-        - telemetry
-        - intelligence
-        - internet
-        description: The news pipeline and its API, which the mobile app, the site and MCP
-          clients read.
-        environment: staging
-        exposes:
-        - address: signews-api.signews-api-staging.svc.cluster.local:3000
-          host: signews.staging.jterrazz.com
-          internal: http://signews-api.signews-api-staging.svc.cluster.local:3000/
-          kind: http
-          name: api
-          to:
-          - tailnet
-          url: https://signews.staging.jterrazz.com/api
-        kind: Application
-        links:
-        - name: Repository
-          url: https://github.com/jterrazz/signews-api
-        name: signews-api
-        namespace: signews-api-staging
-        owner: studio
-        repository: jterrazz/signews-api
-        title: Signews API
-        volumes:
-        - data
-        workloads:
-        - image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          kind: Deployment
-          name: signews-api
-    kind: ConfigMap
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
     metadata:
       labels:
         app.kubernetes.io/instance: signews-api-staging
@@ -1342,15 +1256,11 @@ signews-api in staging:
         app.kubernetes.io/name: signews-api
         app.kubernetes.io/part-of: signews-api
         studio.jterrazz.com/environment: staging
-        studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: signews-api
-      name: signews-api-catalog
-  5: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: application
-        checks:
+      name: signews-api
+    spec:
+      capability: application
+      checks:
         - connection: api
           expect: "200"
           for: 5m
@@ -1363,21 +1273,37 @@ signews-api in staging:
           severity: critical
           type: http
           url: https://signews.staging.jterrazz.com/api
-        environment: staging
-        namespace: signews-api-staging
-        unit: signews-api
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: signews-api-staging
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: signews-api
-        app.kubernetes.io/part-of: signews-api
-        studio.jterrazz.com/environment: staging
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: signews-api
-      name: signews-api-checks
-  6: |
+      consumes:
+        - telemetry
+        - intelligence
+        - internet
+      dashboards: []
+      description: The news pipeline and its API, which the mobile app, the site and MCP clients read.
+      environment: staging
+      exposes:
+        - address: signews-api.signews-api-staging.svc.cluster.local:3000
+          host: signews.staging.jterrazz.com
+          internal: http://signews-api.signews-api-staging.svc.cluster.local:3000/
+          kind: http
+          name: api
+          to:
+            - tailnet
+          url: https://signews.staging.jterrazz.com/api
+      kind: Application
+      links:
+        - name: Repository
+          url: https://github.com/jterrazz/signews-api
+      namespace: signews-api-staging
+      owner: studio
+      repository: jterrazz/signews-api
+      title: Signews API
+      volumes:
+        - data
+      workloads:
+        - image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: signews-api
+  5: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -1393,7 +1319,7 @@ signews-api in staging:
       stripPrefix:
         prefixes:
           - /api
-  7: |
+  6: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -1420,7 +1346,7 @@ signews-api in staging:
             - name: signews-api
               port: 3000
       tls: {}
-  8: |
+  7: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1453,7 +1379,7 @@ signews-api in staging:
               WORLD_NEWS_API_KEY: '{{ .WORLD_NEWS_API_KEY.Value }}'
       syncConfig:
         resyncInterval: 5m
-  9: |
+  8: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1485,7 +1411,7 @@ signews-api in staging:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  10: |
+  9: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -1511,7 +1437,7 @@ signews-api in staging:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  11: |
+  10: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -1531,7 +1457,7 @@ signews-api in staging:
           storage: 1Gi
       storageClassName: manual
       volumeName: signews-api-staging-data
-  12: |
+  11: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -1711,7 +1637,7 @@ signews-api in staging:
             - name: data
               persistentVolumeClaim:
                 claimName: signews-api-data
-  13: |
+  12: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -1823,6 +1749,12 @@ signews-web in prod:
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 3000
       podSelector:
@@ -1833,41 +1765,8 @@ signews-web in prod:
         - Ingress
         - Egress
   4: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: ""
-        chart: {}
-        consumes:
-        - internet
-        description: The public site of Signews, sig.news.
-        environment: prod
-        exposes:
-        - address: signews-web.signews-web-prod.svc.cluster.local:3000
-          host: sig.news
-          internal: http://signews-web.signews-web-prod.svc.cluster.local:3000/
-          kind: http
-          name: web
-          to:
-          - internet
-          url: https://sig.news/
-        kind: Application
-        links:
-        - name: Site
-          url: https://sig.news
-        - name: Repository
-          url: https://github.com/jterrazz/signews-web
-        name: signews-web
-        namespace: signews-web-prod
-        owner: studio
-        repository: jterrazz/signews-web
-        title: Signews web
-        volumes: []
-        workloads:
-        - image: registry.internal.jterrazz.com/signews-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          kind: Deployment
-          name: signews-web
-    kind: ConfigMap
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
     metadata:
       labels:
         app.kubernetes.io/instance: signews-web-prod
@@ -1875,15 +1774,11 @@ signews-web in prod:
         app.kubernetes.io/name: signews-web
         app.kubernetes.io/part-of: signews-web
         studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: signews-web
-      name: signews-web-catalog
-  5: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: application
-        checks:
+      name: signews-web
+    spec:
+      capability: application
+      checks:
         - connection: web
           contentType: text/html
           expect: "200"
@@ -1895,21 +1790,36 @@ signews-web in prod:
           severity: critical
           type: http
           url: https://sig.news/
-        environment: prod
-        namespace: signews-web-prod
-        unit: signews-web
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: signews-web-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: signews-web
-        app.kubernetes.io/part-of: signews-web
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: signews-web
-      name: signews-web-checks
-  6: |
+      consumes:
+        - internet
+      dashboards: []
+      description: The public site of Signews, sig.news.
+      environment: prod
+      exposes:
+        - address: signews-web.signews-web-prod.svc.cluster.local:3000
+          host: sig.news
+          internal: http://signews-web.signews-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: web
+          to:
+            - internet
+          url: https://sig.news/
+      kind: Application
+      links:
+        - name: Site
+          url: https://sig.news
+        - name: Repository
+          url: https://github.com/jterrazz/signews-web
+      namespace: signews-web-prod
+      owner: studio
+      repository: jterrazz/signews-web
+      title: Signews web
+      volumes: []
+      workloads:
+        - image: registry.internal.jterrazz.com/signews-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: signews-web
+  5: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -1934,7 +1844,7 @@ signews-web in prod:
           services:
             - name: signews-web
               port: 3000
-  7: |
+  6: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1966,7 +1876,7 @@ signews-web in prod:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  8: |
+  7: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -2052,7 +1962,7 @@ signews-web in prod:
             fsGroup: 1000
             runAsGroup: 1000
             runAsUser: 1000
-  9: |
+  8: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -2182,6 +2092,12 @@ studio-alerts in shared:
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: grafana
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 8080
       podSelector:
@@ -2192,39 +2108,8 @@ studio-alerts in shared:
         - Ingress
         - Egress
   4: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: ""
-        chart: {}
-        consumes:
-        - telemetry
-        - internet
-        description: The relay that turns Grafana's notifications into one Slack message per
-          incident.
-        environment: shared
-        exposes:
-        - address: studio-alerts.studio-alerts.svc.cluster.local:8080
-          internal: http://studio-alerts.studio-alerts.svc.cluster.local:8080/
-          kind: http
-          name: relay
-          to:
-          - grafana
-        kind: Application
-        links:
-        - name: Repository
-          url: https://github.com/jterrazz/studio-alerts
-        name: studio-alerts
-        namespace: studio-alerts
-        owner: studio
-        repository: jterrazz/studio-alerts
-        title: Studio alerts
-        volumes: []
-        workloads:
-        - image: registry.internal.jterrazz.com/studio-alerts@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          kind: Deployment
-          name: studio-alerts
-    kind: ConfigMap
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
     metadata:
       labels:
         app.kubernetes.io/instance: studio-alerts
@@ -2232,15 +2117,11 @@ studio-alerts in shared:
         app.kubernetes.io/name: studio-alerts
         app.kubernetes.io/part-of: studio-alerts
         studio.jterrazz.com/environment: shared
-        studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: studio-alerts
-      name: studio-alerts-catalog
-  5: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: application
-        checks:
+      name: studio-alerts
+    spec:
+      capability: application
+      checks:
         - connection: relay
           expect: "200"
           for: 5m
@@ -2249,21 +2130,33 @@ studio-alerts in shared:
           name: relay-answers
           severity: critical
           type: http
-        environment: shared
-        namespace: studio-alerts
-        unit: studio-alerts
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: studio-alerts
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: studio-alerts
-        app.kubernetes.io/part-of: studio-alerts
-        studio.jterrazz.com/environment: shared
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: studio-alerts
-      name: studio-alerts-checks
-  6: |
+      consumes:
+        - telemetry
+        - internet
+      dashboards: []
+      description: The relay that turns Grafana's notifications into one Slack message per incident.
+      environment: shared
+      exposes:
+        - address: studio-alerts.studio-alerts.svc.cluster.local:8080
+          internal: http://studio-alerts.studio-alerts.svc.cluster.local:8080/
+          kind: http
+          name: relay
+          to:
+            - grafana
+      kind: Application
+      links:
+        - name: Repository
+          url: https://github.com/jterrazz/studio-alerts
+      namespace: studio-alerts
+      owner: studio
+      repository: jterrazz/studio-alerts
+      title: Studio alerts
+      volumes: []
+      workloads:
+        - image: registry.internal.jterrazz.com/studio-alerts@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: studio-alerts
+  5: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -2297,7 +2190,7 @@ studio-alerts in shared:
               SLACK_CHANNEL_WARNING: '{{ .SLACK_CHANNEL_WARNING.Value }}'
       syncConfig:
         resyncInterval: 5m
-  7: |
+  6: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -2329,7 +2222,7 @@ studio-alerts in shared:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  8: |
+  7: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -2433,7 +2326,7 @@ studio-alerts in shared:
             fsGroup: 1000
             runAsGroup: 1000
             runAsUser: 1000
-  9: |
+  8: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -2545,6 +2438,12 @@ studio-console in prod:
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 3000
       podSelector:
@@ -2555,42 +2454,8 @@ studio-console in prod:
         - Ingress
         - Egress
   4: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: ""
-        chart: {}
-        consumes:
-        - internet
-        description: The founder's console over the studio.
-        environment: prod
-        exposes:
-        - address: studio-console.studio-console-prod.svc.cluster.local:3000
-          host: console.internal.jterrazz.com
-          internal: http://studio-console.studio-console-prod.svc.cluster.local:3000/
-          kind: http
-          name: web
-          to:
-          - tailnet
-          url: https://console.internal.jterrazz.com/
-        kind: Application
-        links:
-        - name: Console
-          url: https://console.internal.jterrazz.com
-        - name: Repository
-          url: https://github.com/jterrazz/studio-os
-        name: studio-console
-        namespace: studio-console-prod
-        owner: studio
-        repository: jterrazz/studio-os
-        title: Studio console
-        volumes:
-        - data
-        workloads:
-        - image: registry.internal.jterrazz.com/studio-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          kind: Deployment
-          name: studio-console
-    kind: ConfigMap
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
     metadata:
       labels:
         app.kubernetes.io/instance: studio-console-prod
@@ -2598,15 +2463,11 @@ studio-console in prod:
         app.kubernetes.io/name: studio-console
         app.kubernetes.io/part-of: studio-console
         studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: studio-console
-      name: studio-console-catalog
-  5: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: application
-        checks:
+      name: studio-console
+    spec:
+      capability: application
+      checks:
         - connection: web
           expect: "200"
           for: 5m
@@ -2619,21 +2480,37 @@ studio-console in prod:
           severity: critical
           type: http
           url: https://console.internal.jterrazz.com/
-        environment: prod
-        namespace: studio-console-prod
-        unit: studio-console
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: studio-console-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: studio-console
-        app.kubernetes.io/part-of: studio-console
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: studio-console
-      name: studio-console-checks
-  6: |
+      consumes:
+        - internet
+      dashboards: []
+      description: The founder's console over the studio.
+      environment: prod
+      exposes:
+        - address: studio-console.studio-console-prod.svc.cluster.local:3000
+          host: console.internal.jterrazz.com
+          internal: http://studio-console.studio-console-prod.svc.cluster.local:3000/
+          kind: http
+          name: web
+          to:
+            - tailnet
+          url: https://console.internal.jterrazz.com/
+      kind: Application
+      links:
+        - name: Console
+          url: https://console.internal.jterrazz.com
+        - name: Repository
+          url: https://github.com/jterrazz/studio-os
+      namespace: studio-console-prod
+      owner: studio
+      repository: jterrazz/studio-os
+      title: Studio console
+      volumes:
+        - data
+      workloads:
+        - image: registry.internal.jterrazz.com/studio-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: studio-console
+  5: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -2658,7 +2535,7 @@ studio-console in prod:
             - name: studio-console
               port: 3000
       tls: {}
-  7: |
+  6: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -2690,7 +2567,7 @@ studio-console in prod:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  8: |
+  7: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -2716,7 +2593,7 @@ studio-console in prod:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  9: |
+  8: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -2736,7 +2613,7 @@ studio-console in prod:
           storage: 1Gi
       storageClassName: manual
       volumeName: studio-console-prod-data
-  10: |
+  9: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -2869,7 +2746,7 @@ studio-console in prod:
             - name: data
               persistentVolumeClaim:
                 claimName: studio-console-data
-  11: |
+  10: |
     apiVersion: v1
     kind: Service
     metadata:

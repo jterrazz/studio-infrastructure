@@ -66,8 +66,8 @@ context:
   nodeName: ""
   # invariant: source path -> content, for every `files` and `secretTemplates` entry.
   files: {}
-  # invariant: file name -> content, from observability/{dashboards/*.json,alerts/*.yaml}.
-  observability:
+  # invariant: file name -> content, from telemetry/{dashboards/*.json,alerts/*.yaml}.
+  telemetry:
     dashboards: {}
     alerts: {}
   # invariant: `catalog` renders the unit's catalog entry and nothing else (src/scripts/catalog.sh).
@@ -76,9 +76,6 @@ context:
   catalog: {}
   # invariant: replaces files/secrets-path-overrides.yaml when set; the unit tests' fixture.
   secretsPathOverrides: {}
-  # invariant: off until the prober exists: the generic check alert would watch a metric nobody writes.
-  prober:
-    enabled: false
   # invariant: no credential: the pull secret is synced from this Infisical project.
   registry:
     server: registry.internal.jterrazz.com

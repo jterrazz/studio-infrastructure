@@ -43,8 +43,14 @@ kind: ClusterRole
 metadata:
   name: app-namespace-admin
 rules:
+  # invariant: a ServiceAccount grants nothing by itself: an app binds no role (its RoleBinding is
+  # app-namespace-admin to its own deploy identity), so one is bound only by record-reader.
   - apiGroups: [""]
-    resources: [configmaps, secrets, services, persistentvolumeclaims]
+    resources: [configmaps, secrets, services, persistentvolumeclaims, serviceaccounts]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # invariant: the unit's own Record; record-identity binds it to the namespace.
+  - apiGroups: [studio.jterrazz.com]
+    resources: [records]
     verbs: [get, list, watch, create, update, patch, delete]
   - apiGroups: [""]
     resources: [pods, pods/log, events, endpoints]

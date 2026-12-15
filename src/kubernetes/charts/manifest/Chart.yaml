@@ -3,7 +3,10 @@ name: manifest
 description: Renders one manifest.yaml, a Service of this repository or an Application of its own
 type: application
 # hazard: bump with any change to templates, the schema, values.yaml or files/ (the catalog, the
-# secrets table): an application's CI pulls the version it pins and the publisher never writes a
-# version twice, so an unbumped change ships nothing and a bumped one reaches an application only
-# when its repository moves its pin (README.md, Versions).
-version: 1.0.0
+# secrets table, the grants): an application's CI pulls the version it pins, the registry never
+# takes a version twice and the publisher fails a deploy whose chart differs from the published
+# one at its version; a bumped change reaches an application only when its repository moves its
+# pin (README.md, Versions).
+# value: 2.0.0, the first version published: 1.0.0 was pinned by studio-actions while the chart
+# still moved, and never published; a pin of it names content that never existed.
+version: 2.0.0

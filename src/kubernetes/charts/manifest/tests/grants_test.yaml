@@ -1,0 +1,186 @@
+suite: what the platform's own Applications are granted, and nobody else
+# invariant: files/grants.yaml names who may consume `records` (list every Record) and
+# `checked-units` (dial every checked unit); the prober and the portal are rendered from
+# ci/applications as their repositories hold them.
+templates:
+  - templates/workloads.yaml
+  - templates/network-policy.yaml
+tests:
+  - it: gives a reader of the Records its own ServiceAccount, and the token on its pod alone
+    values: [../ci/applications/studio-prober.yaml]
+    set: &prober
+      context.environment: shared
+      context.image: registry.internal.jterrazz.com/studio-prober@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release: { name: studio-prober, namespace: studio-prober }
+    asserts:
+      - equal:
+          path: metadata.name
+          value: studio-prober
+        template: templates/workloads.yaml
+        documentSelector: { path: kind, value: ServiceAccount }
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+        template: templates/workloads.yaml
+        documentSelector: { path: kind, value: ServiceAccount }
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: studio-prober
+        template: templates/workloads.yaml
+        documentSelector: { path: kind, value: Deployment }
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: true
+        template: templates/workloads.yaml
+        documentSelector: { path: kind, value: Deployment }
+
+  - it: opens the API server's port alone to a reader of the Records, never 443 and never the internet
+    values: [../ci/applications/studio-prober.yaml]
+    set: *prober
+    release: { name: studio-prober, namespace: studio-prober }
+    template: templates/network-policy.yaml
+    documentSelector: { path: metadata.name, value: studio-prober }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+            ports: [{ port: 6443, protocol: TCP }]
+      - notContains:
+          path: spec.egress
+          any: true
+          content:
+            ports: [{ port: 443 }]
+
+  - it: lets the prober dial every namespace of the estate and Traefik's pod, each checked unit admitting it on its own ports
+    values: [../ci/applications/studio-prober.yaml]
+    set: *prober
+    release: { name: studio-prober, namespace: studio-prober }
+    template: templates/network-policy.yaml
+    documentSelector: { path: metadata.name, value: studio-prober }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, platform] }]
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+                podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+
+  - it: annotates a scraped entry's pods and admits VictoriaMetrics on its port
+    values: [../ci/applications/studio-prober.yaml]
+    set: *prober
+    release: { name: studio-prober, namespace: studio-prober }
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations
+          value:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+            prometheus.io/scrape: "true"
+            prometheus.io/port: "8080"
+            prometheus.io/path: /metrics
+        template: templates/workloads.yaml
+        documentSelector: { path: kind, value: Deployment }
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-telemetry } }
+                podSelector: { matchLabels: { app.kubernetes.io/instance: victoria-metrics } }
+            ports: [{ port: 8080 }]
+        template: templates/network-policy.yaml
+        documentSelector: { path: metadata.name, value: studio-prober }
+
+  - it: gives the portal the Records and not the checked units
+    values: [../ci/applications/studio-portal.yaml]
+    set:
+      context.environment: shared
+      context.image: registry.internal.jterrazz.com/studio-portal@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release: { name: studio-portal, namespace: studio-portal }
+    template: templates/network-policy.yaml
+    documentSelector: { path: metadata.name, value: studio-portal }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+            ports: [{ port: 6443, protocol: TCP }]
+      - notContains:
+          path: spec.egress
+          any: true
+          content:
+            to:
+              - namespaceSelector:
+                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, platform] }]
+
+  - it: refuses the portal `checked-units`, which files/grants.yaml grants the prober alone
+    values: [../ci/applications/studio-portal.yaml]
+    set:
+      context.environment: shared
+      context.image: registry.internal.jterrazz.com/studio-portal@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      connections.consumes: [records, checked-units]
+    release: { name: studio-portal, namespace: studio-portal }
+    template: templates/workloads.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "connections.consumes.checked-units: granted to studio-prober alone"
+
+  - it: refuses `records` to any Application files/grants.yaml does not name
+    values: [../ci/test-values.yaml]
+    set:
+      connections.consumes: [records]
+    release: { name: ci-test-app-prod, namespace: ci-test-app-prod }
+    template: templates/workloads.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "connections.consumes.records: granted to studio-portal, studio-prober alone \\(files/grants.yaml\\); ci-test-app is not"
+
+  - it: refuses a granted name deployed per environment, whose ServiceAccount the grant cannot name
+    values: [../ci/test-values.yaml]
+    set:
+      identity.name: studio-portal
+      connections.exposes: []
+      connections.consumes: [records]
+      health.checks: []
+    release: { name: studio-portal-prod, namespace: studio-portal-prod }
+    template: templates/workloads.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "granted to a `scope: shared` Application"
+
+  - it: mounts no token and renders no ServiceAccount for an Application that reads nothing
+    values: [../ci/test-values.yaml]
+    release: { name: ci-test-app-prod, namespace: ci-test-app-prod }
+    template: templates/workloads.yaml
+    asserts:
+      - notEqual:
+          path: kind
+          value: ServiceAccount
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentSelector: { path: kind, value: Deployment }
+
+  - it: refuses `scrape` on an entry not offered to victoria-metrics
+    values: [../ci/applications/studio-prober.yaml]
+    set:
+      <<: *prober
+      connections.exposes:
+        - { name: metrics, kind: http, scrape: /metrics, to: [grafana] }
+      connections.consumes: [records]
+    release: { name: studio-prober, namespace: studio-prober }
+    template: templates/workloads.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "connections.exposes.metrics: `scrape` asks VictoriaMetrics to read it, so its `to` names victoria-metrics"
+
+  - it: gives a checked listener's port to its workload's Service, the one the prober dials
+    values: [../ci/test-values.yaml]
+    release: { name: ci-test-app-prod, namespace: ci-test-app-prod }
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Service }
+    asserts:
+      - contains:
+          path: spec.ports
+          content: { name: port-9100, port: 9100, targetPort: 9100 }

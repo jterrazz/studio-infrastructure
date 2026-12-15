@@ -60,17 +60,22 @@ its workload's. Input dict: unit, check (the name), target (the http or tcp bloc
 {{- if eq $type "http" }}{{ $routed = append $routed .connection }}{{ else }}{{ $probed = append $probed .connection }}{{ end -}}
 {{- end -}}
 {{- else -}}
-{{- /* invariant: a listener no Service fronts: the prober finds the pods by their labels. */ -}}
+{{- /* invariant: a listener `exposes` does not name is dialled through its workload's own
+       Service, which carries the port (manifest.ports): the prober dials a Service, never a pod,
+       and resolves nothing by label (it holds no right to list pods). */ -}}
+{{- if $external -}}
+{{- fail (printf "health.checks.%s: an upstream chart's or k3s' pods are no Service of this chart; name a `connection` of `exposes`" $check.name) -}}
+{{- end -}}
 {{- $workload := .workload | default $unit.name -}}
-{{- $selector := $unit.selector -}}
-{{- if not $external -}}
 {{- if not (hasKey $unit.workloads $workload) -}}
 {{- fail (printf "health.checks.%s: no workload %q in runtime (declared: %s)" $check.name $workload (keys $unit.workloads | sortAlpha | join ", ")) -}}
 {{- end -}}
-{{- $selector = fromYaml (include "manifest.selectorLabels" (dict "unit" $unit "name" $workload)) -}}
+{{- $address := printf "%s.%s.svc.cluster.local:%d" $workload $namespace (include "manifest.listenerPort" (dict "unit" $unit "check" $check.name "target" .) | int) -}}
+{{- if eq $type "tcp" -}}
+{{- $_ := set $resolved "address" $address -}}
+{{- else -}}
+{{- $_ := set $resolved "internal" (printf "http://%s%s" $address (.path | default "/")) -}}
 {{- end -}}
-{{- $_ := set $resolved "pods" (dict "selector" $selector "port" (include "manifest.listenerPort" (dict "unit" $unit "check" $check.name "target" .) | int)) -}}
-{{- if ne $type "tcp" }}{{ $_ := set $resolved "path" (.path | default "/") }}{{ end -}}
 {{- end -}}
 {{- if eq $type "http" -}}
 {{- $_ := set $resolved "expect" (.expect | default "200") -}}
@@ -121,7 +126,9 @@ its workload's. Input dict: unit, check (the name), target (the http or tcp bloc
 {{- with $entry.smoke.method }}{{ $method = . }}{{ end -}}
 {{- end -}}
 {{- end -}}
-{{- if $probe -}}
+{{- /* invariant: a check is read-only by construction: a route whose smoke contract writes
+       (POST) is proved from outside alone, never by the prober. */ -}}
+{{- if and $probe (ne $method "POST") -}}
 {{- $derived := dict "name" $entry.name "level" "service" "severity" "warning" "for" "5m" "type" "http" "connection" $entry.name
       "internal" (printf "http://%s%s" $target.address ($inner | default "/")) "host" $entry.host "url" $target.url "expect" $expect -}}
 {{- with $method }}{{ $_ := set $derived "method" . }}{{ end -}}

@@ -236,7 +236,14 @@ resources:
 Input dict: root, unit, workload, injected, probe, ports, job (bool). */}}
 {{- define "manifest.podSpec" -}}
 {{- $w := .workload -}}
+{{- /* invariant: no token, unless the workload consumes `records`: then the unit's own
+       ServiceAccount, the one record-reader binds (charts/cluster), and its token. */ -}}
+{{- if .reads }}
+serviceAccountName: {{ .unit.name }}
+automountServiceAccountToken: true
+{{- else }}
 automountServiceAccountToken: false
+{{- end }}
 {{- if not $w.runAsRoot }}
 securityContext:
   runAsUser: 1000
@@ -325,13 +332,23 @@ volumes:
 {{- end }}
 {{- end -}}
 
-{{/* invariant: the ports a workload listens on: its own, then what `exposes` adds. Input dict: unit, workload. */}}
+{{/* invariant: the ports a workload listens on: its own, then what `exposes` adds, then what a
+check names on it (the prober dials the Service, never a pod). Input dict: unit, workload. */}}
 {{- define "manifest.ports" -}}
 {{- $ports := list -}}
 {{- with .workload.port }}{{ $ports = append $ports (int .) }}{{ end -}}
 {{- range $entry := .unit.exposes -}}
 {{- if and $entry.port (eq (include "manifest.exposedWorkload" (dict "unit" $.unit "entry" $entry)) $.workload.name) -}}
 {{- $ports = append $ports (int $entry.port) -}}
+{{- end -}}
+{{- end -}}
+{{- range $check := .unit.checks -}}
+{{- range $type := list "http" "tcp" -}}
+{{- with index $check $type -}}
+{{- if and (not .connection) (eq (.workload | default $.unit.name) $.workload.name) .port -}}
+{{- $ports = append $ports (int .port) -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- $ports | uniq | toJson -}}

@@ -46,14 +46,59 @@
   failed_when: false
 
 # hazard: a version already published is never replaced, even when the tree's templates differ
-# from it: the chart an application pinned must stay the chart it tested.
-- name: Report that the manifest chart version is already published
-  ansible.builtin.debug:
-    msg: >-
-      manifest chart {{ publish_chart_version }} is already in the registry, nothing to
-      publish. If you CHANGED the chart (templates, schema, values, files/), bump version: in
-      src/kubernetes/charts/manifest/Chart.yaml.
+# from it: the chart an application pinned must stay the chart it tested. The registry refuses the
+# overwrite (zot, `charts/**` grants no update); this refuses the deploy that would have tried, so
+# a change merged without its bump fails loudly instead of shipping nothing.
+- name: Refuse a published version whose content is not the tree's
   when: publish_chart_published.rc == 0
+  block:
+    - name: Reset the comparison directory
+      ansible.builtin.file:
+        path: /tmp/manifest-chart-compare
+        state: absent
+
+    - name: Create the comparison directory
+      ansible.builtin.file:
+        path: "/tmp/manifest-chart-compare/{{ item }}"
+        state: directory
+        mode: "0700"
+      loop: [published, tree]
+
+    # invariant: both sides unpacked from an archive helm wrote, so a timestamp is no difference.
+    - name: Pull the published chart and package the tree's
+      ansible.builtin.shell: |
+        set -euo pipefail
+        helm pull oci://registry.internal.jterrazz.com/charts/manifest --version {{ publish_chart_version }} \
+          --untar --untardir /tmp/manifest-chart-compare/published
+        helm package {{ kubernetes_dir }}/charts/manifest --destination /tmp/manifest-chart-compare
+        tar -xzf /tmp/manifest-chart-compare/manifest-{{ publish_chart_version }}.tgz -C /tmp/manifest-chart-compare/tree
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Compare the published chart with the tree's
+      ansible.builtin.command: diff -r /tmp/manifest-chart-compare/published/manifest /tmp/manifest-chart-compare/tree/manifest
+      register: publish_chart_diff
+      changed_when: false
+      failed_when: false
+
+    - name: Fail when the tree changed the chart without bumping its version
+      ansible.builtin.fail:
+        msg: >-
+          manifest chart {{ publish_chart_version }} is already in the registry with other content:
+          the tree changed the chart without bumping version: in
+          src/kubernetes/charts/manifest/Chart.yaml (and every application that wants the change
+          moves its pin). Difference: {{ publish_chart_diff.stdout_lines[:20] | join(' | ') }}
+      when: publish_chart_diff.rc != 0
+
+    - name: Report that the manifest chart version is already published, as it is in the tree
+      ansible.builtin.debug:
+        msg: manifest chart {{ publish_chart_version }} is already in the registry, identical; nothing to publish.
+  always:
+    - name: Remove the comparison directory
+      ansible.builtin.file:
+        path: /tmp/manifest-chart-compare
+        state: absent
 
 - name: Package and push the manifest chart
   when: publish_chart_published.rc != 0

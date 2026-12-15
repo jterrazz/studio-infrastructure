@@ -1,5 +1,5 @@
 {{- if not .Values.context.emit }}
-{{- /* invariant: Grafana's formats, one file each under the unit's observability/, handed over by
+{{- /* invariant: Grafana's formats, one file each under the unit's telemetry/, handed over by
 the deployer. Dashboards and rules provision from the primary release alone (prod, a shared
 Application's one release, a Service), since their uids are global; they are CHECKED in every
 environment, so a bad file fails staging before it reaches prod (ADR-025, ADR-027).
@@ -13,8 +13,8 @@ broken query green forever. */ -}}
 {{- $unit := fromYaml (include "manifest.unit" .) -}}
 {{- $labels := include "manifest.labels" (dict "root" . "unit" $unit) -}}
 {{- $owner := $unit.name -}}
-{{- range $kind, $json := .Values.context.observability.dashboards | default dict }}
-{{- $field := printf "observability/dashboards/%s.json" $kind }}
+{{- range $kind, $json := .Values.context.telemetry.dashboards | default dict }}
+{{- $field := printf "telemetry/dashboards/%s.json" $kind }}
 {{- if not (regexMatch "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" $kind) }}
 {{- fail (printf "%s: a dashboard file is named by its kind in kebab-case (service, business, or a subsystem)" $field) }}
 {{- end }}
@@ -36,7 +36,7 @@ broken query green forever. */ -}}
 {{- $_ := set $doc "tags" (list $owner $kind) }}
 {{- $links := list (dict "type" "dashboards" "tags" (list $owner) "asDropdown" false "includeVars" true "keepTime" true "title" $owner) }}
 {{- /* invariant: the generic workload dashboard, so a unit's own never copies its CPU, memory and log panels.
-       outside: services/telemetry/platform/observability/dashboards/workload.json, by its derived uid. */}}
+       outside: services/telemetry/platform/telemetry/dashboards/workload.json, by its derived uid. */}}
 {{- if and $unit.workloads (ne $uid "platform-workload") }}
 {{- $links = append $links (dict "type" "link" "title" "workload" "icon" "dashboard" "keepTime" true "targetBlank" false
       "url" (printf "/d/platform-workload?var-namespace=%s%s" $.Release.Namespace (ternary (printf "&var-container=%s" (keys $unit.workloads | first)) "" (eq (len $unit.workloads) 1)))) }}
@@ -59,8 +59,8 @@ data:
 {{- end }}
 
 {{- $uids := dict }}
-{{- range $name, $payload := .Values.context.observability.alerts | default dict }}
-{{- $field := printf "observability/alerts/%s.yaml" $name }}
+{{- range $name, $payload := .Values.context.telemetry.alerts | default dict }}
+{{- $field := printf "telemetry/alerts/%s.yaml" $name }}
 {{- $doc := fromYaml (toString $payload) }}
 {{- if or (hasKey $doc "Error") (ne (toString $doc.apiVersion) "1") }}
 {{- fail (printf "%s: the payload must be a Grafana provisioning document with `apiVersion: 1`" $field) }}
@@ -85,7 +85,7 @@ data:
 {{- fail (printf "%s: rule uid %q may hold only letters, digits, `-` and `_`" $field $uid) }}
 {{- end }}
 {{- if hasKey $uids $uid }}
-{{- fail (printf "%s: rule uid %q is already used by observability/alerts/%s.yaml" $field $uid (get $uids $uid)) }}
+{{- fail (printf "%s: rule uid %q is already used by telemetry/alerts/%s.yaml" $field $uid (get $uids $uid)) }}
 {{- end }}
 {{- if eq (toString ($rule.execErrState | default "")) "OK" }}
 {{- fail (printf "%s: rule %q sets `execErrState: OK`, which keeps a broken query green; leave it unset" $field $uid) }}
@@ -95,25 +95,7 @@ data:
 {{- end }}
 {{- end }}
 
-{{- /* invariant: the one generic rule of `health.checks`: a check the prober reports down fires
-       at the check's own severity. Off until the prober writes studio_check_up (context.prober). */}}
-{{- $alerts := deepCopy (.Values.context.observability.alerts | default dict) }}
-{{- if and .Values.context.prober.enabled $unit.checks }}
-{{- $rule := dict
-      "uid" (printf "%s-checks" $unit.name | trunc 40)
-      "title" (printf "%s: a health check is down" $unit.name)
-      "condition" "down"
-      "for" "2m"
-      "noDataState" "OK"
-      "labels" (dict "severity" "{{ $labels.severity }}" "unit" $unit.name)
-      "annotations" (dict "summary" (printf "%s: check {{ $labels.check }} is down" $unit.name))
-      "data" (list
-        (dict "refId" "up" "datasourceUid" "victoria-metrics" "relativeTimeRange" (dict "from" 300 "to" 0)
-              "model" (dict "refId" "up" "instant" true "expr" (printf "min by (check, severity) (studio_check_up{unit=%q, namespace=%q})" $unit.name .Release.Namespace)))
-        (dict "refId" "down" "datasourceUid" "__expr__"
-              "model" (dict "refId" "down" "type" "threshold" "expression" "up" "conditions" (list (dict "evaluator" (dict "type" "lt" "params" (list 1))))))) }}
-{{- $_ := set $alerts "health-checks" (toYaml (dict "apiVersion" 1 "groups" (list (dict "orgId" 1 "name" (printf "%s-checks" $unit.name) "folder" $unit.name "interval" "1m" "rules" (list $rule))))) }}
-{{- end }}
+{{- $alerts := .Values.context.telemetry.alerts | default dict }}
 {{- if and $alerts $unit.primary }}
 {{- /* invariant: ONE ConfigMap for every document, so a renamed file leaves no orphan still provisioning its rules. */}}
 ---

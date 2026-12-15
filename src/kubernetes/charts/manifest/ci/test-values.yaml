@@ -141,7 +141,7 @@ health:
       level: detail
       severity: warning
       tcp: { connection: rpc }
-    # invariant: a listener `exposes` does not name, found by the pods' labels.
+    # invariant: a listener `exposes` does not name, dialled through its workload's Service.
     - name: admin
       level: detail
       http: { workload: ci-test-app, port: 9100, path: /metrics }
@@ -186,7 +186,7 @@ context:
   files:
     config/ci-test.json: |
       { "fixture": true }
-  observability:
+  telemetry:
     dashboards:
       service: |
         { "title": "anything", "uid": "anything", "id": 7, "panels": [] }
@@ -208,8 +208,6 @@ context:
             folder: ci-test-app
             interval: 5m
             rules: []
-  prober:
-    enabled: true
   # invariant: the fixture's own catalog, so the tests do not move with the tree.
   catalog:
     capabilities:

@@ -31,7 +31,7 @@ connections:
 context:
   environment: shared
   image: registry.internal.jterrazz.com/ci-shared@sha256:1111111111111111111111111111111111111111111111111111111111111111
-  observability:
+  telemetry:
     dashboards:
       service: |
         { "panels": [] }

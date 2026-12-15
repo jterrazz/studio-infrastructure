@@ -1,6 +1,20 @@
 {{- if not .Values.context.emit }}
 {{- $unit := fromYaml (include "manifest.unit" .) -}}
 {{- $flows := fromYaml (include "manifest.flows" .) -}}
+{{- $reads := false }}
+{{- range $flows.reads }}{{ if . }}{{ $reads = true }}{{ end }}{{ end }}
+{{- if $reads }}
+---
+# invariant: the identity record-reader binds (charts/cluster), and nothing else binds; a pod
+# mounts its token only where its workload consumes `records`.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $unit.name }}
+  labels:
+    {{- include "manifest.labels" (dict "root" $ "unit" $unit) | nindent 4 }}
+automountServiceAccountToken: false
+{{- end }}
 {{- range $name, $w := $unit.workloads }}
 {{- $labels := include "manifest.labels" (dict "root" $ "unit" $unit "name" $name) }}
 {{- $ports := fromJsonArray (include "manifest.ports" (dict "unit" $unit "workload" $w)) }}
@@ -11,7 +25,14 @@
 {{- $content := index $.Values.context.files $source | required (printf "runtime.%s.files: the deployer supplied no content for %s (context.files)" $name $source) }}
 {{- $_ := set $files (include "manifest.fileKey" $path) $content }}
 {{- end }}
-{{- $pod := dict "root" $ "unit" $unit "workload" $w "injected" (index $flows.env $name) "probe" (index $unit.probes $name) "ports" $ports "job" (not (not $w.schedule)) }}
+{{- $pod := dict "root" $ "unit" $unit "workload" $w "injected" (index $flows.env $name) "probe" (index $unit.probes $name) "ports" $ports "job" (not (not $w.schedule)) "reads" (index $flows.reads $name) }}
+{{- $scrape := dict }}
+{{- range $entry := $unit.exposes }}
+{{- if and $entry.scrape (eq (include "manifest.exposedWorkload" (dict "unit" $unit "entry" $entry)) $name) }}
+{{- if $scrape }}{{ fail (printf "connections.exposes.%s: workload %s is already scraped on %s; a pod is scraped on one port" $entry.name $name $scrape.port) }}{{ end }}
+{{- $scrape = dict "port" (include "manifest.exposedPort" (dict "unit" $unit "entry" $entry)) "path" $entry.scrape }}
+{{- end }}
+{{- end }}
 {{- if $files }}
 ---
 apiVersion: v1
@@ -88,6 +109,12 @@ spec:
              bare upgrade, which would restart the registry under every platform deploy. */}}
       annotations:
         checksum/files: {{ $files | toJson | sha256sum | quote }}
+        {{- with $scrape }}
+        {{- /* outside: VictoriaMetrics discovers pods by these annotations (services/telemetry/victoria-metrics). */}}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .port | quote }}
+        prometheus.io/path: {{ .path | quote }}
+        {{- end }}
       labels:
         {{- $labels | nindent 8 }}
     spec:

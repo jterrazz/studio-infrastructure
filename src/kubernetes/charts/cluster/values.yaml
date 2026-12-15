@@ -50,6 +50,12 @@ applicationHosts:
 # manifest.yaml and deploys through charts/manifest. Then this list is empty and both clauses go.
 legacyChartApps: [spwn-web]
 
+# hazard: a grant: the Applications that may consume `records` and `checked-units`; the helmfile
+# fills it from charts/manifest/files/grants.yaml, the one home of both lists.
+grants:
+  records: []
+  checked-units: []
+
 # hazard: temporary: an Application's derived secrets folder -> the folder it reads today; the
 # helmfile fills it from charts/manifest/files/secrets-path-overrides.yaml and the ownership policy
 # admits either path. Empty once that table is.

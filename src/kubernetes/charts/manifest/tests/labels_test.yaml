@@ -7,7 +7,7 @@ templates:
   - templates/storage.yaml
   - templates/secrets.yaml
   - templates/routes.yaml
-  - templates/observability.yaml
+  - templates/telemetry.yaml
   - templates/records.yaml
 release:
   name: ci-test-app-prod

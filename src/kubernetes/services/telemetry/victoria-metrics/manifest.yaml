@@ -26,10 +26,12 @@ storage:
 connections:
   exposes:
     # invariant: http, with no host: reached inside the cluster alone, and checked on /health.
+    # hazard: the port takes writes and deletions as well as queries (no auth key is set): every
+    # name here can delete series. The prober's metric checks and the portal's verdicts read it.
     - name: api
       kind: http
       port: 8428
-      to: [grafana, otel-collector]
+      to: [grafana, otel-collector, studio-prober, studio-portal]
   # invariant: scrape targets are discovered at runtime, the kubelet and the API server among them;
   # each namespace guards its own ingress.
   consumes: [anywhere]

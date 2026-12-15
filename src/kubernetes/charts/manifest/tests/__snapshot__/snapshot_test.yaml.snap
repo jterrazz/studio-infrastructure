@@ -122,10 +122,10 @@ matches the recorded render of the Application fixture, in prod:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: studio-prober
               podSelector:
                 matchLabels:
-                  studio.jterrazz.com/unit: prober
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 3000
         - from:
@@ -143,19 +143,19 @@ matches the recorded render of the Application fixture, in prod:
                   kubernetes.io/metadata.name: platform-analytics
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: studio-prober
               podSelector:
                 matchLabels:
-                  studio.jterrazz.com/unit: prober
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 9000
         - from:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: studio-prober
               podSelector:
                 matchLabels:
-                  studio.jterrazz.com/unit: prober
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 9100
       podSelector:
@@ -246,6 +246,536 @@ matches the recorded render of the Application fixture, in prod:
         - Ingress
         - Egress
   5: |
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app
+    spec:
+      capability: application
+      checks:
+        - connection: api
+          contentType: application/json
+          expect: 200,204
+          for: 2m
+          host: ci-test-app.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/health
+          level: service
+          match:
+            database.ready: true
+            status: ok
+          maxAge:
+            lastRunAt: 15m
+          name: api
+          severity: critical
+          type: http
+          url: https://ci-test-app.jterrazz.com/api
+        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:9000
+          connection: rpc
+          for: 5m
+          level: detail
+          name: rpc
+          severity: warning
+          type: tcp
+        - expect: "200"
+          for: 5m
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:9100/metrics
+          level: detail
+          name: admin
+          severity: warning
+          type: http
+        - connection: mcp
+          for: 5m
+          host: ci-test-app.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/mcp
+          level: service
+          minTools: 3
+          name: tools
+          severity: warning
+          type: mcp
+          url: https://ci-test-app.jterrazz.com/mcp
+        - above: 100
+          absent: ok
+          for: 5m
+          level: detail
+          name: backlog
+          query: ci_test_backlog
+          severity: warning
+          type: metric
+        - connection: internal
+          expect: "200"
+          for: 5m
+          host: ci-test-app.internal.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/health
+          level: service
+          name: internal
+          severity: warning
+          type: http
+          url: https://ci-test-app.internal.jterrazz.com/
+        - connection: probe
+          expect: 204,200
+          for: 5m
+          host: ci-test-app-probe.internal.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/ready
+          level: service
+          name: probe
+          severity: warning
+          type: http
+          url: https://ci-test-app-probe.internal.jterrazz.com/
+      consumes:
+        - telemetry
+        - ci-provider
+        - internet
+        - ci-test-other
+      dashboards:
+        - title: ci-test-app / Service
+          uid: ci-test-app-service
+      description: The fixture every branch of the chart is rendered from.
+      environment: prod
+      exposes:
+        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
+          host: ci-test-app.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
+          kind: http
+          name: api
+          to:
+            - internet
+          url: https://ci-test-app.jterrazz.com/api
+        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
+          host: ci-test-app.internal.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
+          kind: http
+          name: internal
+          to:
+            - tailnet
+          url: https://ci-test-app.internal.jterrazz.com/
+        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
+          host: ci-test-app.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/mcp
+          kind: mcp
+          name: mcp
+          to:
+            - internet
+          url: https://ci-test-app.jterrazz.com/mcp
+        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
+          kind: http
+          name: old
+          redirectTo: https://ci-test-app.jterrazz.com
+          to:
+            - internet
+        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
+          kind: http
+          name: legacy
+          redirectTo: https://ci-test-app.jterrazz.com/moved
+          to:
+            - internet
+        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
+          host: ci-test-app-probe.internal.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
+          kind: http
+          name: probe
+          to:
+            - tailnet
+          url: https://ci-test-app-probe.internal.jterrazz.com/
+        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
+          host: ci-test-app-ingest.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/track
+          kind: http
+          name: ingest
+          to:
+            - internet
+          url: https://ci-test-app-ingest.jterrazz.com/api/track
+        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:9000
+          kind: tcp
+          name: rpc
+          to:
+            - ci-test-client
+            - ci-provider
+            - analytics
+      kind: Application
+      links:
+        - name: repository
+          url: https://github.com/jterrazz/ci-test-app
+      namespace: ci-test-app-prod
+      owner: studio
+      repository: jterrazz/ci-test-app
+      title: CI test app
+      volumes:
+        - data
+      workloads:
+        - image: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: ci-test-app
+        - image: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: CronJob
+          name: ci-test-cron
+  6: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-api-strip-prefix
+    spec:
+      stripPrefix:
+        prefixes:
+          - /api
+  7: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /api/health
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-api
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`ci-test-app.jterrazz.com`) && PathPrefix(`/api`)
+          middlewares:
+            - name: ci-test-app-api-strip-prefix
+          services:
+            - name: ci-test-app
+              port: 3000
+  8: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /health
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-internal
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`ci-test-app.internal.jterrazz.com`)
+          services:
+            - name: ci-test-app
+              port: 3000
+      tls: {}
+  9: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-probe: "false"
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-mcp
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`ci-test-app.jterrazz.com`) && PathPrefix(`/mcp`)
+          services:
+            - name: ci-test-app
+              port: 3000
+  10: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-old-redirect
+    spec:
+      redirectRegex:
+        permanent: true
+        regex: ^https?://ci-test-app-old\.jterrazz\.com/(.*)
+        replacement: https://ci-test-app.jterrazz.com/${1}
+  11: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "301"
+        studio.jterrazz.com/smoke-location: https://ci-test-app.jterrazz.com/
+        studio.jterrazz.com/smoke-path: /
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-old
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`ci-test-app-old.jterrazz.com`)
+          middlewares:
+            - name: ci-test-app-old-redirect
+          services:
+            - name: ci-test-app
+              port: 3000
+  12: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-legacy-redirect
+    spec:
+      redirectRegex:
+        permanent: true
+        regex: ^https?://ci-test-app-legacy\.jterrazz\.com/(.*)
+        replacement: https://ci-test-app.jterrazz.com/moved
+  13: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "301"
+        studio.jterrazz.com/smoke-location: https://ci-test-app.jterrazz.com/moved
+        studio.jterrazz.com/smoke-path: /
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-legacy
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`ci-test-app-legacy.jterrazz.com`)
+          middlewares:
+            - name: ci-test-app-legacy-redirect
+          services:
+            - name: ci-test-app
+              port: 3000
+  14: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: 204,200
+        studio.jterrazz.com/smoke-path: /ready
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-probe
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`ci-test-app-probe.internal.jterrazz.com`)
+          services:
+            - name: ci-test-app
+              port: 3000
+      tls: {}
+  15: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-ingest-strip-prefix
+    spec:
+      stripPrefix:
+        prefixes:
+          - /api
+  16: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "401"
+        studio.jterrazz.com/smoke-method: POST
+        studio.jterrazz.com/smoke-path: /api/track
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-ingest
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`ci-test-app-ingest.jterrazz.com`) && PathPrefix(`/api/track`)
+          middlewares:
+            - name: ci-test-app-ingest-strip-prefix
+          services:
+            - name: ci-test-app
+              port: 3000
+  17: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-infrastructure
+            secretsPath: /applications/ci-test-app
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: ci-test-app-secrets
+          secretNamespace: ci-test-app-prod
+          secretType: Opaque
+      syncConfig:
+        resyncInterval: 5m
+  18: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: ci-test-app-prod
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  19: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/repository: ci-test-app
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-prod-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 2Gi
+      claimRef:
+        name: ci-test-app-data
+        namespace: ci-test-app-prod
+      hostPath:
+        path: /var/lib/k8s-data/ci-test-app-prod
+        type: DirectoryOrCreate
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  20: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-test-app-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-test-app
+        app.kubernetes.io/part-of: ci-test-app
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: ci-test-app
+      name: ci-test-app-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 2Gi
+      storageClassName: manual
+      volumeName: ci-test-app-prod-data
+  21: |
     apiVersion: v1
     data:
       ci-test-app-service.json: |
@@ -291,7 +821,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-dashboard-service
-  6: |
+  22: |
     apiVersion: v1
     data:
       ci-test-app-extra.yaml: |
@@ -310,45 +840,6 @@ matches the recorded render of the Application fixture, in prod:
             folder: ci-test-app
             interval: 1m
             rules: []
-      health-checks.yaml: |
-        apiVersion: 1
-        groups:
-        - folder: ci-test-app
-          interval: 1m
-          name: ci-test-app-checks
-          orgId: 1
-          rules:
-          - annotations:
-              summary: 'ci-test-app: check {{ $labels.check }} is down'
-            condition: down
-            data:
-            - datasourceUid: victoria-metrics
-              model:
-                expr: min by (check, severity) (studio_check_up{unit="ci-test-app", namespace="ci-test-app-prod"})
-                instant: true
-                refId: up
-              refId: up
-              relativeTimeRange:
-                from: 300
-                to: 0
-            - datasourceUid: __expr__
-              model:
-                conditions:
-                - evaluator:
-                    params:
-                    - 1
-                    type: lt
-                expression: up
-                refId: down
-                type: threshold
-              refId: down
-            for: 2m
-            labels:
-              severity: '{{ $labels.severity }}'
-              unit: ci-test-app
-            noDataState: OK
-            title: 'ci-test-app: a health check is down'
-            uid: ci-test-app-checks
     kind: ConfigMap
     metadata:
       labels:
@@ -360,597 +851,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-alerts
-  7: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: ""
-        chart: {}
-        consumes:
-        - telemetry
-        - ci-provider
-        - internet
-        - ci-test-other
-        description: The fixture every branch of the chart is rendered from.
-        environment: prod
-        exposes:
-        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
-          host: ci-test-app.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
-          kind: http
-          name: api
-          to:
-          - internet
-          url: https://ci-test-app.jterrazz.com/api
-        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
-          host: ci-test-app.internal.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
-          kind: http
-          name: internal
-          to:
-          - tailnet
-          url: https://ci-test-app.internal.jterrazz.com/
-        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
-          host: ci-test-app.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/mcp
-          kind: mcp
-          name: mcp
-          to:
-          - internet
-          url: https://ci-test-app.jterrazz.com/mcp
-        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
-          kind: http
-          name: old
-          redirectTo: https://ci-test-app.jterrazz.com
-          to:
-          - internet
-        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
-          kind: http
-          name: legacy
-          redirectTo: https://ci-test-app.jterrazz.com/moved
-          to:
-          - internet
-        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
-          host: ci-test-app-probe.internal.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
-          kind: http
-          name: probe
-          to:
-          - tailnet
-          url: https://ci-test-app-probe.internal.jterrazz.com/
-        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
-          host: ci-test-app-ingest.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/track
-          kind: http
-          name: ingest
-          to:
-          - internet
-          url: https://ci-test-app-ingest.jterrazz.com/api/track
-        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:9000
-          kind: tcp
-          name: rpc
-          to:
-          - ci-test-client
-          - ci-provider
-          - analytics
-        kind: Application
-        links:
-        - name: repository
-          url: https://github.com/jterrazz/ci-test-app
-        name: ci-test-app
-        namespace: ci-test-app-prod
-        owner: studio
-        repository: jterrazz/ci-test-app
-        title: CI test app
-        volumes:
-        - data
-        workloads:
-        - image: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          kind: Deployment
-          name: ci-test-app
-        - image: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          kind: CronJob
-          name: ci-test-cron
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: catalog
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-catalog
-  8: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: application
-        checks:
-        - connection: api
-          contentType: application/json
-          expect: 200,204
-          for: 2m
-          host: ci-test-app.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/health
-          level: service
-          match:
-            database.ready: true
-            status: ok
-          maxAge:
-            lastRunAt: 15m
-          name: api
-          severity: critical
-          type: http
-          url: https://ci-test-app.jterrazz.com/api
-        - address: ci-test-app.ci-test-app-prod.svc.cluster.local:9000
-          connection: rpc
-          for: 5m
-          level: detail
-          name: rpc
-          severity: warning
-          type: tcp
-        - expect: "200"
-          for: 5m
-          level: detail
-          name: admin
-          path: /metrics
-          pods:
-            port: 9100
-            selector:
-              app.kubernetes.io/name: ci-test-app
-              studio.jterrazz.com/environment: prod
-          severity: warning
-          type: http
-        - connection: mcp
-          for: 5m
-          host: ci-test-app.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/mcp
-          level: service
-          minTools: 3
-          name: tools
-          severity: warning
-          type: mcp
-          url: https://ci-test-app.jterrazz.com/mcp
-        - above: 100
-          absent: ok
-          for: 5m
-          level: detail
-          name: backlog
-          query: ci_test_backlog
-          severity: warning
-          type: metric
-        - connection: internal
-          expect: "200"
-          for: 5m
-          host: ci-test-app.internal.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/health
-          level: service
-          name: internal
-          severity: warning
-          type: http
-          url: https://ci-test-app.internal.jterrazz.com/
-        - connection: probe
-          expect: 204,200
-          for: 5m
-          host: ci-test-app-probe.internal.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/ready
-          level: service
-          name: probe
-          severity: warning
-          type: http
-          url: https://ci-test-app-probe.internal.jterrazz.com/
-        - connection: ingest
-          expect: "401"
-          for: 5m
-          host: ci-test-app-ingest.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/track
-          level: service
-          method: POST
-          name: ingest
-          severity: warning
-          type: http
-          url: https://ci-test-app-ingest.jterrazz.com/api/track
-        environment: prod
-        namespace: ci-test-app-prod
-        unit: ci-test-app
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-checks
-  9: |
-    apiVersion: v1
-    data:
-      servers.yaml: |
-        namespace: ci-test-app-prod
-        servers:
-        - host: ci-test-app.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/mcp
-          name: mcp
-          to:
-          - internet
-          url: https://ci-test-app.jterrazz.com/mcp
-        unit: ci-test-app
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/record: mcp
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-mcp
-  10: |
-    apiVersion: traefik.io/v1alpha1
-    kind: Middleware
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-api-strip-prefix
-    spec:
-      stripPrefix:
-        prefixes:
-          - /api
-  11: |
-    apiVersion: traefik.io/v1alpha1
-    kind: IngressRoute
-    metadata:
-      annotations:
-        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
-        studio.jterrazz.com/smoke-expect: "200"
-        studio.jterrazz.com/smoke-path: /api/health
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-api
-    spec:
-      entryPoints:
-        - tunnel
-      routes:
-        - kind: Rule
-          match: Host(`ci-test-app.jterrazz.com`) && PathPrefix(`/api`)
-          middlewares:
-            - name: ci-test-app-api-strip-prefix
-          services:
-            - name: ci-test-app
-              port: 3000
-  12: |
-    apiVersion: traefik.io/v1alpha1
-    kind: IngressRoute
-    metadata:
-      annotations:
-        studio.jterrazz.com/smoke-expect: "200"
-        studio.jterrazz.com/smoke-path: /health
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-internal
-    spec:
-      entryPoints:
-        - websecure
-      routes:
-        - kind: Rule
-          match: Host(`ci-test-app.internal.jterrazz.com`)
-          services:
-            - name: ci-test-app
-              port: 3000
-      tls: {}
-  13: |
-    apiVersion: traefik.io/v1alpha1
-    kind: IngressRoute
-    metadata:
-      annotations:
-        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
-        studio.jterrazz.com/smoke-probe: "false"
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-mcp
-    spec:
-      entryPoints:
-        - tunnel
-      routes:
-        - kind: Rule
-          match: Host(`ci-test-app.jterrazz.com`) && PathPrefix(`/mcp`)
-          services:
-            - name: ci-test-app
-              port: 3000
-  14: |
-    apiVersion: traefik.io/v1alpha1
-    kind: Middleware
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-old-redirect
-    spec:
-      redirectRegex:
-        permanent: true
-        regex: ^https?://ci-test-app-old\.jterrazz\.com/(.*)
-        replacement: https://ci-test-app.jterrazz.com/${1}
-  15: |
-    apiVersion: traefik.io/v1alpha1
-    kind: IngressRoute
-    metadata:
-      annotations:
-        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
-        studio.jterrazz.com/smoke-expect: "301"
-        studio.jterrazz.com/smoke-location: https://ci-test-app.jterrazz.com/
-        studio.jterrazz.com/smoke-path: /
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-old
-    spec:
-      entryPoints:
-        - tunnel
-      routes:
-        - kind: Rule
-          match: Host(`ci-test-app-old.jterrazz.com`)
-          middlewares:
-            - name: ci-test-app-old-redirect
-          services:
-            - name: ci-test-app
-              port: 3000
-  16: |
-    apiVersion: traefik.io/v1alpha1
-    kind: Middleware
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-legacy-redirect
-    spec:
-      redirectRegex:
-        permanent: true
-        regex: ^https?://ci-test-app-legacy\.jterrazz\.com/(.*)
-        replacement: https://ci-test-app.jterrazz.com/moved
-  17: |
-    apiVersion: traefik.io/v1alpha1
-    kind: IngressRoute
-    metadata:
-      annotations:
-        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
-        studio.jterrazz.com/smoke-expect: "301"
-        studio.jterrazz.com/smoke-location: https://ci-test-app.jterrazz.com/moved
-        studio.jterrazz.com/smoke-path: /
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-legacy
-    spec:
-      entryPoints:
-        - tunnel
-      routes:
-        - kind: Rule
-          match: Host(`ci-test-app-legacy.jterrazz.com`)
-          middlewares:
-            - name: ci-test-app-legacy-redirect
-          services:
-            - name: ci-test-app
-              port: 3000
-  18: |
-    apiVersion: traefik.io/v1alpha1
-    kind: IngressRoute
-    metadata:
-      annotations:
-        studio.jterrazz.com/smoke-expect: 204,200
-        studio.jterrazz.com/smoke-path: /ready
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-probe
-    spec:
-      entryPoints:
-        - websecure
-      routes:
-        - kind: Rule
-          match: Host(`ci-test-app-probe.internal.jterrazz.com`)
-          services:
-            - name: ci-test-app
-              port: 3000
-      tls: {}
-  19: |
-    apiVersion: traefik.io/v1alpha1
-    kind: Middleware
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-ingest-strip-prefix
-    spec:
-      stripPrefix:
-        prefixes:
-          - /api
-  20: |
-    apiVersion: traefik.io/v1alpha1
-    kind: IngressRoute
-    metadata:
-      annotations:
-        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
-        studio.jterrazz.com/smoke-expect: "401"
-        studio.jterrazz.com/smoke-method: POST
-        studio.jterrazz.com/smoke-path: /api/track
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-ingest
-    spec:
-      entryPoints:
-        - tunnel
-      routes:
-        - kind: Rule
-          match: Host(`ci-test-app-ingest.jterrazz.com`) && PathPrefix(`/api/track`)
-          middlewares:
-            - name: ci-test-app-ingest-strip-prefix
-          services:
-            - name: ci-test-app
-              port: 3000
-  21: |
-    apiVersion: secrets.infisical.com/v1alpha1
-    kind: InfisicalSecret
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-infisical
-    spec:
-      authentication:
-        universalAuth:
-          credentialsRef:
-            secretName: infisical-credentials
-            secretNamespace: platform-secrets
-          secretsScope:
-            envSlug: prod
-            projectSlug: studio-infrastructure
-            secretsPath: /applications/ci-test-app
-      hostAPI: https://eu.infisical.com
-      managedKubeSecretReferences:
-        - secretName: ci-test-app-secrets
-          secretNamespace: ci-test-app-prod
-          secretType: Opaque
-      syncConfig:
-        resyncInterval: 5m
-  22: |
-    apiVersion: secrets.infisical.com/v1alpha1
-    kind: InfisicalSecret
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-registry-infisical
-    spec:
-      authentication:
-        universalAuth:
-          credentialsRef:
-            secretName: infisical-credentials
-            secretNamespace: platform-secrets
-          secretsScope:
-            envSlug: prod
-            projectSlug: studio-ci
-            secretsPath: /
-      hostAPI: https://eu.infisical.com
-      managedKubeSecretReferences:
-        - secretName: registry-credentials
-          secretNamespace: ci-test-app-prod
-          secretType: kubernetes.io/dockerconfigjson
-          template:
-            data:
-              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
-      syncConfig:
-        resyncInterval: 5m
   23: |
-    apiVersion: v1
-    kind: PersistentVolume
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/repository: ci-test-app
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-prod-data
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      capacity:
-        storage: 2Gi
-      claimRef:
-        name: ci-test-app-data
-        namespace: ci-test-app-prod
-      hostPath:
-        path: /var/lib/k8s-data/ci-test-app-prod
-        type: DirectoryOrCreate
-      persistentVolumeReclaimPolicy: Retain
-      storageClassName: manual
-  24: |
-    apiVersion: v1
-    kind: PersistentVolumeClaim
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-prod
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: prod
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-data
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      resources:
-        requests:
-          storage: 2Gi
-      storageClassName: manual
-      volumeName: ci-test-app-prod-data
-  25: |
     apiVersion: v1
     data:
       app_ci-test.json: |
@@ -965,7 +866,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-files
-  26: |
+  24: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -1045,6 +946,7 @@ matches the recorded render of the Application fixture, in prod:
               ports:
                 - containerPort: 3000
                 - containerPort: 9000
+                - containerPort: 9100
               readinessProbe:
                 httpGet:
                   path: /health
@@ -1158,7 +1060,7 @@ matches the recorded render of the Application fixture, in prod:
                   - key: FILE_TOKEN
                     path: token
                 secretName: ci-test-app-secrets
-  27: |
+  25: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -1178,13 +1080,16 @@ matches the recorded render of the Application fixture, in prod:
         - name: port-9000
           port: 9000
           targetPort: 9000
+        - name: port-9100
+          port: 9100
+          targetPort: 9100
         - name: v1-http
           port: 80
           targetPort: 3000
       selector:
         app.kubernetes.io/name: ci-test-app
         studio.jterrazz.com/environment: prod
-  28: |
+  26: |
     apiVersion: batch/v1
     kind: CronJob
     metadata:
@@ -1337,10 +1242,10 @@ matches the recorded render of the Application fixture, in staging:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: studio-prober
               podSelector:
                 matchLabels:
-                  studio.jterrazz.com/unit: prober
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 3000
       podSelector:
@@ -1387,42 +1292,8 @@ matches the recorded render of the Application fixture, in staging:
         - Ingress
         - Egress
   5: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: ""
-        chart: {}
-        consumes: []
-        description: The fixture every branch of the chart is rendered from.
-        environment: staging
-        exposes:
-        - address: ci-test-app.ci-test-app-staging.svc.cluster.local:3000
-          host: ci-test-app.staging.jterrazz.com
-          internal: http://ci-test-app.ci-test-app-staging.svc.cluster.local:3000/
-          kind: http
-          name: internal
-          to:
-          - tailnet
-          url: https://ci-test-app.staging.jterrazz.com/
-        kind: Application
-        links:
-        - name: repository
-          url: https://github.com/jterrazz/ci-test-app
-        name: ci-test-app
-        namespace: ci-test-app-staging
-        owner: studio
-        repository: jterrazz/ci-test-app
-        title: CI test app
-        volumes:
-        - data
-        workloads:
-        - image: postgres:17-alpine
-          kind: Deployment
-          name: ci-test-app
-        - image: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
-          kind: CronJob
-          name: ci-test-cron
-    kind: ConfigMap
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
     metadata:
       labels:
         app.kubernetes.io/instance: ci-test-app-staging
@@ -1430,15 +1301,11 @@ matches the recorded render of the Application fixture, in staging:
         app.kubernetes.io/name: ci-test-app
         app.kubernetes.io/part-of: ci-test-app
         studio.jterrazz.com/environment: staging
-        studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-catalog
-  6: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: application
-        checks:
+      name: ci-test-app
+    spec:
+      capability: application
+      checks:
         - connection: internal
           expect: "200"
           for: 5m
@@ -1449,21 +1316,37 @@ matches the recorded render of the Application fixture, in staging:
           severity: warning
           type: http
           url: https://ci-test-app.staging.jterrazz.com/
-        environment: staging
-        namespace: ci-test-app-staging
-        unit: ci-test-app
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-test-app-staging
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-test-app
-        app.kubernetes.io/part-of: ci-test-app
-        studio.jterrazz.com/environment: staging
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: ci-test-app
-      name: ci-test-app-checks
-  7: |
+      consumes: []
+      dashboards: []
+      description: The fixture every branch of the chart is rendered from.
+      environment: staging
+      exposes:
+        - address: ci-test-app.ci-test-app-staging.svc.cluster.local:3000
+          host: ci-test-app.staging.jterrazz.com
+          internal: http://ci-test-app.ci-test-app-staging.svc.cluster.local:3000/
+          kind: http
+          name: internal
+          to:
+            - tailnet
+          url: https://ci-test-app.staging.jterrazz.com/
+      kind: Application
+      links:
+        - name: repository
+          url: https://github.com/jterrazz/ci-test-app
+      namespace: ci-test-app-staging
+      owner: studio
+      repository: jterrazz/ci-test-app
+      title: CI test app
+      volumes:
+        - data
+      workloads:
+        - image: postgres:17-alpine
+          kind: Deployment
+          name: ci-test-app
+        - image: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: CronJob
+          name: ci-test-cron
+  6: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -1488,7 +1371,7 @@ matches the recorded render of the Application fixture, in staging:
             - name: ci-test-app
               port: 3000
       tls: {}
-  8: |
+  7: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1517,7 +1400,7 @@ matches the recorded render of the Application fixture, in staging:
           secretType: Opaque
       syncConfig:
         resyncInterval: 5m
-  9: |
+  8: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -1549,7 +1432,7 @@ matches the recorded render of the Application fixture, in staging:
               .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
       syncConfig:
         resyncInterval: 5m
-  10: |
+  9: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -1575,7 +1458,7 @@ matches the recorded render of the Application fixture, in staging:
         type: DirectoryOrCreate
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  11: |
+  10: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:
@@ -1595,7 +1478,7 @@ matches the recorded render of the Application fixture, in staging:
           storage: 2Gi
       storageClassName: manual
       volumeName: ci-test-app-staging-data
-  12: |
+  11: |
     apiVersion: v1
     data:
       app_ci-test.json: |
@@ -1610,7 +1493,7 @@ matches the recorded render of the Application fixture, in staging:
         studio.jterrazz.com/environment: staging
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app-files
-  13: |
+  12: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -1740,7 +1623,7 @@ matches the recorded render of the Application fixture, in staging:
                   - key: FILE_TOKEN
                     path: token
                 secretName: ci-test-app-secrets
-  14: |
+  13: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -1763,7 +1646,7 @@ matches the recorded render of the Application fixture, in staging:
       selector:
         app.kubernetes.io/name: ci-test-app
         studio.jterrazz.com/environment: staging
-  15: |
+  14: |
     apiVersion: batch/v1
     kind: CronJob
     metadata:
@@ -1864,35 +1747,8 @@ matches the recorded render of the bundled Service fixture:
       policyTypes:
         - Ingress
   2: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: networking
-        chart: {}
-        consumes: []
-        description: The bundled fixture.
-        environment: ""
-        exposes:
-        - certificate: '*.internal.jterrazz.com'
-          kind: http
-          name: internal
-          to:
-          - tailnet
-        - address: ci-door.kube-system.svc.cluster.local:8090
-          kind: tcp
-          name: tunnel
-          to:
-          - ci-tunnel
-        kind: Service
-        links: []
-        name: ci-door
-        namespace: kube-system
-        owner: studio
-        repository: ""
-        title: CI door
-        volumes: []
-        workloads: []
-    kind: ConfigMap
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
     metadata:
       labels:
         app.kubernetes.io/instance: ci-door-manifest
@@ -1900,9 +1756,34 @@ matches the recorded render of the bundled Service fixture:
         app.kubernetes.io/name: ci-door
         app.kubernetes.io/part-of: ci-door
         studio.jterrazz.com/capability: networking
-        studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: ci-door
-      name: ci-door-catalog
+      name: ci-door
+    spec:
+      capability: networking
+      checks: []
+      consumes: []
+      dashboards: []
+      description: The bundled fixture.
+      environment: prod
+      exposes:
+        - certificate: '*.internal.jterrazz.com'
+          kind: http
+          name: internal
+          to:
+            - tailnet
+        - address: ci-door.kube-system.svc.cluster.local:8090
+          kind: tcp
+          name: tunnel
+          to:
+            - ci-tunnel
+      kind: Service
+      links: []
+      namespace: kube-system
+      owner: studio
+      repository: ""
+      title: CI door
+      volumes: []
+      workloads: []
   3: |
     apiVersion: cert-manager.io/v1
     kind: Certificate
@@ -1991,6 +1872,12 @@ matches the recorded render of the multi-workload Service fixture:
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 3000
       podSelector:
@@ -2151,6 +2038,398 @@ matches the recorded render of the multi-workload Service fixture:
         - Ingress
         - Egress
   5: |
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit
+    spec:
+      capability: workspace
+      checks:
+        - connection: api
+          expect: "200"
+          for: 5m
+          host: ci-api.internal.jterrazz.com
+          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/healthz
+          level: service
+          name: api
+          severity: warning
+          type: http
+          url: https://ci-api.internal.jterrazz.com/
+      consumes:
+        - internet
+        - ci-collector
+        - apiserver
+        - ci-host
+      dashboards:
+        - title: ci-unit / Service
+          uid: ci-unit-service
+      description: The multi-workload fixture.
+      environment: prod
+      exposes:
+        - address: ci-api.platform-workspace.svc.cluster.local:3000
+          host: ci-api.internal.jterrazz.com
+          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/
+          kind: http
+          name: api
+          to:
+            - tailnet
+          url: https://ci-api.internal.jterrazz.com/
+        - address: ci-api.platform-workspace.svc.cluster.local:3000
+          host: ci-ingest.jterrazz.com
+          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/track
+          kind: http
+          name: ingest
+          to:
+            - internet
+          url: https://ci-ingest.jterrazz.com/api/track
+        - address: ci-objects.platform-workspace.svc.cluster.local:9000
+          kind: tcp
+          name: objects
+          to:
+            - ci-scraper
+            - applications
+      kind: Service
+      links: []
+      namespace: platform-workspace
+      owner: studio
+      repository: ""
+      title: CI unit
+      volumes:
+        - backups
+        - legacy
+        - objects
+        - postgres
+      workloads:
+        - image: ghcr.io/ci/api:1.0.0
+          kind: Deployment
+          name: ci-api
+        - image: postgres:17-alpine
+          kind: Deployment
+          name: ci-db
+        - image: rustfs/rustfs:1.0.0
+          kind: Deployment
+          name: ci-objects
+        - image: ghcr.io/ci/worker:1.0.0
+          kind: Deployment
+          name: ci-worker
+  6: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /healthz
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-api
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`ci-api.internal.jterrazz.com`)
+          services:
+            - name: ci-api
+              port: 3000
+      tls: {}
+  7: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-ingest-strip-prefix
+    spec:
+      stripPrefix:
+        prefixes:
+          - /api
+  8: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "400"
+        studio.jterrazz.com/smoke-method: POST
+        studio.jterrazz.com/smoke-path: /api/track
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-ingest
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`ci-ingest.jterrazz.com`) && PathPrefix(`/api/track`)
+          middlewares:
+            - name: ci-unit-ingest-strip-prefix
+          services:
+            - name: ci-api
+              port: 3000
+  9: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-infrastructure
+            secretsPath: /services/workspace/ci-unit
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: ci-unit-secrets
+          secretNamespace: platform-workspace
+          secretType: Opaque
+      syncConfig:
+        resyncInterval: 5m
+  10: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-backups
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 1Gi
+      claimRef:
+        name: ci-unit-backups
+        namespace: platform-workspace
+      hostPath:
+        path: /var/lib/k8s-data/ci-unit/backups
+        type: Directory
+      nodeAffinity:
+        required:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ci-node
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  11: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-backups
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      storageClassName: manual
+      volumeName: ci-unit-backups
+  12: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-legacy
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 20Gi
+      claimRef:
+        name: ci-unit-legacy
+        namespace: platform-workspace
+      hostPath:
+        path: /var/lib/k8s-data/registry/zot
+        type: Directory
+      nodeAffinity:
+        required:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ci-node
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  13: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-legacy
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 20Gi
+      storageClassName: manual
+      volumeName: ci-unit-legacy
+  14: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-objects
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 5Gi
+      claimRef:
+        name: ci-unit-objects
+        namespace: platform-workspace
+      hostPath:
+        path: /var/lib/k8s-data/ci-unit/objects
+        type: Directory
+      nodeAffinity:
+        required:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ci-node
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  15: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-objects
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 5Gi
+      storageClassName: manual
+      volumeName: ci-unit-objects
+  16: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-postgres
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 2Gi
+      claimRef:
+        name: ci-unit-postgres
+        namespace: platform-workspace
+      hostPath:
+        path: /var/lib/k8s-data/ci-unit/postgres
+        type: Directory
+      nodeAffinity:
+        required:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ci-node
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  17: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-unit
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-unit
+        app.kubernetes.io/part-of: ci-unit
+        studio.jterrazz.com/capability: workspace
+        studio.jterrazz.com/unit: ci-unit
+      name: ci-unit-postgres
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 2Gi
+      storageClassName: manual
+      volumeName: ci-unit-postgres
+  18: |
     apiVersion: v1
     data:
       ci-unit-service.json: |
@@ -2196,430 +2475,7 @@ matches the recorded render of the multi-workload Service fixture:
         studio.jterrazz.com/capability: workspace
         studio.jterrazz.com/unit: ci-unit
       name: ci-unit-dashboard-service
-  6: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: workspace
-        chart: {}
-        consumes:
-        - internet
-        - ci-collector
-        - apiserver
-        - ci-host
-        description: The multi-workload fixture.
-        environment: ""
-        exposes:
-        - address: ci-api.platform-workspace.svc.cluster.local:3000
-          host: ci-api.internal.jterrazz.com
-          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/
-          kind: http
-          name: api
-          to:
-          - tailnet
-          url: https://ci-api.internal.jterrazz.com/
-        - address: ci-api.platform-workspace.svc.cluster.local:3000
-          host: ci-ingest.jterrazz.com
-          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/track
-          kind: http
-          name: ingest
-          to:
-          - internet
-          url: https://ci-ingest.jterrazz.com/api/track
-        - address: ci-objects.platform-workspace.svc.cluster.local:9000
-          kind: tcp
-          name: objects
-          to:
-          - ci-scraper
-          - applications
-        kind: Service
-        links: []
-        name: ci-unit
-        namespace: platform-workspace
-        owner: studio
-        repository: ""
-        title: CI unit
-        volumes:
-        - backups
-        - legacy
-        - objects
-        - postgres
-        workloads:
-        - image: ghcr.io/ci/api:1.0.0
-          kind: Deployment
-          name: ci-api
-        - image: postgres:17-alpine
-          kind: Deployment
-          name: ci-db
-        - image: rustfs/rustfs:1.0.0
-          kind: Deployment
-          name: ci-objects
-        - image: ghcr.io/ci/worker:1.0.0
-          kind: Deployment
-          name: ci-worker
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/record: catalog
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-catalog
-  7: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: workspace
-        checks:
-        - connection: api
-          expect: "200"
-          for: 5m
-          host: ci-api.internal.jterrazz.com
-          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/healthz
-          level: service
-          name: api
-          severity: warning
-          type: http
-          url: https://ci-api.internal.jterrazz.com/
-        - connection: ingest
-          expect: "400"
-          for: 5m
-          host: ci-ingest.jterrazz.com
-          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/track
-          level: service
-          method: POST
-          name: ingest
-          severity: warning
-          type: http
-          url: https://ci-ingest.jterrazz.com/api/track
-        environment: prod
-        namespace: platform-workspace
-        unit: ci-unit
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-checks
-  8: |
-    apiVersion: traefik.io/v1alpha1
-    kind: IngressRoute
-    metadata:
-      annotations:
-        studio.jterrazz.com/smoke-expect: "200"
-        studio.jterrazz.com/smoke-path: /healthz
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-api
-    spec:
-      entryPoints:
-        - websecure
-      routes:
-        - kind: Rule
-          match: Host(`ci-api.internal.jterrazz.com`)
-          services:
-            - name: ci-api
-              port: 3000
-      tls: {}
-  9: |
-    apiVersion: traefik.io/v1alpha1
-    kind: Middleware
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-ingest-strip-prefix
-    spec:
-      stripPrefix:
-        prefixes:
-          - /api
-  10: |
-    apiVersion: traefik.io/v1alpha1
-    kind: IngressRoute
-    metadata:
-      annotations:
-        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
-        studio.jterrazz.com/smoke-expect: "400"
-        studio.jterrazz.com/smoke-method: POST
-        studio.jterrazz.com/smoke-path: /api/track
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-ingest
-    spec:
-      entryPoints:
-        - tunnel
-      routes:
-        - kind: Rule
-          match: Host(`ci-ingest.jterrazz.com`) && PathPrefix(`/api/track`)
-          middlewares:
-            - name: ci-unit-ingest-strip-prefix
-          services:
-            - name: ci-api
-              port: 3000
-  11: |
-    apiVersion: secrets.infisical.com/v1alpha1
-    kind: InfisicalSecret
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-infisical
-    spec:
-      authentication:
-        universalAuth:
-          credentialsRef:
-            secretName: infisical-credentials
-            secretNamespace: platform-secrets
-          secretsScope:
-            envSlug: prod
-            projectSlug: studio-infrastructure
-            secretsPath: /services/workspace/ci-unit
-      hostAPI: https://eu.infisical.com
-      managedKubeSecretReferences:
-        - secretName: ci-unit-secrets
-          secretNamespace: platform-workspace
-          secretType: Opaque
-      syncConfig:
-        resyncInterval: 5m
-  12: |
-    apiVersion: v1
-    kind: PersistentVolume
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-backups
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      capacity:
-        storage: 1Gi
-      claimRef:
-        name: ci-unit-backups
-        namespace: platform-workspace
-      hostPath:
-        path: /var/lib/k8s-data/ci-unit/backups
-        type: Directory
-      nodeAffinity:
-        required:
-          nodeSelectorTerms:
-            - matchExpressions:
-                - key: kubernetes.io/hostname
-                  operator: In
-                  values:
-                    - ci-node
-      persistentVolumeReclaimPolicy: Retain
-      storageClassName: manual
-  13: |
-    apiVersion: v1
-    kind: PersistentVolumeClaim
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-backups
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      resources:
-        requests:
-          storage: 1Gi
-      storageClassName: manual
-      volumeName: ci-unit-backups
-  14: |
-    apiVersion: v1
-    kind: PersistentVolume
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-legacy
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      capacity:
-        storage: 20Gi
-      claimRef:
-        name: ci-unit-legacy
-        namespace: platform-workspace
-      hostPath:
-        path: /var/lib/k8s-data/registry/zot
-        type: Directory
-      nodeAffinity:
-        required:
-          nodeSelectorTerms:
-            - matchExpressions:
-                - key: kubernetes.io/hostname
-                  operator: In
-                  values:
-                    - ci-node
-      persistentVolumeReclaimPolicy: Retain
-      storageClassName: manual
-  15: |
-    apiVersion: v1
-    kind: PersistentVolumeClaim
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-legacy
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      resources:
-        requests:
-          storage: 20Gi
-      storageClassName: manual
-      volumeName: ci-unit-legacy
-  16: |
-    apiVersion: v1
-    kind: PersistentVolume
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-objects
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      capacity:
-        storage: 5Gi
-      claimRef:
-        name: ci-unit-objects
-        namespace: platform-workspace
-      hostPath:
-        path: /var/lib/k8s-data/ci-unit/objects
-        type: Directory
-      nodeAffinity:
-        required:
-          nodeSelectorTerms:
-            - matchExpressions:
-                - key: kubernetes.io/hostname
-                  operator: In
-                  values:
-                    - ci-node
-      persistentVolumeReclaimPolicy: Retain
-      storageClassName: manual
-  17: |
-    apiVersion: v1
-    kind: PersistentVolumeClaim
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-objects
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      resources:
-        requests:
-          storage: 5Gi
-      storageClassName: manual
-      volumeName: ci-unit-objects
-  18: |
-    apiVersion: v1
-    kind: PersistentVolume
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-postgres
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      capacity:
-        storage: 2Gi
-      claimRef:
-        name: ci-unit-postgres
-        namespace: platform-workspace
-      hostPath:
-        path: /var/lib/k8s-data/ci-unit/postgres
-        type: Directory
-      nodeAffinity:
-        required:
-          nodeSelectorTerms:
-            - matchExpressions:
-                - key: kubernetes.io/hostname
-                  operator: In
-                  values:
-                    - ci-node
-      persistentVolumeReclaimPolicy: Retain
-      storageClassName: manual
   19: |
-    apiVersion: v1
-    kind: PersistentVolumeClaim
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-unit
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-unit
-        app.kubernetes.io/part-of: ci-unit
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/unit: ci-unit
-      name: ci-unit-postgres
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      resources:
-        requests:
-          storage: 2Gi
-      storageClassName: manual
-      volumeName: ci-unit-postgres
-  20: |
     apiVersion: v1
     data:
       app_init.ts: |
@@ -2634,7 +2490,7 @@ matches the recorded render of the multi-workload Service fixture:
         studio.jterrazz.com/capability: workspace
         studio.jterrazz.com/unit: ci-unit
       name: ci-api-files
-  21: |
+  20: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -2793,7 +2649,7 @@ matches the recorded render of the multi-workload Service fixture:
             - configMap:
                 name: ci-api-files
               name: files
-  22: |
+  21: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -2813,7 +2669,7 @@ matches the recorded render of the multi-workload Service fixture:
       selector:
         app.kubernetes.io/name: ci-api
         studio.jterrazz.com/unit: ci-unit
-  23: |
+  22: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -2915,7 +2771,7 @@ matches the recorded render of the multi-workload Service fixture:
             - name: postgres
               persistentVolumeClaim:
                 claimName: ci-unit-postgres
-  24: |
+  23: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -2935,7 +2791,7 @@ matches the recorded render of the multi-workload Service fixture:
       selector:
         app.kubernetes.io/name: ci-db
         studio.jterrazz.com/unit: ci-unit
-  25: |
+  24: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -3046,7 +2902,7 @@ matches the recorded render of the multi-workload Service fixture:
                   - key: S3_SECRET_ACCESS_KEY
                     path: secret-key
                 secretName: ci-unit-secrets
-  26: |
+  25: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -3066,7 +2922,7 @@ matches the recorded render of the multi-workload Service fixture:
       selector:
         app.kubernetes.io/name: ci-objects
         studio.jterrazz.com/unit: ci-unit
-  27: |
+  26: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -3220,6 +3076,123 @@ matches the recorded render of the shared Application fixture:
         - Ingress
         - Egress
   4: |
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-shared
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-shared
+        app.kubernetes.io/part-of: ci-shared
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: ci-shared
+      name: ci-shared
+    spec:
+      capability: application
+      checks: []
+      consumes: []
+      dashboards:
+        - title: ci-shared / Service
+          uid: ci-shared-service
+      description: The shared-scope fixture.
+      environment: shared
+      exposes:
+        - address: ci-shared.ci-shared.svc.cluster.local:8080
+          internal: http://ci-shared.ci-shared.svc.cluster.local:8080/
+          kind: http
+          name: api
+          to:
+            - ci-test-app
+      kind: Application
+      links: []
+      namespace: ci-shared
+      owner: studio
+      repository: ""
+      title: CI shared app
+      volumes:
+        - data
+      workloads:
+        - image: registry.internal.jterrazz.com/ci-shared@sha256:1111111111111111111111111111111111111111111111111111111111111111
+          kind: Deployment
+          name: ci-shared
+  5: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-shared
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-shared
+        app.kubernetes.io/part-of: ci-shared
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: ci-shared
+      name: ci-shared-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: ci-shared
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  6: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-shared
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-shared
+        app.kubernetes.io/part-of: ci-shared
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: ci-shared
+      name: ci-shared-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 1Gi
+      claimRef:
+        name: ci-shared-data
+        namespace: ci-shared
+      hostPath:
+        path: /var/lib/k8s-data/ci-shared
+        type: DirectoryOrCreate
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  7: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: ci-shared
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: ci-shared
+        app.kubernetes.io/part-of: ci-shared
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: ci-shared
+      name: ci-shared-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      storageClassName: manual
+      volumeName: ci-shared-data
+  8: |
     apiVersion: v1
     data:
       ci-shared-service.json: |
@@ -3265,7 +3238,7 @@ matches the recorded render of the shared Application fixture:
         studio.jterrazz.com/environment: shared
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared-dashboard-service
-  5: |
+  9: |
     apiVersion: v1
     data:
       ci-shared.yaml: |
@@ -3287,123 +3260,6 @@ matches the recorded render of the shared Application fixture:
         studio.jterrazz.com/environment: shared
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared-alerts
-  6: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: ""
-        chart: {}
-        consumes: []
-        description: The shared-scope fixture.
-        environment: shared
-        exposes:
-        - address: ci-shared.ci-shared.svc.cluster.local:8080
-          internal: http://ci-shared.ci-shared.svc.cluster.local:8080/
-          kind: http
-          name: api
-          to:
-          - ci-test-app
-        kind: Application
-        links: []
-        name: ci-shared
-        namespace: ci-shared
-        owner: studio
-        repository: ""
-        title: CI shared app
-        volumes:
-        - data
-        workloads:
-        - image: registry.internal.jterrazz.com/ci-shared@sha256:1111111111111111111111111111111111111111111111111111111111111111
-          kind: Deployment
-          name: ci-shared
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-shared
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-shared
-        app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
-        studio.jterrazz.com/record: catalog
-        studio.jterrazz.com/unit: ci-shared
-      name: ci-shared-catalog
-  7: |
-    apiVersion: secrets.infisical.com/v1alpha1
-    kind: InfisicalSecret
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-shared
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-shared
-        app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
-        studio.jterrazz.com/unit: ci-shared
-      name: ci-shared-registry-infisical
-    spec:
-      authentication:
-        universalAuth:
-          credentialsRef:
-            secretName: infisical-credentials
-            secretNamespace: platform-secrets
-          secretsScope:
-            envSlug: prod
-            projectSlug: studio-ci
-            secretsPath: /
-      hostAPI: https://eu.infisical.com
-      managedKubeSecretReferences:
-        - secretName: registry-credentials
-          secretNamespace: ci-shared
-          secretType: kubernetes.io/dockerconfigjson
-          template:
-            data:
-              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
-      syncConfig:
-        resyncInterval: 5m
-  8: |
-    apiVersion: v1
-    kind: PersistentVolume
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-shared
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-shared
-        app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
-        studio.jterrazz.com/unit: ci-shared
-      name: ci-shared-data
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      capacity:
-        storage: 1Gi
-      claimRef:
-        name: ci-shared-data
-        namespace: ci-shared
-      hostPath:
-        path: /var/lib/k8s-data/ci-shared
-        type: DirectoryOrCreate
-      persistentVolumeReclaimPolicy: Retain
-      storageClassName: manual
-  9: |
-    apiVersion: v1
-    kind: PersistentVolumeClaim
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-shared
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-shared
-        app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
-        studio.jterrazz.com/unit: ci-shared
-      name: ci-shared-data
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      resources:
-        requests:
-          storage: 1Gi
-      storageClassName: manual
-      volumeName: ci-shared-data
   10: |
     apiVersion: apps/v1
     kind: Deployment
@@ -3580,6 +3436,12 @@ matches the recorded render of the upstream-chart Service fixture:
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: ci-scraper
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
           ports:
             - port: 3000
       podSelector:
@@ -3589,48 +3451,8 @@ matches the recorded render of the upstream-chart Service fixture:
         - Ingress
         - Egress
   2: |
-    apiVersion: v1
-    data:
-      unit.yaml: |
-        capability: workspace
-        chart:
-          name: ci-upstream
-          version: 1.2.3
-        consumes:
-        - ci-collector
-        - ci-relay
-        - apiserver
-        - anywhere
-        description: The upstream-chart fixture.
-        environment: ""
-        exposes:
-        - address: ci-chart.platform-workspace.svc.cluster.local:3000
-          host: ci-chart.internal.jterrazz.com
-          internal: http://ci-chart.platform-workspace.svc.cluster.local:3000/
-          kind: http
-          name: web
-          to:
-          - tailnet
-          - ci-scraper
-          url: https://ci-chart.internal.jterrazz.com/
-        - address: ci-chart.platform-workspace.svc.cluster.local:10250
-          kind: tcp
-          name: webhook
-          to:
-          - apiserver
-        kind: Service
-        links:
-        - name: UI
-          url: https://ci-chart.internal.jterrazz.com
-        name: ci-chart
-        namespace: platform-workspace
-        owner: studio
-        repository: ""
-        title: CI chart unit
-        volumes:
-        - data
-        workloads: []
-    kind: ConfigMap
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
     metadata:
       labels:
         app.kubernetes.io/instance: ci-chart-manifest
@@ -3638,15 +3460,14 @@ matches the recorded render of the upstream-chart Service fixture:
         app.kubernetes.io/name: ci-chart
         app.kubernetes.io/part-of: ci-chart
         studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/record: catalog
         studio.jterrazz.com/unit: ci-chart
-      name: ci-chart-catalog
-  3: |
-    apiVersion: v1
-    data:
-      checks.yaml: |
-        capability: workspace
-        checks:
+      name: ci-chart
+    spec:
+      capability: workspace
+      chart:
+        name: ci-upstream
+        version: 1.2.3
+      checks:
         - connection: web
           expect: 302,200
           for: 5m
@@ -3657,21 +3478,41 @@ matches the recorded render of the upstream-chart Service fixture:
           severity: warning
           type: http
           url: https://ci-chart.internal.jterrazz.com/
-        environment: prod
-        namespace: platform-workspace
-        unit: ci-chart
-    kind: ConfigMap
-    metadata:
-      labels:
-        app.kubernetes.io/instance: ci-chart-manifest
-        app.kubernetes.io/managed-by: Helm
-        app.kubernetes.io/name: ci-chart
-        app.kubernetes.io/part-of: ci-chart
-        studio.jterrazz.com/capability: workspace
-        studio.jterrazz.com/record: checks
-        studio.jterrazz.com/unit: ci-chart
-      name: ci-chart-checks
-  4: |
+      consumes:
+        - ci-collector
+        - ci-relay
+        - apiserver
+        - anywhere
+      dashboards: []
+      description: The upstream-chart fixture.
+      environment: prod
+      exposes:
+        - address: ci-chart.platform-workspace.svc.cluster.local:3000
+          host: ci-chart.internal.jterrazz.com
+          internal: http://ci-chart.platform-workspace.svc.cluster.local:3000/
+          kind: http
+          name: web
+          to:
+            - tailnet
+            - ci-scraper
+          url: https://ci-chart.internal.jterrazz.com/
+        - address: ci-chart.platform-workspace.svc.cluster.local:10250
+          kind: tcp
+          name: webhook
+          to:
+            - apiserver
+      kind: Service
+      links:
+        - name: UI
+          url: https://ci-chart.internal.jterrazz.com
+      namespace: platform-workspace
+      owner: studio
+      repository: ""
+      title: CI chart unit
+      volumes:
+        - data
+      workloads: []
+  3: |
     apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -3696,7 +3537,7 @@ matches the recorded render of the upstream-chart Service fixture:
             - name: ci-chart
               port: 3000
       tls: {}
-  5: |
+  4: |
     apiVersion: secrets.infisical.com/v1alpha1
     kind: InfisicalSecret
     metadata:
@@ -3730,7 +3571,7 @@ matches the recorded render of the upstream-chart Service fixture:
                 url: {{ .WEBHOOK_URL.Value }}
       syncConfig:
         resyncInterval: 5m
-  6: |
+  5: |
     apiVersion: v1
     kind: PersistentVolume
     metadata:
@@ -3755,7 +3596,7 @@ matches the recorded render of the upstream-chart Service fixture:
         type: Directory
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
-  7: |
+  6: |
     apiVersion: v1
     kind: PersistentVolumeClaim
     metadata:

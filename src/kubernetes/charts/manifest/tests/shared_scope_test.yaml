@@ -49,7 +49,7 @@ tests:
             value: deployment.environment=shared,deployment.environment.name=shared
 
   - it: provisions the dashboards, linked to the workload in namespace <app>
-    template: templates/observability.yaml
+    template: templates/telemetry.yaml
     documentSelector: { path: metadata.name, value: ci-shared-dashboard-service }
     asserts:
       - matchRegex:
@@ -57,7 +57,7 @@ tests:
           pattern: /d/platform-workload\?var-namespace=ci-shared\\u0026var-container=ci-shared
 
   - it: provisions the alert rules
-    template: templates/observability.yaml
+    template: templates/telemetry.yaml
     documentSelector: { path: metadata.name, value: ci-shared-alerts }
     asserts:
       - exists:

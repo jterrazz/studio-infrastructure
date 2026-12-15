@@ -1,0 +1,54 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+# invariant: a platform Application: files/grants.yaml grants it `records`.
+identity:
+  name: studio-portal
+  title: Studio portal
+  description: One interface over the estate, every unit with its health and who it talks to. It owns no data.
+  owner: studio
+  links:
+    - name: Portal
+      url: https://portal.internal.jterrazz.com
+    - name: Repository
+      url: https://github.com/jterrazz/studio-portal
+
+scope: shared
+deploy: push
+
+runtime:
+  studio-portal:
+    port: 3000
+    resources:
+      cpu: 10m
+      memory: 64Mi
+      memoryLimit: 128Mi
+    env:
+      GRAFANA_URL: https://grafana.internal.jterrazz.com
+      METRICS_URL: http://victoria-metrics.platform-telemetry.svc.cluster.local:8428
+
+connections:
+  exposes:
+    # hazard: tailnet-only: the portal has no authentication of its own and shows the whole estate.
+    - name: web
+      kind: http
+      host: portal.internal.jterrazz.com
+      to: [tailnet]
+  consumes: [records, victoria-metrics]
+
+health:
+  probes:
+    studio-portal:
+      ready: /health
+  checks:
+    - name: answers
+      level: service
+      severity: warning
+      http: { connection: web, path: /health }
+    - name: reads-the-estate
+      level: service
+      severity: warning
+      http:
+        connection: web
+        path: /api/status
+        match: { metrics.available: true }

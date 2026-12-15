@@ -5,6 +5,7 @@ import {
     create,
     NAMING_DENIAL,
     outcomeOf,
+    RECORD_INVALID,
     removeFixtures,
     RESERVED_DENIAL,
 } from './__setup__/harness.ts';
@@ -100,11 +101,60 @@ const CASES: Case[] = [
         },
         RESERVED_DENIAL,
     ],
-    ['publishes a record that speaks for itself', create(record(A)), 'admitted'],
+    ['publishes the Record of its own unit', create(record(A)), 'admitted'],
     [
-        'publishes a record that speaks for a platform service',
+        'publishes a Record that speaks for a platform service',
         create(record('grafana')),
-        `denied: a record in ${NS_A} speaks for ${A} alone`,
+        `denied: a Record in ${NS_A} is the Application ${A}, environment staging`,
+    ],
+    [
+        'publishes a Record that claims another namespace',
+        create(record(A, { namespace: NS_B })),
+        `denied: a Record in ${NS_A} states namespace ${NS_A}, not ${NS_B}`,
+    ],
+    [
+        'publishes a Record of another environment, to green-wash prod from staging',
+        create(record(A, { environment: 'prod' })),
+        `denied: a Record in ${NS_A} is the Application ${A}, environment staging`,
+    ],
+    [
+        "points a check at another namespace's Service, to borrow its verdict",
+        create(
+            record(A, {
+                checks: [
+                    {
+                        expect: '200',
+                        for: '5m',
+                        internal: `http://web.${NS_B}.svc.cluster.local:3000/health`,
+                        level: 'service',
+                        name: 'web',
+                        severity: 'critical',
+                        type: 'http',
+                    },
+                ],
+            }),
+        ),
+        `denied: a check of a Record in ${NS_A} dials a Service of ${NS_A} alone`,
+    ],
+    [
+        'publishes a check that writes',
+        create(
+            record(A, {
+                checks: [
+                    {
+                        expect: '200',
+                        for: '5m',
+                        internal: `http://web.${NS_A}.svc.cluster.local:3000/track`,
+                        level: 'service',
+                        method: 'POST',
+                        name: 'web',
+                        severity: 'critical',
+                        type: 'http',
+                    },
+                ],
+            }),
+        ),
+        RECORD_INVALID,
     ],
     [
         "binds itself in another app's namespace",

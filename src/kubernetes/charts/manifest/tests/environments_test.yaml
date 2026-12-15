@@ -31,7 +31,7 @@ tests:
           errorPattern: "context.environment is required"
 
   - it: provisions the dashboard from prod
-    template: templates/observability.yaml
+    template: templates/telemetry.yaml
     documentSelector:
       path: metadata.name
       value: ci-test-app-dashboard-service
@@ -41,7 +41,7 @@ tests:
           value: "1"
 
   - it: provisions neither dashboards nor rules from another environment, whose uids are prod's
-    template: templates/observability.yaml
+    template: templates/telemetry.yaml
     set:
       context.environment: staging
     asserts:

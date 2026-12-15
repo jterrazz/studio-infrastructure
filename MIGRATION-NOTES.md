@@ -16,6 +16,8 @@ is the tree before it. Nothing here has been applied to the cluster.
 | The proof of what changes     | `src/scripts/render-diff.sh` (`make render-diff`)                    |
 | The catalog `consumes` reads  | `src/kubernetes/charts/manifest/files/catalog.yaml`, generated (`make catalog`) |
 | The temporary secrets table   | `src/kubernetes/charts/manifest/files/secrets-path-overrides.yaml`   |
+| Who reads the Records, who dials checked units | `src/kubernetes/charts/manifest/files/grants.yaml`, read by both charts |
+| What a unit publishes         | one `Record` (`studio.jterrazz.com/v1`, `charts/cluster/templates/crds/record.yaml`) per unit |
 | The image built here          | `.github/workflows/images.yaml` (OpenKnowledge), called by Deploy    |
 
 `charts/app`, `charts/platform`, `charts/common`, `.infrastructure/`, `service.yaml` and the
@@ -102,6 +104,59 @@ running it: see "Not verified".
 publishes `registry.internal.jterrazz.com/openknowledge:<version>-<revision>` with the
 studio-actions actions, and never rebuilds a published tag. Deploy calls it first.
 
+### The chart is 2.0.0, and every change after this bumps it
+
+**Rule, from this commit on: any change to `charts/manifest` (templates, schema,
+`values.yaml`, `files/`: the catalog, the secrets table, the grants) bumps `version:` in
+its `Chart.yaml`, and an application gets the change by moving its pin.** A published
+version is never rewritten: zot grants `charts/**` read and create, never update; the
+`publish` role pulls the version already published and **fails the deploy** when its content
+differs from the tree's, instead of skipping in silence. The first version published is
+**2.0.0**: `charts/manifest` was never in the registry, and 1.0.0 is skipped because
+studio-actions pinned it while the chart still moved, so that pin names content that never
+existed. Every application's `restructure/manifest` branch pins `2.0.0`.
+
+### Records are a kind of their own, not ConfigMaps
+
+The three ConfigMap records (`catalog`, `checks`, `mcp`) are one `Record` per unit, a
+namespaced custom resource the cluster chart defines. A ConfigMap could not be granted
+narrowly (reading the records would be reading every ConfigMap of the estate, with its
+config files), its shape was judged by nobody, and its identity was a label any writer in
+the namespace could set. A Record is listed under its own RBAC verb (`record-reader`:
+`list records`, nothing else), its schema is judged by the API server on write, its identity
+is (namespace, name), and the policy `record-identity` binds its fields to its namespace for
+every writer, the platform's deploy included. A dedicated namespace for records was the other
+option, refused: a unit would write outside its own namespace, and a deleted unit would leave
+a record behind that nothing owns. The `mcp` record is gone: nothing read it (the gateway is
+configured by its own manifest), and a `kind: mcp` entry is in `exposes`.
+
+The chart and the reader agree on one contract (the chart's README, Records). Two
+platform Applications read it, granted by name in `files/grants.yaml`: `records` (the portal,
+the prober: a ServiceAccount bound to `record-reader`, egress to port 6443 at any address,
+which `app-deployer-ownership` admits for them alone) and `checked-units` (the prober: egress
+to every app and platform namespace and Traefik's pod; each checked unit admits it on the
+ports it checks). No ordinary Application gets `apiserver`. `scrape: /path` on an entry is
+the consent to VictoriaMetrics: `to` must name it, and the pods carry the annotations it
+discovers. The Record lists the dashboards the primary release provisions.
+
+### Checks are read-only, and dial a Service of their own namespace
+
+A check is `GET` or `HEAD`, in the manifest schema and in the CRD; OpenPanel's `track-route`
+(a POST to the public ingest) is deleted, and a route whose smoke is a POST gets no derived
+check. A check never targets a pod: `workload:` + `port` resolves to the workload's Service,
+which gains that port; `record-identity` refuses a check whose target is in another
+namespace. `match` paths index lists in brackets (`data[0].object`, cli-proxy-api's
+`models-listed`); the schema refuses `data.0`. `context.prober` is gone: the probers are
+admitted from the grant, and the prober ships the one generic alert rule over its own metric.
+
+### `observability/` is `telemetry/`
+
+A unit's folder is `telemetry/dashboards/*.json` and `telemetry/alerts/*.yaml`, and the
+chart's key `context.telemetry`. The helmfile fails on a unit that still has
+`observability/`. studio-actions' `context.sh` and the applications' folders must say
+`telemetry/` before they deploy through 2.0.0; the rehearsal's deploy script carries a
+`hazard: temporary` shim until they do.
+
 ### mcp-gateway is agentgateway
 
 , named for what it does. Its egress is now the one pod it
@@ -141,8 +196,8 @@ repository settings. Each is the founder's configuration or its own change.
 | The spec said                                                        | What was built                                                                                      |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | host path derived, `path:` pins a legacy directory                   | `path` required, always                                                                             |
-| a capability is "a discoverable record in the cluster"               | an entry of the generated catalog file; the records in the cluster are for the portal, prober, gateway |
-| `health.checks` renders "one generic alert rule, an ingress rule admitting the prober" | both rendered only with `context.prober.enabled`, off until the prober exists: a rule on a metric nobody writes would fire, and a peer that matches no pod proves nothing |
+| a capability is "a discoverable record in the cluster"               | an entry of the generated catalog file; the `Record`s in the cluster are for the portal and the prober |
+| `health.checks` renders "one generic alert rule, an ingress rule admitting the prober" | the ingress rule, from `files/grants.yaml`; the generic rule is the prober's own, shipped with it |
 | checks: `http`, `tcp`, `mcp`, `metric`                                | one vocabulary (the chart's README, Health): `level`, `severity`, `for`; a target that is a `connection` or a `workload` (+`port`), never both; `path`, `method`, `expect`, `contentType`, `match`, `maxAge`; `minTools`; `below`/`above`, `absent`; and a default check per route from its smoke contract |
 | `to:` is `internet`, `tailnet`, a unit, a capability                  | plus `applications` (every app namespace) and `apiserver`                                           |
 | `consumes` is a list of names                                         | plus `{ application: <name> }`, since no catalog lists an Application                               |
@@ -379,6 +434,9 @@ Remove the first when its repository holds a `manifest.yaml` and deploys through
 4. Move each Infisical folder to its derived path and delete its line of the override
    table; it ends as `{}`.
 5. When every application has left port 80: remove `v1-http` from `charts/manifest`.
+   Grafana's contact point dials studio-alerts on port 80 today, which both the old
+   `app` chart and this one serve (`src/scripts/tests/alert-relay-port.test.sh`): move the
+   contact point to the pod's port first.
 
 ## Health: what each unit asserts, and what waits
 
@@ -403,8 +461,8 @@ Waiting on something outside this tree's charts, and therefore **not** written a
 | infisical: an InfisicalSecret that stopped syncing       | a `customResourceState` entry in kube-state-metrics            |
 | disk used by each volume                                 | nothing offers it for a hostPath volume                        |
 
-**The prober does not exist.** The checks are records until it does; what alerts today is
-the rules of `telemetry/platform`.
+**The prober is not deployed yet** (`jterrazz/studio-prober`). The checks are Records until
+it is; what alerts today is the rules of `telemetry/platform`.
 
 ## What is not closed
 
@@ -433,8 +491,12 @@ Verified, on throwaway clusters and containers on a Mac (2026-12-14), never on t
   and stand-in old pods: their traffic holds; without the file it is cut.
 - The whole tree, nothing pending, applies on an empty k3s (31 releases, none failed). No
   pod is waited for there.
-- `specs/specs/admission/app-deployer-ownership`: 92 cases against a real API server with
-  the Infisical and Traefik definitions installed.
+- `specs/specs/admission/app-deployer-ownership` and `host-access`: 104 cases against a real
+  API server (k3s 1.37.1) with the Infisical, Traefik and cert-manager definitions installed,
+  among them the Record identity, a check aimed at another namespace, a POST check, and the
+  readers' port 6443 (2026-12-15).
+- The `Record` CRD accepted by that API server, and every Record the tree renders (20
+  Services, the fixtures, the prober) accepted by it in a server dry run.
 - The OpenKnowledge image built and scanned; its Host check; the gateway reaching it.
 - The registry's access rules, on a throwaway zot with fake accounts.
 - The nightly export's script against stub and real engines (`make test-export`).

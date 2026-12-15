@@ -182,6 +182,11 @@ jobs:
           # shellcheck disable=SC2086
           helm template cluster src/kubernetes/charts/cluster \
             | kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -summary -
+          # invariant: the Record schema kubeconform reads is the CRD's, CEL rules aside: a
+          # change to crds/record.yaml regenerates it (the command is this one).
+          helm template cluster src/kubernetes/charts/cluster -s templates/crds/record.yaml \
+            | yq -o json '.spec.versions[0].schema.openAPIV3Schema | (.. | select(type == "!!map")) |= with_entries(select(.key | test("^x-kubernetes-") | not)) | . + {"$schema": "http://json-schema.org/draft-07/schema#"}' \
+            | diff - src/kubernetes/charts/manifest/ci/kubeconform/record_v1.json
 
       # invariant: default values render nothing; each fixture is one branch of the chart: an
       # Application in every environment, a shared one, a Service of workloads, one beside an
@@ -232,6 +237,10 @@ jobs:
       # hazard: without `--strict` a typo'd assertion name silently never runs.
       - name: Helm chart unit tests
         run: helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
+
+      # hazard: temporary, with `v1-http`: Grafana's contact point is served before and after the cutover.
+      - name: Alert relay port
+        run: ./src/scripts/tests/alert-relay-port.test.sh
 
       - name: Install helmfile
         run: |

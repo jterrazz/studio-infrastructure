@@ -228,15 +228,9 @@ health:
         path: /healthcheck
         match:
           ready: true
-    # invariant: 2.3.0 refuses the empty body with 400, which proves the public route's workload answers.
-    - name: track-route
-      level: service
-      severity: critical
-      http:
-        connection: ingest
-        method: POST
-        path: /track
-        expect: "400"
+    # invariant: no check on the public ingest: proving it takes a POST, and a check never writes.
+    # Its workload is op-api, which ingest-ready judges; the route itself is the smoke contract's,
+    # asserted from outside (specs/specs/api).
     - name: dashboard-answers
       level: service
       severity: warning

@@ -113,9 +113,9 @@ tests:
           errorPattern: "runtime of ci-chart mixes workloads with `chart` or `bundled`"
 
   - it: renders its dashboards without a workload link, which names a container it does not own
-    template: templates/observability.yaml
+    template: templates/telemetry.yaml
     set:
-      context.observability.dashboards:
+      context.telemetry.dashboards:
         service: '{"panels": []}'
     asserts:
       - notMatchRegex:

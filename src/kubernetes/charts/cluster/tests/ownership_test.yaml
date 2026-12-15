@@ -42,7 +42,7 @@ tests:
           content:
             name: secretsPaths
       - matchRegex:
-          path: spec.validations[14].expression
+          path: spec.validations[13].expression
           pattern: secretsPath in variables\.secretsPaths
 
   - it: hands the policy an application's temporary folder, and never a service's or the host's
@@ -163,31 +163,22 @@ tests:
           path: spec.validations[5].message
           value: an app namespace is never default, kube-* or platform-*
 
-  - it: lets a record speak for the namespace's own app alone
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - matchRegex:
-          path: spec.validations[7].expression
-          pattern: object\.metadata\.labels\['studio\.jterrazz\.com/unit'\] == variables\.app
-
   - it: refuses a route that names another namespace's Service or Middleware, by any spelling
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[8].message
+          path: spec.validations[7].message
           value: an app route names Services and Middlewares of its own namespace only
       - matchRegex:
-          path: spec.validations[8].expression
+          path: spec.validations[7].expression
           pattern: "!s\\.name\\.contains\\('@'\\)"
       - matchRegex:
-          path: spec.validations[8].expression
+          path: spec.validations[7].expression
           pattern: "!m\\.name\\.contains\\('@'\\)"
       - matchRegex:
-          path: spec.validations[8].expression
+          path: spec.validations[7].expression
           pattern: s\.kind == 'Service'
 
   - it: holds a route and its references to the keys the charts write
@@ -197,10 +188,10 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - matchRegex:
-          path: spec.validations[8].expression
+          path: spec.validations[7].expression
           pattern: r\.all\(k, k in \['kind', 'match', 'middlewares', 'services'\]\)
       - matchRegex:
-          path: spec.validations[8].expression
+          path: spec.validations[7].expression
           pattern: s\.all\(k, k in \['kind', 'name', 'namespace', 'port'\]\)
 
   - it: holds a route to a host the platform grants its application
@@ -210,10 +201,10 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - matchRegex:
-          path: spec.validations[9].expression
+          path: spec.validations[8].expression
           pattern: in variables\.hosts
       - matchRegex:
-          path: spec.validations[9].expression
+          path: spec.validations[8].expression
           pattern: r\.match\.matches\('\^Host
       - contains:
           path: spec.variables
@@ -238,10 +229,10 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[10].message
+          path: spec.validations[9].message
           value: an app route listens on websecure or tunnel, with the platform's TLS options
       - matchRegex:
-          path: spec.validations[10].expression
+          path: spec.validations[9].expression
           pattern: e in \['websecure', 'tunnel'\]
 
   - it: holds a Middleware to the two kinds the charts render
@@ -250,7 +241,7 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[11].message
+          path: spec.validations[10].message
           value: an app Middleware strips a prefix or redirects, nothing else
 
   - it: holds a Service to a ClusterIP
@@ -259,7 +250,7 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[12].message
+          path: spec.validations[11].message
           value: an app Service is a ClusterIP with no external address
 
   - it: holds a NetworkPolicy's address blocks to the public internet
@@ -269,11 +260,32 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.validations[13].message
-          value: an app NetworkPolicy dials named peers or the public internet, never a private address range
+          path: spec.validations[12].message
+          value: an app NetworkPolicy dials named peers or the public internet, never a private address range (an app granted `records` also dials port 6443)
       - matchRegex:
-          path: spec.validations[13].expression
+          path: spec.validations[12].expression
           pattern: "'10\\.0\\.0\\.0/8', '172\\.16\\.0\\.0/12', '192\\.168\\.0\\.0/16', '100\\.64\\.0\\.0/10', '198\\.19\\.0\\.0/16', '169\\.254\\.0\\.0/16'"
+
+  - it: lets an app granted `records` dial the API server's port alone, at any address
+    # hazard: kube-router judges egress after DNAT: the API server is reached at the node's
+    # address, which is a private one, so only the port can be named.
+    set:
+      grants.records: [studio-portal, studio-prober]
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.validations[12].expression
+          pattern: "variables\\.app in variables\\.recordReaders &&\\s+peer\\.ipBlock\\.cidr == '0\\.0\\.0\\.0/0' && !has\\(peer\\.ipBlock\\.except\\)"
+      - matchRegex:
+          path: spec.validations[12].expression
+          pattern: "rule\\.ports\\.size\\(\\) == 1 && rule\\.ports\\.all\\(p,\\s+has\\(p\\.port\\) && p\\.port == 6443 && !has\\(p\\.endPort\\)"
+      - contains:
+          path: spec.variables
+          content:
+            name: recordReaders
+            expression: '["studio-portal","studio-prober"]'
 
   - it: holds an InfisicalSecret to the keys the charts write, at every level
     # hazard: the audit's F19: the operator overwrites a ConfigMap of any namespace when a CR's
@@ -283,16 +295,16 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - matchRegex:
-          path: spec.validations[14].expression
+          path: spec.validations[13].expression
           pattern: object\.spec\.all\(k, k in \['authentication', 'hostAPI', 'managedKubeSecretReferences', 'syncConfig'\]\)
       - matchRegex:
-          path: spec.validations[14].expression
+          path: spec.validations[13].expression
           pattern: r\.all\(k, k in \['creationPolicy', 'secretName', 'secretNamespace', 'secretType', 'template'\]\)
       - matchRegex:
-          path: spec.validations[14].expression
+          path: spec.validations[13].expression
           pattern: secretsScope\.all\(k, k in \['envSlug', 'projectSlug', 'secretsPath'\]\)
       - notMatchRegex:
-          path: spec.validations[14].expression
+          path: spec.validations[13].expression
           pattern: managedKubeConfigMapReferences
 
   - it: grants an application no Certificate, which cert-manager would issue for any name of the zone

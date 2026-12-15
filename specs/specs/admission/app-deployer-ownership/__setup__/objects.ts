@@ -64,15 +64,25 @@ export const volume = (
     },
 });
 
-// invariant: a record as the manifest chart renders it: a ConfigMap labelled with its kind and its unit.
-export const record = (unit: string): object => ({
-    apiVersion: 'v1',
-    data: { 'unit.yaml': `name: ${unit}\n` },
-    kind: 'ConfigMap',
-    metadata: {
-        labels: { 'studio.jterrazz.com/record': 'catalog', 'studio.jterrazz.com/unit': unit },
-        name: 'contract-probe-catalog',
+// invariant: a Record as the manifest chart renders it (charts/cluster, crds/record.yaml): named
+// after its unit, in NS_A, an Application of NS_A's environment; `spec` lays a case's one change over it.
+export const record = (name: string, spec: Record<string, unknown> = {}): object => ({
+    apiVersion: 'studio.jterrazz.com/v1',
+    kind: 'Record',
+    metadata: { name, namespace: NS_A },
+    spec: {
+        capability: 'application',
+        checks: [],
+        consumes: [],
+        dashboards: [],
+        environment: 'staging',
+        exposes: [],
+        kind: 'Application',
         namespace: NS_A,
+        title: name,
+        volumes: [],
+        workloads: [],
+        ...spec,
     },
 });
 

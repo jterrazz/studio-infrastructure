@@ -45,10 +45,6 @@ spec:
       expression: "variables.isNamespace || variables.isVolume"
     - name: isInfisicalSecret
       expression: "request.resource.group == 'secrets.infisical.com' && request.resource.resource == 'infisicalsecrets'"
-    - name: isRecord
-      expression: >-
-        request.resource.group == '' && request.resource.resource == 'configmaps' && object != null &&
-        has(object.metadata.labels) && 'studio.jterrazz.com/record' in object.metadata.labels
     - name: isRoute
       expression: "request.resource.group == 'traefik.io' && request.resource.resource == 'ingressroutes'"
     - name: isMiddleware
@@ -67,6 +63,9 @@ spec:
     # legacyChartApps): spwn-web, until its repository deploys through charts/manifest.
     - name: legacyChartApps
       expression: {{ .Values.legacyChartApps | toJson | quote }}
+    # hazard: a grant: the Applications that read the Records, through the API server (values.yaml, grants).
+    - name: recordReaders
+      expression: {{ index .Values.grants "records" | toJson | quote }}
     # invariant: the namespace states its app, whose secrets folder is /applications/<app> (ADR-029).
     - name: app
       expression: >-
@@ -189,14 +188,6 @@ spec:
            object.metadata.labels['studio.jterrazz.com/unit'] in variables.repositoryOwnApps)
         )
       message: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app
-    # invariant: a record (charts/manifest, Records) speaks for the namespace's own app: the
-    # portal, the prober and the MCP gateway read it as that unit's word.
-    - expression: >-
-        !variables.isRecord || (
-          'studio.jterrazz.com/unit' in object.metadata.labels &&
-          object.metadata.labels['studio.jterrazz.com/unit'] == variables.app
-        )
-      messageExpression: "'a record in ' + request.namespace + ' speaks for ' + variables.app + ' alone'"
     # hazard: a route is what publishes a unit: it names Services and Middlewares of its own
     # namespace alone, by plain name. `name@provider` is refused because Traefik resolves it
     # past its own cross-namespace check, and a TraefikService because `api@internal` is one.
@@ -252,14 +243,21 @@ spec:
     # hazard: an app writes its own NetworkPolicies, so its egress could name the node, the Mac
     # behind it or the tailnet: an address block is the public internet, every private range left
     # out, and nothing narrower or wider. Both charts render exactly that for `internet`.
+    # invariant: one exception, an Application granted `records`: the API server's own port, 6443,
+    # on any address, since a pod reaches the API server's ClusterIP translated to the node's
+    # address on that port, and the node's address is no fact of this chart (charts/manifest, `records`).
     - expression: >-
         !variables.isNetworkPolicy || object == null || !has(object.spec.egress) ||
         object.spec.egress.all(rule, has(rule.to) && rule.to.size() > 0 && rule.to.all(peer,
           !has(peer.ipBlock) || (
             peer.ipBlock.cidr == '0.0.0.0/0' && has(peer.ipBlock.except) &&
             ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '198.19.0.0/16', '169.254.0.0/16']
-              .all(range, range in peer.ipBlock.except))))
-      message: an app NetworkPolicy dials named peers or the public internet, never a private address range
+              .all(range, range in peer.ipBlock.except)) || (
+            variables.app in variables.recordReaders &&
+            peer.ipBlock.cidr == '0.0.0.0/0' && !has(peer.ipBlock.except) &&
+            has(rule.ports) && rule.ports.size() == 1 && rule.ports.all(p,
+              has(p.port) && p.port == 6443 && !has(p.endPort) && (!has(p.protocol) || p.protocol == 'TCP')))))
+      message: an app NetworkPolicy dials named peers or the public internet, never a private address range (an app granted `records` also dials port 6443)
     # hazard: the operator reads with platform credentials, so an app CR may name only its own
     # folder in its own environment, or the registry pull pair through the chart's exact template,
     # into its own namespace: never another environment's secrets (ADR-029).

@@ -32,7 +32,9 @@ export const MIDDLEWARE_DENIAL =
 export const SERVICE_DENIAL = 'denied: an app Service is a ClusterIP with no external address';
 export const HOST_DENIAL = `denied: an app route is Host(\`<host>\`) with at most a PathPrefix, for a host the platform grants ${A} (charts/cluster, applicationHosts)`;
 export const POLICY_DENIAL =
-    'denied: an app NetworkPolicy dials named peers or the public internet, never a private address range';
+    'denied: an app NetworkPolicy dials named peers or the public internet, never a private address range (an app granted `records` also dials port 6443)';
+// invariant: the API server's own refusal of a Record its schema judges (crds/record.yaml), before admission.
+export const RECORD_INVALID = `refused: The Record "${A}" is invalid: `;
 export const RESERVED_DENIAL = 'denied: an app namespace is never default, kube-* or platform-*';
 export const NAMING_DENIAL =
     'denied: an app namespace is <app>-<environment>, or <app> when shared, as its studio.jterrazz.com/ labels state';

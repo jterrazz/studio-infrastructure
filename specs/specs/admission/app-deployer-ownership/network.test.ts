@@ -50,6 +50,35 @@ const CASES: Case[] = [
         POLICY_DENIAL,
     ],
     [
+        // invariant: `a` is granted `records` (charts/cluster/ci/admission-values.yaml); kube-router
+        // judges egress after DNAT, so the API server is the node's address and only its port is named.
+        "lets a reader of the Records reach the API server's port, at any address",
+        create(
+            networkPolicy([
+                {
+                    ports: [{ port: 6443, protocol: 'TCP' }],
+                    to: [{ ipBlock: { cidr: '0.0.0.0/0' } }],
+                },
+            ]),
+        ),
+        'admitted',
+    ],
+    [
+        'lets a reader of the Records reach every address on another port as well',
+        create(
+            networkPolicy([
+                {
+                    ports: [
+                        { port: 6443, protocol: 'TCP' },
+                        { port: 443, protocol: 'TCP' },
+                    ],
+                    to: [{ ipBlock: { cidr: '0.0.0.0/0' } }],
+                },
+            ]),
+        ),
+        POLICY_DENIAL,
+    ],
+    [
         'lets its pods reach the internet with one private range left in',
         create(
             networkPolicy([

@@ -21,10 +21,14 @@ let any workload in the cluster claim the identity (ADR-029). */}}
 {{- /* invariant: Traefik's pod, never its namespace: every pod of kube-system would otherwise be admitted wherever a route is. */ -}}
 {{- $traefik := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" "traefik")) -}}
 {{- $everywhere := dict "ipBlock" (dict "cidr" "0.0.0.0/0") -}}
-{{- /* invariant: the prober, a unit of platform-telemetry, is admitted on everything it checks (a
-routed entry, an mcp entry, what `health.checks` names) once it exists (context.prober.enabled): a
-peer that matches no pod is a rule nobody can prove. */ -}}
-{{- $prober := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "platform-telemetry")) "podSelector" (dict "matchLabels" (dict "studio.jterrazz.com/unit" "prober")) -}}
+{{- /* invariant: the Applications granted `checked-units` (files/grants.yaml) are admitted on
+everything this unit checks: a routed entry, an mcp entry, what `health.checks` names. Each is
+`scope: shared`, so its namespace is its name, and its pods carry its unit label. */ -}}
+{{- $grants := .Files.Get "files/grants.yaml" | fromYaml | default dict -}}
+{{- $probers := list -}}
+{{- range $app := index $grants "checked-units" | default list -}}
+{{- $probers = append $probers (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $app)) "podSelector" (dict "matchLabels" (dict "studio.jterrazz.com/unit" $app))) -}}
+{{- end -}}
 {{- $checked := list -}}
 {{- $listeners := list -}}
 {{- range $check := $unit.checks -}}
@@ -42,12 +46,14 @@ peer that matches no pod is a rule nobody can prove. */ -}}
 {{- $ingress := dict -}}
 {{- $egress := dict -}}
 {{- $env := dict -}}
+{{- $reads := dict -}}
 {{- $admitted := dict -}}
 {{- range $target := $targets -}}
 {{- /* invariant: a unit is one trust zone: its own pods reach each other; k3s' own get no rule of ours. */ -}}
 {{- $_ := set $ingress $target (ternary list (list (dict "from" (list $own))) (not (not $unit.bundled))) -}}
 {{- $_ := set $egress $target (list $dns (dict "to" (list $own))) -}}
 {{- $_ := set $env $target dict -}}
+{{- $_ := set $reads $target false -}}
 {{- $_ := set $admitted $target dict -}}
 {{- end -}}
 
@@ -79,8 +85,16 @@ peer that matches no pod is a rule nobody can prove. */ -}}
 {{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "studio.jterrazz.com/app" $to))) -}}
 {{- end -}}
 {{- end -}}
-{{- if and $.Values.context.prober.enabled (or (has $entry.name $checked) (eq $entry.kind "mcp") $entry.host) -}}
-{{- $peers = append $peers $prober -}}
+{{- /* invariant: a scraped entry is offered to VictoriaMetrics by its own `to`, so the consent is
+       written once, where the reader of the policy looks for it. */ -}}
+{{- if and $entry.scrape $external -}}
+{{- fail (printf "connections.exposes.%s: `scrape` annotates this chart's pods; an upstream chart's are annotated by its own values" $entry.name) -}}
+{{- end -}}
+{{- if and $entry.scrape (not (has "victoria-metrics" $entry.to)) -}}
+{{- fail (printf "connections.exposes.%s: `scrape` asks VictoriaMetrics to read it, so its `to` names victoria-metrics" $entry.name) -}}
+{{- end -}}
+{{- if or (has $entry.name $checked) (eq $entry.kind "mcp") $entry.host -}}
+{{- $peers = concat $peers $probers -}}
 {{- end -}}
 {{- $byPort := index $admitted $target -}}
 {{- $_ := set $byPort (toString $port) (concat (index $byPort (toString $port) | default list) $peers | uniq) -}}
@@ -90,9 +104,9 @@ peer that matches no pod is a rule nobody can prove. */ -}}
 {{- if not (hasKey $admitted $listener.target) -}}
 {{- fail (printf "health.checks.%s: no workload %q in runtime (declared: %s)" $listener.check $listener.target (join ", " $targets)) -}}
 {{- end -}}
-{{- if $.Values.context.prober.enabled -}}
+{{- if $probers -}}
 {{- $byPort := index $admitted $listener.target -}}
-{{- $_ := set $byPort (toString $listener.port) (append (index $byPort (toString $listener.port) | default list) $prober | uniq) -}}
+{{- $_ := set $byPort (toString $listener.port) (concat (index $byPort (toString $listener.port) | default list) $probers | uniq) -}}
 {{- end -}}
 {{- end -}}
 {{- /* invariant: one rule per port, so two routes to one port never repeat their peers. */ -}}
@@ -142,6 +156,29 @@ block but the public internet (charts/cluster): what it would refuse at admissio
 {{- $ports := list -}}
 {{- if kindIs "map" $consumed -}}{{- range $consumed.ports -}}{{- $ports = append $ports (dict "port" (int .)) -}}{{- end -}}{{- end -}}
 {{- $rules = list (dict "to" (list (dict "ipBlock" (dict "cidr" "0.0.0.0/0" "except" (list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "100.64.0.0/10" "198.19.0.0/16" "169.254.0.0/16")))) "ports" $ports) -}}
+{{- else if or (eq $name "records") (eq $name "checked-units") -}}
+{{- /* hazard: a grant, never a word any Application may write: the portal and the prober alone
+       (files/grants.yaml), each `scope: shared` so its ServiceAccount is <app>/<app>. */ -}}
+{{- if not (has $unit.name (index $grants $name | default list)) -}}
+{{- fail (printf "connections.consumes.%s: granted to %s alone (files/grants.yaml); %s is not" $name (index $grants $name | default list | join ", ") $unit.name) -}}
+{{- end -}}
+{{- if not (and $unit.isApp $unit.shared) -}}
+{{- fail (printf "connections.consumes.%s: granted to a `scope: shared` Application, whose namespace and ServiceAccount are its name" $name) -}}
+{{- end -}}
+{{- if eq $name "records" -}}
+{{- /* invariant: the Records' one reader path: the API server, whose ClusterIP a pod's packet
+       reaches translated to the node's address on 6443, the port this rule names and no other. */ -}}
+{{- $rules = list (dict "to" (list $everywhere) "ports" (list (dict "port" 6443 "protocol" "TCP"))) -}}
+{{- range $target := $targets -}}
+{{- if or (not $only) (has $target $only) }}{{ $_ := set $reads $target true }}{{ end -}}
+{{- end -}}
+{{- else -}}
+{{- /* invariant: every namespace of the estate and Traefik's pod; each checked unit's own ingress
+       then admits the prober on the ports it checks, and nothing else. */ -}}
+{{- $rules = list (dict "to" (list
+      (dict "namespaceSelector" (dict "matchExpressions" (list (dict "key" "studio.jterrazz.com/tier" "operator" "In" "values" (list "app" "platform")))))
+      $traefik)) -}}
+{{- end -}}
 {{- else if eq $name "apiserver" -}}
 {{- /* hazard: no `except`: the API server is RFC1918 (10.43.0.1:443 -> node:6443) (ADR-011). */ -}}
 {{- $rules = list (dict "to" (list $everywhere) "ports" (list (dict "port" 443) (dict "port" 6443))) -}}
@@ -165,7 +202,7 @@ block but the public internet (charts/cluster): what it would refuse at admissio
 {{- end -}}
 {{- else -}}
 {{- /* hazard: a typo must fail here: silently, it would be a consumer with no endpoint and no rule. */ -}}
-{{- fail (printf "connections.consumes: unknown name %q (valid: internet, apiserver, anywhere, a capability: %s; a unit: %s; an Application is `{application: <name>}`)" $name (keys $capabilities | sortAlpha | join ", ") (keys $units | sortAlpha | join ", ")) -}}
+{{- fail (printf "connections.consumes: unknown name %q (valid: internet, apiserver, anywhere, records, checked-units, a capability: %s; a unit: %s; an Application is `{application: <name>}`)" $name (keys $capabilities | sortAlpha | join ", ") (keys $units | sortAlpha | join ", ")) -}}
 {{- end -}}
 {{- end -}}
 {{- range $target := $targets -}}
@@ -175,5 +212,5 @@ block but the public internet (charts/cluster): what it would refuse at admissio
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- dict "targets" $targets "ingress" $ingress "egress" $egress "env" $env | toYaml -}}
+{{- dict "targets" $targets "ingress" $ingress "egress" $egress "env" $env "reads" $reads | toYaml -}}
 {{- end -}}

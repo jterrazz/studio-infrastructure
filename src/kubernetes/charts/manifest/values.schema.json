@@ -281,7 +281,7 @@
             "type": "string"
           }
         },
-        "observability": {
+        "telemetry": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -316,15 +316,6 @@
           "additionalProperties": {
             "type": "string",
             "pattern": "^/[^ ]*$"
-          }
-        },
-        "prober": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": {
-              "type": "boolean"
-            }
           }
         },
         "registry": {
@@ -597,7 +588,9 @@
             "pattern": "^(\\.|/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*|[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)$"
           },
           "backup": {
-            "enum": ["none"],
+            "enum": [
+              "none"
+            ],
             "description": "Every volume is exported each night; `none` states that this one is not, because it is rebuilt (a cache, a queue, a registry) or exported by its owner."
           }
         }
@@ -718,6 +711,11 @@
                   "env"
                 ],
                 "description": "Makes this entry's name a capability others consume: they get this env."
+              },
+              "scrape": {
+                "type": "string",
+                "pattern": "^/[^ ]*$",
+                "description": "The path VictoriaMetrics scrapes on this entry's port; its `to` names victoria-metrics."
               }
             },
             "required": [
@@ -733,7 +731,7 @@
             "oneOf": [
               {
                 "type": "string",
-                "description": "internet | apiserver | anywhere | a capability | a unit.",
+                "description": "internet | apiserver | anywhere | records | checked-units | a capability | a unit.",
                 "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
               },
               {
@@ -893,7 +891,10 @@
                         "boolean"
                       ]
                     },
-                    "description": "JSON field -> the value it must hold. A field is a dotted path; a number indexes a list (`data.0.object`)."
+                    "description": "JSON field -> the value it must hold. A field is a dotted path with list indexes: `data[0].object`.",
+                    "propertyNames": {
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\[[0-9]+\\])*(\\.[A-Za-z_][A-Za-z0-9_-]*(\\[[0-9]+\\])*)*$"
+                    }
                   },
                   "maxAge": {
                     "type": "object",
@@ -902,14 +903,17 @@
                       "type": "string",
                       "pattern": "^[0-9]+(s|m|h|d)$"
                     },
-                    "description": "JSON field (same paths as `match`) holding a date -> how old it may be."
+                    "description": "JSON field (same paths as `match`) holding a date -> how old it may be.",
+                    "propertyNames": {
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\[[0-9]+\\])*(\\.[A-Za-z_][A-Za-z0-9_-]*(\\[[0-9]+\\])*)*$"
+                    }
                   },
                   "method": {
                     "enum": [
                       "GET",
-                      "HEAD",
-                      "POST"
-                    ]
+                      "HEAD"
+                    ],
+                    "description": "A check is read-only by construction: it never writes."
                   }
                 },
                 "oneOf": [

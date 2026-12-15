@@ -1,0 +1,56 @@
+# invariant: a Record (crds/record.yaml) speaks for the namespace it is in and for nothing else,
+# whoever writes it, the platform's deploy included: its `namespace` is that namespace; in an
+# application's namespace it is named after the namespace's app, is an Application and states the
+# namespace's environment; in platform-<capability> it is a Service of that capability. A reader
+# keys a Record by (namespace, name), and these rules make that pair impossible to borrow.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: record-identity
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [studio.jterrazz.com]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [records]
+  variables:
+    - name: labels
+      expression: "namespaceObject == null || !has(namespaceObject.metadata.labels) ? {} : namespaceObject.metadata.labels"
+    - name: app
+      expression: "'studio.jterrazz.com/app' in variables.labels ? variables.labels['studio.jterrazz.com/app'] : ''"
+    - name: environment
+      expression: >-
+        'studio.jterrazz.com/scope' in variables.labels && variables.labels['studio.jterrazz.com/scope'] == 'shared' ? 'shared' :
+        'studio.jterrazz.com/environment' in variables.labels ? variables.labels['studio.jterrazz.com/environment'] : ''
+  validations:
+    - expression: "object.spec.namespace == request.namespace"
+      messageExpression: "'a Record in ' + request.namespace + ' states namespace ' + request.namespace + ', not ' + object.spec.namespace"
+    # invariant: a check dials a Service of its own namespace (<service>.<namespace>.svc, which the
+    # CRD's pattern makes the only shape): a Record cannot point the prober at another
+    # namespace's unit and borrow its verdict. Here, not in the CRD: its cost estimate refuses it.
+    - expression: >-
+        object.spec.checks.all(c,
+          (!has(c.internal) || c.internal.substring(7).split('.')[1] == request.namespace) &&
+          (!has(c.address) || c.address.split('.')[1] == request.namespace))
+      messageExpression: "'a check of a Record in ' + request.namespace + ' dials a Service of ' + request.namespace + ' alone'"
+    - expression: >-
+        variables.app == '' || (
+          object.metadata.name == variables.app && object.spec.kind == 'Application' &&
+          object.spec.capability == 'application' && variables.environment != '' &&
+          object.spec.environment == variables.environment)
+      messageExpression: "'a Record in ' + request.namespace + ' is the Application ' + variables.app + ', environment ' + variables.environment"
+    - expression: >-
+        variables.app != '' || (
+          object.spec.kind == 'Service' &&
+          (!request.namespace.startsWith('platform-') || object.spec.capability == request.namespace.substring(9)))
+      messageExpression: "'a Record in ' + request.namespace + ' is a Service' + (request.namespace.startsWith('platform-') ? ' of capability ' + request.namespace.substring(9) : '')"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: record-identity
+spec:
+  policyName: record-identity
+  validationActions: [Deny]

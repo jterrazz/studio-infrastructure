@@ -284,6 +284,8 @@ units:
         to:
           - grafana
           - otel-collector
+          - studio-prober
+          - studio-portal
     namespace: platform-telemetry
     selector:
       app.kubernetes.io/instance: victoria-metrics

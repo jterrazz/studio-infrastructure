@@ -145,9 +145,14 @@ connections:
   record), `tailnet` (the websecure entrypoint), `applications` (every app namespace), a
   unit, or a capability's consumers. It renders the ingress half of the NetworkPolicy,
   with the peer's namespace and pod labels.
-- `consumes` names `internet`, `apiserver`, `anywhere`, a unit, a capability
-  (`telemetry`, `intelligence`), or `{ application: <name> }`: the egress half, and the env a capability injects. A
-  consumer the provider does not admit fails the render instead of timing out at runtime.
+- `consumes` names `internet`, `apiserver`, `anywhere`, `records`, `checked-units`, a unit,
+  a capability (`telemetry`, `intelligence`), or `{ application: <name> }`: the egress half,
+  and the env a capability injects. A consumer the provider does not admit fails the render
+  instead of timing out at runtime.
+- `scrape: /path` on an entry asks VictoriaMetrics to read it: its `to` names
+  `victoria-metrics`, and the workload's pods carry the `prometheus.io/*` annotations
+  VictoriaMetrics discovers. One scraped entry per workload; an upstream chart's pods are
+  annotated by its own values.
 - An entry with a `host` is a Traefik route: `path`, `stripPrefix`, `redirectTo`,
   `preservePath` shape it, `except: [/prefix]` leaves path prefixes out of it (what listens
   there is then reached in the cluster alone), `smoke` states what its probe expects
@@ -156,7 +161,14 @@ connections:
   (`applicationHosts`): the ownership policy refuses a route for any other host.
 - An Application consumes units, capabilities and `internet`. An address, `apiserver` and
   `anywhere` are a Service's alone, and fail an Application's render.
-- `kind: mcp` registers the entry for the MCP gateway.
+- **`records` and `checked-units` are grants**, held in `files/grants.yaml` (read by both
+  charts), each to named `scope: shared` Applications: the portal and the prober. `records`
+  gives the unit a ServiceAccount the cluster chart binds to `list` Records (nothing else)
+  and opens the API server's port, 6443, at any address (kube-router judges egress after
+  DNAT, so the API server is the node's address). `checked-units` opens every app and
+  platform namespace and Traefik's pod; each checked unit admits the prober on the ports it
+  checks and nothing else. Any other Application naming either fails its render.
+- `kind: mcp` states an MCP endpoint: it is in the Record's `exposes`, and checked.
 - Every namespace is default-deny. Workloads of one unit reach each other; nothing else
   does unless declared.
 
@@ -199,43 +211,68 @@ and exactly one of:
 | `metric` | `query`, then `below` or `above`, and `absent: ok \| fail` (what no series means; `fail` by default) |
 
 - **A target** is `connection: <name of an exposes entry>`, or `workload: <name>` (with
-  `port` when it is not the workload's own) for a listener `exposes` does not name. Never
-  both. A check dials the Service or the pods directly, never through Traefik, so an
-  ingress outage reddens Traefik and not every unit behind it.
+  `port` when it is not the workload's own) for a listener `exposes` does not name: that
+  port joins the workload's Service. Never both. A check dials a Service of the unit's own
+  namespace, never a pod and never through Traefik, so an ingress outage reddens Traefik and
+  not every unit behind it. An upstream chart's or k3s' listener is checked through a
+  `connection`.
+- **A check is read-only by construction**: `method` is `GET` (the default) or `HEAD`, in the
+  schema and in the Record's CRD. A route whose smoke contract is a `POST` gets no derived
+  check; what proves it is the smoke contract, from outside.
 - `path` is the workload's own path, past any prefix its route strips.
 - `expect` is the statuses that pass, as `smoke.expect` writes them: `"200"`, `"200,307"`.
 - `match` is `<path in the JSON body>: <value>`, every pair required. A path is dotted, and
-  a number indexes a list: `data.0.object: model`.
+  a bracketed number indexes a list: `data[0].object: model` (the schema refuses `data.0`).
 - `maxAge` is `<path>: <duration>`: the timestamp there is no older than that.
 - `minTools` is the fewest tools `tools/list` may answer.
 
 A route with no `http` check of its own gets one from its smoke contract, and a `kind: mcp`
 entry with no `mcp` check gets one. A fact is a check or an alert rule, never both: a rule
 that already names its culprit (a certificate, a scrape target, a crash loop) stays a rule.
-**The chart writes the record; the prober is another unit and is not built here.**
-`context.prober.enabled` admits it in the NetworkPolicy and renders the generic alert once
-it exists. Every unit of the tree declares the checks that hold on the cluster today;
+**The chart writes the Record; the prober is another unit and is not built here.** Every
+checked port admits the Applications `files/grants.yaml` grants `checked-units`, and the
+prober ships the one generic alert rule over its own metric. Every unit of the tree declares the checks that hold on the cluster today;
 `MIGRATION-NOTES.md` (Health) lists the ones that wait on code elsewhere.
 
 ## Records
 
-What the estate's readers discover instead of holding a list. Each is a ConfigMap labelled
-`studio.jterrazz.com/record=<kind>` and `studio.jterrazz.com/unit=<unit>`, one key, YAML.
+What the estate's readers discover instead of holding a list: **one `Record`
+(`studio.jterrazz.com/v1`, `charts/cluster`, `crds/record.yaml`) per unit**, named after the
+unit, in the unit's own namespace. Its identity is (namespace, unit). The cluster's policy
+`record-identity` binds every field that says who it is to that namespace, whoever writes
+it: `spec.namespace` is the namespace, an app namespace's Record is that app in that
+environment, a `platform-<capability>` Record is a Service of that capability, and every
+check dials a Service of that namespace. No namespace can shadow or green-wash another's
+unit. The portal reads all of it, the prober `spec.checks`; both `list` Records, the one
+cross-namespace read an Application is granted (`records`, above).
 
-| Record    | Key            | Reader          | Holds                                                                                                  |
-| --------- | -------------- | --------------- | ------------------------------------------------------------------------------------------------------ |
-| `catalog` | `unit.yaml`    | the portal      | identity, kind, environment, namespace, repository, workloads and images, volumes, `exposes`, `consumes` |
-| `checks`  | `checks.yaml`  | the prober      | `unit`, `namespace`, `capability`, `environment`, and each check resolved                              |
-| `mcp`     | `servers.yaml` | the MCP gateway | each `kind: mcp` entry: `name`, `internal`, `host`, `url`, `to`                                        |
+| Field         | Holds                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `namespace`   | the namespace, as the chart writes it                                                             |
+| `kind`        | `Service` or `Application`                                                                        |
+| `capability`  | a Service's capability; `application` for an Application                                          |
+| `environment` | an Application's environment, or `shared`; `prod` for a Service                                   |
+| `title`, `description`, `owner`, `repository`, `links` | identity                                                 |
+| `workloads`   | `name`, `image`, `kind` (Deployment or CronJob)                                                   |
+| `chart`       | an upstream chart's `name` and `version`                                                          |
+| `volumes`     | the volume names                                                                                  |
+| `exposes`     | each entry: `name`, `kind`, `to`, `address`, `internal`, `host`, `url`, `redirectTo`, `certificate`, `scrape` |
+| `consumes`    | the names consumed                                                                                |
+| `dashboards`  | `uid`, `title` of each dashboard the primary release provisions (none on a staging Record)        |
+| `checks`      | each check resolved                                                                               |
 
-A resolved check carries `type`, and what the prober dials: `internal` (through the
-Service) with `host` (the Host header to send, always) and `url` (the public address), or
-`address` for tcp, or `pods: { selector, port }` for a listener no Service fronts.
+A resolved check carries `name`, `type`, `level`, `severity`, `for`, then what the prober
+dials: `internal` (`http://<service>.<namespace>.svc.cluster.local:<port><path>`) with `host`
+(the Host header to send) and `url` (the public address) when it is routed, or `address`
+(`<service>.<namespace>.svc.cluster.local:<port>`) for tcp; `connection` when it checks an
+`exposes` entry; and what it judges: `method`, `expect`, `contentType`, `match`, `maxAge`,
+`minTools`, `query`, `below`, `above`, `absent`. A Record with no check is a unit that is
+unchecked, and says so.
 
-## Observability
+## Telemetry
 
-A unit ships Grafana's own formats beside its manifest: `observability/dashboards/<kind>.json`
-and `observability/alerts/<name>.yaml`. The deployer passes their content; the chart
+A unit ships Grafana's own formats beside its manifest: `telemetry/dashboards/<kind>.json`
+and `telemetry/alerts/<name>.yaml`. The deployer passes their content; the chart
 derives each dashboard's uid, title and folder. They are provisioned from the primary
 release alone (`prod`, or a shared unit), so a staging release never doubles an alert, and
 every environment still renders them, so a bad file fails staging first.
@@ -243,7 +280,10 @@ every environment still renders them, so a bad file fails staging first.
 ## Versions
 
 The chart is published as `oci://registry.internal.jterrazz.com/charts/manifest` by
-version (`src/ansible/roles/publish`), and a published version is never written twice. An
+version (`src/ansible/roles/publish`), and a published version is never written twice: the
+registry grants no overwrite under `charts/**`, and the publisher fails a deploy whose
+chart differs from the one published at its version. **Any change to the chart bumps
+`version:`, and an application gets it by moving its pin.** An
 application's CI pulls the version its repository pins. `charts/app`, the chart
 applications deployed through before, stays in the registry as last published.
 
@@ -256,7 +296,7 @@ applications deployed through before, stays in the registry as last published.
 | `ci/service-workloads.yaml`    | a Service of several workloads and volumes                      |
 | `ci/service-chart.yaml`        | a Service beside an upstream chart                              |
 | `ci/service-bundled.yaml`      | a Service k3s bundles                                           |
-| `ci/applications/*.yaml`       | the five applications, as their repositories will hold them     |
+| `ci/applications/*.yaml`       | the five applications, and the prober and the portal (the two grants), as their repositories will hold them |
 
 `helm unittest --strict .` runs the suites; `tests/snapshot_test.yaml` and
 `tests/applications_test.yaml` pin full renders, re-recorded with `-u` and read in review.

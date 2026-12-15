@@ -116,7 +116,7 @@ context:
   files:
     upstream/init.ts: |
       console.log("fixture");
-  observability:
+  telemetry:
     dashboards:
       service: |
         { "title": "anything", "panels": [] }
