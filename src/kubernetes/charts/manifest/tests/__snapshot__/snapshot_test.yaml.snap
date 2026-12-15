@@ -1972,12 +1972,8 @@ matches the recorded render of the multi-workload Service fixture:
                 matchLabels:
                   app.kubernetes.io/instance: ci-scraper
             - namespaceSelector:
-                matchExpressions:
-                  - key: studio.jterrazz.com/tier
-                    operator: In
-                    values:
-                      - app
-                      - application
+                matchLabels:
+                  studio.jterrazz.com/tier: application
           ports:
             - port: 9000
       podSelector:

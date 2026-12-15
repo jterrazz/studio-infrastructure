@@ -72,9 +72,7 @@ everything this unit checks: a routed entry, an mcp entry, what `health.checks` 
 {{- end -}}
 {{- $peers = append $peers $traefik -}}
 {{- else if eq $to "applications" -}}
-{{- /* hazard: temporary: an application namespace is tier `application`, `app` until its next
-       deploy relabels it (studio-actions rollout.sh); both until the tier label is narrowed. */ -}}
-{{- $peers = append $peers (dict "namespaceSelector" (dict "matchExpressions" (list (dict "key" "studio.jterrazz.com/tier" "operator" "In" "values" (list "app" "application"))))) -}}
+{{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "studio.jterrazz.com/tier" "application"))) -}}
 {{- else if eq $to "apiserver" -}}
 {{- $peers = append $peers $everywhere -}}
 {{- else if hasKey $units $to -}}
@@ -177,11 +175,9 @@ block but the public internet (charts/cluster): what it would refuse at admissio
 {{- end -}}
 {{- else -}}
 {{- /* invariant: every namespace of the estate and Traefik's pod; each checked unit's own ingress
-       then admits the prober on the ports it checks, and nothing else.
-       hazard: temporary: the tier's old values (app, platform) beside its new ones (application,
-       service) until every namespace carries a new one and the label is narrowed. */ -}}
+       then admits the prober on the ports it checks, and nothing else. */ -}}
 {{- $rules = list (dict "to" (list
-      (dict "namespaceSelector" (dict "matchExpressions" (list (dict "key" "studio.jterrazz.com/tier" "operator" "In" "values" (list "app" "application" "platform" "service")))))
+      (dict "namespaceSelector" (dict "matchExpressions" (list (dict "key" "studio.jterrazz.com/tier" "operator" "In" "values" (list "application" "service")))))
       $traefik)) -}}
 {{- end -}}
 {{- else if eq $name "apiserver" -}}

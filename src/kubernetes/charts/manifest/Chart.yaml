@@ -32,4 +32,5 @@ type: application
 # 2.4.0 also links a unit's dashboards to the generic Workload dashboard by its new uid,
 # host-workload (was platform-workload): the host unit is `host` (src/kubernetes/host/), deployed
 # with this version, so an application on 2.3.0 links a uid that is gone until it redeploys.
-version: 2.4.0
+# value: 3.0.0 selects only the new tier labels after every namespace has moved.
+version: 3.0.0
