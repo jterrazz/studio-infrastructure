@@ -82,7 +82,8 @@ Work deliberately left for later. Each line says what unblocks it.
 - **The Record CRD outlives its release.** It is a template of `cluster`, so
   an uninstall of that release deletes every Record; moving it to its own
   release or a `crds/` file is a chart change.
-- **`render-diff` compares `matchExpressions`** and knows renames.
+- **`render-diff` compares `matchExpressions`**, and pairs a renamed object
+  with its old name (today a rename reads as one removed, one added).
 
 ## Standing work
 
