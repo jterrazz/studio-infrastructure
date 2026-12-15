@@ -51,7 +51,6 @@ cutover:
   # MIGRATION-NOTES.md (The cutover) holds the order and what each step owes. Listed in that order.
   pending:
     # invariant: traces first of the three: the store whose loss costs least proves the volume step.
-    - paperclip
     - cli-proxy-api
     - zot
   # invariant: until cert-manager and external-dns both run beside their `-manifest` release.
