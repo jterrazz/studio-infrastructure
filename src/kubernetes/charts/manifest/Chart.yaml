@@ -33,4 +33,7 @@ type: application
 # with this version, so an application on 2.3.0 links a uid that is gone until it redeploys.
 # hazard: one bump for this and the gateways' catalog (gateway-ai, agentgateway, audience
 # gateway-mcp): whichever lands second folds into this version before it is recorded on main.
-version: 2.4.0
+# value: 2.4.1 is the catalog alone: OpenPanel's workloads are openpanel-* (were op-*), so its
+# entries select app.kubernetes.io/name: openpanel-api and openpanel-dashboard. No application
+# consumes OpenPanel: an application on 2.4.0 renders as before and needs no redeploy.
+version: 2.4.1

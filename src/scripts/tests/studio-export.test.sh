@@ -83,7 +83,7 @@ pod() { # namespace name claim image [phase]
 } | jq -s --slurpfile base "$root/pv.json" '{ items: ($base[0].items + .) }' > "$root/pv-dead.json"
 {
     pod platform-planning plan-postgres-0 plan-postgres postgres:17-alpine
-    pod platform-analytics op-clickhouse-0 openpanel-clickhouse clickhouse/clickhouse-server:26.3.60.2
+    pod platform-analytics openpanel-clickhouse-0 openpanel-clickhouse clickhouse/clickhouse-server:26.3.60.2
     pod app-prod app-0 app-data registry.internal.example/app@sha256:abc
     pod app-staging app-0 app-data registry.internal.example/app@sha256:abc
     pod platform-telemetry grafana-0 grafana-data docker.io/grafana/grafana:13.2.4-distroless
@@ -125,9 +125,9 @@ case "$pod:$*" in
         echo "CREATE ROLE itsaplan;"
         [ -n "${STUB_CUT_DUMP:-}" ] || printf '%s\n' "--" "-- PostgreSQL database cluster dump complete" "--"
         ;;
-    op-clickhouse-0:*"FROM system.databases"*) printf 'default\nopenpanel\n' ;;
-    op-clickhouse-0:*"FROM system.tables"*) printf 'openpanel.events\t120046\n' ;;
-    op-clickhouse-0:*BACKUP*)
+    openpanel-clickhouse-0:*"FROM system.databases"*) printf 'default\nopenpanel\n' ;;
+    openpanel-clickhouse-0:*"FROM system.tables"*) printf 'openpanel.events\t120046\n' ;;
+    openpanel-clickhouse-0:*BACKUP*)
         [ "$3" = "BACKUP DATABASE \`default\`, DATABASE \`openpanel\` TO File('${3##*File(\'}" ] || exit 65
         archive=${3##*File(\'}
         mkdir -p "$STUB_ROOT/data/ch/backups"

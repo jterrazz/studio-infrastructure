@@ -43,7 +43,7 @@ Work deliberately left for later. Each line says what unblocks it.
   `signews_pipeline_last_success_timestamp_seconds`); studio-alerts'
   deliveries (a counter `studio_alerts_deliveries_total{result}`);
   cloudflared, external-dns, Infisical and mcp-gateway (their `/metrics`
-  scraped); OpenPanel's queue depth (op-worker's metrics); an InfisicalSecret
+  scraped); OpenPanel's queue depth (openpanel-worker's metrics); an InfisicalSecret
   that stopped syncing (a kube-state-metrics `customResourceState` entry);
   disk used per hostPath volume (nothing offers it).
 - **Paperclip's agents get their own macOS account** (security S1, deferred by
