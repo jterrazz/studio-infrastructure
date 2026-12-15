@@ -62,3 +62,24 @@ unit or make it look healthy.
 - On 2026-12-15 neither reader reads Records yet: both list ConfigMaps, and
   each must change before it deploys. Until the prober runs, the rules of
   `telemetry/platform` are what alerts.
+
+## An external monitor reads one verdict (amended 2026-12-16)
+
+The machine that runs the alert rules cannot report its own outage. An
+external monitor needs one bit of information from the latest completed
+cycle. Giving the prober a public route would expose a pod that can list
+every Record and dial every checked unit. The admission rule limiting every
+Record reader to internal hosts remains in force.
+
+A separate [health Service](../../src/kubernetes/services/telemetry/health/README.md)
+owns the tunnel route. It has no grants, mounted token or secrets. Its only
+application destination is the prober on TCP 8081. The prober admits this
+unit on that port and keeps 8080 for the metrics store. The relay accepts
+GET on one exact path, fixes the upstream method and URI and discards the
+request body and headers except the edge client address used for throttling.
+
+The prober alone decides whether a critical check has fired or the cycle
+is stale. The relay never caches a successful verdict. A timeout or missing
+upstream fails closed. The external monitor checks this URL independently
+so the prober never consumes its own verdict. The cost is one small proxy
+and a chart release to put its identity in the consumers' catalog.

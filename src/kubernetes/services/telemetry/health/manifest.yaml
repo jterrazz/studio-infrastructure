@@ -1,0 +1,33 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: health
+  title: Health
+  description: Relays the last critical verdict to the external monitor.
+  owner: studio
+
+runtime:
+  health:
+    image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    port: 8080
+    command: [nginx, -g, "daemon off;"]
+    files:
+      /etc/nginx/nginx.conf: upstream/nginx.conf
+    resources:
+      cpu: 5m
+      memory: 16Mi
+
+connections:
+  exposes:
+    - name: verdict
+      kind: http
+      host: health.jterrazz.com
+      path: /healthz
+      stripPrefix: false
+      # hazard: probing the verdict would feed the previous cycle back into the next (ADR-035).
+      smoke: false
+      to: [internet]
+  consumes:
+    - application: studio-prober
+      ports: [8081]
