@@ -1,0 +1,126 @@
+# invariant: the host level's rules on the cluster's workloads: a container restarting, a deployment
+# short of replicas, a target that stopped answering its scrape. One rule group, named by this file
+# (ADR-041); noDataState is OK only where no series is the healthy state, and no rule sets
+# execErrState: OK.
+apiVersion: 1
+groups:
+- orgId: 1
+  interval: 1m
+  rules:
+  - uid: platform-pod-crashloop
+    title: Container restarting
+    condition: C
+    for: 0s
+    noDataState: OK
+    labels:
+      severity: warning
+    annotations:
+      summary: '{{ $labels.namespace }}/{{ $labels.pod }} restarted more than 3 times in 30 minutes.'
+      value: '{{ humanize $values.B.Value }} restarts in 30 min (alert over 3)'
+      __dashboardUid__: platform-cluster
+      __panelId__: '4'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: max by (namespace, pod) (increase(kube_pod_container_status_restarts_total[30m]))
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 3
+  - uid: platform-deployment-unavailable
+    title: Deployment short of ready replicas
+    condition: C
+    for: 15m
+    noDataState: OK
+    labels:
+      severity: critical
+    annotations:
+      summary: '{{ $labels.namespace }}/{{ $labels.deployment }} has had unavailable replicas for 15 minutes.'
+      value: '{{ humanize $values.B.Value }} replica(s) unavailable'
+      __dashboardUid__: platform-cluster
+      __panelId__: '3'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: max by (namespace, deployment) (kube_deployment_status_replicas_unavailable)
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: platform-scrape-target-down
+    title: Scrape target down
+    condition: C
+    for: 10m
+    noDataState: Alerting
+    labels:
+      severity: warning
+    annotations:
+      summary: '{{ $labels.job }} {{ $labels.namespace }}/{{ $labels.pod }} has not answered its scrape for 10 minutes.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: min by (job, namespace, pod) (up)
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1

@@ -53,7 +53,7 @@ written in another tool's format keeps that tool's file.
 <unit>/                     services/<capability>/<service>/, or .infrastructure/ of an app
   manifest.yaml             ours: identity, runtime, storage, connections, health, environments
   telemetry/dashboards/     Grafana's: one <kind>.json per dashboard
-  telemetry/alerts/         Grafana's: one <name>.yaml per rule group
+  telemetry/alerts/         Grafana's: one <name>.yaml per rule group, named by the file
   upstream/                 the tool's: its chart's values.yaml, its config, its Dockerfile
   README.md                 what the code cannot say (a service's)
 ```
@@ -73,6 +73,16 @@ The unit's place in the tree is also its place elsewhere: Infisical
 `Services/<capability>/<service>` or `Applications/<app>`, derived by the chart
 for its dashboards and rule groups alike
 ([ADR-041](../decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
+The host level is the same word in every place: `src/kubernetes/host/` (the
+unit `platform`: the node, the cluster, the ingress), Infisical `/host`, the
+Grafana folder `Host`.
+
+```text
+Grafana
+├── Host                                   cluster · ingress · node · workload, the platform-* rules
+├── Services/<capability>/<service>        a third-party tool's own
+└── Applications/<app>                     the founder's code
+```
 
 One file, because its sections reference each other (a check names a
 connection, which names a workload): one schema judges them together and a
@@ -189,8 +199,9 @@ Two words carry more than one meaning:
 
 - **platform** is the layer above k3s: `playbooks/platform.yml`,
   `make deploy-platform`, the `platform-*` namespaces, and the unit
-  `telemetry/platform` that holds the dashboards and rules of the node, the
-  cluster and the ingress, which no single service owns.
+  `platform` at the host level (`src/kubernetes/host/`, Grafana's `Host`) that
+  holds the dashboards and rules of the node, the cluster and the ingress,
+  which no single service owns.
 - **capability** is a folder under `services/`, and also an `exposes` entry
   that injects env into its consumers (`telemetry`, `intelligence`): the
   second is consumed by name, and `intelligence` is provided by a service of
@@ -203,9 +214,10 @@ src/
 ├── ansible/        playbooks/site.yml      base → security → resolved → tailscale → k3s → backup → platform
 │                   playbooks/platform.yml  cluster → cloudflare → helm → releases → publish, what CI runs
 │                   inventories/            laptop.yml · ci.yml · k3d.yml, and group_vars/all/
-├── kubernetes/     helmfile.yaml.gotmpl    every release, derived from services/ (ADR-009)
+├── kubernetes/     helmfile.yaml.gotmpl    every release, derived from services/ and host/ (ADR-009)
 │                   charts/                 manifest · cluster
 │                   services/<capability>/<service>/   one unit each
+│                   host/                   the host level: the unit platform (Grafana's Host)
 └── scripts/        deploy.sh · helmfile.sh · render-diff.sh · catalog.sh · image.sh · backup.sh · export-drill.sh
 specs/specs/        the platform contract on @jterrazz/test (ADR-022)
 docs/               this manual and its decisions
@@ -219,7 +231,7 @@ Each clause below is marked `hazard: temporary` where it lives, and
 
 - `v1-http`: an Application's Service also answers on port 80 while anything
   written against the `app` chart dials it there;
-- a rule group's flat `folder: <unit>`, which `charts/manifest` 2.2.0 still
-  accepts and replaces;
+- a rule group's `name: <its file's name>`, which `charts/manifest` 2.3.0
+  still accepts, since 2.2.0 requires it;
 - `secrets-path-overrides.yaml`, in the tree and in the chart: empty, every
   unit reads its derived folder; the code that reads it is still there.

@@ -34,7 +34,7 @@ rejected; a list that names one is stale, never a cue to bring it back.
 | Path              | Holds                                                                   |
 | ----------------- | ----------------------------------------------------------------------- |
 | `src/ansible/`    | the playbooks and roles: host layer, then the platform layer            |
-| `src/kubernetes/` | the helmfile, the two charts, `services/<capability>/<service>/`        |
+| `src/kubernetes/` | the helmfile, the two charts, `services/<capability>/<service>/`, `host/` |
 | `src/scripts/`    | `deploy.sh`, `helmfile.sh`, `render-diff.sh`, `catalog.sh`, `image.sh`, `backup.sh`, `export-drill.sh` |
 | `specs/`          | the platform contract (`specs/specs/`), a TypeScript project of its own |
 | `docs/`           | the manual and the decisions                                            |

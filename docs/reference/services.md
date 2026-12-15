@@ -38,7 +38,7 @@ the only list, and a folder missing here is a page to fix.
 | [kube-state-metrics](../../src/kubernetes/services/telemetry/kube-state-metrics/README.md) | the state of the cluster's objects as metrics                                   |
 | [node-exporter](../../src/kubernetes/services/telemetry/node-exporter/README.md)        | the node's metrics, and the host's freshness files (backup, export)                |
 | [grafana](../../src/kubernetes/services/telemetry/grafana/README.md)                    | `grafana.internal.jterrazz.com`: every unit's dashboards and rules, alerts to Slack ([ADR-013](../decisions/013-grafana-gets-768mi-and-configmap-only-reach.md)) |
-| [platform](../../src/kubernetes/services/telemetry/platform/README.md)                  | runs nothing: the dashboards and rules of the node, the cluster and the ingress    |
+| [platform](../../src/kubernetes/host/README.md)                                     | runs nothing: the dashboards and rules of the node, the cluster and the ingress    |
 
 ## analytics: `platform-analytics`
 

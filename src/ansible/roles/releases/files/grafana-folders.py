@@ -1,7 +1,7 @@
 # invariant: run inside Grafana's alerts sidecar (python, the admin pair in REQ_USERNAME and
 # REQ_PASSWORD, Grafana on localhost, the rule files the sidecar wrote in FOLDER). Brings Grafana's
 # folders back to the tree the charts derive (Services/<capability>/<service>,
-# Applications/<app>, ADR-041); prints one line per change, nothing when there is none:
+# Applications/<app>, Host, ADR-041); prints one line per change, nothing when there is none:
 #   1. deletes every rule a file once provisioned and no file provides any more;
 #   2. merges twin folders, two of one title under one parent, into the one holding rules; a twin
 #      that holds content of its own (rules, dashboards, library panels) is left and named;
@@ -13,8 +13,8 @@
 # outside: nothing else removes what provisioning left behind. A sidecar creates a missing folder
 # by title and never deletes one; a removed rule file leaves its rules evaluating in the database;
 # and on a fresh database the dashboard and alert provisioners race into twin folders of one title
-# (2026-10-26 repave). A unit that moves folder (2.2.0 of charts/manifest, a renamed owner, a
-# capability change) leaves its old folder empty, which step 3 removes.
+# (2026-10-26 repave). A unit that moves folder (2.2.0 of charts/manifest, the platform's move to
+# Host in 2.3.0, a renamed owner, a capability change) leaves its old folder empty, which step 3 removes.
 import base64
 import glob
 import json

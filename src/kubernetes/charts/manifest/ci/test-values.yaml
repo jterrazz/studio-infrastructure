@@ -192,21 +192,19 @@ context:
         { "title": "anything", "uid": "anything", "id": 7, "panels": [] }
     # hazard: two entries: the alerts ConfigMap is ONE object with a key per entry.
     alerts:
-      ci-test-app: |
+      runtime: |
         apiVersion: 1
         groups:
           - orgId: 1
-            name: ci-test-app
-            # hazard: temporary: the flat folder an application wrote before 2.2.0, which the
-            # chart replaces with its derived one (tests/telemetry_test.yaml).
-            folder: ci-test-app
+            # hazard: temporary: the group's name written as its file's, which 2.2.0 needs and 2.3.0
+            # replaces with the same derived one (tests/telemetry_test.yaml).
+            name: runtime
             interval: 1m
             rules: []
-      ci-test-app-extra: |
+      queues: |
         apiVersion: 1
         groups:
           - orgId: 1
-            name: ci-test-app-extra
             interval: 5m
             rules: []
   # invariant: the fixture's own catalog, so the tests do not move with the tree.

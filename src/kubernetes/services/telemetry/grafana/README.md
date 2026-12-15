@@ -17,7 +17,7 @@ chart, so a rebuilt Grafana loses logins and history only
 
 - It reads dashboards and rules from labelled ConfigMaps of every namespace, through its
   two sidecars, and nothing else of the cluster.
-- It owns no dashboard: each unit owns its own; the platform's are `telemetry/platform`.
+- It owns no dashboard: each unit owns its own; the platform's are `host/` (the unit `platform`).
   A rule changed in the UI is overwritten by the next deploy.
 - It alerts on what the platform's rules and the prober's generic rule say; it knows no
   unit by name in that rule.

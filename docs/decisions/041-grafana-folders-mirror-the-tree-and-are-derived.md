@@ -31,9 +31,29 @@ therefore land in the same nested folders, by title, with no folder uid written.
   Application (`charts/manifest`, `templates/telemetry.yaml`). The dashboards'
   `grafana_folder` annotation and every rule group's `folder` are set by the
   chart; a group that writes another folder fails the render.
-- **The platform's dashboards and rules are a Service like any other**:
-  `Services/telemetry/platform`. The prober is an Application:
+- **The platform's dashboards and rules are the host level**: `Host`, top level,
+  as Infisical's `/host` and the tree's `src/kubernetes/host/` (revised
+  2026-12-15, chart 2.3.0; it was `Services/telemetry/platform`). The helmfile
+  passes `context.level: host` for that folder alone, the chart derives `Host`
+  from it, and an Application refuses a level. The unit keeps its name, release
+  and namespace (`platform` in `platform-telemetry`), so its dashboard uids, rule
+  uids and Record do not change. The prober is an Application:
   `Applications/studio-prober`, its `Studio` dashboard included.
+- **No name says the unit twice** (revised 2026-12-15, chart 2.3.0): the folder
+  names the unit, so nothing under it repeats it. A dashboard is titled by its
+  kind alone (`Service`, `Business`; it was `<unit> / Service`). A rules file is
+  one rule group, named by the file (`telemetry/alerts/runtime.yaml` is the
+  group `runtime`; a file named after its unit, a second group, or a written
+  `name` other than the file's fails the render). A rule's title says the
+  problem (`Event-loop lag high`); one that starts with the unit's name fails,
+  and so do two rules of one title in the unit. Grafana then reads
+  `Applications > signews-api > runtime > Event-loop lag high` and
+  `Applications > jterrazz-web > Service`. Dashboard uids, rule uids and rule
+  ids do not move, so links and state history are kept.
+- **A rules document is keyed by its unit too** (chart 2.3.0): `<unit>.<file>.yaml`
+  in the unit's ConfigMap, since the alerts sidecar writes every unit's into one
+  directory, beside the contact point's file: keyed by the file's name alone, two
+  units' files (or one named `contact-point-slack`) would overwrite each other.
 - **The tree is rebuilt from files**: no folder uid, no API call creates it, so
   an empty database rebuilds the same tree. After each deploy,
   `roles/releases` (`files/grafana-folders.py`) deletes rules no file provides,
@@ -52,8 +72,19 @@ therefore land in the same nested folders, by title, with no folder uid written.
   A rule that changes folder starts new alert instances: one that fires during
   the move resolves and fires again, once. studio-alerts titles a message with
   the path's last segment, the unit's name, as before.
-- A silence or a policy matching `grafana_folder` must name the path.
-- Until no application writes `folder:`, the chart accepts the unit's own flat name
-  and replaces it (`hazard: temporary`); then any `folder` fails.
-- spwn-web renders through the frozen `app` chart: its dashboard stays in the
-  top-level folder `spwn-web` until it moves to `charts/manifest`.
+- A silence or a policy matching `grafana_folder` must name the path. The
+  platform's alerts carry `grafana_folder: Host`, and studio-alerts titles them
+  `Host · <problem>`.
+- 2.3.0 refuses every `folder:`: since signews-api and studio-prober stopped
+  writing their flat one, nothing accepts it. Until every application deploys
+  with 2.3.0, a group may still write `name: <its file's name>`, which 2.2.0
+  requires and 2.3.0 derives anyway (`hazard: temporary`); then any `name` fails.
+- Slack keeps naming the unit: studio-alerts titles a message
+  `<last segment of grafana_folder> · <rule title>` (`signews-api · Event-loop
+  lag high`, `Host · Export older than 30 hours`), the same text as before,
+  since it already dropped a title's copy of the unit. A rule whose title
+  changes starts new alert instances (`alertname` is a label), so one that
+  fires during the change resolves and fires again, once.
+- spwn-web rendered through the frozen `app` chart, its dashboard in the
+  top-level folder `spwn-web`, until it moved to `charts/manifest`
+  (2026-12-15): `Applications/spwn-web`.

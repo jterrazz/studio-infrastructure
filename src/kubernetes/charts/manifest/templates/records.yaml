@@ -58,7 +58,7 @@ its namespace's: no namespace speaks for another's unit. */ -}}
 {{- $dashboards := list }}
 {{- if $unit.primary }}
 {{- range $kind := keys (.Values.context.telemetry.dashboards | default dict) | sortAlpha }}
-{{- $dashboards = append $dashboards (dict "uid" (printf "%s-%s" $unit.name $kind) "title" (printf "%s / %s" $unit.name (title (replace "-" " " $kind)))) }}
+{{- $dashboards = append $dashboards (dict "uid" (printf "%s-%s" $unit.name $kind) "title" (title (replace "-" " " $kind))) }}
 {{- end }}
 {{- end }}
 {{- $health := fromYaml (include "manifest.checks" (dict "root" . "unit" $unit "connections" $byName)) }}

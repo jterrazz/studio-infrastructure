@@ -3,7 +3,7 @@ kind: Service
 
 # invariant: the platform as a whole: what no single service owns. It runs nothing; it carries the
 # dashboards and alert rules of the node, the cluster and the ingress, in the Grafana folder
-# `Services/telemetry/platform` (derived, ADR-041), and the generic `platform-workload` dashboard every unit's own links to (ADR-027).
+# `Host` (derived from its place, src/kubernetes/host/, ADR-041), and the generic `platform-workload` dashboard every unit's own links to (ADR-027).
 identity:
   name: platform
   title: Platform
@@ -15,7 +15,7 @@ identity:
 
 health:
   # invariant: facts of the cluster that belong to no one unit. The node's disk and memory, a
-  # crash loop, a stale backup or export stay rules (telemetry/alerts/platform.yaml).
+  # crash loop, a stale backup or export stay rules (telemetry/alerts/).
   checks:
     # invariant: the real consequence of a broken registry, or of an upstream one: the reason has
     # no image label, so it is filed here and not under zot.

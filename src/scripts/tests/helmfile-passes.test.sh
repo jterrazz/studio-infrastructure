@@ -53,5 +53,16 @@ check "an operator's own objects are in the operators pass" empty "$operator_man
 check "an operator's own objects wait for no operator" empty "$operator_manifest_waiting_for_an_operator"
 check "every other unit of the manifest chart waits for every operator" empty "$later_without_the_operators"
 
+# invariant: the Grafana level is the tree's (host/ -> Host), written by the helmfile for EVERY unit,
+# so a unit's own values cannot place itself in Host: a level left unset would let them.
+level_not_written=$(jq -r '
+    .[] | select(.chart == "./charts/manifest")
+    | select([.values[]? | objects | .context? | objects | has("level")] | any | not) | .name' <<< "$state")
+check "every unit's context.level is written by the helmfile" empty "$level_not_written"
+host_units=$(jq -r '
+    .[] | select(.chart == "./charts/manifest")
+    | select([.values[]? | objects | .context.level? ] | any(. == "host")) | .name' <<< "$state" | tr '\n' ' ')
+check "only the host/ unit is at the host level" test "$host_units" = "platform "
+
 echo "$checks checks, $failures failures"
 [ "$failures" = 0 ]

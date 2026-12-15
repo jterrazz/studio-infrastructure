@@ -28,6 +28,14 @@ by `helm upgrade` as a delete of everything. */}}
 {{- else -}}
 {{- $_ := $ctx.capability | required (printf "context.capability is required: the deployer names the capability %s is filed under" $name) -}}
 {{- end -}}
+{{- /* invariant: the level is the deployer's, read from where the unit sits in the tree: `host` for
+src/kubernetes/host/, the unit of what no service owns (the node, the cluster, the ingress), which
+the platform's host layer and Infisical's /host also name; nothing for a Service of services/. An
+Application has no level (ADR-041). */ -}}
+{{- $level := $ctx.level | default "" -}}
+{{- if and $level $isApp -}}
+{{- fail (printf "context.level %q: a level is where a Service of the platform's tree sits; %s is an Application" $level $name) -}}
+{{- end -}}
 {{- $base := dict "runtime" $v.runtime "storage" $v.storage "connections" $v.connections "health" $v.health -}}
 {{- $m := mergeOverwrite (deepCopy $base) (deepCopy $overlay) -}}
 
@@ -112,6 +120,7 @@ nothing fails. A Service names its directory in full; an Application names one i
       "environment" $env
       "instance" $instance
       "capability" $ctx.capability
+      "level" $level
       "primary" (or (not $isApp) $shared (eq $env "prod"))
       "secretsPath" $secretsPath
       "secretsOverridden" $overridden

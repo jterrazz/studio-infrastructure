@@ -19,7 +19,7 @@ tests:
           path: metadata.annotations.grafana_folder
           value: Applications/ci-test-app
 
-  - it: derives uid, title, tags and links, whatever the file says, and drops its id
+  - it: derives uid, title, tags and links, whatever the file says, and drops its id; the title never repeats the unit, which the folder names
     documentSelector: { path: metadata.name, value: ci-test-app-dashboard-service }
     asserts:
       - matchRegex:
@@ -27,7 +27,7 @@ tests:
           pattern: '"uid": "ci-test-app-service"'
       - matchRegex:
           path: data["ci-test-app-service.json"]
-          pattern: '"title": "ci-test-app / Service"'
+          pattern: '"title": "Service"'
       - notMatchRegex:
           path: data["ci-test-app-service.json"]
           pattern: '"id": 7'
@@ -43,7 +43,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["ci-test-app-report-pipeline.json"]
-          pattern: '"title": "ci-test-app / Report Pipeline"'
+          pattern: '"title": "Report Pipeline"'
 
   - it: refuses a catch-all kind
     set:
@@ -85,12 +85,28 @@ tests:
           path: metadata.labels.grafana_alert
           value: "1"
       - exists:
-          path: data["ci-test-app.yaml"]
+          path: data["ci-test-app.runtime.yaml"]
       - exists:
-          path: data["ci-test-app-extra.yaml"]
+          path: data["ci-test-app.queues.yaml"]
       - matchRegex:
-          path: data["ci-test-app-extra.yaml"]
+          path: data["ci-test-app.queues.yaml"]
           pattern: "interval: 5m"
+
+  - it: keys each document `<unit>.<file>.yaml`, since the sidecar writes every unit's into one directory
+    # hazard: keyed by the file alone, two units' runtime.yaml overwrite each other there, and a file
+    # named contact-point-slack replaces the contact point's.
+    set:
+      context.telemetry.alerts:
+        contact-point-slack: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, rules: [{ uid: g1 }] }
+    documentSelector: { path: metadata.name, value: ci-test-app-alerts }
+    asserts:
+      - exists:
+          path: data["ci-test-app.contact-point-slack.yaml"]
+      - notExists:
+          path: data["contact-point-slack.yaml"]
 
   - it: renders nothing when the unit ships no dashboard and no rules
     set:
@@ -105,17 +121,16 @@ tests:
       - notExists:
           path: data["health-checks.yaml"]
       - notMatchRegex:
-          path: data["ci-test-app.yaml"]
+          path: data["ci-test-app.runtime.yaml"]
           pattern: studio_check
 
   - it: passes a rule whose uid is exactly 40 characters
     set:
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
             - orgId: 1
-              name: g
               rules:
                 - uid: a123456789012345678901234567890123456789
     asserts:
@@ -124,10 +139,10 @@ tests:
   - it: fails the render on a rule uid over 40 characters
     set:
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, rules: [{ uid: a1234567890123456789012345678901234567890 }] }
+            - { orgId: 1, rules: [{ uid: a1234567890123456789012345678901234567890 }] }
     asserts:
       - failedTemplate:
           errorPattern: "is 41 characters; Grafana caps a uid at 40"
@@ -136,10 +151,10 @@ tests:
     set:
       context.environment: staging
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, rules: [{ uid: a1234567890123456789012345678901234567890 }] }
+            - { orgId: 1, rules: [{ uid: a1234567890123456789012345678901234567890 }] }
     asserts:
       - failedTemplate:
           errorPattern: "Grafana caps a uid at 40"
@@ -147,21 +162,21 @@ tests:
   - it: fails the render on a rule with no uid
     set:
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, rules: [{ title: t }] }
+            - { orgId: 1, rules: [{ title: t }] }
     asserts:
       - failedTemplate:
-          errorPattern: 'rule 0 of group "g" has no `uid`'
+          errorPattern: 'rule 0 of group "runtime" has no `uid`'
 
   - it: fails the render on a uid outside [a-zA-Z0-9_-]
     set:
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, rules: [{ uid: "a b" }] }
+            - { orgId: 1, rules: [{ uid: "a b" }] }
     asserts:
       - failedTemplate:
           errorPattern: "may hold only letters, digits"
@@ -169,93 +184,77 @@ tests:
   - it: fails the render on one uid used by two files
     set:
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, rules: [{ uid: same }] }
-        ci-test-app-extra: |
+            - { orgId: 1, rules: [{ uid: same }] }
+        queues: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: h, rules: [{ uid: same }] }
+            - { orgId: 1, rules: [{ uid: same }] }
     asserts:
       - failedTemplate:
-          errorPattern: 'rule uid "same" is already used by telemetry/alerts/ci-test-app.yaml'
+          errorPattern: 'rule uid "same" is already used by telemetry/alerts/queues.yaml'
 
   - it: fails the render on a payload that is not an apiVersion 1 document
     set:
       context.telemetry.alerts:
-        ci-test-app: "groups: []"
+        runtime: "groups: []"
     asserts:
       - failedTemplate:
           errorPattern: "must be a Grafana provisioning document with `apiVersion: 1`"
 
-  - it: fails the render on a group with no name
-    set:
-      context.telemetry.alerts:
-        ci-test-app: |
-          apiVersion: 1
-          groups:
-            - { orgId: 1, folder: ci-test-app, rules: [] }
-    asserts:
-      - failedTemplate:
-          errorPattern: "group 0 must name its `name`"
-
   - it: fails the render on a rule that hides its own query errors
     set:
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, rules: [{ uid: quiet, execErrState: OK }] }
+            - { orgId: 1, rules: [{ uid: quiet, execErrState: OK }] }
     asserts:
       - failedTemplate:
           errorPattern: "sets `execErrState: OK`, which keeps a broken query green"
 
   # invariant: the folder is derived from the unit's identity; no file and no value chooses it (ADR-041).
-  - it: files every rule group of an application under Applications/<app>, whatever the file wrote
+  - it: files every rule group of an application under Applications/<app>
     documentSelector: { path: metadata.name, value: ci-test-app-alerts }
     asserts:
       - matchRegex:
-          path: data["ci-test-app.yaml"]
+          path: data["ci-test-app.runtime.yaml"]
           pattern: "(?m)^- folder: Applications/ci-test-app$"
       - matchRegex:
-          path: data["ci-test-app-extra.yaml"]
+          path: data["ci-test-app.queues.yaml"]
           pattern: "(?m)^- folder: Applications/ci-test-app$"
-      - notMatchRegex:
-          path: data["ci-test-app.yaml"]
-          pattern: "(?m)folder: ci-test-app$"
 
-  - it: gives a group that writes no folder the unit's own
+  - it: refuses a group that writes its unit's old flat folder, which 2.2.0 still replaced
     set:
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, rules: [{ uid: g1 }] }
-    documentSelector: { path: metadata.name, value: ci-test-app-alerts }
+            - { orgId: 1, folder: ci-test-app, rules: [{ uid: g1 }] }
     asserts:
-      - matchRegex:
-          path: data["ci-test-app.yaml"]
-          pattern: "(?m)^- folder: Applications/ci-test-app$"
+      - failedTemplate:
+          errorPattern: 'telemetry/alerts/runtime.yaml: writes `folder: ci-test-app`; the folder is derived from the unit, "Applications/ci-test-app", never written'
 
   - it: refuses a group that files itself under another unit's folder
     set:
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, folder: signews-api, rules: [{ uid: g1 }] }
+            - { orgId: 1, folder: signews-api, rules: [{ uid: g1 }] }
     asserts:
       - failedTemplate:
-          errorPattern: 'group "g" writes `folder: signews-api`; the folder is derived from the unit, "Applications/ci-test-app", never written'
+          errorPattern: 'writes `folder: signews-api`; the folder is derived from the unit, "Applications/ci-test-app", never written'
 
   - it: refuses a group that writes the derived path itself, since a written folder is never the source
     set:
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, folder: Applications/ci-test-app, rules: [{ uid: g1 }] }
+            - { orgId: 1, folder: Applications/ci-test-app, rules: [{ uid: g1 }] }
     asserts:
       - failedTemplate:
           errorPattern: "never written: remove the key"
@@ -264,25 +263,146 @@ tests:
     set:
       context.environment: staging
       context.telemetry.alerts:
-        ci-test-app: |
+        runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: g, folder: Services/telemetry/platform, rules: [{ uid: g1 }] }
+            - { orgId: 1, folder: Services/telemetry/platform, rules: [{ uid: g1 }] }
     asserts:
       - failedTemplate:
           errorPattern: "never written: remove the key"
 
-  - it: keeps the rules themselves as written when it files the group
+  # invariant: the group is named by its file, never by the unit the folder already names.
+  - it: names the group by its file, whether the file writes no name or its own
+    documentSelector: { path: metadata.name, value: ci-test-app-alerts }
+    asserts:
+      - matchRegex:
+          path: data["ci-test-app.runtime.yaml"]
+          pattern: "(?m)^  name: runtime$"
+      - matchRegex:
+          path: data["ci-test-app.queues.yaml"]
+          pattern: "(?m)^  name: queues$"
+
+  - it: refuses a group name that is not its file's
+    set:
+      context.telemetry.alerts:
+        runtime: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: ci-test-app, rules: [{ uid: g1 }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'telemetry/alerts/runtime.yaml: writes `name: ci-test-app`; the group is named by its file, "runtime", never written'
+
+  - it: refuses a rules file named after its unit, since the folder already names it
     set:
       context.telemetry.alerts:
         ci-test-app: |
           apiVersion: 1
           groups:
+            - { orgId: 1, rules: [{ uid: g1 }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'telemetry/alerts/ci-test-app.yaml: a rules file named after its unit names its group "ci-test-app" a second time under the folder "Applications/ci-test-app"'
+
+  - it: refuses a rules file name that is not kebab-case
+    set:
+      context.telemetry.alerts:
+        My_Rules: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, rules: [{ uid: g1 }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "telemetry/alerts/My_Rules.yaml: a rules file is named in kebab-case"
+
+  - it: refuses a file of two groups, which one file name cannot name
+    set:
+      context.telemetry.alerts:
+        runtime: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, interval: 1m, rules: [{ uid: g1 }] }
+            - { orgId: 1, interval: 5m, rules: [{ uid: g2 }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "telemetry/alerts/runtime.yaml: holds 2 rule groups; a file is ONE group"
+
+  - it: refuses a file of no group
+    set:
+      context.telemetry.alerts:
+        runtime: |
+          apiVersion: 1
+          groups: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "holds 0 rule groups"
+
+  # invariant: a rule's title says the problem; the folder says the unit.
+  - it: refuses a rule titled with its unit's name, in any case and before any separator
+    set:
+      context.telemetry.alerts:
+        runtime: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, rules: [{ uid: g1, title: "CI-Test-App: event-loop lag high" }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'rule "g1" is titled "CI-Test-App: event-loop lag high"; the folder "Applications/ci-test-app" already names the unit: title the problem alone'
+
+  - it: refuses the title the founder read twice, `<unit> event-loop lag high`, from staging too
+    set:
+      context.environment: staging
+      context.telemetry.alerts:
+        runtime: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, rules: [{ uid: g1, title: ci-test-app event-loop lag high }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "already names the unit"
+
+  - it: keeps a title that names its unit further in, or a word the unit's name only starts
+    set:
+      context.telemetry.alerts:
+        runtime: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, rules: [{ uid: g1, title: Lag on ci-test-app }, { uid: g2, title: ci-test-apps queue full }] }
+    documentSelector: { path: metadata.name, value: ci-test-app-alerts }
+    asserts:
+      - matchRegex:
+          path: data["ci-test-app.runtime.yaml"]
+          pattern: "title: Lag on ci-test-app"
+      - matchRegex:
+          path: data["ci-test-app.runtime.yaml"]
+          pattern: "title: ci-test-apps queue full"
+
+  - it: refuses two rules of one title in the unit's folder, across files
+    set:
+      context.telemetry.alerts:
+        runtime: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, rules: [{ uid: g1, title: Event-loop lag high }] }
+        queues: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, rules: [{ uid: g2, title: Event-loop lag high }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'telemetry/alerts/runtime.yaml: rule "g1" is titled "Event-loop lag high", as rule g2'
+
+  - it: keeps the rules themselves as written when it files the group
+    set:
+      context.telemetry.alerts:
+        runtime: |
+          apiVersion: 1
+          groups:
             - orgId: 1
-              name: g
               interval: 1m
               rules:
                 - uid: g1
+                  title: Event-loop lag high
                   for: 15m
                   annotations:
                     value: '{{ humanizePercentage $values.B.Value }} free'
@@ -292,11 +412,24 @@ tests:
     documentSelector: { path: metadata.name, value: ci-test-app-alerts }
     asserts:
       - matchRegex:
-          path: data["ci-test-app.yaml"]
+          path: data["ci-test-app.runtime.yaml"]
           pattern: "value: '\\{\\{ humanizePercentage \\$values.B.Value \\}\\} free'"
       - matchRegex:
-          path: data["ci-test-app.yaml"]
+          path: data["ci-test-app.runtime.yaml"]
           pattern: "from: 86400\n"
       - matchRegex:
-          path: data["ci-test-app.yaml"]
+          path: data["ci-test-app.runtime.yaml"]
           pattern: "for: 15m"
+      - matchRegex:
+          path: data["ci-test-app.runtime.yaml"]
+          pattern: "(?m)^    uid: g1$"
+      - matchRegex:
+          path: data["ci-test-app.runtime.yaml"]
+          pattern: "title: Event-loop lag high"
+
+  - it: refuses a level for an Application, which only a Service of the platform's tree has
+    set:
+      context.level: host
+    asserts:
+      - failedTemplate:
+          errorPattern: 'context.level "host": a level is where a Service of the platform.s tree sits'

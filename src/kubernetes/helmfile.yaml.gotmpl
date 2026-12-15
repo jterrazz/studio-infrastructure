@@ -1,5 +1,5 @@
 # invariant: every platform release, derived: a unit is a folder services/<capability>/<service>
-# holding a manifest.yaml, and nothing here names one. Paths are relative, since the node receives
+# holding a manifest.yaml, or the host level, host/manifest.yaml; nothing here names one. Paths are relative, since the node receives
 # only src/kubernetes/.
 # hazard: a release's name and namespace are the identity of live data: renaming either orphans the
 # hostPath PV it bound (ADR-009). Both derive from the folder's two names.
@@ -37,6 +37,28 @@
 {{- end }}
 {{- end }}
 {{- end }}
+{{- end }}
+{{- /* invariant: the host level, host/manifest.yaml: the one unit of what no service owns (the node,
+       the cluster, the ingress), a level of the tree as Infisical's /host and Ansible's host layer
+       are; its Grafana folder is `Host` (ADR-041). It runs nothing and is named in its manifest,
+       not after its folder.
+       hazard: its release stays `platform` in platform-telemetry, Grafana's namespace, where it was
+       installed as services/telemetry/platform: a release's name and namespace are its identity. */}}
+{{- if isFile "host/manifest.yaml" }}
+{{- $manifest := readFile "host/manifest.yaml" | fromYaml }}
+{{- if or (ne $manifest.kind "Service") (hasKey $manifest "runtime") }}
+{{- fail "host/manifest.yaml: the host level is a Service that runs nothing: its dashboards, rules and records" }}
+{{- end }}
+{{- $units = append $units (dict
+      "name" $manifest.identity.name
+      "capability" "telemetry"
+      "level" "host"
+      "dir" "host"
+      "manifest" $manifest
+      "chart" dict
+      "bundled" dict
+      "namespace" "platform-telemetry"
+      "main" $manifest.identity.name) }}
 {{- end }}
 {{- $byName := dict }}
 {{- $operators := list }}
@@ -138,6 +160,8 @@ releases:
        chart's copy, which names applications only. */}}
 {{- $overrides := readFile "secrets-path-overrides.yaml" | fromYaml | default dict }}
 {{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "telemetry" $telemetry "secretsPathOverrides" $overrides }}
+{{- /* invariant: the level is the tree's, always written here, so a unit's own values cannot set it. */}}
+{{- $_ := set $context "level" (dig "level" "" $unit) }}
 
   - name: {{ $unit.name }}{{ if $external }}-manifest{{ end }}
     namespace: {{ $unit.namespace }}

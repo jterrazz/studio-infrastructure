@@ -20,14 +20,16 @@ spans, metrics) is the `studio-telemetry` skill's, not this one's.
   days). A subsystem only when an investigation keeps coming back to it. Never
   `overview`: the render refuses it. Value decides what stays, not a count.
 - **Write panels, never identity.** The chart derives uid `<owner>-<kind>`, title
-  `<owner> / <Kind>`, tags, folder and links from the owner and the file name,
+  `<Kind>`, tags, folder and links from the owner and the file name,
   and overwrites whatever the file says. The folder is the tree's:
-  `Services/<capability>/<service>` or `Applications/<app>`; a rule group writes
-  no `folder` (ADR-041).
+  `Services/<capability>/<service>`, `Applications/<app>` or `Host`; it names
+  the unit, so no name under it repeats it (ADR-041). A rules file is one group,
+  named by the file (`telemetry/alerts/runtime.yaml` is `runtime`), with no
+  `folder`; a rule's title says the problem alone (`Event-loop lag high`).
 - **Do not copy what the platform already shows.** CPU, memory, restarts and
-  a container's logs are `platform / Workload` (uid `platform-workload`, linked
+  a container's logs are `Host > Workload` (uid `platform-workload`, linked
   from every app dashboard); request rate, errors and latency of a routed app
-  are `platform / Ingress`. An app dashboard holds what is its own: its
+  are `Host > Ingress`. An app dashboard holds what is its own: its
   domain, its dependencies, its runtime.
 - **Top row first**: four to six numbers with thresholds; then symptoms before
   causes; a description and a unit on every panel; datasources by uid.
@@ -51,7 +53,7 @@ spans, metrics) is the `studio-telemetry` skill's, not this one's.
 | What an app repo owes                                | `docs/reference/deploy-contract.md`                                                  |
 | What the chart does with the files                   | `src/kubernetes/charts/manifest/README.md`                                           |
 | The derivation itself                                | `src/kubernetes/charts/manifest/templates/telemetry.yaml`                            |
-| The platform's own dashboards and rules, as examples | `src/kubernetes/services/telemetry/platform/telemetry/`                              |
+| The platform's own dashboards and rules, as examples | `src/kubernetes/host/telemetry/`                                                     |
 | What each store holds                                | `docs/reference/services.md`, then the store's README                                |
 | A check instead of a rule                            | `docs/guides/add-a-check.md`                                                         |
 
@@ -97,7 +99,7 @@ spans, metrics) is the `studio-telemetry` skill's, not this one's.
 - In LogsQL a filter after a pipe needs `| filter`; a Go duration (`3.82s`) turns
   into seconds with `| math dur / 1e9 as seconds` once its padding is stripped.
 - Traefik's `service` label is `<namespace>-<route>-<hash>@kubernetescrd`;
-  `platform / Ingress` shows how to group it by app.
+  `Host > Ingress` shows how to group it by app.
 - Traefik's access lines are fields in `{k8s.namespace.name="kube-system"}`:
   filter on `KubernetesIngressRouteNamespace:="<app>-prod"`, read
   `RequestPath`, `DownstreamStatus`, `Duration` (nanoseconds). Fold ids into

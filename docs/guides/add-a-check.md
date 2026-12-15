@@ -10,7 +10,7 @@ is [the manifest reference](../reference/manifest.md#health).
   contract, and a `kind: mcp` entry an `mcp` check, without a line.
 - **Is it a rule instead?** A fact whose alert already names its culprit (a
   certificate's expiry, a scrape target down, a crash loop) is a rule of
-  `telemetry/platform`, never also a check.
+  `host/` (the unit `platform`), never also a check.
 - **Is it a probe instead?** Restarting the pod fixes it: `health.probes`.
   Only an outside observer should be told: a check.
 

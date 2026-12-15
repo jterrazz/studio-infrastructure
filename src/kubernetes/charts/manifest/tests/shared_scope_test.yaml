@@ -61,7 +61,7 @@ tests:
     documentSelector: { path: metadata.name, value: ci-shared-alerts }
     asserts:
       - exists:
-          path: data["ci-shared.yaml"]
+          path: data["ci-shared.runtime.yaml"]
 
   - it: fails for any environment but shared
     set:

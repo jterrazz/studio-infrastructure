@@ -27,9 +27,9 @@ Work deliberately left for later. Each line says what unblocks it.
   `/applications/jterrazz-web` with the manifest line, in that repository.
 - **`v1-http`** (charts/manifest, next major) once Grafana's contact point
   dials studio-alerts on its pod port and no application is named on port 80.
-- **`charts/manifest` refuses every rule group's `folder`** (ADR-041), once
-  signews-api and studio-prober no longer write it: 2.2.0 still accepts a
-  group's flat `folder: <its unit's name>` and replaces it (`hazard:
+- **`charts/manifest` refuses every rule group's `name`** (ADR-041), once
+  every application deploys with 2.3.0: 2.3.0 names a group by its file and
+  still accepts `name: <the file's name>`, which 2.2.0 requires (`hazard:
   temporary`, templates/telemetry.yaml); the next version drops that clause.
 - **The frozen `app` chart**: no application deploys through it since
   spwn-web's manifest; once spwn-web's first Deploy on `charts/manifest` is

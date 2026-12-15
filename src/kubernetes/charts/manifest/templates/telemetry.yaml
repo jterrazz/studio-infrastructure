@@ -5,10 +5,16 @@ Application's one release, a Service), since their uids are global; they are CHE
 environment, so a bad file fails staging before it reaches prod (ADR-025, ADR-027).
 invariant: a dashboard's file name is its kind (`service`, `business`, or a subsystem an
 investigation keeps returning to) and its identity is derived from it, never written: uid
-`<unit>-<kind>`, title `<unit> / <Kind>`, tags, a link to every dashboard of the unit.
+`<unit>-<kind>`, title `<Kind>`, tags, a link to every dashboard of the unit. The title never
+repeats the unit: the folder already names it (Applications > signews-api > Service).
+invariant: a rules file is one rule group, named by the file (telemetry/alerts/runtime.yaml is the
+group `runtime`), never by the unit, which the folder already names; a rule's title says the
+problem alone (`Event-loop lag high`), never the unit's name. So Grafana reads folder > group >
+rule without a word twice, and Slack takes the unit from the folder (label grafana_folder).
 hazard: a catch-all kind names no audience, which is how one dashboard turns into everything.
 invariant: the Grafana folder is derived from the unit's identity, never written, and mirrors the
-tree: `Services/<capability>/<service>` for a Service, `Applications/<app>` for an Application.
+tree: `Services/<capability>/<service>` for a Service, `Applications/<app>` for an Application,
+`Host` for the unit at the host level (src/kubernetes/host/, as Infisical's /host).
 Dashboards and rule groups of a unit land in it alike; Grafana creates the path title by title, a
 folder inside its parent (ADR-041).
 hazard: Grafana reloads every unit's rule files as one set: one file it refuses stops alerting for
@@ -18,6 +24,7 @@ broken query green forever. */ -}}
 {{- $labels := include "manifest.labels" (dict "root" . "unit" $unit) -}}
 {{- $owner := $unit.name -}}
 {{- $folder := ternary (printf "Applications/%s" $owner) (printf "Services/%s/%s" (toString $unit.capability) $owner) $unit.isApp -}}
+{{- if eq $unit.level "host" }}{{ $folder = "Host" }}{{ end -}}
 {{- range $kind, $json := .Values.context.telemetry.dashboards | default dict }}
 {{- $field := printf "telemetry/dashboards/%s.json" $kind }}
 {{- if not (regexMatch "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" $kind) }}
@@ -37,11 +44,11 @@ broken query green forever. */ -}}
 {{- if $unit.primary }}
 {{- $_ := unset $doc "id" }}
 {{- $_ := set $doc "uid" $uid }}
-{{- $_ := set $doc "title" (printf "%s / %s" $owner (title (replace "-" " " $kind))) }}
+{{- $_ := set $doc "title" (title (replace "-" " " $kind)) }}
 {{- $_ := set $doc "tags" (list $owner $kind) }}
 {{- $links := list (dict "type" "dashboards" "tags" (list $owner) "asDropdown" false "includeVars" true "keepTime" true "title" $owner) }}
 {{- /* invariant: the generic workload dashboard, so a unit's own never copies its CPU, memory and log panels.
-       outside: services/telemetry/platform/telemetry/dashboards/workload.json, by its derived uid. */}}
+       outside: host/telemetry/dashboards/workload.json, by its derived uid. */}}
 {{- if and $unit.workloads (ne $uid "platform-workload") }}
 {{- $links = append $links (dict "type" "link" "title" "workload" "icon" "dashboard" "keepTime" true "targetBlank" false
       "url" (printf "/d/platform-workload?var-namespace=%s%s" $.Release.Namespace (ternary (printf "&var-container=%s" (keys $unit.workloads | first)) "" (eq (len $unit.workloads) 1)))) }}
@@ -64,9 +71,17 @@ data:
 {{- end }}
 
 {{- $uids := dict }}
+{{- $titles := dict }}
 {{- $derived := dict }}
+{{- $unitPrefix := printf "(?i)^%s([[:space:]/:·-]|$)" (regexQuoteMeta $owner) }}
 {{- range $name, $payload := .Values.context.telemetry.alerts | default dict }}
 {{- $field := printf "telemetry/alerts/%s.yaml" $name }}
+{{- if not (regexMatch "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" $name) }}
+{{- fail (printf "%s: a rules file is named in kebab-case by what its rules watch (runtime, queues, backups): the name is its group's" $field) }}
+{{- end }}
+{{- if eq $name $owner }}
+{{- fail (printf "%s: a rules file named after its unit names its group %q a second time under the folder %q; name it by what its rules watch (runtime, queues, backups)" $field $name $folder) }}
+{{- end }}
 {{- $doc := fromYaml (toString $payload) }}
 {{- if or (hasKey $doc "Error") (ne (toString $doc.apiVersion) "1") }}
 {{- fail (printf "%s: the payload must be a Grafana provisioning document with `apiVersion: 1`" $field) }}
@@ -74,24 +89,30 @@ data:
 {{- if not (kindIs "slice" $doc.groups) }}
 {{- fail (printf "%s: `groups` must be a list of rule groups" $field) }}
 {{- end }}
+{{- if ne (len $doc.groups) 1 }}
+{{- fail (printf "%s: holds %d rule groups; a file is ONE group, named by the file: split it, one file per group" $field (len $doc.groups)) }}
+{{- end }}
 {{- range $gi, $group := $doc.groups }}
-{{- if not (and (kindIs "map" $group) $group.name) }}
-{{- fail (printf "%s: group %d must name its `name`" $field $gi) }}
+{{- if not (kindIs "map" $group) }}
+{{- fail (printf "%s: group %d must be a rule group" $field $gi) }}
 {{- end }}
-{{- /* invariant: the group's folder is the unit's, whatever the file says: a unit never files its
-       rules under another's, nor anywhere the tree does not put them.
-       hazard: temporary: a file may still write `folder: <unit>`, the flat folder every group
-       named before 2.2.0, which the chart replaces; once no application writes it, any `folder`
-       fails (TODO.md). */}}
-{{- if and (hasKey $group "folder") (ne (toString $group.folder) $owner) }}
-{{- fail (printf "%s: group %q writes `folder: %s`; the folder is derived from the unit, %q, never written: remove the key" $field $group.name (toString $group.folder) $folder) }}
+{{- /* invariant: the group's name is the file's and its folder is the unit's, whatever the file
+       says: a unit never files its rules under another's, nor anywhere the tree does not put them.
+       hazard: temporary: a file may still write `name: <its file's name>`, which an application
+       deployed by 2.2.0 needs; once every application is on 2.3.0, any `name` fails (TODO.md). */}}
+{{- if hasKey $group "folder" }}
+{{- fail (printf "%s: writes `folder: %s`; the folder is derived from the unit, %q, never written: remove the key" $field (toString $group.folder) $folder) }}
 {{- end }}
+{{- if and (hasKey $group "name") (ne (toString $group.name) $name) }}
+{{- fail (printf "%s: writes `name: %s`; the group is named by its file, %q, never written: remove the key, or rename the file" $field (toString $group.name) $name) }}
+{{- end }}
+{{- $_ := set $group "name" $name }}
 {{- $_ := set $group "folder" $folder }}
 {{- range $ri, $rule := $group.rules | default list }}
 {{- $uid := "" }}
 {{- if kindIs "map" $rule }}{{ $uid = toString ($rule.uid | default "") }}{{ end }}
 {{- if not $uid }}
-{{- fail (printf "%s: rule %d of group %q has no `uid`" $field $ri $group.name) }}
+{{- fail (printf "%s: rule %d of group %q has no `uid`" $field $ri $name) }}
 {{- end }}
 {{- if gt (len $uid) 40 }}
 {{- fail (printf "%s: rule uid %q is %d characters; Grafana caps a uid at 40 and rejects the whole alerting reload, for every unit, when one exceeds it" $field $uid (len $uid)) }}
@@ -105,7 +126,18 @@ data:
 {{- if eq (toString ($rule.execErrState | default "")) "OK" }}
 {{- fail (printf "%s: rule %q sets `execErrState: OK`, which keeps a broken query green; leave it unset" $field $uid) }}
 {{- end }}
+{{- $title := toString ($rule.title | default "") }}
+{{- if regexMatch $unitPrefix $title }}
+{{- fail (printf "%s: rule %q is titled %q; the folder %q already names the unit: title the problem alone" $field $uid $title $folder) }}
+{{- end }}
+{{- /* invariant: one title per rule in the unit's folder: Grafana takes two (13.2.4, measured), but
+       its policy groups notifications by (grafana_folder, alertname), so two rules of one title
+       would reach Slack as one message. */}}
+{{- if and $title (hasKey $titles $title) }}
+{{- fail (printf "%s: rule %q is titled %q, as rule %s; two rules of one title in one folder reach Slack as one message" $field $uid $title (get $titles $title)) }}
+{{- end }}
 {{- $_ := set $uids $uid $name }}
+{{- if $title }}{{ $_ := set $titles $title $uid }}{{ end }}
 {{- end }}
 {{- end }}
 {{- $_ := set $derived $name (toYaml $doc) }}
@@ -113,7 +145,10 @@ data:
 
 {{- $alerts := .Values.context.telemetry.alerts | default dict }}
 {{- if and $alerts $unit.primary }}
-{{- /* invariant: ONE ConfigMap for every document, so a renamed file leaves no orphan still provisioning its rules. */}}
+{{- /* invariant: ONE ConfigMap for every document, so a renamed file leaves no orphan still provisioning its rules.
+       invariant: each document's key is `<unit>.<file>.yaml`: the sidecar writes every unit's into ONE
+       directory, beside the contact point's file, so two units' `runtime.yaml` would overwrite each
+       other; a unit's name and a file's name hold no `.`, so no two keys meet. */}}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -124,7 +159,7 @@ metadata:
     grafana_alert: "1"
 data:
   {{- range $name, $rules := $derived }}
-  {{ $name }}.yaml: |
+  {{ $owner }}.{{ $name }}.yaml: |
     {{- $rules | nindent 4 }}
   {{- end }}
 {{- end }}
