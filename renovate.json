@@ -15,12 +15,12 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Bare image pins in a service's manifest.yaml and upstream values files.",
+      "description": "Image pins in a service's manifest.yaml and upstream values files: tag, or tag@digest (the digest then moves with the tag in the same PR).",
       "managerFilePatterns": [
         "/^src/kubernetes/services/.+\\.ya?ml$/"
       ],
       "matchStrings": [
-        "image:\\s+(?<depName>[a-z0-9][a-z0-9./-]*):(?<currentValue>[A-Za-z0-9][A-Za-z0-9._-]*)(?:\\s|$)"
+        "image:\\s+(?<depName>[a-z0-9][a-z0-9./-]*):(?<currentValue>[A-Za-z0-9][A-Za-z0-9._-]*)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?(?:\\s|$)"
       ],
       "datasourceTemplate": "docker"
     },

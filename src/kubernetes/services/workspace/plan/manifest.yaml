@@ -14,7 +14,7 @@ identity:
 
 runtime:
   plan-api:
-    image: ghcr.io/croffasia/itsaplan-api:1.15.0
+    image: ghcr.io/croffasia/itsaplan-api:1.15.0@sha256:438d004358791a5ed2fb8e1b9caf04a8eedb75efa4e7f0b1905073472356461e
     port: 3000
     # invariant: the image's own CMD migrates then serves through a shell; the startup task does the
     # first half (ADR-030), this the second.
@@ -53,7 +53,7 @@ runtime:
   # invariant: webhook and notification delivery, imports and the agent schedules, polled from the
   # database; it listens on no port, so it has no Service and no probe.
   plan-worker:
-    image: ghcr.io/croffasia/itsaplan-worker:1.15.0
+    image: ghcr.io/croffasia/itsaplan-worker:1.15.0@sha256:c6cbe44d1a546cc6caaf6f21b7df32276436269a3af7dfa64e3988115c91002d
     env:
       <<: *plan-env
     # invariant: the keys plan-api reads, but its auth secret.
@@ -66,7 +66,7 @@ runtime:
   # invariant: the Next.js UI; it reads the api origin at startup and hands it to the browser, and
   # streams avatars and attachments from plan-api's Service under its own /media.
   plan-web:
-    image: ghcr.io/croffasia/itsaplan-web:1.15.0
+    image: ghcr.io/croffasia/itsaplan-web:1.15.0@sha256:79bad0db0a226ed522ecb0ab5c49972cdf66c0c118c5e2787141e36125927269
     port: 3001
     env:
       NODE_ENV: "production"
@@ -106,7 +106,7 @@ runtime:
   # itself, so nothing outside the unit reaches it.
   plan-objects:
     # hazard: upstream's compose and chart pin this tag beside each Plan release; follow theirs.
-    image: rustfs/rustfs:1.0.0
+    image: rustfs/rustfs:1.0.0@sha256:8cc9801755448b71a786705ce76692c77e14936cccd87cf2fc31842e58f4d1ff
     port: 9000
     env:
       RUSTFS_VOLUMES: /data

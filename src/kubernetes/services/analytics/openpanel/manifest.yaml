@@ -14,7 +14,7 @@ identity:
 
 runtime:
   op-api:
-    image: lindesvard/openpanel-api:2.3.0
+    image: lindesvard/openpanel-api:2.3.0@sha256:cee4855cd715a7248c5c49090fe93a28ffc505541de20cb238d8884a6bcb9223
     port: 3000
     # invariant: never two migrators against one database.
     strategy: Recreate
@@ -51,7 +51,7 @@ runtime:
       memoryLimit: 1Gi
 
   op-worker:
-    image: lindesvard/openpanel-worker:2.3.0
+    image: lindesvard/openpanel-worker:2.3.0@sha256:b22e247fb6980b820c1a954d0e3d2fe88b3edf40a58aa53329467af239538e80
     port: 3000
     env:
       <<: *openpanel-env
@@ -63,7 +63,7 @@ runtime:
       memoryLimit: 768Mi
 
   op-dashboard:
-    image: lindesvard/openpanel-dashboard:2.3.0
+    image: lindesvard/openpanel-dashboard:2.3.0@sha256:b773cf864454a0ec89b2a133b48bf06202880ed650a75cc2f1f5c87aaed1cffa
     port: 3000
     env:
       <<: *openpanel-env
@@ -100,7 +100,8 @@ runtime:
   # hazard: the BullMQ queue, unauthenticated: reachable from this unit's pods alone (ADR-019).
   op-redis:
     # hazard: 7.x, not 8; 7.4's AOF is unreadable by 7.2, so forward only (ADR-019).
-    image: redis:7.4.11-alpine
+    # outside: the digest the cluster ran (2026-12-15); upstream has since rebuilt the tag.
+    image: redis:7.4.11-alpine@sha256:57e4255cc971b1c8d6f8a6ca283ac01bc3ecdd914273ef6bfaede87aaecd6541
     port: 6379
     # outside: the image's `redis` user.
     securityContext:
@@ -126,7 +127,7 @@ runtime:
   # hazard: ClickHouse's no-auth default user: reachable from this unit's pods alone (ADR-019).
   op-clickhouse:
     # hazard: the 26.3 LTS line; a minor bump re-runs the boot test on a copy of the data (ADR-019).
-    image: clickhouse/clickhouse-server:26.3.60.2
+    image: clickhouse/clickhouse-server:26.3.60.2@sha256:3cbe484d8571988bae07dfe98bb0f62778a5ad8225745be9366acf5f1debd9e8
     port: 8123
     # outside: the image's `clickhouse` user.
     securityContext:

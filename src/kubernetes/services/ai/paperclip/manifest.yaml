@@ -16,7 +16,7 @@ runtime:
   # without one.
   paperclip:
     # hazard: 3.4 GB, the agent CLIs included; a bump is a long first pull.
-    image: ghcr.io/paperclipai/paperclip:2026.1207.0
+    image: ghcr.io/paperclipai/paperclip:2026.1207.0@sha256:587d4519df5ddeb56b1f23f69692211f959b6ce7ed64dab8c91e8bec89d114f2
     port: 3100
     env:
       PAPERCLIP_PUBLIC_URL: "https://paperclip.internal.jterrazz.com"
