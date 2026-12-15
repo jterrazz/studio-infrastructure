@@ -21,10 +21,6 @@ Work deliberately left for later. Each line says what unblocks it.
   term, the helmfile, the `secrets` role's defaults, `src/scripts/lib/identity.sh` and
   `chart-pin.test.sh` still read them. Deleting the chart's file is a new
   version, so it waits for the next chart change.
-- **cli-proxy-api's runbook** (`log-in-to-claude.md`) still lives in the
-  retired `jterrazz/studio-intelligence` repository, where its two alert
-  rules' `runbook_url` point; it moves into the unit's README, then that
-  repository is archived.
 - **jterrazz-web's server analytics**: its server reads
   `OPENPANEL_CLIENT_SECRET`, but its manifest declares no secret and its keys
   sit in the Infisical folder `/jterrazz-web`, outside the tree; they move to
