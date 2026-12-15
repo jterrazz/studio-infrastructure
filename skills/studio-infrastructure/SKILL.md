@@ -37,7 +37,7 @@ reaches.
 | Troubleshooting, repave, backup, restore          | `docs/guides/operate.md`              |
 | What proves a change, and what a deploy proves    | `docs/guides/test.md`                 |
 | Why a choice was made                             | `docs/decisions/`                     |
-| Dashboards and alert rules                        | the `studio-observability` skill      |
+| Dashboards and alert rules                        | the `studio-telemetry` skill      |
 
 ## Commands
 
