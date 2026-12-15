@@ -51,7 +51,6 @@ cutover:
   # MIGRATION-NOTES.md (The cutover) holds the order and what each step owes. Listed in that order.
   pending:
     # invariant: traces first of the three: the store whose loss costs least proves the volume step.
-    - zot
   # invariant: until cert-manager and external-dns both run beside their `-manifest` release.
   cloudflareClients: true
   # hazard: without it the public sites, spwn-web's included, are down from the `cluster` pass until
