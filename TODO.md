@@ -4,10 +4,6 @@ Work deliberately left for later. Each line says what unblocks it.
 
 ## Open
 
-- **Retired names** (the gateways' rename, 2026-12-15), each removed in one
-  pull request once its condition holds, never on a date alone:
-  - the token audience `mcp-gateway` in `upstream/config.yaml`, once every
-    client token is minted for `gateway-mcp` (the namespace move re-mints them).
 - **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
   creates (`services/ai/agentgateway/upstream/inactive.yaml` says which, where

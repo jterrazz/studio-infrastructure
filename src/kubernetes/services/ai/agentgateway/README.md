@@ -49,8 +49,7 @@ One workload, `agentgateway`: one Rust binary, whose whole catalogue is
   `home` group waits, whole, in `upstream/inactive.yaml`.
 - **A client** is a ServiceAccount: `mcp-client-founder` and `mcp-client-agents`, rendered
   in `platform-ai` from `connections.clients`, and the prober's own (`studio-prober` in
-  its namespace). Its token has audience `gateway-mcp` (the host's word; `mcp-gateway`, the audience of
-  the tokens minted on 2026-12-15, is accepted beside it until they are re-minted) and is checked offline against
+  its namespace). Its token has audience `gateway-mcp`, the host's word, and is checked offline against
   the cluster's public key, written in the file (`jwtAuth.jwks`).
 - **Who enters a group** is its `authorization` rules (namespace and ServiceAccount):
   anyone else gets 403, a missing, forged, expired or wrongly addressed token 401.
