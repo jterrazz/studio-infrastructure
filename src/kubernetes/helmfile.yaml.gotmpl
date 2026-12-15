@@ -138,11 +138,6 @@ releases:
 {{- range $key, $source := dig "secretTemplates" dict $unit.chart }}
 {{- $_ := set $files $source (readFile (printf "%s/%s" $unit.dir $source)) }}
 {{- end }}
-{{- /* invariant: the folder is named after the capability that owns the format; a unit still
-       holding the old name would lose its dashboards and rules without a word. */}}
-{{- if isDir (printf "%s/observability" $unit.dir) }}
-{{- fail (printf "%s/observability/: the folder is telemetry/ (telemetry/dashboards, telemetry/alerts)" $unit.dir) }}
-{{- end }}
 {{- $telemetry := dict "dashboards" dict "alerts" dict }}
 {{- range $kind, $extension := dict "dashboards" ".json" "alerts" ".yaml" }}
 {{- $folder := printf "%s/telemetry/%s" $unit.dir $kind }}
