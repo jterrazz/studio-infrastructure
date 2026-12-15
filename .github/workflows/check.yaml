@@ -429,12 +429,24 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -f src/kubernetes/cutover.yaml ]; then echo "no cutover.yaml: nothing to uninstall"; exit 0; fi
-          releases() { (cd "$1/src/kubernetes" && helmfile --file helmfile.yaml.gotmpl list --output json) | jq -r '.[] | "\(.namespace)/\(.name)"' | sort -u; }
-          old=$(comm -23 <(releases "$RUNNER_TEMP/base") <(releases "$GITHUB_WORKSPACE"))
+          releases() {
+            local list
+            list=$(cd "$1/src/kubernetes" && helmfile --file helmfile.yaml.gotmpl list --output json)
+            jq -r '.[] | "\(.namespace)/\(.name)"' <<< "$list" | sort -u
+          }
+          base=$(releases "$RUNNER_TEMP/base")
+          head=$(releases "$GITHUB_WORKSPACE")
+          # invariant: an empty list is a helmfile that failed to list, never a tree with no release.
+          [ -n "$base" ] && [ -n "$head" ] || { echo "helmfile listed no release"; exit 1; }
+          old=$(comm -23 <(echo "$base") <(echo "$head"))
+          echo "the base tree's releases this tree no longer names: $(echo "$old" | wc -w)"
+          # outside: helm as the runner's user, kubeconfig named: `sudo -E` drops KUBECONFIG here.
           for release in $old; do
-            if sudo -E helm status -n "${release%%/*}" "${release##*/}" > /dev/null 2>&1; then
+            if helm --kubeconfig "$KUBECONFIG" status -n "${release%%/*}" "${release##*/}" > /dev/null 2>&1; then
               echo "uninstall $release"
-              sudo -E helm uninstall -n "${release%%/*}" "${release##*/}" --wait --timeout 180s
+              helm --kubeconfig "$KUBECONFIG" uninstall -n "${release%%/*}" "${release##*/}" --wait --timeout 180s
+            else
+              echo "absent $release"
             fi
           done
 
@@ -474,5 +486,5 @@ jobs:
         if: always()
         run: |
           export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
-          sudo -E helm list -A || true
+          helm list -A || true
           kubectl get pods -A -o wide || true
