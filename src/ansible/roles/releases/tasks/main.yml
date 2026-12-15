@@ -25,6 +25,9 @@
         api-token: "{{ cloudflare_dns01_token }}"
   no_log: true
 
+# invariant: the operator's own identity, which reads /services/** and /applications/**, never
+# /host (docs/reference/secrets.md).
+# hazard: temporary: without it, the host's pair, as before the split (TODO.md).
 - name: Create the Infisical credentials Secret
   kubernetes.core.k8s:
     kubeconfig: "{{ kubeconfig }}"
@@ -36,8 +39,8 @@
         namespace: platform-secrets
       type: Opaque
       stringData:
-        clientId: "{{ infisical_client_id }}"
-        clientSecret: "{{ infisical_client_secret }}"
+        clientId: "{{ infisical_cluster_client_id | default(infisical_client_id, true) }}"
+        clientSecret: "{{ infisical_cluster_client_secret | default(infisical_client_secret, true) }}"
   no_log: true
 
 - name: Install htpasswd

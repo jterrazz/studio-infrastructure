@@ -40,6 +40,14 @@ Work deliberately left for later. Each line says what unblocks it.
   `app` chart go, and its dashboard link to `/d/platform-workload` is fixed.
 - **The founder's configuration**: one registry push account and one Infisical identity per repository; the
   Tailscale ACL and GitHub environment rules the security audit listed.
+- **The operator's Infisical identity becomes required**: once `.env` and the
+  repository's GitHub secrets both hold `INFISICAL_CLUSTER_CLIENT_*`, the
+  secrets role refuses a run without them and the releases role stops falling
+  back to the host's pair (`hazard: temporary` in both).
+- **The pods' identity still reads the registry's push account**: `studio-ci`
+  is a project without additional privileges, so the operator is its Viewer
+  and reads `DOCKER_REGISTRY_*` beside the pull pair it needs. Closes with the
+  pull pair in a folder of its own the operator alone reads, or a paid plan.
 - **Checks that wait on code elsewhere**, not written as checks until then:
   signews-web and jterrazz-web `alive: /healthz` (a route in each app);
   signews-api's last pipeline run (a gauge

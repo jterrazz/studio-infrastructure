@@ -115,6 +115,8 @@ jobs:
         env:
           INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_CLUSTER_CLIENT_ID: ${{ secrets.INFISICAL_CLUSTER_CLIENT_ID }}
+          INFISICAL_CLUSTER_CLIENT_SECRET: ${{ secrets.INFISICAL_CLUSTER_CLIENT_SECRET }}
         run: |
           ansible-playbook playbooks/platform.yml \
             -i inventories/ci.yml \

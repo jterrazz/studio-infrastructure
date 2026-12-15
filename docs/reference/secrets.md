@@ -45,10 +45,23 @@ deploy writes `registry-auth` and the pull Secret.
 | `studio-ci`, `/`                    | `DOCKER_REGISTRY_USERNAME`, `DOCKER_REGISTRY_PASSWORD`: the push account        | both playbooks, app CI       |
 |                                     | `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD`: the read-only account       | both playbooks               |
 
-The Infisical identity itself (`INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`)
-comes from `.env` locally and from the repository's GitHub secrets in CI; the
-deploy writes it into `platform-secrets/infisical-credentials` for the
-operator.
+## Who may read what
+
+Two universal-auth identities read this project, each limited to its folders
+by an additional privilege on the `No Access` role (Infisical's free plan has
+no custom roles; additional privileges with a `secretPath` condition are what
+it offers):
+
+| Identity                | Reads in `studio-infrastructure`                                                                 | In `studio-ci` | Credentials                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------- |
+| host (`studio-host`)    | `prod`: `/host`, `/services/networking/external-dns`, `/services/networking/cloudflared`, `/services/telemetry/grafana`, the folders the deploy reads above | Viewer         | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`      |
+| operator (`studio-cluster`) | `prod` and `staging`: `/services/**`, `/applications/**`; never `/host`                        | Viewer         | `INFISICAL_CLUSTER_CLIENT_ID`, `INFISICAL_CLUSTER_CLIENT_SECRET` |
+
+The deploy logs in as the host and writes the operator's pair into
+`platform-secrets/infisical-credentials`, the one Secret every
+`InfisicalSecret` names; so a pod's identity never reads the backups' key or
+the Tailscale OAuth pair. Until the operator's pair is set, the deploy writes
+the host's there instead, as before the split, and says so.
 
 `studio-ci` is a project of its own because CI reads it over GitHub OIDC:
 the machine identity `studio-ci` (subject
@@ -88,9 +101,9 @@ the operator.
 
 | Where                            | Secrets                                                                                                                      |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `jterrazz/studio-infrastructure` | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `CI_DEPLOY_SSH_PRIVATE` (whose public half is `security_ci_deploy_pubkey`) |
+| `jterrazz/studio-infrastructure` | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `INFISICAL_CLUSTER_CLIENT_ID`, `INFISICAL_CLUSTER_CLIENT_SECRET`, `CI_DEPLOY_SSH_PRIVATE` (whose public half is `security_ci_deploy_pubkey`) |
 | every app repository             | none: an app deploy authenticates with its job's OIDC token                                                                  |
-| `.env` (gitignored)              | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`                                                                             |
+| `.env` (gitignored)              | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `INFISICAL_CLUSTER_CLIENT_ID`, `INFISICAL_CLUSTER_CLIENT_SECRET`           |
 
 A repave needs nothing new in Infisical: an app job reads the CA from k3s'
 `/cacerts` and its identity from GitHub.
