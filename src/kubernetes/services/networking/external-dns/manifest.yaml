@@ -11,9 +11,11 @@ runtime:
   chart:
     repository: https://kubernetes-sigs.github.io/external-dns/
     name: external-dns
-    # hazard: 1.21.1 (app 0.21.0), not later: 0.22 and 0.23 generate no endpoint from any
-    # traefik.io IngressRoute (verified 2026-10-25 against the live routes); renovate.json holds it.
-    version: 1.21.1
+    # hazard: from app 0.22, external-dns reads only the external-dns.kubernetes.io/ annotation
+    # prefix, so every route's external-dns.alpha.kubernetes.io/target is ignored and no endpoint
+    # is generated (the 2026-10-25 symptom); upstream/values.yaml passes
+    # --enable-legacy-annotation-prefix until the routes carry the new prefix.
+    version: 1.24.0
     values: upstream/values.yaml
     # invariant: DNS:Edit on every public zone; upstream/values.yaml reads it as CF_API_TOKEN.
     secrets: [CLOUDFLARE_RECORDS_TOKEN]

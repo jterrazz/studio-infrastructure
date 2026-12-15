@@ -34,6 +34,11 @@ interval: 5m
 extraArgs:
   # invariant: every record it makes points at the tunnel, which resolves only at the edge.
   - --cloudflare-proxied
+  # hazard: from 0.22 only the external-dns.kubernetes.io/ prefix is read; without this flag every
+  # route's external-dns.alpha.kubernetes.io/target is ignored and nothing is published (rehearsal,
+  # 2026-12-15: 9 endpoints with it, 0 without). A migration aid upstream will remove: move the
+  # routes' annotation to the new prefix before it goes.
+  - --enable-legacy-annotation-prefix
 
 resources:
   requests:
