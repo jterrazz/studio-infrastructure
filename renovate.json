@@ -2,16 +2,21 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Boring, weekly-only Renovate config for this repo.",
-    "Watches: GitHub Actions, src/ansible/requirements.txt, specs/package.json, and through the customManagers every other pin: the upstream chart a service's manifest.yaml names (runtime.chart), image: lines under src/kubernetes/services/, the version an upstream/Dockerfile installs, the busybox digest, k3s / helm / helmfile / helm-diff (group_vars/all/versions.yml), helm-unittest and the docs toolchain (Makefile), k3d and the k8s client library (check.yaml's Upgrade test), and the Ansible collections' git tags.",
+    "Watches: GitHub Actions, src/ansible/requirements.txt, specs/package.json, and through the customManagers every other pin: the upstream chart a service's manifest.yaml names (runtime.chart), image: lines under src/kubernetes/services/, the busybox digest, k3s / helm / helmfile / helm-diff (group_vars/all/versions.yml), helm-unittest and the docs toolchain (Makefile), k3d and the k8s client library (check.yaml's Upgrade test), and the Ansible collections' git tags.",
     "Every pin has one home; CI reads it from there rather than holding a copy.",
     "Not watched: kubeconform and gitleaks (a SHA256 pin Renovate cannot recompute); Debian and Tailscale move through unattended-upgrades.",
-    "Automerge is disabled everywhere: every update lands as a PR for manual review."
+    "Automerge is disabled everywhere. A patch or a minor lands as a PR for manual review, with no dashboard approval; only a major waits for its checkbox on the Dependency Dashboard.",
+    "The Mend-hosted app injects :dependencyDashboardApproval above this file (its global config, not a preset this repo extends): every update sat in Pending Approval and no PR ever opened. This file turns it off explicitly, since a repo's own config is applied after the app's."
   ],
   "extends": [
     "config:recommended",
     "schedule:weekly"
   ],
   "automerge": false,
+  "ignorePresets": [
+    ":dependencyDashboardApproval"
+  ],
+  "dependencyDashboardApproval": false,
   "customManagers": [
     {
       "customType": "regex",
@@ -34,18 +39,6 @@
         "chart:\\n\\s+repository:\\s+(?<registryUrl>\\S+)\\n\\s+name:\\s+(?<depName>\\S+)\\n(?:\\s+#[^\\n]*\\n)*\\s+version:\\s+(?<currentValue>\\S+)"
       ],
       "datasourceTemplate": "helm"
-    },
-    {
-      "customType": "regex",
-      "description": "The npm package an image built here installs (upstream/Dockerfile); the manifest's tag is hand-synced with it and images.yaml refuses a mismatch.",
-      "managerFilePatterns": [
-        "/^src/kubernetes/services/workspace/openknowledge/upstream/Dockerfile$/"
-      ],
-      "matchStrings": [
-        "ARG OPEN_KNOWLEDGE_VERSION=(?<currentValue>\\S+)"
-      ],
-      "depNameTemplate": "@inkeep/open-knowledge",
-      "datasourceTemplate": "npm"
     },
     {
       "customType": "regex",
@@ -168,6 +161,20 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "A major waits for its checkbox on the Dependency Dashboard: it is a decision (a data migration, a CRD change, a breaking flag), not a weekly merge.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The built-in ansible-galaxy manager reads src/ansible/requirements.yml's git URLs as package names and fails every lookup; the regex manager above already watches those tags.",
+      "matchManagers": [
+        "ansible-galaxy"
+      ],
+      "enabled": false
+    },
     {
       "matchManagers": [
         "github-actions"
