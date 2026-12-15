@@ -8,7 +8,7 @@ The owner accepted it on 2026-12-15 ("accept them all").
 ## Context
 
 The one backup was the weekly snapshot of
-[ADR-024](024-backups-are-weekly-consistent-and-encrypted-to-a-public-key.md):
+[ADR-024](024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md):
 `k3s-killall`, a tar of `/var/lib/k8s-data`, k3s again. It took every app and
 public site down for two to four minutes each Sunday, a loss cost up to a week,
 and the copy was crash-consistent files: a PostgreSQL directory that restores

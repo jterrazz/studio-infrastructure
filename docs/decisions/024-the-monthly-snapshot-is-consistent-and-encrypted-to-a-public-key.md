@@ -1,11 +1,15 @@
-# ADR-024: Backups are weekly, consistent, and encrypted to a public key
+# ADR-024: The monthly snapshot is consistent and encrypted to a public key
 
 **Status:** Accepted
 **Date:** 2026-10-25
 
 Revised 2026-12-14: the snapshot is monthly with three kept, and the nightly
 exports of [ADR-031](031-every-volume-is-exported-nightly-without-stopping-anything.md)
-carry the day-to-day; the title and file name keep the old cadence.
+carry the day-to-day.
+Revised 2026-12-15: renamed from "Backups are weekly, consistent, and encrypted
+to a public key" (`024-backups-are-weekly-…`): the record decides the snapshot,
+which has been monthly since the 14th, and the exports are ADR-031's. The
+private key's home is `/host` ([ADR-036](036-the-infisical-tree-mirrors-the-repository.md)).
 
 ## Context
 
@@ -24,7 +28,7 @@ most of its bytes were the registry, which git can rebuild.
   captured mid-write.
 - **Encrypted with age to a public key** committed in
   `group_vars/all/backup.yml`; the private half is `BACKUP_AGE_IDENTITY` in
-  Infisical `/studio-infrastructure`, and nothing on the node or in the
+  Infisical `/host`, and nothing on the node or in the
   deploy needs it. age authenticates what it decrypts, which CBC did not.
 - **The registry is left out**: `make redeploy-apps` rebuilds every image from
   its repository, and it was 4.2 of the 7.2 GB. The first snapshot was 1.9 GB.
