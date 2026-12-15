@@ -87,7 +87,7 @@ test-admission: specs/node_modules/.install ## The admission policies' cases: ap
 	cd specs && CLUSTER_KUBECTL= npx vitest --run --no-file-parallelism specs/admission
 
 check-tools: ## Check the required tools are installed
-	@for tool in ansible ansible-lint kubectl orbctl helm helmfile shellcheck node jq sqlite3 age; do \
+	@for tool in ansible ansible-lint kubectl orbctl helm helmfile shellcheck node jq yq sqlite3 age; do \
 		command -v $$tool >/dev/null 2>&1 && echo "✓ $$tool" || echo "✗ $$tool"; \
 	done
 
