@@ -11,10 +11,9 @@ ContextForge, is
 
 The host names the contract a client configures, never the software. The unit is named
 after its software, as every Service is (ADR-037): it was `mcp-gateway` until 2026-12-15,
-a name that only repeated its role beside the host. `agentgateway.internal.jterrazz.com`,
-the former host, is served beside the new one (no redirect: an MCP client POSTs with its
-token) until its route counts no request for 7 days ([TODO](../../../../../TODO.md),
-Retired names).
+a name that only repeated its role beside the host. Its former host,
+`agentgateway.internal.jterrazz.com`, was served beside the new one until nothing called it
+(2026-12).
 
 ```text
 founder's Claude Code ─┐ token of mcp-client-founder           ┌─► openknowledge

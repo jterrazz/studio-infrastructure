@@ -66,8 +66,7 @@ others consume, and inject: `consumes: [telemetry]` gives a workload
 application writes a word, never an address. A capability is named by its
 contract, the word its host carries, never by the software that provides it
 (`gateway-ai`, not `cli-proxy-api`); during a rename the former name stays a
-second entry that injects both variables, until no consumer writes it
-(`intelligence`, `STUDIO_INTELLIGENCE_BASE_URL`: TODO.md, Retired names).
+second entry that injects both variables, until no consumer writes it.
 
 ## The catalog
 

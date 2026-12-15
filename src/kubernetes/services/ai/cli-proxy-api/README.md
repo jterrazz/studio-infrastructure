@@ -6,11 +6,9 @@ holding the estate's one Claude subscription login. Private at
 applications that consume it. The host and the capability name the contract a client
 configures, never the software: another gateway would keep both.
 
-`intelligence.internal.jterrazz.com`, the capability `intelligence` and
-`STUDIO_INTELLIGENCE_BASE_URL` are the former names, still served for one release beside
-the new ones (no redirect: a client POSTs). They go once the route counts no request for
-7 days and no application consumes `intelligence` ([TODO](../../../../../TODO.md),
-Retired names).
+Its former names, `intelligence.internal.jterrazz.com`, the capability `intelligence` and
+`STUDIO_INTELLIGENCE_BASE_URL`, were served beside the new ones until nothing called them
+(2026-12).
 
 ## Why it is here
 

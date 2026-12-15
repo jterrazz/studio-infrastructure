@@ -51,42 +51,18 @@ storage:
 connections:
   exposes:
     # invariant: the `gateway-ai` capability: a consumer gets the endpoint its client reads.
-    # hazard: temporary, one release: STUDIO_INTELLIGENCE_BASE_URL is injected beside
-    # GATEWAY_AI_BASE_URL until every consumer reads the new name (TODO.md, Retired names).
     - name: gateway-ai
       kind: http
       to: [signews-api]
       capability:
         env:
           GATEWAY_AI_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
-          STUDIO_INTELLIGENCE_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
-    # hazard: retired, kept until no application consumes it: the capability's former name. An
-    # application deploys with the published chart on its own schedule, so the old name resolves
-    # until the last one writes `consumes: [gateway-ai]` (TODO.md, Retired names).
-    - name: intelligence
-      kind: http
-      to: [signews-api]
-      capability:
-        env:
-          GATEWAY_AI_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
-          STUDIO_INTELLIGENCE_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
     # invariant: the host names the contract a client configures, never the unit: a new gateway
     # software keeps it.
     - name: web
       kind: http
       host: gateway-ai.internal.jterrazz.com
       to: [tailnet]
-    # invariant: a retired host is an entry named `retired-<its first label>`, so its route is
-    # `<unit>-retired-<label>` and Host > Ingress, Retired hosts, counts it without a list.
-    # hazard: retired, served beside the new host and never redirected (a client POSTs, and does
-    # not follow a redirect with its body): removed once its route has counted no request for 7
-    # days (Host > Ingress, Retired hosts; TODO.md, Retired names).
-    - name: retired-intelligence
-      kind: http
-      host: intelligence.internal.jterrazz.com
-      to: [tailnet]
-      # invariant: no probe of ours calls it, so its count is its real clients alone.
-      smoke: false
   # outside: the model providers.
   consumes: [internet]
 
