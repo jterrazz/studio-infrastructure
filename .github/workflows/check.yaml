@@ -222,7 +222,7 @@ jobs:
           render -f "$chart/ci/test-values.yaml" --set context.environment=staging
           render -f "$chart/ci/application-shared-values.yaml"
           for fixture in service-workloads service-chart service-bundled; do
-            render -f "$chart/ci/$fixture.yaml"
+            render -f "$chart/ci/$fixture-values.yaml"
           done
           for application in "$chart"/ci/*-values.yaml; do
             [ "$(yq 'has("context")' "$application")" = false ] || continue
