@@ -42,8 +42,12 @@ deploy writes `registry-auth` and the pull Secret.
 | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN`                                                      | both playbooks (the DNS records of no release) |
 | `/services/networking/cloudflared`  | `CLOUDFLARE_TUNNEL_TOKEN`                                                       | both playbooks               |
 | `/services/telemetry/grafana`       | `ADMIN_PASSWORD`                                                                | both playbooks               |
-| `studio-ci`, `/`                    | `DOCKER_REGISTRY_USERNAME`, `DOCKER_REGISTRY_PASSWORD`: the push account        | both playbooks, app CI       |
+| `studio-ci`, `/`                    | `REGISTRY_PUSH_USERNAME`, `REGISTRY_PUSH_PASSWORD` (push)                        | both playbooks, app CI       |
 |                                     | `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD`: the read-only account       | both playbooks               |
+
+For one release, each missing or empty push key falls back to its old name,
+`DOCKER_REGISTRY_USERNAME` or `DOCKER_REGISTRY_PASSWORD`. The pull account
+keeps its own keys.
 
 The Infisical identity itself (`INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`)
 comes from `.env` locally and from the repository's GitHub secrets in CI; the

@@ -18,7 +18,7 @@ import {
 // invariant: a shared app's namespace is the app's own name (ADR-023).
 export const SHARED = A;
 export const PULL_THROUGH_THE_CHART = pullReference(chartRegistryTemplate());
-export const PULL_OF_THE_PUSH_PASSWORD = pullReference('{{ .DOCKER_REGISTRY_PASSWORD.Value }}');
+export const PULL_OF_THE_PUSH_PASSWORD = pullReference('{{ .REGISTRY_PUSH_PASSWORD.Value }}');
 export const SECRET_DENIAL = `denied: an app InfisicalSecret reads /applications/${A} in env staging, or the registry pull pair, into its own namespace`;
 export const VOLUME_DENIAL =
     'denied: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app';

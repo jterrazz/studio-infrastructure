@@ -101,6 +101,7 @@ check: ## Run the checks CI runs on the tree
 	./src/scripts/tests/grafana-folders.test.sh
 	./src/scripts/tests/helmfile-passes.test.sh
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
+	cd src/ansible && ansible-playbook -i localhost, roles/secrets/tests/registry.yml
 	helm lint src/kubernetes/charts/cluster
 	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml
 	./src/scripts/catalog.sh --check

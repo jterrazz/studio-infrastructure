@@ -142,6 +142,10 @@ jobs:
       - name: Ansible Lint
         run: ansible-lint -c src/ansible/.ansible-lint src/ansible/
 
+      - name: Registry credentials
+        working-directory: src/ansible
+        run: ansible-playbook -i localhost, roles/secrets/tests/registry.yml
+
       - name: Syntax Check
         working-directory: src/ansible
         run: |
@@ -402,6 +406,9 @@ jobs:
           # outside: the name a base tree before ADR-026 reads; drop it once that base is gone.
           cloudflare_api_token: ci-dummy
           cloudflare_tunnel_token: ci-dummy
+          registry_push_username: ci
+          registry_push_password: ci-dummy
+          # hazard: the base tree reads the old variable names until the push rename lands.
           registry_username: ci
           registry_password: ci-dummy
           registry_pull_username: kubelet
