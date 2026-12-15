@@ -76,6 +76,13 @@ Work deliberately left for later. Each line says what unblocks it.
   under `/host`. Then `rclone copy` of each night's `exports/<stamp>/` after a
   good export (ADR-031, already age-encrypted, not the snapshots) and a metric
   `studio_export_offsite_last_success_timestamp_seconds` with its rule.
+- **The secrets leave Infisical with the offsite step.** Each night, a read-only
+  identity exports every folder (prod, staging and the `studio-ci` project),
+  age-encrypted like the data exports, and the copy goes offsite with them.
+  Today Infisical is the only copy of every secret, `BACKUP_AGE_IDENTITY`
+  included: losing the account loses the key to every backup. The recovery
+  key is then kept by the owner outside any service it protects (password
+  manager), the one secret that cannot be regenerated.
 - **The restore drill runs by hand.** `make export-drill` needs
   `BACKUP_AGE_IDENTITY`, so nothing alerts when nobody ran it. Unblocked by a
   place that may hold the private key and run docker: the station server, or
