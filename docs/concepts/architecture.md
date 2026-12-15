@@ -8,9 +8,9 @@ agents reach tools [MCP](mcp.md), and the boundary gate by gate
 
 ## The rule
 
-**A capability is the one name.** A capability is what the cluster offers:
-networking, secrets, the registry, telemetry, analytics, the workspace, AI.
-Its word is the folder, the namespace and the secrets folder of every service
+**A capability is the one name.** A capability is what the cluster offers,
+and there are seven: `networking`, `secrets`, `registry`, `telemetry`,
+`analytics`, `workspace`, `ai`. Its word is the folder, the namespace and the secrets folder of every service
 that provides it ([ADR-032](../decisions/032-a-capability-is-the-one-name-of-a-platform-service.md)):
 
 | Where         | Grafana, a telemetry service             |
@@ -66,6 +66,13 @@ written in another tool's format keeps that tool's file.
 | add a check                                 | `health`                            |
 | change a dashboard or an alert              | `telemetry/`                        |
 | tune the tool itself                        | `upstream/`                         |
+
+The unit's place in the tree is also its place elsewhere: Infisical
+`/services/<capability>/<service>` or `/applications/<app>`
+([Secrets](../reference/secrets.md)), and the Grafana folder
+`Services/<capability>/<service>` or `Applications/<app>`, derived by the chart
+for its dashboards and rule groups alike
+([ADR-041](../decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 
 One file, because its sections reference each other (a check names a
 connection, which names a workload): one schema judges them together and a
@@ -207,14 +214,14 @@ skills/             the agent skills other repositories load
 
 ## What is still temporary
 
-The restructure of 2026-12 is applied. Three clauses outlive it, each marked
-`hazard: temporary` where it lives, and [TODO.md](../../TODO.md) says what
-removes each:
+Each clause below is marked `hazard: temporary` where it lives, and
+[TODO.md](../../TODO.md) says what removes it:
 
-- `src/kubernetes/secrets-path-overrides.yaml`: where each derived
-  Infisical folder is until the founder moves it;
-- `legacyChartApps: [spwn-web]` in `charts/cluster/values.yaml`: spwn-web,
-  out of this restructure's reach, keeps deploying through the frozen `app`
-  chart;
+- `legacyChartApps: [spwn-web]` in `charts/cluster/values.yaml`: spwn-web
+  still deploys through the frozen `app` chart;
 - `v1-http`: an Application's Service also answers on port 80 while anything
-  written against the `app` chart dials it there.
+  written against the `app` chart dials it there;
+- a rule group's flat `folder: <unit>`, which `charts/manifest` 2.2.0 still
+  accepts and replaces;
+- `secrets-path-overrides.yaml`, in the tree and in the chart: empty, every
+  unit reads its derived folder; the code that reads it is still there.

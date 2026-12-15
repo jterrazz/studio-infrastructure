@@ -40,6 +40,10 @@ manifest.yaml  health.checks ──► charts/manifest ──► Record (one per
                        └───► studio-portal: the estate, unit by unit
 ```
 
+The prober and the portal are Applications of their own repositories
+(`jterrazz/studio-prober`, `jterrazz/studio-portal`); the portal is
+`portal.internal.jterrazz.com`, on the tailnet.
+
 Nothing in it lists a unit. The chart turns each declaration into a Record;
 the prober lists Records and runs what they say; the one Grafana rule
 (shipped by the prober, over its own metric) fires per failing check, by its
@@ -81,9 +85,6 @@ These hold by construction, not by convention:
 
 ## What is not there yet
 
-- The prober and the portal still list ConfigMaps (their branches predate the
-  Record); both must read Records before they deploy. Until the prober runs,
-  the rules of `telemetry/platform` are what alerts.
 - VictoriaMetrics' port takes deletions as well as queries, with no key: the
   two readers it admits could write. A read-only door is open work.
 - A notification failure cannot announce itself: if Slack or the relay is

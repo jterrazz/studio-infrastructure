@@ -57,5 +57,4 @@ doubled in that file. `make check` runs `src/scripts/tests/mcp-gateway.test.sh`.
 ## 3. Prove it
 
 After the deploy, a client of the group lists the server's tools, prefixed by
-its target name (`openknowledge_search`), and the unit's `mcp` check passes
-once the prober runs.
+its target name (`openknowledge_search`), and the unit's `mcp` check passes.

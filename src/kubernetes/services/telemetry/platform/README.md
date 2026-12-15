@@ -18,9 +18,4 @@ living at the repository's root
 - Its rules name their culprit (a certificate, a scrape target, a crash loop, a stale
   backup): a fact here is never also a check of another unit.
 - Its uids are `platform-*`, its folder `Services/telemetry/platform`, derived like every unit's (ADR-041).
-- Until the prober runs, these rules are what alerts.
-
-## Not in code
-
-- The folder kept the name `studio-infrastructure` before the restructure; alert rules
-  moved folder with the 2026-12 restructure, which restarted their firing state.
+- The prober's one generic rule alerts on declared checks; these rules on the rest.

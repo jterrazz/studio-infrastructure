@@ -61,5 +61,5 @@ health:
 
 `make check` renders it (an unknown key or a second target fails), and
 `kubectl get record <unit> -n <namespace> -o yaml` shows it resolved after the
-deploy. Once the prober runs, its series `studio_check_success{check="<name>"}`
-is in VictoriaMetrics, and the "state of the studio" view shows it.
+deploy. Within a minute its series `studio_check_success{check="<name>"}` is in
+VictoriaMetrics, and the portal (`portal.internal.jterrazz.com`) shows it.

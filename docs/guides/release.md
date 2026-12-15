@@ -17,6 +17,18 @@ both vantages. A change the Check's Plan judges unable to move the platform
 (the manual, the scripts, a workflow other than `check.yaml`) merges and
 deploys nothing ([CI](../reference/ci.md)).
 
+Watching a merge land:
+
+- **Deploy starts late**, by `workflow_run` once the Check of the merged
+  commit completes, about 7 minutes after the merge. "No Deploy running" right
+  after a merge proves nothing: wait for that commit's Check, then its Deploy.
+- **A Deploy run's listed head commit is not what it deploys.** It checks out
+  its Check's commit (`workflow_run.head_sha`), while the run list shows
+  main's tip. Read the commit in its checkout step; if a merge was skipped,
+  run Deploy by hand (`workflow_dispatch` deploys main's tip).
+- **Never deploy from the Mac while a CI Deploy runs**: two `helm upgrade`s
+  of one release leave it `pending-upgrade`.
+
 From the Mac, `make diff` previews a deploy and `make deploy-platform` runs
 one. The host layer is never deployed by CI: a change under a host role ships
 with `make deploy`.
@@ -32,8 +44,7 @@ The deploy's `publish` role pushes `src/kubernetes/charts/manifest` to
 - **So any change to the chart bumps its version**, in the same commit
   ([Develop](develop.md#before-you-commit)).
 - **An application pins a version** (studio-actions' `scripts/chart.sh`) and
-  gets a change by moving its pin. 2.0.0 is the first version published; 1.0.0
-  was pinned while the chart still moved and never existed in the registry.
+  gets a change by moving its pin.
 - **A version that removes or renames a key** is a major, and applications
   move to it one by one.
 

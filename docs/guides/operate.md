@@ -311,7 +311,7 @@ data/
 ├── openpanel/           postgres/ · clickhouse/ · redis/
 ├── plan/                postgres/ · objects/ · backups/
 ├── paperclip/           postgres/ · home/
-├── openknowledge/ · studio-intelligence/ (cli-proxy-api's)
+├── openknowledge/ · studio-intelligence/ (cli-proxy-api's, its former name)
 └── <app>-<env>/         one per application instance (<app>/ when shared)
 ```
 
@@ -322,9 +322,7 @@ deletion the `Retain` policy protects against.
 
 ## Rotating credentials
 
-Every folder below is the derived one ([Secrets](../reference/secrets.md));
-until the founder moves it, the key sits where
-`src/kubernetes/secrets-path-overrides.yaml` says.
+Every folder below is in [the Infisical tree](../reference/secrets.md).
 
 | What                       | How                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
