@@ -32,13 +32,14 @@ tls-san:
 # server and the kubelet bind the node address; k3s keeps 127.0.0.1 and ::1 too (ADR-006).
 bind-address: {{ k3s_node_ip }}
 
-# resolv-conf MUST be the uplink file with real upstream servers, never
-# /etc/resolv.conf (the 127.0.0.53 stub on systemd-resolved hosts). With the
-# stub, kubelet hands it to pods inheriting host DNS (CoreDNS runs
-# dnsPolicy: Default), so CoreDNS forwards into itself and its loop plugin
-# fatals on startup.
+# invariant: resolv-conf is the role's own file (resolv.conf.j2), never the host's. CoreDNS runs
+# dnsPolicy: Default, so this file is what it forwards to, and every pod inherits its search line.
+# Not /etc/resolv.conf: the 127.0.0.53 stub, so CoreDNS forwards into itself and its loop plugin
+# fatals. Not /run/systemd/resolve/resolv.conf: it carries Tailscale's `search tail77a797.ts.net`,
+# which turns every external lookup of a pod into two more forwarded queries that cannot succeed,
+# since CoreDNS forwards *.ts.net to the public resolvers, not to MagicDNS (ADR-040).
 kubelet-arg:
-  - "resolv-conf=/run/systemd/resolve/resolv.conf"
+  - "resolv-conf={{ k3s_resolv_conf }}"
 
 kube-apiserver-arg:
   # Audit trail for "who changed what". k3s writes no audit log by default, so

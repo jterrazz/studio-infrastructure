@@ -95,6 +95,15 @@
   loop: [pod-security, authentication]
   notify: Restart k3s
 
+# invariant: before config.yaml, which points kubelet at it.
+- name: Generate the resolv.conf kubelet hands CoreDNS and every pod
+  ansible.builtin.template:
+    src: resolv.conf.j2
+    dest: "{{ k3s_resolv_conf }}"
+    mode: "0644"
+  register: k3s_resolv_conf_file
+  notify: Restart k3s
+
 - name: Generate the k3s config
   ansible.builtin.template:
     src: config.yaml.j2
@@ -148,6 +157,15 @@
   retries: 10
   delay: 5
   until: k3s_nodes.rc == 0
+
+# invariant: CoreDNS reads its upstreams once, at start, and a pod its resolv.conf at creation;
+# the other pods take the new search list at their next rollout.
+- name: Restart CoreDNS onto the new upstreams
+  ansible.builtin.command: k3s kubectl -n kube-system rollout restart deployment/coredns
+  when:
+    - k3s_resolv_conf_file.changed
+    - k3s_binary.stat.exists
+  changed_when: true
 
 # invariant: secrets-encryption covers only Secrets written after it was enabled; this
 # rewrites the existing ones.

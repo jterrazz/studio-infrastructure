@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-05-11
+Revised 2026-12-15: the upstreams are `dns_upstreams` (1.1.1.1, 8.8.8.8); Quad9 refuses this network ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md), Proposed).
 
 Written 2026-10-24 from the comments in `src/ansible/` (inventories, `site.yml`,
 roles base, resolved and tailscale) that this record replaces. The Hetzner
@@ -38,8 +39,8 @@ no provisioning state and no `target` branch anywhere.
   crashloops without it). A raw-SSH play bootstraps Python before facts are
   gathered.
 - **The resolver is repaired in its own role, before tailscale and k3s.**
-  systemd-resolved with fixed upstreams (1.1.1.1, 9.9.9.9; fallbacks 1.0.0.1,
-  8.8.8.8; LLMNR and mDNS off, since both open listeners any bridge peer can
+  systemd-resolved with fixed upstreams (`dns_upstreams`: 1.1.1.1, 8.8.8.8;
+  fallbacks 1.0.0.1, 8.8.8.8; LLMNR and mDNS off, since both open listeners any bridge peer can
   answer). `DNS=` sets the global resolver but keeps the per-link DHCP one,
   which resolved also writes into `/run/systemd/resolve/resolv.conf`, the
   file kubelet hands CoreDNS: a third of in-cluster upstream lookups went to

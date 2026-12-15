@@ -71,12 +71,24 @@ A node back **logged out** after a reboot logs itself in through
 ### DNS on the VM
 
 OrbStack's DHCP hands out a resolver (`0.250.250.200`) that drops queries;
-`roles/resolved` removes it (ADR-004). Check the file kubelet hands CoreDNS,
-never `/etc/resolv.conf`, which always shows the 127.0.0.53 stub:
+`roles/resolved` removes it (ADR-004). kubelet hands CoreDNS and every pod
+`/etc/rancher/k3s/resolv.conf`, which `roles/k3s` renders from
+`dns_upstreams`, with no search domain (ADR-040); `/etc/resolv.conf` always
+shows the 127.0.0.53 stub:
 
 ```bash
-orb -m studio-infrastructure -u root cat /run/systemd/resolve/resolv.conf   # 1.1.1.1 and 9.9.9.9 only
-orb -m studio-infrastructure -u root resolvectl status eth0                 # no "DNS Servers:" line
+orb -m studio-infrastructure -u root cat /etc/rancher/k3s/resolv.conf   # dns_upstreams, no search line
+orb -m studio-infrastructure -u root resolvectl status eth0             # no "DNS Servers:" line
+make test-host                                                          # specs/host/dns: each upstream and CoreDNS answer
+```
+
+A pod's `EAI_AGAIN` the node does not see is an upstream refusing: CoreDNS
+passes the `REFUSED` on, musl retries it into `EAI_AGAIN`, systemd-resolved
+switches server. CoreDNS counts it per upstream, without its log plugin:
+
+```bash
+kubectl -n kube-system port-forward deploy/coredns 9153 &
+curl -s localhost:9153/metrics | grep 'coredns_proxy_request_duration_seconds_count'   # rcode per `to`
 ```
 
 ### Objects that need a gesture before they move

@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-07-26
+Revised 2026-12-15: kubelet's `resolv-conf` is the role's own file ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md), Proposed).
 
 Written 2026-10-24 from the comments in `src/ansible/roles/k3s/` and
 `group_vars` (the single-target restructure, dfc3c78, and 1d3e207, which
@@ -28,10 +29,11 @@ costs something and buys nothing, and some are traps.
   forgot `storageClassName` would land on ephemeral storage and be deleted
   with its claim. With no default class, such a PVC stays Pending: loud and
   harmless.
-- **kubelet's `resolv-conf` is pinned** to
-  `/run/systemd/resolve/resolv.conf`, the uplink file. With the 127.0.0.53
-  stub, CoreDNS (`dnsPolicy: Default`) forwards into itself and its loop
-  plugin fatals at startup.
+- **kubelet's `resolv-conf` is pinned** to `/etc/rancher/k3s/resolv.conf`,
+  which the role renders: the declared upstreams, no search domain
+  ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)). With
+  the 127.0.0.53 stub, CoreDNS (`dnsPolicy: Default`) forwards into itself
+  and its loop plugin fatals at startup.
 - **TLS SANs are the tailnet IP and MagicDNS name**, the addresses the laptop
   and CI use; `ansible_host` (`orb`) is never one, no client can present it.
 - **Flags k3s silently ignores are a trap**: Pod Security is wired with the

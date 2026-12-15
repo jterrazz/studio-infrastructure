@@ -1,0 +1,6 @@
+# Managed by Ansible (roles/k3s). kubelet's --resolv-conf: what CoreDNS forwards
+# to and the search list every pod inherits, so no `search` line, never the
+# tailnet's (ADR-040).
+{% for server in dns_upstreams %}
+nameserver {{ server }}
+{% endfor %}
