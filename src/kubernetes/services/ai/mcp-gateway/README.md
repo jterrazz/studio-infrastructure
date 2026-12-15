@@ -53,7 +53,7 @@ One workload, `mcp-gateway`: one Rust binary, whose whole catalogue is
   | Client               | `studio`                                                                 | `home` |
   | -------------------- | ------------------------------------------------------------------------ | ------ |
   | `mcp-client-founder` | every tool                                                               | every tool |
-  | `mcp-client-agents`  | OpenKnowledge but `delete`, `move`, `restore_version`, `import`, `install` | none (403) |
+  | `mcp-client-agents`  | OpenKnowledge, the 14 tools its allow-list names (not `delete`, `move`, `restore_version`, `import`, `install`, nor any tool a new version adds) | none (403) |
   | `studio-prober`      | `tools/list` alone                                                       | `tools/list` alone |
 
 - **An upstream's credential** (Plan's key, a GitHub token) lives in Infisical

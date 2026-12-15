@@ -151,8 +151,9 @@ connections:
     # invariant: the MCP server, for the gateway, which holds the key it answers to
     # (services/ai/mcp-gateway, upstream/inactive.yaml until the founder creates it).
     # hazard: without a key it answers 401 to anyone, the prober included, so it has no check of its
-    # own: the gateway's listing is its check. It also stays on the `api` route until the gateway
-    # holds the key, which then takes `except: [/mcp]`.
+    # own, and the gateway has no listing check yet (TODO.md: the prober lists through the gateway):
+    # activated before that check, a refused key drops it from /studio/mcp silently (failOpen). It
+    # also stays on the `api` route until the gateway holds the key, which then takes `except: [/mcp]`.
     - name: mcp
       kind: mcp
       workload: plan-api

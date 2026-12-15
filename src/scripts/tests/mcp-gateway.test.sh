@@ -104,6 +104,55 @@ clients=$(yq -r '.connections.clients[]' "$MANIFEST" | sorted)
 named=$(grep -oE '"mcp-client-[a-z0-9-]+"' "$CONFIG" "$INACTIVE" -h | tr -d '"' | sorted)
 check "the clients the rules name are the ServiceAccounts the manifest renders" equals "$named" "$clients"
 
+# invariant: who enters a group is a namespace and a ServiceAccount, both named in every rule: the
+# founder's and the agents' accounts in platform-ai, the prober's in studio-prober, no other pair.
+# A rule without its namespace clause admits a same-named account of any namespace.
+SA='jwt["kubernetes.io"].serviceaccount.name'
+NS='jwt["kubernetes.io"].namespace'
+IN_LIST='^jwt\["kubernetes\.io"\]\.namespace == "([a-z0-9-]+)" && jwt\["kubernetes\.io"\]\.serviceaccount\.name in \[("[a-z0-9-]+"(, "[a-z0-9-]+")*)\]$'
+entry_rules=$( { yq -r '.mcp.endpoints[].policies.authorization.rules[].allow' "$CONFIG"; yq -r '.groups[].policies.authorization.rules[].allow' "$INACTIVE"; } )
+admitted=""
+malformed=""
+while IFS= read -r rule; do
+    [ -n "$rule" ] || continue
+    if [[ "$rule" =~ ^"$NS"\ ==\ \"([a-z0-9-]+)\"\ \&\&\ "$SA"\ ==\ \"([a-z0-9-]+)\"$ ]]; then
+        admitted+="${BASH_REMATCH[1]}/${BASH_REMATCH[2]} "
+    elif [[ "$rule" =~ $IN_LIST ]]; then
+        ns="${BASH_REMATCH[1]}"
+        for name in $(tr ',' ' ' <<< "${BASH_REMATCH[2]}" | tr -d '"'); do admitted+="$ns/$name "; done
+    else
+        malformed+="[$rule] "
+    fi
+done <<< "$entry_rules"
+check "every entry rule names one namespace and its ServiceAccounts, nothing else" equals "$malformed" ""
+expected_pairs="studio-prober/studio-prober $(for client in $(yq -r '.connections.clients[]' "$MANIFEST"); do printf 'platform-ai/%s ' "$client"; done)"
+check "the accounts admitted are the manifest's clients in platform-ai and the prober in studio-prober" equals \
+    "$(sorted <<< "$admitted")" "$(sorted <<< "$expected_pairs")"
+
+# invariant: what a client may call opens with who it is, and the agents' tools are an allow-list:
+# a tool a new server version adds, or a variant of a name, is refused until it is written. The
+# prober lists alone. No rule is a bare `true`.
+call_rules=$( { yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].allow' "$CONFIG"; yq -r '.groups[].policies.mcpAuthorization.rules[].allow' "$INACTIVE"; yq -r '.servers[].rules[]?' "$INACTIVE"; } )
+anonymous=""
+denying=""
+prober=""
+while IFS= read -r rule; do
+    [ -n "$rule" ] || continue
+    if [[ "$rule" =~ ^"$SA"\ ==\ \"([a-z0-9-]+)\"( \&\& .+)?$ ]]; then
+        who="${BASH_REMATCH[1]}"
+        case " $(yq -r '.connections.clients[]' "$MANIFEST" | tr '\n' ' ') studio-prober " in *" $who "*) ;; *) anonymous+="[$rule] ";; esac
+        [ "$who" != "studio-prober" ] || [ "$rule" = "$SA == \"studio-prober\" && mcp.methodName == \"tools/list\"" ] || prober+="[$rule] "
+    else
+        anonymous+="[$rule] "
+    fi
+    case "$rule" in *'!('*|*'!='*) denying+="[$rule] ";; esac
+done <<< "$call_rules"
+check "every call rule opens with a client the manifest renders, or the prober" equals "$anonymous" ""
+check "no call rule is a deny-list (no negation): a new tool is refused until named" equals "$denying" ""
+check "the prober's rule is tools/list alone" equals "$prober" ""
+check "the agents' OpenKnowledge tools are named one by one" test -n \
+    "$(yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].allow' "$CONFIG" | grep -F "$SA == \"mcp-client-agents\" && mcp.tool.target == \"openknowledge\" && mcp.tool.name in [" || true)"
+
 read_files=$(grep -ohE '/secrets/[A-Z0-9_]+' "$CONFIG" | sorted)
 mounted=$(yq -r '.runtime["mcp-gateway"].secretFiles | keys | .[]' "$MANIFEST" | sorted)
 check "every file the config reads under /secrets/ is mounted from the unit's secrets" equals "$read_files" "$mounted"

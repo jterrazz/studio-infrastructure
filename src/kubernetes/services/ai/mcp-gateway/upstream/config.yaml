@@ -25,8 +25,11 @@ mcp:
   # invariant: a tool is named <server>_<tool> (openknowledge_search): the server is in the name,
   # so two servers never collide and a tool rule can name its server.
   prefixMode: always
-  # invariant: a dead server leaves its group instead of failing it; the gateway's `mcp` check
-  # (manifest.yaml) counts one tool per server, which is what sees it gone.
+  # invariant: a dead server leaves its group instead of failing it.
+  # hazard: nothing sees it gone yet: the gateway's Record has no `mcp` check (only gateway-answers
+  # and config-synchronized) until the prober lists through the gateway with its token (TODO.md).
+  # OpenKnowledge keeps its own direct check; a `smoke: false` server (Plan) has none, so none is
+  # activated before that check exists.
   failureMode: failOpen
   # value: no session at the door: a `tools/list` is one request, and a restart of the gateway cuts
   # no client. The gateway still opens and closes a session with a server that keeps one.
@@ -68,7 +71,9 @@ mcp:
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder"'
         # value: the agents read and write the knowledge base; they do not delete, move, restore
         # an old version, or bring in content from outside it (import, install).
-        - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openknowledge" && !(mcp.tool.name in ["delete", "move", "restore_version", "import", "install"])'
+        # invariant: an allow-list, by exact name: a tool a new OpenKnowledge adds, or a variant of a
+        # name (openknowledge_Delete), is neither listed nor callable until it is written here.
+        - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openknowledge" && mcp.tool.name in ["exec", "search", "links", "lint", "audit", "write", "edit", "history", "skills", "checkpoint", "palette", "config", "preview_url", "share_link"]'
         # invariant: the prober lists and calls nothing.
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
   # invariant: the home group (/home/mcp) is not served while every server of it is inactive: a
