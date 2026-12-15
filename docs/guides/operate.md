@@ -1,7 +1,7 @@
 # Operating
 
-What to run when something is down, how to rebuild from nothing, and the
-gestures that rotate a credential or add a service. Where each secret lives is
+What to run when something is down, how to rebuild from nothing, how the data
+is saved and restored, and the gestures that rotate a credential. Where each secret lives is
 [Secrets](../reference/secrets.md), the boundary is
 [Security](../concepts/security.md), and the rules a change follows are
 [Develop](develop.md).
@@ -86,13 +86,14 @@ orb -m studio-infrastructure -u root resolvectl status eth0                 # no
 - **The cluster's own objects are a release** (`charts/cluster`): a file removed
   is an object removed on the next deploy, except a namespace, which
   `helm.sh/resource-policy: keep` leaves standing with its data; delete one by
-  hand. A release dropped from the helmfile stays installed: set
-  `installed: false` for one deploy, then remove its entry.
+  hand. A unit whose folder is deleted stays installed, since the
+  helmfile no longer renders it: `helm uninstall` its releases by hand, after
+  checking its volumes are `Retain` (they are, always).
 - **Helm adopts an existing object** only with the annotations
   `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace` and the label
   `app.kubernetes.io/managed-by=Helm`. A Deployment whose selector changes
   cannot be adopted at all: delete it right before the deploy, an outage for
-  that workload. Never do this to `registry`: the deploy workflow logs in to it
+  that workload. Never do this to `zot`: the deploy workflow logs in to it
   first, so recreate it with `make deploy-platform` from the Mac.
 
 ### Test the tailnet path from a peer
@@ -137,25 +138,159 @@ with its repository.
 
 ## Backups
 
-The node snapshots every persistent volume but the registry each Sunday at
-03:30, stopping every workload for two to four minutes
-([TODO](../../TODO.md)), encrypted with age to a
-public key, into `~/.studio-infrastructure/backups/`, the four newest kept
-([ADR-024](../decisions/024-backups-are-weekly-consistent-and-encrypted-to-a-public-key.md)).
-`make backup` takes one now; `make backup ARGS=--verify` decrypts the newest
-with `BACKUP_AGE_IDENTITY` and lists what it holds.
+Two copies, both taken by the node (`roles/backup`), both encrypted with age to
+one public key, both on the Mac under `~/.studio-infrastructure/`:
+
+| Copy     | When                           | Holds                                                                  | Stops           | Kept         |
+| -------- | ------------------------------ | ---------------------------------------------------------------------- | --------------- | ------------ |
+| export   | every night, 02:30             | every volume the way its content asks, `exports/<stamp>/`              | nothing         | seven nights |
+| snapshot | the first Sunday of the month, 03:30 | a tar of the whole data tree but the registry, `backups/`        | every workload, two to four minutes | three |
+
+The export
+([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md))
+reads the cluster each night: a volume mounted by a PostgreSQL pod is a
+`pg_dumpall`, by a ClickHouse pod a `BACKUP`, and any other volume a tar of its
+directory in which each SQLite database is a consistent copy. A new volume is
+exported without anyone listing it. After a boot or a snapshot the export
+waits up to ten minutes for the database pods; one that is still not ready
+fails its volume's export and is never copied as files.
+
+A volume is left out only by a decision: `storage.<volume>.backup: none` in its manifest (the
+telemetry stores, the registry, OpenPanel's Redis, Plan's pre-migration
+dumps), which the chart writes on the PV as `studio.jterrazz.com/backup: none`,
+or a `staging` environment label. `backup_export_skip_volumes` in
+`group_vars/all/backup.yml` repeats those decisions for the pre-restructure
+releases, which carry no annotation, and is emptied when the cutover ends.
+
+A night holds one file per export, plus two that describe it:
+
+```text
+exports/20261215T023000Z/
+├── index.tsv                                     file · kind · volume · namespace · image · bytes · ok|skipped|failed
+├── counts.tsv.age                                the row counts read at the source, per export
+├── plan-postgres.pgdumpall.sql.gz.age            postgres
+├── openpanel-clickhouse.clickhouse.tar.age       clickhouse
+├── signews-api-prod-data.database_main.sqlite.sqlite.gz.age    sqlite, one per database
+└── signews-api-prod-data.files.tar.gz.age        files: the volume without its live databases
+```
+
+The snapshot
+([ADR-024](../decisions/024-backups-are-weekly-consistent-and-encrypted-to-a-public-key.md))
+is the only copy of the telemetry stores and the restore of last resort.
+
+| Gesture                           | Does                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------- |
+| `make backup ARGS=--export`       | an export now                                                                     |
+| `make export-drill`               | the restore drill on the newest night ([below](#the-restore-drill))               |
+| `make backup`                     | a snapshot now: every workload stops for two to four minutes                      |
+| `make backup ARGS=--verify`       | decrypts the newest snapshot with `BACKUP_AGE_IDENTITY` and lists what it holds   |
+
+Freshness is two series node-exporter reads from
+`/var/lib/node-exporter/textfile/` and VictoriaMetrics scrapes:
+`studio_export_last_success_timestamp_seconds`, written only when every export
+of a night succeeded (the `platform-export-stale` rule, past 30 hours), and
+`studio_backup_last_success_timestamp_seconds` (`platform-backup-stale`, past
+36 days). When the export alert fires, `journalctl -u studio-export` on the
+node names the volume, and that night's `index.tsv` carries `failed` on its
+line; the other volumes were still exported.
+
+### The restore drill
+
+`make export-drill` proves a night restores, on the Mac, touching nothing live.
+It decrypts each export with `BACKUP_AGE_IDENTITY`, loads it into a throwaway
+docker container of the image it was exported from (PostgreSQL, ClickHouse) or
+opens it (SQLite, file archives), and compares row counts with the ones
+recorded at the source. SQLite and file archives must match exactly; a
+PostgreSQL or ClickHouse table may drift by ten rows or 2%, since the source
+was live between its count and its dump. Run it after any change to the
+export, and before trusting a night for a migration.
+
+```bash
+make export-drill                                  # the newest night
+make export-drill ARGS="--night 20261215T023000Z"
+make export-drill ARGS="--only postgres,sqlite"    # the ClickHouse container takes 1.5 GB
+```
 
 ## Restoring from backup
 
-All persistent state is `/var/lib/k8s-data` on the node, a symlink to
-`~/.studio-infrastructure/data` on the Mac. To restore, stop the consumer,
-replace its directory from a snapshot, and start it again:
+Restore one thing from an export; reach for the snapshot when a whole tree is
+gone. Every command reads the private key from a file holding
+`BACKUP_AGE_IDENTITY`; age is on the node (`orb -m studio-infrastructure -u
+root`), which sees the exports under `/mnt/mac`. Stop the consumer first and
+start it after, each time.
+
+### PostgreSQL
+
+`<volume>.pgdumpall.sql.gz.age`. The dump recreates roles and
+databases, so it loads into an empty server: stop the pod, move the volume's
+`pgdata/` aside, start the pod (the image runs `initdb`), then load. It
+restores into the same or a newer major.
+
+```bash
+age -d -i <identity file> plan-postgres.pgdumpall.sql.gz.age | gunzip \
+  | kubectl exec -i -n platform-workspace deploy/plan-postgres -- sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
+```
+
+Two errors are expected and harmless, `role "<user>" already exists` and
+`database "<name>" already exists`: `initdb` created both a moment earlier,
+and the dump then sets the role's password and fills the database. Any other
+`ERROR:` is a real one.
+
+### ClickHouse
+
+`<volume>.clickhouse.tar.age`. Put the archive back where
+ClickHouse reads backups, as its user, and restore into a server that does not
+hold the databases (`DROP DATABASE openpanel` first, or an emptied volume):
+
+```bash
+age -d -i <identity file> openpanel-clickhouse.clickhouse.tar.age \
+  > /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
+chown 101:101 /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
+kubectl exec -n platform-analytics deploy/op-clickhouse -- \
+  clickhouse-client --query "RESTORE ALL FROM File('restore.tar')"
+rm /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
+```
+
+### SQLite
+
+`<volume>.<path>.sqlite.gz.age`, where `database_main.sqlite` is
+`database/main.sqlite`. Scale the app to zero, replace the file, and remove
+the old database's `-wal` and `-shm`, which belong to the file being replaced:
+
+```bash
+age -d -i <identity file> signews-api-prod-data.database_main.sqlite.sqlite.gz.age | gunzip \
+  > /var/lib/k8s-data/signews-api-prod/database/main.sqlite
+rm -f /var/lib/k8s-data/signews-api-prod/database/main.sqlite-{wal,shm}
+```
+
+Grafana's is `grafana-data.grafana.db.sqlite.gz.age`, restored to
+`/var/lib/grafana-node-local/grafana.db` and owned by `472:472`.
+
+### Files
+
+`<volume>.files.tar.gz.age`: Plan's object store, Paperclip's home, and what
+sits beside a SQLite database. It holds the volume's directory
+without its live SQLite databases, so restore those from their own export:
+
+```bash
+age -d -i <identity file> paperclip-home.files.tar.gz.age | tar -xzf - -C /var/lib/k8s-data/paperclip/home
+```
+
+Paperclip is two exports of one night, `paperclip-postgres` and
+`paperclip-home`: the home holds the key that decrypts what the database
+stores, so restore both from the same stamp.
+
+### The whole tree
+
+From a snapshot. All persistent state is
+`/var/lib/k8s-data` on the node, a symlink to `~/.studio-infrastructure/data`
+on the Mac:
 
 ```bash
 age -d -i <identity file> k8s-data-<stamp>.tar.gz.age | tar -xzf - -C <target>
 ```
 
-The registry is not in a snapshot: after restoring onto a new node,
+The registry is in neither copy: after restoring onto a new node,
 `make redeploy-apps` rebuilds every image.
 
 ```text
@@ -165,22 +300,27 @@ data/
 ├── openpanel/           postgres/ · clickhouse/ · redis/
 ├── plan/                postgres/ · objects/ · backups/
 ├── paperclip/           postgres/ · home/
-└── <app>-<env>/         one per app volume, from the app chart (<app>/ when shared)
+├── openknowledge/ · studio-intelligence/ (cli-proxy-api's)
+└── <app>-<env>/         one per application instance (<app>/ when shared)
 ```
 
 Grafana's volume lives in the VM (`/var/lib/grafana-node-local`), and a repave
-resets it. Every directory here survives a repave, so deleting one is the
-deletion the `Retain` policy protects against. Database-consistent dumps are
-in [the OpenPanel README](../../src/kubernetes/services/openpanel/README.md#backup-and-restore).
+resets it: its database comes back from the nightly export, never from a
+snapshot. Every directory here survives a repave, so deleting one is the
+deletion the `Retain` policy protects against.
 
 ## Rotating credentials
+
+Every folder below is the derived one ([Secrets](../reference/secrets.md));
+until the founder moves it, the key sits where
+`src/kubernetes/secrets-path-overrides.yaml` says.
 
 | What                       | How                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Any Infisical-held secret  | Change it in Infisical. The operator resyncs every 5 minutes (its default; no CR sets `syncConfig`), and `kubectl delete pod -n platform-secrets -l control-plane=controller-manager` forces it. A consumer reading it as env still needs a rollout restart, and a deploy secret a `make deploy-platform`. |
-| `CLOUDFLARE_TUNNEL_TOKEN`  | A new connector token in Zero Trust, stored at `/studio-infrastructure`, a resync, then `kubectl rollout restart deploy/cloudflared -n platform-networking`.                                                                                                                                               |
-| `CLOUDFLARE_DNS01_TOKEN`   | A new token (Zone, DNS, Edit on `jterrazz.com`) at `/studio-infrastructure`, then `make deploy-platform`, which rewrites `cloudflare-api-token`; revoke the old one.                                                                                                                                       |
-| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on every public zone; Account, Cloudflare Tunnel, Edit) at `/studio-infrastructure`, a resync, then `kubectl rollout restart deploy/external-dns -n platform-networking`; revoke the old one.                                                                                 |
+| `CLOUDFLARE_TUNNEL_TOKEN`  | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n platform-networking`.                                                                                                                                               |
+| `CLOUDFLARE_DNS01_TOKEN`   | A new token (Zone, DNS, Edit on `jterrazz.com`) in `/host`, then `make deploy-platform`, which rewrites `cloudflare-api-token`; revoke the old one.                                                                                                                                       |
+| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on every public zone; Account, Cloudflare Tunnel, Edit) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n platform-networking`; revoke the old one.                                                                                 |
 | The registry accounts      | Two accounts overlapping, never a swap: [below](#rotating-the-registry-password).                                                                                                                                                                                                                          |
 | CI deploy SSH key          | `ssh-keygen -t ed25519`, the public half into `security_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy`.                                                                                                                                    |
 
@@ -223,7 +363,7 @@ it from Infisical and pass it through the environment.
    kubectl create secret generic registry-auth -n platform-registry \
      --from-file=htpasswd=/tmp/htpasswd --dry-run=client -o yaml | kubectl apply -f -
    rm -f /tmp/htpasswd
-   kubectl rollout restart deploy/registry -n platform-registry   # Zot reads it at start
+   kubectl rollout restart deploy/zot -n platform-registry   # Zot reads it at start
    ```
 
 2. **Store the new pair in `studio-ci`**, generated without whitespace: a
@@ -247,7 +387,7 @@ control-plane=controller-manager`; no app redeploy is needed.
 
    ```bash
    gh workflow run deploy.yaml -R jterrazz/studio-infrastructure   # or make deploy-platform
-   kubectl rollout restart deploy/registry -n platform-registry
+   kubectl rollout restart deploy/zot -n platform-registry
    ```
 
 The workflow logs in to the registry before anything else, so it is safe while
@@ -268,39 +408,17 @@ regctl repo ls registry.internal.jterrazz.com
 regctl tag ls registry.internal.jterrazz.com/<app>
 ```
 
-## Add a platform service
+## Adding things
 
-A platform service is a directory under `src/kubernetes/services/` holding one
-values file per release, named after the chart that renders it
-([Architecture](../concepts/architecture.md#four-layers)). Prefer a maintained
-upstream chart, else the app chart; a raw manifest is the last resort.
-
-1. **Namespace**: add it to `src/kubernetes/charts/cluster/values.yaml` with its
-   Pod Security level and baseline flags; a rule for a workload goes there,
-   under `templates/network-policies/`, only when no release of ours can
-   declare it (cert-manager's).
-2. **Values**: `service.yaml` for the route, certificate, volumes, credentials
-   and policy, plus `values.yaml` for an upstream chart or one app-chart file
-   per workload. `registry/` is the single-workload example, `openpanel/` the
-   multi-workload one.
-3. **Release**: one block in `src/kubernetes/helmfile.yaml.gotmpl` with its pinned
-   `version:`; the `<svc>-platform` sibling inherits the `platform`
-   template. That block is the whole declaration.
-4. **Route**: `access` defaults to `private`, under `*.internal`. A public zone is
-   [two steps](develop.md#dns-has-exactly-three-owners). Add `smoke:` only
-   when `GET /` does not answer 200.
-5. **Network**: a `network:` block in `service.yaml` for an upstream chart, with
-   the pod labels read off the running pods; `spec.network` for an app-chart
-   workload, where a datastore is `isolated: true`. Ports are pod ports.
-6. **Secrets**: `secrets: { path, secretName }` in `service.yaml` for a name a
-   chart reads literally, `spec.secrets` for env vars.
-7. `make check`, then merge: `deploy.yaml` deploys it.
+Each has its own guide: [a service](add-a-service.md),
+[an application](add-an-application.md), [a check](add-a-check.md),
+[an MCP server](expose-an-mcp.md).
 
 ## Remove a public route
 
 external-dns runs `upsert-only` ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)):
 it publishes a public route's record and never deletes one, so a route
-removed from an `ingress` list or an app retired leaves its records behind, a
+removed from a manifest's `exposes` or an application retired leaves its records behind, a
 CNAME to the tunnel that answers 404. Delete them by hand in the zone, both
 of them:
 

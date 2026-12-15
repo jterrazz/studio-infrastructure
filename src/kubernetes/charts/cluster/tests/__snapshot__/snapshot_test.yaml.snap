@@ -46,25 +46,95 @@ matches the recorded render:
                     !('studio.jterrazz.com/environment' in object.metadata.labels) &&
                     object.metadata.name == object.metadata.labels['studio.jterrazz.com/app']
                   : 'studio.jterrazz.com/environment' in object.metadata.labels &&
+                    object.metadata.labels['studio.jterrazz.com/environment'] in variables.environments &&
                     object.metadata.name == object.metadata.labels['studio.jterrazz.com/app'] + '-' + object.metadata.labels['studio.jterrazz.com/environment']
               )
             )
           message: an app namespace is <app>-<environment>, or <app> when shared, as its studio.jterrazz.com/ labels state
-        - expression: '!variables.isVolume || object == null || (object.metadata.name.endsWith(''-data'') && has(object.spec.hostPath) && object.spec.hostPath.path == ''/var/lib/k8s-data/'' + object.metadata.name.substring(0, size(object.metadata.name) - 5))'
-          message: an app volume is a hostPath at /var/lib/k8s-data/<name minus -data>
+        - expression: |-
+            !variables.isNamespace || object == null || !(
+              object.metadata.name == 'default' || object.metadata.name.startsWith('kube-') ||
+              object.metadata.name.startsWith('platform-')
+            )
+          message: an app namespace is never default, kube-* or platform-*
+        - expression: |-
+            !variables.isVolume || object == null || (
+              variables.volumeApps.size() > 0 &&
+              has(object.spec.hostPath) &&
+              (object.spec.hostPath.path == '/var/lib/k8s-data/' + variables.volumeInstance ||
+               object.spec.hostPath.path.startsWith('/var/lib/k8s-data/' + variables.volumeInstance + '/')) &&
+              !object.spec.hostPath.path.contains('..') && !object.spec.hostPath.path.endsWith('/') &&
+              object.metadata.name.startsWith(variables.volumeInstance + '-') &&
+              (variables.volumeClaimed || variables.volumeApps.exists(a, a in variables.legacyChartApps)) &&
+              (!has(object.metadata.labels) || !('studio.jterrazz.com/unit' in object.metadata.labels) ||
+               object.metadata.labels['studio.jterrazz.com/unit'] in variables.repositoryOwnApps)
+            )
+          message: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app
+        - expression: |-
+            !variables.isRoute || object == null || object.spec.routes.all(r,
+              r.all(k, k in ['kind', 'match', 'middlewares', 'services']) &&
+              (!has(r.kind) || r.kind == 'Rule') &&
+              (!has(r.services) || r.services.all(s,
+                s.all(k, k in ['kind', 'name', 'namespace', 'port']) &&
+                (!has(s.namespace) || s.namespace == request.namespace) &&
+                (!has(s.kind) || s.kind == 'Service') && !s.name.contains('@'))) &&
+              (!has(r.middlewares) || r.middlewares.all(m,
+                m.all(k, k in ['name', 'namespace']) &&
+                (!has(m.namespace) || m.namespace == request.namespace) && !m.name.contains('@')))
+            )
+          message: an app route names Services and Middlewares of its own namespace only
+        - expression: |-
+            !variables.isRoute || object == null || object.spec.routes.all(r,
+              r.match.matches('^Host\\(`[A-Za-z0-9.-]+`\\)( && PathPrefix\\(`/[A-Za-z0-9._/-]*`\\))?( && !PathPrefix\\(`/[A-Za-z0-9._/-]*`\\))*$') &&
+              r.match.substring(6, r.match.indexOf('`)')) in variables.hosts
+            )
+          messageExpression: '''an app route is Host(`<host>`) with at most a PathPrefix, for a host the platform grants '' + variables.app + '' (charts/cluster, applicationHosts)'''
+        - expression: |-
+            !variables.isRoute || object == null || (
+              has(object.spec.entryPoints) && object.spec.entryPoints.size() > 0 &&
+              object.spec.entryPoints.all(e, e in ['websecure', 'tunnel']) &&
+              object.spec.all(k, k in ['entryPoints', 'routes', 'tls']) &&
+              (!has(object.spec.tls) || object.spec.tls.size() == 0)
+            )
+          message: an app route listens on websecure or tunnel, with the platform's TLS options
+        - expression: '!variables.isMiddleware || object == null || object.spec.all(k, k in [''stripPrefix'', ''redirectRegex''])'
+          message: an app Middleware strips a prefix or redirects, nothing else
+        - expression: |-
+            !variables.isService || object == null || (
+              (!has(object.spec.type) || object.spec.type == 'ClusterIP') &&
+              (!has(object.spec.externalIPs) || object.spec.externalIPs.size() == 0)
+            )
+          message: an app Service is a ClusterIP with no external address
+        - expression: |-
+            !variables.isNetworkPolicy || object == null || !has(object.spec.egress) || object.spec.egress.all(rule, has(rule.to) && rule.to.size() > 0 && rule.to.all(peer,
+              !has(peer.ipBlock) || (
+                peer.ipBlock.cidr == '0.0.0.0/0' && has(peer.ipBlock.except) &&
+                ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '198.19.0.0/16', '169.254.0.0/16']
+                  .all(range, range in peer.ipBlock.except)) || (
+                variables.app in variables.recordReaders &&
+                peer.ipBlock.cidr == '0.0.0.0/0' && !has(peer.ipBlock.except) &&
+                has(rule.ports) && rule.ports.size() == 1 && rule.ports.all(p,
+                  has(p.port) && p.port == 6443 && !has(p.endPort) && (!has(p.protocol) || p.protocol == 'TCP')))))
+          message: an app NetworkPolicy dials named peers or the public internet, never a private address range (an app granted `records` also dials port 6443)
         - expression: |-
             !variables.isInfisicalSecret || object == null || (
+              object.spec.all(k, k in ['authentication', 'hostAPI', 'managedKubeSecretReferences', 'syncConfig']) &&
+              (!has(object.spec.syncConfig) || object.spec.syncConfig.all(k, k == 'resyncInterval')) &&
               object.spec.hostAPI == 'https://eu.infisical.com' &&
               object.spec.authentication.all(method, method == 'universalAuth') &&
+              object.spec.authentication.universalAuth.all(k, k in ['credentialsRef', 'secretsScope']) &&
+              object.spec.authentication.universalAuth.secretsScope.all(k, k in ['envSlug', 'projectSlug', 'secretsPath']) &&
               object.spec.authentication.universalAuth.credentialsRef.secretNamespace == 'platform-secrets' &&
               object.spec.authentication.universalAuth.credentialsRef.secretName == 'infisical-credentials' &&
-              !has(object.spec.managedSecretReference) &&
               has(object.spec.managedKubeSecretReferences) &&
-              object.spec.managedKubeSecretReferences.all(r, r.secretNamespace == request.namespace) &&
+              object.spec.managedKubeSecretReferences.all(r,
+                r.all(k, k in ['creationPolicy', 'secretName', 'secretNamespace', 'secretType', 'template']) &&
+                (!has(r.template) || r.template.all(k, k == 'data')) &&
+                r.secretNamespace == request.namespace) &&
               (
                 (object.spec.authentication.universalAuth.secretsScope.projectSlug == 'studio-infrastructure' &&
                  variables.appIsTheRepository &&
-                 object.spec.authentication.universalAuth.secretsScope.secretsPath == '/' + variables.app &&
+                 object.spec.authentication.universalAuth.secretsScope.secretsPath in variables.secretsPaths &&
                  variables.secretsEnv != '' &&
                  object.spec.authentication.universalAuth.secretsScope.envSlug == variables.secretsEnv) ||
                 (object.spec.authentication.universalAuth.secretsScope.projectSlug == variables.registryProject &&
@@ -72,7 +142,7 @@ matches the recorded render:
                  object.spec.managedKubeSecretReferences.all(r, has(r.template) && r.template.data == {'.dockerconfigjson': variables.registryTemplate}))
               )
             )
-          messageExpression: '''an app InfisicalSecret reads /'' + variables.app + '' in env '' + variables.secretsEnv + '', or the registry pull pair, into its own namespace'''
+          messageExpression: '''an app InfisicalSecret reads /applications/'' + variables.app + '' in env '' + variables.secretsEnv + '', or the registry pull pair, into its own namespace'''
         - expression: '!(request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource == ''rolebindings'') || object == null || (object.roleRef.kind == ''ClusterRole'' && object.roleRef.name == ''app-namespace-admin'' && has(object.subjects) && object.subjects.all(s, s.kind == ''User'' && s.name == request.userInfo.username))'
           message: an app RoleBinding binds app-namespace-admin to its own identity only
       variables:
@@ -96,6 +166,22 @@ matches the recorded render:
           name: owned
         - expression: request.resource.group == 'secrets.infisical.com' && request.resource.resource == 'infisicalsecrets'
           name: isInfisicalSecret
+        - expression: request.resource.group == 'traefik.io' && request.resource.resource == 'ingressroutes'
+          name: isRoute
+        - expression: request.resource.group == 'traefik.io' && request.resource.resource == 'middlewares'
+          name: isMiddleware
+        - expression: request.resource.group == '' && request.resource.resource == 'services'
+          name: isService
+        - expression: request.resource.group == 'networking.k8s.io' && request.resource.resource == 'networkpolicies'
+          name: isNetworkPolicy
+        - expression: '["prod","staging"]'
+          name: environments
+        - expression: '{"jterrazz-web":["www.jterrazz.com","jterrazz.com","blog.jterrazz.com"],"signews-api":["signews.jterrazz.com","signews-next.jterrazz.com","signews.internal.jterrazz.com","signews.staging.jterrazz.com"],"signews-web":["sig.news"],"spwn-web":["spwn.sh"],"studio-console":["console.internal.jterrazz.com"]}'
+          name: applicationHosts
+        - expression: '["spwn-web"]'
+          name: legacyChartApps
+        - expression: '[]'
+          name: recordReaders
         - expression: 'namespaceObject == null || !has(namespaceObject.metadata.labels) || !(''studio.jterrazz.com/app'' in namespaceObject.metadata.labels) ? '''' : namespaceObject.metadata.labels[''studio.jterrazz.com/app'']'
           name: app
         - expression: variables.app != '' && (variables.app == variables.repo || (variables.repo in variables.repositoryApps && variables.app in variables.repositoryApps[variables.repo]))
@@ -104,6 +190,26 @@ matches the recorded render:
           name: secretsEnv
         - expression: '''studio-ci'''
           name: registryProject
+        - expression: '{}'
+          name: secretsPathOverrides
+        - expression: |-
+            ['/applications/' + variables.app] + (('/applications/' + variables.app) in variables.secretsPathOverrides
+              ? [variables.secretsPathOverrides['/applications/' + variables.app]] : []) +
+            (variables.app in variables.legacyChartApps ? ['/' + variables.app] : [])
+          name: secretsPaths
+        - expression: 'variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []'
+          name: hosts
+        - expression: '[variables.repo] + (variables.repo in variables.repositoryApps ? variables.repositoryApps[variables.repo] : [])'
+          name: repositoryOwnApps
+        - expression: variables.isVolume && object != null && has(object.spec.claimRef) && has(object.spec.claimRef.namespace)
+          name: volumeClaimed
+        - expression: '!variables.isVolume || object == null ? '''' : variables.volumeClaimed ? object.spec.claimRef.namespace : !has(object.spec.hostPath) || !object.spec.hostPath.path.startsWith(''/var/lib/k8s-data/'') ? '''' : object.spec.hostPath.path.substring(18).split(''/'')[0]'
+          name: volumeInstance
+        - expression: |-
+            variables.repositoryOwnApps.filter(a,
+              variables.volumeInstance == a ||
+              variables.environments.exists(e, variables.volumeInstance == a + '-' + e))
+          name: volumeApps
         - expression: '''{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'''
           name: registryTemplate
   2: |
@@ -156,6 +262,370 @@ matches the recorded render:
       validationActions:
         - Deny
   5: |
+    apiVersion: admissionregistration.k8s.io/v1
+    kind: ValidatingAdmissionPolicy
+    metadata:
+      name: record-identity
+    spec:
+      failurePolicy: Fail
+      matchConstraints:
+        resourceRules:
+          - apiGroups:
+              - studio.jterrazz.com
+            apiVersions:
+              - '*'
+            operations:
+              - CREATE
+              - UPDATE
+            resources:
+              - records
+      validations:
+        - expression: object.spec.namespace == request.namespace
+          messageExpression: '''a Record in '' + request.namespace + '' states namespace '' + request.namespace + '', not '' + object.spec.namespace'
+        - expression: |-
+            object.spec.checks.all(c,
+              (!has(c.internal) || c.internal.substring(7).split('.')[1] == request.namespace) &&
+              (!has(c.address) || c.address.split('.')[1] == request.namespace))
+          messageExpression: '''a check of a Record in '' + request.namespace + '' dials a Service of '' + request.namespace + '' alone'''
+        - expression: |-
+            variables.app == '' || (
+              object.metadata.name == variables.app && object.spec.kind == 'Application' &&
+              object.spec.capability == 'application' && variables.environment != '' &&
+              object.spec.environment == variables.environment)
+          messageExpression: '''a Record in '' + request.namespace + '' is the Application '' + variables.app + '', environment '' + variables.environment'
+        - expression: |-
+            variables.app != '' || (
+              object.spec.kind == 'Service' &&
+              (!request.namespace.startsWith('platform-') || object.spec.capability == request.namespace.substring(9)))
+          messageExpression: '''a Record in '' + request.namespace + '' is a Service'' + (request.namespace.startsWith(''platform-'') ? '' of capability '' + request.namespace.substring(9) : '''')'
+      variables:
+        - expression: 'namespaceObject == null || !has(namespaceObject.metadata.labels) ? {} : namespaceObject.metadata.labels'
+          name: labels
+        - expression: '''studio.jterrazz.com/app'' in variables.labels ? variables.labels[''studio.jterrazz.com/app''] : '''''
+          name: app
+        - expression: '''studio.jterrazz.com/scope'' in variables.labels && variables.labels[''studio.jterrazz.com/scope''] == ''shared'' ? ''shared'' : ''studio.jterrazz.com/environment'' in variables.labels ? variables.labels[''studio.jterrazz.com/environment''] : '''''
+          name: environment
+  6: |
+    apiVersion: admissionregistration.k8s.io/v1
+    kind: ValidatingAdmissionPolicyBinding
+    metadata:
+      name: record-identity
+    spec:
+      policyName: record-identity
+      validationActions:
+        - Deny
+  7: |
+    apiVersion: apiextensions.k8s.io/v1
+    kind: CustomResourceDefinition
+    metadata:
+      labels:
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/part-of: cluster
+      name: records.studio.jterrazz.com
+    spec:
+      group: studio.jterrazz.com
+      names:
+        kind: Record
+        listKind: RecordList
+        plural: records
+        singular: record
+      scope: Namespaced
+      versions:
+        - additionalPrinterColumns:
+            - jsonPath: .spec.kind
+              name: Kind
+              type: string
+            - jsonPath: .spec.capability
+              name: Capability
+              type: string
+            - jsonPath: .spec.environment
+              name: Environment
+              type: string
+            - jsonPath: .metadata.creationTimestamp
+              name: Age
+              type: date
+          name: v1
+          schema:
+            openAPIV3Schema:
+              properties:
+                spec:
+                  properties:
+                    capability:
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    chart:
+                      properties:
+                        name:
+                          maxLength: 128
+                          type: string
+                        version:
+                          maxLength: 64
+                          type: string
+                      type: object
+                    checks:
+                      items:
+                        properties:
+                          above:
+                            type: number
+                          absent:
+                            enum:
+                              - ok
+                              - fail
+                            type: string
+                          address:
+                            maxLength: 256
+                            pattern: ^[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+$
+                            type: string
+                          below:
+                            type: number
+                          connection:
+                            maxLength: 63
+                            type: string
+                          contentType:
+                            maxLength: 128
+                            type: string
+                          expect:
+                            maxLength: 64
+                            pattern: ^[1-5][0-9]{2}(,[1-5][0-9]{2})*$
+                            type: string
+                          for:
+                            maxLength: 16
+                            pattern: ^[0-9]+(s|m|h|d)$
+                            type: string
+                          host:
+                            maxLength: 253
+                            type: string
+                          internal:
+                            maxLength: 512
+                            pattern: ^http://[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+/[^ ]*$
+                            type: string
+                          level:
+                            enum:
+                              - service
+                              - detail
+                            type: string
+                          match:
+                            additionalProperties:
+                              x-kubernetes-preserve-unknown-fields: true
+                            maxProperties: 16
+                            type: object
+                          maxAge:
+                            additionalProperties:
+                              maxLength: 16
+                              pattern: ^[0-9]+(s|m|h|d)$
+                              type: string
+                            maxProperties: 16
+                            type: object
+                          method:
+                            enum:
+                              - GET
+                              - HEAD
+                            type: string
+                          minTools:
+                            minimum: 1
+                            type: integer
+                          name:
+                            maxLength: 63
+                            pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                            type: string
+                          query:
+                            maxLength: 4096
+                            type: string
+                          severity:
+                            enum:
+                              - critical
+                              - warning
+                            type: string
+                          type:
+                            enum:
+                              - http
+                              - tcp
+                              - mcp
+                              - metric
+                            type: string
+                          url:
+                            maxLength: 512
+                            pattern: ^https://
+                            type: string
+                        required:
+                          - name
+                          - level
+                          - severity
+                          - for
+                          - type
+                        type: object
+                        x-kubernetes-validations:
+                          - message: an http check dials `internal` and states `expect`
+                            rule: self.type != 'http' || (has(self.internal) && has(self.expect))
+                          - message: an mcp check dials `internal`
+                            rule: self.type != 'mcp' || has(self.internal)
+                          - message: a tcp check dials `address`
+                            rule: self.type != 'tcp' || has(self.address)
+                          - message: a metric check states `query` and `below` or `above`
+                            rule: self.type != 'metric' || (has(self.query) && (has(self.below) || has(self.above)))
+                      maxItems: 100
+                      type: array
+                    consumes:
+                      items:
+                        maxLength: 63
+                        type: string
+                      maxItems: 64
+                      type: array
+                    dashboards:
+                      items:
+                        properties:
+                          title:
+                            maxLength: 256
+                            type: string
+                          uid:
+                            maxLength: 40
+                            type: string
+                        required:
+                          - uid
+                          - title
+                        type: object
+                      maxItems: 32
+                      type: array
+                    description:
+                      maxLength: 1024
+                      type: string
+                    environment:
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    exposes:
+                      items:
+                        properties:
+                          address:
+                            maxLength: 256
+                            pattern: ^[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+$
+                            type: string
+                          certificate:
+                            maxLength: 253
+                            type: string
+                          host:
+                            maxLength: 253
+                            type: string
+                          internal:
+                            maxLength: 512
+                            pattern: ^http://[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+/[^ ]*$
+                            type: string
+                          kind:
+                            enum:
+                              - http
+                              - mcp
+                              - tcp
+                            type: string
+                          name:
+                            maxLength: 63
+                            type: string
+                          redirectTo:
+                            maxLength: 512
+                            type: string
+                          scrape:
+                            maxLength: 256
+                            pattern: ^/
+                            type: string
+                          to:
+                            items:
+                              maxLength: 63
+                              type: string
+                            maxItems: 32
+                            type: array
+                          url:
+                            maxLength: 512
+                            pattern: ^https://
+                            type: string
+                        required:
+                          - name
+                          - kind
+                          - to
+                        type: object
+                      maxItems: 32
+                      type: array
+                    kind:
+                      enum:
+                        - Service
+                        - Application
+                      type: string
+                    links:
+                      items:
+                        properties:
+                          name:
+                            maxLength: 128
+                            type: string
+                          url:
+                            maxLength: 1024
+                            pattern: ^https?://
+                            type: string
+                        required:
+                          - name
+                          - url
+                        type: object
+                      maxItems: 20
+                      type: array
+                    namespace:
+                      maxLength: 63
+                      type: string
+                    owner:
+                      maxLength: 63
+                      type: string
+                    repository:
+                      maxLength: 256
+                      type: string
+                    title:
+                      maxLength: 256
+                      type: string
+                    volumes:
+                      items:
+                        maxLength: 63
+                        type: string
+                      maxItems: 32
+                      type: array
+                    workloads:
+                      items:
+                        properties:
+                          image:
+                            maxLength: 512
+                            type: string
+                          kind:
+                            enum:
+                              - Deployment
+                              - CronJob
+                            type: string
+                          name:
+                            maxLength: 63
+                            type: string
+                        required:
+                          - name
+                          - image
+                          - kind
+                        type: object
+                      maxItems: 32
+                      type: array
+                  required:
+                    - namespace
+                    - kind
+                    - capability
+                    - environment
+                    - title
+                    - workloads
+                    - volumes
+                    - exposes
+                    - consumes
+                    - dashboards
+                    - checks
+                  type: object
+                  x-kubernetes-validations:
+                    - message: two checks share a name
+                      rule: self.checks.all(c, self.checks.filter(d, d.name == c.name).size() == 1)
+              required:
+                - spec
+              type: object
+          served: true
+          storage: true
+  8: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -166,38 +636,24 @@ matches the recorded render:
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
-      name: platform-agents
-  6: |
+      name: platform-ai
+  9: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: default-deny-ingress
-      namespace: platform-agents
+      name: default-deny
+      namespace: platform-ai
     spec:
       podSelector: {}
       policyTypes:
         - Ingress
-  7: |
+        - Egress
+  10: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: allow-same-namespace
-      namespace: platform-agents
-    spec:
-      ingress:
-        - from:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: platform-agents
-      podSelector: {}
-      policyTypes:
-        - Ingress
-  8: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-egress
-      namespace: platform-agents
+      name: allow-dns
+      namespace: platform-ai
     spec:
       egress:
         - ports:
@@ -210,7 +666,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Egress
-  9: |
+  11: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -222,36 +678,22 @@ matches the recorded render:
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-analytics
-  10: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: default-deny-ingress
-      namespace: platform-analytics
-    spec:
-      podSelector: {}
-      policyTypes:
-        - Ingress
-  11: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-same-namespace
-      namespace: platform-analytics
-    spec:
-      ingress:
-        - from:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: platform-analytics
-      podSelector: {}
-      policyTypes:
-        - Ingress
   12: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: allow-egress
+      name: default-deny
+      namespace: platform-analytics
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  13: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: allow-dns
       namespace: platform-analytics
     spec:
       egress:
@@ -265,7 +707,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Egress
-  13: |
+  14: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -277,21 +719,22 @@ matches the recorded render:
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-networking
-  14: |
+  15: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: default-deny-ingress
+      name: default-deny
       namespace: platform-networking
     spec:
       podSelector: {}
       policyTypes:
         - Ingress
-  15: |
+        - Egress
+  16: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: allow-egress
+      name: allow-dns
       namespace: platform-networking
     spec:
       egress:
@@ -305,7 +748,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Egress
-  16: |
+  17: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -316,38 +759,24 @@ matches the recorded render:
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
-      name: platform-planning
-  17: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: default-deny-ingress
-      namespace: platform-planning
-    spec:
-      podSelector: {}
-      policyTypes:
-        - Ingress
+      name: platform-registry
   18: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: allow-same-namespace
-      namespace: platform-planning
+      name: default-deny
+      namespace: platform-registry
     spec:
-      ingress:
-        - from:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: platform-planning
       podSelector: {}
       policyTypes:
         - Ingress
+        - Egress
   19: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: allow-egress
-      namespace: platform-planning
+      name: allow-dns
+      namespace: platform-registry
     spec:
       egress:
         - ports:
@@ -371,99 +800,37 @@ matches the recorded render:
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
-      name: platform-registry
+      name: platform-secrets
   21: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: default-deny-ingress
-      namespace: platform-registry
+      name: default-deny
+      namespace: platform-secrets
     spec:
       podSelector: {}
       policyTypes:
         - Ingress
+        - Egress
   22: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: allow-same-namespace
-      namespace: platform-registry
+      name: allow-dns
+      namespace: platform-secrets
     spec:
-      ingress:
-        - from:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: platform-registry
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
       podSelector: {}
       policyTypes:
-        - Ingress
+        - Egress
   23: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-egress
-      namespace: platform-registry
-    spec:
-      egress:
-        - ports:
-            - port: 53
-              protocol: UDP
-            - port: 53
-              protocol: TCP
-          to:
-            - namespaceSelector: {}
-      podSelector: {}
-      policyTypes:
-        - Egress
-  24: |
-    apiVersion: v1
-    kind: Namespace
-    metadata:
-      annotations:
-        helm.sh/resource-policy: keep
-      labels:
-        pod-security.kubernetes.io/audit: restricted
-        pod-security.kubernetes.io/enforce: baseline
-        pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
-      name: platform-secrets
-  25: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: default-deny-ingress
-      namespace: platform-secrets
-    spec:
-      podSelector: {}
-      policyTypes:
-        - Ingress
-  26: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-egress
-      namespace: platform-secrets
-    spec:
-      egress:
-        - ports:
-            - port: 53
-              protocol: UDP
-            - port: 53
-              protocol: TCP
-          to:
-            - namespaceSelector: {}
-        - ports:
-            - port: 443
-              protocol: TCP
-            - port: 6443
-              protocol: TCP
-          to:
-            - ipBlock:
-                cidr: 0.0.0.0/0
-      podSelector: {}
-      policyTypes:
-        - Egress
-  27: |
     apiVersion: v1
     kind: Namespace
     metadata:
@@ -475,36 +842,22 @@ matches the recorded render:
         pod-security.kubernetes.io/warn: restricted
         studio.jterrazz.com/tier: platform
       name: platform-telemetry
-  28: |
+  24: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: default-deny-ingress
+      name: default-deny
       namespace: platform-telemetry
     spec:
       podSelector: {}
       policyTypes:
         - Ingress
-  29: |
+        - Egress
+  25: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
-      name: allow-same-namespace
-      namespace: platform-telemetry
-    spec:
-      ingress:
-        - from:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
-      podSelector: {}
-      policyTypes:
-        - Ingress
-  30: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-egress
+      name: allow-dns
       namespace: platform-telemetry
     spec:
       egress:
@@ -515,22 +868,51 @@ matches the recorded render:
               protocol: TCP
           to:
             - namespaceSelector: {}
-        - to:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
-        - ports:
-            - port: 443
-              protocol: TCP
-            - port: 6443
-              protocol: TCP
-          to:
-            - ipBlock:
-                cidr: 0.0.0.0/0
       podSelector: {}
       policyTypes:
         - Egress
-  31: |
+  26: |
+    apiVersion: v1
+    kind: Namespace
+    metadata:
+      annotations:
+        helm.sh/resource-policy: keep
+      labels:
+        pod-security.kubernetes.io/audit: restricted
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/warn: restricted
+        studio.jterrazz.com/tier: platform
+      name: platform-workspace
+  27: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: default-deny
+      namespace: platform-workspace
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  28: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: allow-dns
+      namespace: platform-workspace
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  29: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -540,7 +922,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Ingress
-  32: |
+  30: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -560,7 +942,7 @@ matches the recorded render:
           k8s-app: kube-dns
       policyTypes:
         - Ingress
-  33: |
+  31: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -583,22 +965,12 @@ matches the recorded render:
               protocol: TCP
             - port: 8443
               protocol: UDP
-        - from:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: platform-networking
-              podSelector:
-                matchLabels:
-                  app.kubernetes.io/name: cloudflared
-          ports:
-            - port: 8090
-              protocol: TCP
       podSelector:
         matchLabels:
           app.kubernetes.io/name: traefik
       policyTypes:
         - Ingress
-  34: |
+  32: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -621,7 +993,7 @@ matches the recorded render:
           svccontroller.k3s.cattle.io/svcname: traefik
       policyTypes:
         - Ingress
-  35: |
+  33: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -640,7 +1012,7 @@ matches the recorded render:
           k8s-app: metrics-server
       policyTypes:
         - Ingress
-  36: |
+  34: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -660,71 +1032,7 @@ matches the recorded render:
       podSelector: {}
       policyTypes:
         - Ingress
-  37: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-cert-manager-ingress
-      namespace: platform-networking
-    spec:
-      ingress:
-        - ports:
-            - port: 10250
-              protocol: TCP
-            - port: 9402
-              protocol: TCP
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/instance: cert-manager
-      policyTypes:
-        - Ingress
-  38: |
-    apiVersion: networking.k8s.io/v1
-    kind: NetworkPolicy
-    metadata:
-      name: allow-cloudflare-clients-egress
-      namespace: platform-networking
-    spec:
-      egress:
-        - ports:
-            - port: 53
-              protocol: UDP
-            - port: 53
-              protocol: TCP
-          to:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: kube-system
-        - ports:
-            - port: 443
-              protocol: TCP
-            - port: 6443
-              protocol: TCP
-          to:
-            - ipBlock:
-                cidr: 0.0.0.0/0
-        - ports:
-            - port: 53
-              protocol: UDP
-            - port: 53
-              protocol: TCP
-          to:
-            - ipBlock:
-                cidr: 0.0.0.0/0
-                except:
-                  - 10.0.0.0/8
-                  - 172.16.0.0/12
-                  - 192.168.0.0/16
-      podSelector:
-        matchExpressions:
-          - key: app.kubernetes.io/instance
-            operator: In
-            values:
-              - cert-manager
-              - external-dns
-      policyTypes:
-        - Egress
-  39: |
+  35: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -768,7 +1076,7 @@ matches the recorded render:
           - clusterroles
         verbs:
           - bind
-  40: |
+  36: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -781,7 +1089,7 @@ matches the recorded render:
       - apiGroup: rbac.authorization.k8s.io
         kind: Group
         name: github-actions:jterrazz
-  41: |
+  37: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -794,6 +1102,19 @@ matches the recorded render:
           - secrets
           - services
           - persistentvolumeclaims
+          - serviceaccounts
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - studio.jterrazz.com
+        resources:
+          - records
         verbs:
           - get
           - list
@@ -872,18 +1193,6 @@ matches the recorded render:
           - patch
           - delete
       - apiGroups:
-          - cert-manager.io
-        resources:
-          - certificates
-        verbs:
-          - get
-          - list
-          - watch
-          - create
-          - update
-          - patch
-          - delete
-      - apiGroups:
           - secrets.infisical.com
         resources:
           - infisicalsecrets
@@ -895,7 +1204,7 @@ matches the recorded render:
           - update
           - patch
           - delete
-  42: |
+  38: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -971,12 +1280,20 @@ matches the recorded render:
           - list
           - watch
       - apiGroups:
+          - studio.jterrazz.com
+        resources:
+          - records
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
           - authorization.k8s.io
         resources:
           - subjectaccessreviews
         verbs:
           - create
-  43: |
+  39: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -989,7 +1306,19 @@ matches the recorded render:
       - apiGroup: rbac.authorization.k8s.io
         kind: User
         name: github:jterrazz/studio-infrastructure
-  44: |
+  40: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: record-reader
+    rules:
+      - apiGroups:
+          - studio.jterrazz.com
+        resources:
+          - records
+        verbs:
+          - list
+  41: |
     apiVersion: storage.k8s.io/v1
     kind: StorageClass
     metadata:
@@ -997,7 +1326,7 @@ matches the recorded render:
     provisioner: kubernetes.io/no-provisioner
     reclaimPolicy: Retain
     volumeBindingMode: WaitForFirstConsumer
-  45: |
+  42: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -1012,7 +1341,7 @@ matches the recorded render:
         burst: 200
         sourceCriterion:
           requestHeaderName: Cf-Connecting-Ip
-  46: |
+  43: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -1031,7 +1360,7 @@ matches the recorded render:
           - application/json
           - application/xml
           - image/svg+xml
-  47: |
+  44: |
     apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -1050,7 +1379,7 @@ matches the recorded render:
         stsIncludeSubdomains: true
         stsPreload: true
         stsSeconds: 31536000
-  48: |
+  45: |
     apiVersion: traefik.io/v1alpha1
     kind: TLSOption
     metadata:
@@ -1058,7 +1387,7 @@ matches the recorded render:
       namespace: kube-system
     spec:
       minVersion: VersionTLS13
-  49: |
+  46: |
     apiVersion: traefik.io/v1alpha1
     kind: TLSStore
     metadata:

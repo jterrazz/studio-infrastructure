@@ -1,0 +1,80 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: cli-proxy-api
+  title: Intelligence gateway
+  description: The model gateway every application calls; it holds the estate's one Claude login.
+  owner: studio
+  links:
+    - name: Management
+      url: https://intelligence.internal.jterrazz.com/management.html
+    - name: Upstream
+      url: https://github.com/router-for-me/CLIProxyAPI
+
+runtime:
+  cli-proxy-api:
+    # outside: upstream's own image, run as it ships; it declares no user, the chart gives it 1000.
+    image: eceasy/cli-proxy-api:v8.0.44
+    port: 8317
+    command: ["/CLIProxyAPI/CLIProxyAPI", "-config", "/CLIProxyAPI/config.yaml"]
+    # hazard: no client key exists on purpose (`api-keys` is empty), so `exposes ... to:` and the
+    # private route are its whole boundary.
+    files:
+      /CLIProxyAPI/config.yaml: upstream/config.yaml
+    env:
+      # value: ~90% of memoryLimit; the pod was OOMKilled at 256Mi while buffering streamed responses.
+      GOMEMLIMIT: 460MiB
+      # invariant: the management panel is downloaded at runtime; the image's own directory is not
+      # writable by the chart's user, the volume is.
+      MANAGEMENT_STATIC_PATH: /data/static
+      # outside: the image sets Asia/Shanghai.
+      TZ: UTC
+    # outside: upstream reads MANAGEMENT_PASSWORD from the environment.
+    secrets: [MANAGEMENT_PASSWORD]
+    # invariant: the login (auth-dir) and the logs.
+    mounts:
+      data: /data
+    resources:
+      cpu: 25m
+      memory: 128Mi
+      memoryLimit: 512Mi
+
+storage:
+  data:
+    size: 100Mi
+    # outside: the directory keeps the name the unit had as an application, studio-intelligence.
+    path: /var/lib/k8s-data/studio-intelligence
+
+connections:
+  exposes:
+    # invariant: the `intelligence` capability: a consumer gets the endpoint its client reads.
+    - name: intelligence
+      kind: http
+      to: [signews-api]
+      capability:
+        env:
+          STUDIO_INTELLIGENCE_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
+    - name: web
+      kind: http
+      host: intelligence.internal.jterrazz.com
+      to: [tailnet]
+  # outside: the model providers.
+  consumes: [internet]
+
+health:
+  probes:
+    cli-proxy-api:
+      ready: /v1/models
+      alive: /healthz
+  checks:
+    # hazard: proves the process lists models, not that the subscription answers: a completion
+    # would, and would spend it on every probe. The two log rules of telemetry/alerts stay the proof.
+    - name: models-listed
+      level: service
+      severity: critical
+      http:
+        connection: intelligence
+        path: /v1/models
+        match:
+          data[0].object: model

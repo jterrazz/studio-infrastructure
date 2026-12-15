@@ -1,34 +1,37 @@
 # The deploy contract
 
-What an app repo owes this repo, and what it gets back. The chart is owned
-here; the workflows that execute the contract are
-[jterrazz/studio-actions](https://github.com/jterrazz/studio-actions).
+What an application's repository owes this one, and what it gets back. The
+chart and the policies are owned here; the workflows that execute the
+contract are [jterrazz/studio-actions](https://github.com/jterrazz/studio-actions).
+Adding one, step by step, is [Add an application](../guides/add-an-application.md).
 
-## What an app repo owes
+## What an application's repository owes
 
-- **One manifest**, `.infrastructure/application.yaml`, an `Application` the
-  app chart renders: port, resources, ingress, storage, secrets, per
-  environment. The schema, its merge semantics, `uses`/`serves` and storage
-  are [src/kubernetes/charts/app/README.md](../../src/kubernetes/charts/app/README.md).
+- **One manifest**, `.infrastructure/manifest.yaml`, `kind: Application`,
+  rendered by `charts/manifest` at the version studio-actions pins (2.0.0).
+  Every key is [the manifest reference](manifest.md).
 - **`deploy:` on every environment**, or at the root of a shared app:
   `push` deploys it on every push to main and on the weekly rebuild,
-  `release` on a `v*` tag, with the image built for that tag. The workflow
-  refuses an environment that names neither, so nothing deploys by default.
+  `release` on a `v*` tag, with the image built for that tag. An environment
+  that names neither fails the schema, so nothing deploys by default.
 - **An image that starts the app and nothing else**: distroless, `USER
   1000:1000`, an exec-form `ENTRYPOINT`, its migration declared as the
-  manifest's `migrate:` ([the Dockerfile standard](dockerfile.md),
+  workload's `migrate:` ([the Dockerfile standard](dockerfile.md),
   [ADR-030](../decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md)).
 - **One universal CI interface**: `make build`, `make lint`, `make test`,
   whatever the toolchain.
-- **Dashboards named by their kind**, `.infrastructure/dashboards/service.json`
-  (is it broken, and where), `business.json` (does it produce what it should),
-  or a subsystem's name; never `overview`. The chart derives the uid
-  (`<app>-<kind>`), title, tags, folder and links, so the file holds panels
-  only, and the CPU, memory and log panels every workload shares are
-  `studio-infrastructure / Workload`'s, linked rather than copied
-  ([ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
+- **Its telemetry files in Grafana's format**, under `.infrastructure/telemetry/`:
+  `dashboards/<kind>.json`, named by audience (`service.json`, `business.json`,
+  a subsystem's name; never `overview`), and `alerts/<name>.yaml`. The chart
+  derives the uid (`<app>-<kind>`), title, tags, folder and links, so a
+  dashboard holds panels only, and the CPU, memory and log panels every
+  workload shares are `studio-infrastructure / Workload`'s, linked rather than
+  copied ([ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
   An alert rule carries `__dashboardUid__` and `__panelId__` for the panel
-  that explains it.
+  that explains it. The folder is `telemetry/` and nothing else
+  ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)),
+  with one temporary exception: spwn-web's `dashboards/`, read by the frozen
+  `app` chart.
 - **No secret at all.** The calling job grants
   `permissions: { contents: read, id-token: write }`; Infisical, Tailscale and
   the cluster each accept the job's GitHub OIDC token.
@@ -44,48 +47,60 @@ With nothing stored. The deploy job's GitHub OIDC token, audience
 
 What the identity may do is
 [`charts/cluster/templates/rbac/app-deployers.yaml`](../../src/kubernetes/charts/cluster/templates/rbac/app-deployers.yaml) and
-[`charts/cluster/templates/admission/app-deployer-ownership.yaml`](../../src/kubernetes/charts/cluster/templates/admission/app-deployer-ownership.yaml), and
-there is no list of apps in it. A repo:
+[`charts/cluster/templates/admission/app-deployer-ownership.yaml`](../../src/kubernetes/charts/cluster/templates/admission/app-deployer-ownership.yaml),
+which list no application. The rule is
+[ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md):
+an application writes only what its own manifest renders. A repository:
 
 1. creates one namespace per environment on its first deploy, `<app>-<env>`
    (`<app>` for a shared app), labelled `studio.jterrazz.com/tier: app`,
-   `studio.jterrazz.com/app: <app>`, `studio.jterrazz.com/environment: <env>`
-   (or `studio.jterrazz.com/scope: shared`) and
-   `studio.jterrazz.com/repository: <repo>`, and from then on owns them and
-   nothing else (the `app-deployer-ownership` admission policy, which also
-   holds the name to what the labels state, and the app to the repository's
-   own name or an app its allowlist pairs with the repository);
+   `studio.jterrazz.com/app`, `studio.jterrazz.com/environment` (or
+   `studio.jterrazz.com/scope: shared`) and `studio.jterrazz.com/repository`,
+   and from then on owns them and nothing else; the app is the repository's
+   own name, or one the policy pairs with it;
 2. grants itself `app-namespace-admin` inside each of them with a RoleBinding,
-   which is the only way it reads or writes anything namespaced;
-3. may create a hostPath volume only at `/var/lib/k8s-data/<pv name minus -data>`,
-   labelled with its name, and may not opt a namespace out of Pod Security;
-4. may sync only its own Infisical folder `/<app>`, in its namespace's own
-   environment (`prod` for a shared app), or the registry pull pair.
+   the only way it reads or writes anything namespaced;
+3. may create a volume only under its own data directory,
+   `/var/lib/k8s-data/<app>-<env>/`, bound to a claim of its namespace, and may
+   not opt a namespace out of Pod Security;
+4. may route only the hosts `applicationHosts` grants it, through
+   Middlewares and Services of its own namespace, and asks for no Certificate:
+   a public host is covered by Cloudflare's edge, a private one by its zone's
+   wildcard, which the platform issues;
+5. may sync only its own Infisical folder `/applications/<app>`, in its
+   namespace's own environment (`prod` for a shared app), and the registry pull
+   pair through the chart's exact template;
+6. may write a NetworkPolicy only in the chart's shape, and only its own
+   Record, whose checks dial its own namespace.
 
-`studio-actions/actions/deploy-app` does the first three before `helm upgrade`,
-and deploys the image by digest. The environments stay the app's choice, in
-its own manifest. One residual risk is written down in the policy: nothing
-owns a hostname, so a repo could declare a route or certificate for any name
-in our zones from inside its own namespace.
+`studio-actions/actions/deploy-app` does the first two before `helm upgrade`,
+and deploys the image by digest.
 
-## What the app repo gets
+## What the application gets
 
-- **A first deploy that needs no change here.** Namespace, RoleBinding and
-  certificate are created by the deploy itself; this repo does not know an app
-  exists until its namespace shows up.
-- **The chart, pulled unversioned** from
-  `oci://registry.internal.jterrazz.com/charts/app`. An app never pins a chart
-  version, which is why a template edit must bump `version:` in
-  `charts/app/Chart.yaml`; see [Hand-synced pairs](hand-synced-pairs.md).
-- **Discovery instead of registration.** Its routes are probed from their own
-  `studio.jterrazz.com/smoke-*` annotations and its repository is read back for a
-  repave, so nothing here lists hostnames, status codes or repositories
-  ([Test](../guides/test.md#what-a-deploy-proves)).
+- **A first deploy that needs no change here**, once its hosts are granted:
+  namespace and RoleBinding are created by the deploy itself.
+- **Flows by name**: `consumes: [telemetry]` and `[intelligence]` inject the
+  endpoint and open the egress; a Service it names must name it back
+  ([Connections](../concepts/connections.md)).
+- **Health by declaration**: its routes are probed from their smoke contract,
+  its checks run by the prober, its Record shown by the portal, with nothing
+  listed here ([Health](../concepts/health.md)).
+- **Its data kept**: every volume exported nightly unless it says
+  `backup: none`, restorable by [Operate](../guides/operate.md#restoring-from-backup).
+
+## Not aligned yet
+
+studio-actions still renders the chart at 1.0.0, which was never published,
+and hands it `context.observability`, the folder's old name. Until its
+`chart.sh` pins 2.0.0 and its deploy passes `context.telemetry`, no
+application deploys through this contract; and each application's
+`.infrastructure/observability/` must become `telemetry/` in the same move.
 
 ## Consequences worth knowing
 
 Renaming an app creates a new release in a new namespace, and the old one
-keeps running: `helm uninstall <old>-<env> -n <old>-<env> && kubectl delete ns
+keeps running: `helm uninstall <old> -n <old>-<env> && kubectl delete ns
 <old>-<env>`. Its volume's directory, `/var/lib/k8s-data/<old>-<env>`, is moved
 to the new name by hand before the first deploy under it, or the app starts
 empty.

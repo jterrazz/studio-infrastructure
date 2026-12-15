@@ -30,20 +30,49 @@ tests:
       - notExists:
           path: metadata.labels["studio.jterrazz.com/repository"]
 
-  - it: lets an isolated datastore's neighbours reach it, never it reach them
-    # invariant: same-namespace ingress for analytics, but no namespace-wide egress beyond DNS,
-    # which would union with op-postgres' isolated policy and let it dial out.
-    set:
-      namespaces:
-        platform-networking: null
-        platform-registry: null
-        platform-secrets: null
-        platform-telemetry: null
-        platform-planning: null
-        platform-agents: null
+  - it: renders the capability set, and nothing of the names it replaced
     asserts:
       - hasDocuments:
-          count: 4 # Namespace, default-deny-ingress, allow-same-namespace, allow-egress
+          count: 21 # 7 x (Namespace, default-deny, allow-dns)
+      - containsDocument:
+          kind: Namespace
+          apiVersion: v1
+          name: platform-workspace
+          any: true
+      - containsDocument:
+          kind: Namespace
+          apiVersion: v1
+          name: platform-ai
+          any: true
+
+  - it: isolates every pod of a namespace in both directions
+    # hazard: NetworkPolicies add up: one namespace-wide allowance here would join every unit's own
+    # policy and let two units of a namespace talk though neither manifest declares it.
+    documentSelector:
+      path: metadata.name
+      value: default-deny
+      matchMany: true
+    asserts:
+      - equal:
+          path: spec.podSelector
+          value: {}
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - notExists:
+          path: spec.ingress
+      - notExists:
+          path: spec.egress
+
+  - it: lets every pod resolve DNS, and nothing else
+    documentSelector:
+      path: metadata.name
+      value: allow-dns
+      matchMany: true
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Egress]
       - equal:
           path: spec.egress
           value:
@@ -52,26 +81,6 @@ tests:
               ports:
                 - { protocol: UDP, port: 53 }
                 - { protocol: TCP, port: 53 }
-        documentSelector:
-          path: metadata.name
-          value: allow-egress
-
-  - it: gives telemetry its same-namespace egress and the API server
-    set:
-      namespaces:
-        platform-networking: null
-        platform-registry: null
-        platform-secrets: null
-        platform-analytics: null
-        platform-planning: null
-        platform-agents: null
-    documentSelector:
-      path: metadata.name
-      value: allow-egress
-    asserts:
-      - lengthEqual:
-          path: spec.egress
-          count: 3
 
   - it: fails a namespace that names no Pod Security level
     set:

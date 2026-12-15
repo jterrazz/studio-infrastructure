@@ -1,0 +1,116 @@
+# hazard: rendered by helmfile before Helm reads it: no other template action may appear here.
+# hazard: inline, never `--set`, which `ps` would show.
+adminPassword: {{ requiredEnv "GRAFANA_ADMIN_PASSWORD" | quote }}
+
+# invariant: the Service listens on the pod's port, so the route and the policy name one number.
+service:
+  port: 3000
+
+# invariant: scraped by annotation like every pod (ADR-005).
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "3000"
+
+persistence:
+  enabled: true
+  existingClaim: grafana-data
+
+# hazard: without it a rolled pod fails its migration on SQLITE_BUSY behind the running one
+# and the release fails (ADR-013).
+grafana.ini:
+  # invariant: the base of every link Grafana sends out (a notification's panel, dashboard and
+  # silence URLs); unset, they point at http://localhost:3000.
+  server:
+    root_url: https://grafana.internal.jterrazz.com/
+  database:
+    wal: true
+  # value: none of the five preinstalled apps (323 MB) reads a VictoriaMetrics-family source.
+  # hazard: never `preinstall_disabled`: it skips preinstall_sync too, so the VictoriaLogs plugin
+  # below never lands and every log panel and log alert errors "plugin not registered"
+  # (2026-10-26). A disabled plugin is dropped from both lists and never loads.
+  plugins:
+    disable_plugins: grafana-lokiexplore-app,grafana-pyroscope-app,grafana-exploretraces-app,grafana-metricsdrilldown-app,grafana-advisor-app
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    # value: contains a reclaim storm to Grafana.
+    cpu: 1500m
+    # hazard: below ~512Mi Grafana spirals in direct reclaim at its CPU cap (ADR-013).
+    memory: 768Mi
+
+# value: 3, not 10: each ReplicaSet is a row in a SQLite-backed apiserver (ADR-013).
+revisionHistoryLimit: 3
+
+sidecar:
+  # hazard: one block sizes all five sidecars; an evicted one stops updates silently.
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+  dashboards:
+    enabled: true
+    searchNamespace: ALL
+    # invariant: ConfigMaps only, matching the RBAC below.
+    resource: configmap
+    labelValue: "1"
+    folderAnnotation: grafana_folder
+    provider:
+      foldersFromFilesStructure: true
+  # invariant: alert rules ship with each unit, from its telemetry/alerts/.
+  alerts:
+    enabled: true
+    searchNamespace: ALL
+    resource: configmap
+    labelValue: "1"
+
+# hazard: the chart's ClusterRole reads every Secret, hence this one; roleRef is immutable, so a
+# rename deletes `grafana-clusterrolebinding` first (ADR-013).
+rbac:
+  useExistingClusterRole: grafana-sidecar-configmaps
+extraObjects:
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: grafana-sidecar-configmaps
+    rules:
+      - apiGroups: [""]
+        resources: ["configmaps"]
+        verbs: ["get", "watch", "list"]
+
+# invariant: a subPath mount does not follow updates: a new webhook lands at the next restart.
+extraSecretMounts:
+  - name: grafana-alerting
+    secretName: grafana-secrets
+    defaultMode: 0440
+    mountPath: /etc/grafana/provisioning/alerting/contact-point-slack.yaml
+    subPath: contact-point-slack.yaml
+    readOnly: true
+
+# outside: installed from grafana.com at every pod start.
+plugins:
+  - victoriametrics-logs-datasource
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      # hazard: every dashboard and app alert names a datasource by these uids, the store's own
+      # name, so nobody writes LogQL against a uid called loki (ADR-005).
+      - name: VictoriaMetrics
+        type: prometheus
+        uid: victoria-metrics
+        url: http://victoria-metrics.platform-telemetry.svc:8428
+        isDefault: true
+      - name: VictoriaLogs
+        type: victoriametrics-logs-datasource
+        uid: victoria-logs
+        url: http://victoria-logs.platform-telemetry.svc:9428
+      - name: VictoriaTraces
+        type: jaeger
+        uid: victoria-traces
+        url: http://victoria-traces.platform-telemetry.svc:10428/select/jaeger

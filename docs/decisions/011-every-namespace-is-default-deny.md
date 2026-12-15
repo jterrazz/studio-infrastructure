@@ -9,6 +9,8 @@ replaces (the per-service split landed in 1814709).
 
 Revised 2026-10-25: the baselines are rendered from values by the `cluster` chart.
 
+Revised 2026-12-15: a unit declares its flows in the `connections` block of its manifest, rendered by `charts/manifest`, and an application's namespace gets the same default-deny baseline ([ADR-034](034-a-flow-exists-when-both-sides-consent.md)).
+
 ## Context
 
 k3s enforces NetworkPolicy, and several stores authenticate nothing:
@@ -28,9 +30,8 @@ answers), and per namespace, by flag, same-namespace ingress, same-namespace
 egress and the HTTPS/API-server egress. A rule for an upstream workload no
 release of ours renders (cert-manager, kube-system's) is a file under
 `charts/cluster/templates/network-policies/`. Every rule that names one
-workload is declared by that service, in the `network:` block of its values
-file (platform) or its `spec.network` (app chart), in a peer
-vocabulary defined once in `common/templates/_network-policy.tpl`.
+workload is declared by that service, in the `connections` block of its manifest, in one peer vocabulary
+rendered by `charts/manifest` (`templates/_flows.tpl`).
 
 The rules carry the traps already paid for:
 

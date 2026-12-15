@@ -1,0 +1,153 @@
+suite: a volume is a directory of the node, always written and never moved
+# hazard: a name or a path that changes is a volume that starts empty (tests/storage_paths_test.yaml
+# pins every directory of the tree and of the five applications).
+values:
+  - ../ci/service-workloads.yaml
+templates:
+  - templates/storage.yaml
+release:
+  name: ci-unit
+  namespace: platform-workspace
+tests:
+  - it: emits one PV and one PVC per named volume
+    asserts:
+      - hasDocuments:
+          count: 8
+
+  - it: names the PV <unit>-<volume> at the directory the manifest writes, kept when released
+    documentSelector: { path: metadata.name, value: ci-unit-postgres, matchMany: true }
+    asserts:
+      - equal:
+          path: spec.hostPath.path
+          value: /var/lib/k8s-data/ci-unit/postgres
+        documentSelector: { path: spec.capacity.storage, value: 2Gi }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: spec.capacity.storage, value: 2Gi }
+      - equal:
+          path: spec.storageClassName
+          value: manual
+
+  - it: takes a directory verbatim, whatever the unit and the volume are called
+    documentSelector: { path: spec.capacity.storage, value: 20Gi }
+    asserts:
+      - equal:
+          path: spec.hostPath.path
+          value: /var/lib/k8s-data/registry/zot
+      - equal:
+          path: metadata.name
+          value: ci-unit-legacy
+
+  - it: requires a Service's directory to exist, so a wrong path holds the pod instead of starting it empty
+    documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+    asserts:
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+
+  - it: has no way to render another type, since the type of a volume that exists cannot change
+    # hazard: hostPath.type is immutable: a flag that switched it would refuse the next deploy
+    # without it. A node's first deploy creates the directories instead (roles/releases).
+    set:
+      context.createVolumes: true
+    asserts:
+      - failedTemplate:
+          errorPattern: createVolumes
+
+  - it: exports every volume each night unless its manifest says otherwise, on the volume itself
+    # invariant: the export on the node holds no list: it reads this annotation (roles/backup).
+    set:
+      storage.postgres.backup: none
+    asserts:
+      - equal:
+          path: metadata.annotations["studio.jterrazz.com/backup"]
+          value: none
+        documentSelector: { path: spec.capacity.storage, value: 2Gi }
+      - notExists:
+          path: metadata.annotations
+        documentSelector: { path: spec.capacity.storage, value: 20Gi }
+
+  - it: reserves the volume for its own claim, so a released one is never bound from another namespace
+    documentSelector: { path: spec.capacity.storage, value: 2Gi }
+    asserts:
+      - equal:
+          path: spec.claimRef
+          value: { namespace: platform-workspace, name: ci-unit-postgres }
+
+  - it: names the claim <unit>-<volume> and binds it to its volume by name
+    documentSelector: { path: spec.volumeName, value: ci-unit-backups }
+    asserts:
+      - isKind:
+          of: PersistentVolumeClaim
+      - equal:
+          path: metadata.name
+          value: ci-unit-backups
+      - equal:
+          path: spec.resources.requests.storage
+          value: 1Gi
+      - equal:
+          path: spec.storageClassName
+          value: manual
+
+  - it: pins every PV to the node holding the data
+    documentSelector: { path: spec.capacity.storage, value: 1Gi }
+    asserts:
+      - equal:
+          path: spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0]
+          value: { key: kubernetes.io/hostname, operator: In, values: [ci-node] }
+
+  - it: omits nodeAffinity entirely when no node name is supplied
+    set:
+      context.nodeName: ""
+    documentSelector: { path: spec.capacity.storage, value: 1Gi }
+    asserts:
+      - notExists:
+          path: spec.nodeAffinity
+
+  - it: hard-fails a volume declared without a size
+    set:
+      storage.cache: { path: /var/lib/k8s-data/ci-unit/cache }
+    asserts:
+      - failedTemplate:
+          errorPattern: "size"
+
+  - it: hard-fails a volume declared without a directory, which is never derived
+    set:
+      storage.cache: { size: 1Gi }
+    asserts:
+      - failedTemplate:
+          errorPattern: "path"
+
+  - it: hard-fails a Service's relative directory, which would hang off the unit's name
+    set:
+      storage.cache: { size: 1Gi, path: cache }
+    asserts:
+      - failedTemplate: {}
+
+  - it: hard-fails a directory outside /var/lib
+    set:
+      storage.cache: { size: 1Gi, path: /etc/ci-unit }
+    asserts:
+      - failedTemplate: {}
+
+  - it: hard-fails two volumes of one unit on one directory
+    set:
+      storage.cache: { size: 1Gi, path: /var/lib/k8s-data/ci-unit/postgres }
+    asserts:
+      - failedTemplate:
+          errorPattern: "storage.postgres and storage.cache share a directory"
+
+  - it: hard-fails a volume nested in another of the unit
+    set:
+      storage.cache: { size: 1Gi, path: /var/lib/k8s-data/ci-unit/postgres/cache }
+    asserts:
+      - failedTemplate:
+          errorPattern: "share a directory"
+
+  - it: hard-fails a Service's volume inside another unit's directory
+    set:
+      context.catalog.units.ci-scraper.volumes: [/var/lib/k8s-data/ci-unit]
+    asserts:
+      - failedTemplate:
+          errorPattern: "is inside the directory of ci-scraper"

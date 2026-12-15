@@ -12,6 +12,8 @@ Written 2026-10-24 from the comments in `src/kubernetes/cluster/app-deployers/`,
 f244821) that this record summarises; the authentication template keeps its
 comments, since it is rendered onto the node.
 
+Revised 2026-12-15: the ownership policy admits from an application only the objects its manifest renders, in their shape, and binds a volume to its claim ([ADR-039](039-an-application-writes-only-what-its-own-manifest-renders.md)).
+
 ## Context
 
 Each app repository deploys itself from its own CI: it creates its

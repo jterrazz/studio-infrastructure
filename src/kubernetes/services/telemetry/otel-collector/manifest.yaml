@@ -1,0 +1,68 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: otel-collector
+  title: OpenTelemetry Collector
+  description: Receives every application's OTLP, tails every pod's log, and writes the three stores.
+  owner: studio
+
+runtime:
+  chart:
+    repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+    name: opentelemetry-collector
+    version: 0.177.0
+    values: upstream/values.yaml
+    # invariant: LANGFUSE_BASIC_AUTH, base64("pk:sk"); upstream/values.yaml reads otel-collector-secrets by name.
+    secrets: [LANGFUSE_BASIC_AUTH]
+
+connections:
+  exposes:
+    # invariant: the `telemetry` capability: a consumer gets this endpoint and both OTLP ports.
+    - name: telemetry
+      kind: tcp
+      port: 4318
+      to: [applications]
+      capability:
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.platform-telemetry:4318
+    - name: otlp-grpc
+      kind: tcp
+      port: 4317
+      to: [applications]
+    - name: metrics
+      kind: tcp
+      port: 8888
+      to: [victoria-metrics]
+  # outside: Langfuse's cloud, and the API server for the pod metadata k8s_attributes reads.
+  consumes: [victoria-metrics, victoria-logs, victoria-traces, apiserver, internet]
+
+health:
+  # invariant: the collector's own health endpoint says the process started, never that exports
+  # pass: the checks read what it sent.
+  checks:
+    - name: exporting-metrics
+      level: service
+      severity: critical
+      metric:
+        query: sum(rate(otelcol_exporter_sent_metric_points[10m]))
+        below: 0.01
+    - name: exporting-logs
+      level: service
+      severity: critical
+      metric:
+        query: sum(rate(otelcol_exporter_sent_log_records[10m]))
+        below: 0.01
+    - name: export-queue
+      level: detail
+      severity: warning
+      metric:
+        query: max(otelcol_exporter_queue_size / otelcol_exporter_queue_capacity)
+        above: 0.8
+    - name: export-failures
+      level: detail
+      severity: warning
+      metric:
+        query: sum(rate(otelcol_exporter_send_failed_metric_points[10m])) + sum(rate(otelcol_exporter_send_failed_log_records[10m]))
+        above: 0
+        absent: ok

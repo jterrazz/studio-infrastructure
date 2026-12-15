@@ -1,0 +1,91 @@
+{{- if not .Values.context.emit }}
+{{- /* invariant: what the estate's readers discover instead of holding a list: one Record per unit
+(charts/cluster, crds/record.yaml), named after the unit, in its own namespace, so its identity is
+(namespace, unit); the portal reads all of it, the prober its checks. README.md, Records.
+invariant: `namespace` is written here and record-identity refuses a Record whose fields are not
+its namespace's: no namespace speaks for another's unit. */ -}}
+{{- $unit := fromYaml (include "manifest.unit" .) -}}
+{{- $labels := include "manifest.labels" (dict "root" . "unit" $unit) -}}
+{{- $namespace := .Release.Namespace -}}
+{{- $connections := list -}}
+{{- $byName := dict -}}
+{{- range $entry := $unit.exposes }}
+{{- $record := dict "name" $entry.name "kind" $entry.kind "to" $entry.to }}
+{{- if hasPrefix "*." ($entry.host | default "") }}
+{{- $_ := set $record "certificate" $entry.host }}
+{{- else }}
+{{- $service := include "manifest.exposedWorkload" (dict "unit" $unit "entry" $entry) }}
+{{- $port := include "manifest.exposedPort" (dict "unit" $unit "entry" $entry) | int }}
+{{- $path := $entry.path | default "/" }}
+{{- $_ := set $record "address" (printf "%s.%s.svc.cluster.local:%d" $service $namespace $port) }}
+{{- if ne $entry.kind "tcp" }}
+{{- /* invariant: where a pod dials it, the path as the workload serves it: the route's prefix kept unless it is stripped. */}}
+{{- $inner := $path }}
+{{- if and $entry.host (ne $path "/") }}
+{{- if not (hasKey $entry "stripPrefix") }}
+{{- $inner = "/" }}
+{{- else if kindIs "string" $entry.stripPrefix }}
+{{- $inner = trimPrefix $entry.stripPrefix $path }}
+{{- else if $entry.stripPrefix }}
+{{- $inner = "/" }}
+{{- end }}
+{{- end }}
+{{- $_ := set $record "internal" (printf "http://%s.%s.svc.cluster.local:%d%s" $service $namespace $port $inner) }}
+{{- end }}
+{{- if and $entry.host (not $entry.redirectTo) }}
+{{- $_ := set $record "url" (printf "https://%s%s" $entry.host $path) }}
+{{- /* invariant: the Host a caller inside the cluster sends: a server that guards its hostname
+       (OpenKnowledge, Paperclip) answers 403 to its Service's name. */}}
+{{- $_ := set $record "host" $entry.host }}
+{{- end }}
+{{- with $entry.redirectTo }}{{ $_ := set $record "redirectTo" . }}{{ end }}
+{{- with $entry.scrape }}{{ $_ := set $record "scrape" . }}{{ end }}
+{{- end }}
+{{- $connections = append $connections $record }}
+{{- $_ := set $byName $entry.name $record }}
+{{- end }}
+
+{{- $workloads := list }}
+{{- range $name, $w := $unit.workloads }}
+{{- $workloads = append $workloads (dict "name" $name "image" $w.image "kind" (ternary "CronJob" "Deployment" (not (empty $w.schedule)))) }}
+{{- end }}
+{{- $consumes := list }}
+{{- range $unit.consumes }}
+{{- if kindIs "map" . }}{{ $consumes = append $consumes (.name | default .application) }}{{ else }}{{ $consumes = append $consumes . }}{{ end }}
+{{- end }}
+{{- /* invariant: the dashboards telemetry.yaml provisions, by the identity it derives, from the
+       primary release alone: a staging Record lists none, as Grafana holds none for it. */}}
+{{- $dashboards := list }}
+{{- if $unit.primary }}
+{{- range $kind := keys (.Values.context.telemetry.dashboards | default dict) | sortAlpha }}
+{{- $dashboards = append $dashboards (dict "uid" (printf "%s-%s" $unit.name $kind) "title" (printf "%s / %s" $unit.name (title (replace "-" " " $kind)))) }}
+{{- end }}
+{{- end }}
+{{- $health := fromYaml (include "manifest.checks" (dict "root" . "unit" $unit "connections" $byName)) }}
+{{- $spec := dict
+      "namespace" $namespace
+      "kind" $unit.kind
+      "capability" ($unit.capability | default "application")
+      "environment" ($unit.environment | default "prod")
+      "title" (.Values.identity.title | default $unit.name)
+      "description" (.Values.identity.description | default "")
+      "owner" (.Values.identity.owner | default "")
+      "repository" (.Values.context.repository | default "")
+      "links" (.Values.identity.links | default list)
+      "workloads" $workloads
+      "volumes" (keys $unit.storage | sortAlpha)
+      "exposes" $connections
+      "consumes" ($consumes | uniq)
+      "dashboards" $dashboards
+      "checks" ($health.checks | default list) }}
+{{- with $unit.chart }}{{ $_ := set $spec "chart" (dict "name" .name "version" (toString .version)) }}{{ end }}
+---
+apiVersion: studio.jterrazz.com/v1
+kind: Record
+metadata:
+  name: {{ $unit.name }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  {{- toYaml $spec | nindent 2 }}
+{{- end }}

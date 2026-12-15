@@ -1,7 +1,7 @@
 # outside: one k3s cluster on an OrbStack VM on this Mac; src/scripts/deploy.sh is the entry point.
 
 .DEFAULT_GOAL := help
-.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff backup smoke test-host test test-admission check-tools check lint check-docs check-specs print-helm-unittest-version
+.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff catalog image backup export-drill test-export smoke test-host test test-admission check-tools check lint check-docs check-specs print-helm-unittest-version
 
 VM_NAME := studio-infrastructure
 KUBECONFIG_FILE := kubeconfig.yaml
@@ -51,8 +51,25 @@ kubeconfig: ## Regenerate ./kubeconfig.yaml from the VM (server = MagicDNS name)
 diff: ## Preview what a platform deploy would change (helmfile diff, read-only)
 	./src/scripts/helmfile.sh diff
 
-backup: ## Snapshot every persistent volume now (ARGS=--verify decrypts the newest)
+render-diff: ## What the tree changes against a git ref, without a cluster (REF=pre-restructure ARGS="--applications DIR")
+	@./src/scripts/render-diff.sh $(or $(REF),pre-restructure) $(ARGS)
+
+catalog: ## Regenerate the catalog the manifest chart ships (charts/manifest/files/catalog.yaml)
+	@./src/scripts/catalog.sh
+
+image: ## Build and scan an image this tree builds, from this Mac (UNIT=openknowledge ARGS=--push)
+	@./src/scripts/image.sh $(UNIT) $(ARGS)
+
+backup: ## Snapshot every persistent volume now (ARGS=--export exports them hot instead, --verify decrypts the newest snapshot)
 	@./src/scripts/backup.sh $(ARGS)
+
+export-drill: ## Restore the newest night's exports into throwaway containers and compare row counts (ARGS="--night <stamp>" | "--only postgres,sqlite")
+	@./src/scripts/export-drill.sh $(ARGS)
+
+# outside: needs docker, and pulls the PostgreSQL and ClickHouse images the cluster runs.
+test-export: ## The export and its drill, end to end, against real engines in docker (no cluster)
+	./src/scripts/tests/studio-export.test.sh
+	./src/scripts/tests/export-roundtrip.test.sh
 
 smoke: specs/node_modules/.install ## The platform contract from this Mac, from the vantage its Tailscale gives it
 	cd specs && npx vitest --run $(SPECS_$(VANTAGE))
@@ -64,28 +81,33 @@ test: smoke test-host ## Everything this Mac can prove of the live platform
 
 # hazard: the admission specs create namespaces and impersonate app identities: a throwaway
 # cluster only, so CLUSTER_KUBECTL is cleared and KUBECONFIG must name it.
+# hazard: one file at a time: the ownership files share their fixtures, and each removes them.
 test-admission: specs/node_modules/.install ## The admission policies' cases: app-deployer ownership, host access (KUBECONFIG=<k3d kubeconfig>)
 	@test -n "$(KUBECONFIG)" || { echo "✗ KUBECONFIG must name a throwaway cluster"; exit 1; }
-	cd specs && CLUSTER_KUBECTL= npx vitest --run specs/admission
+	cd specs && CLUSTER_KUBECTL= npx vitest --run --no-file-parallelism specs/admission
 
 check-tools: ## Check the required tools are installed
-	@for tool in ansible ansible-lint kubectl orbctl helm helmfile shellcheck node; do \
+	@for tool in ansible ansible-lint kubectl orbctl helm helmfile shellcheck node jq sqlite3 age; do \
 		command -v $$tool >/dev/null 2>&1 && echo "✓ $$tool" || echo "✗ $$tool"; \
 	done
 
 # invariant: a missing tool fails; actionlint, helm-unittest and node are soft skips only
 # because check.yaml runs them unconditionally.
 check: ## Run the checks CI runs on the tree
-	shellcheck src/scripts/*.sh src/scripts/lib/*.sh
+	shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
+	./src/scripts/tests/studio-export.test.sh
+	./src/scripts/tests/cutover-order.test.sh
+	./src/scripts/tests/cutover-gate.test.sh
+	./src/scripts/tests/alert-relay-port.test.sh
+	./src/scripts/tests/helmfile-passes.test.sh
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
-	helm lint src/kubernetes/charts/common
 	helm lint src/kubernetes/charts/cluster
-	@for chart in app platform; do \
-		helm dependency update src/kubernetes/charts/$$chart >/dev/null && \
-		helm lint src/kubernetes/charts/$$chart -f src/kubernetes/charts/$$chart/ci/test-values.yaml || exit 1; \
-	done
+	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml
+	./src/scripts/catalog.sh --check
+	./src/scripts/tests/record-schema.test.sh
+	./src/scripts/tests/chart-pin.test.sh
 	@if helm plugin list 2>/dev/null | awk '$$1 == "unittest" { found = 1 } END { exit !found }'; then \
-		helm unittest --strict src/kubernetes/charts/app src/kubernetes/charts/platform src/kubernetes/charts/cluster; \
+		helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster; \
 	else \
 		echo "⚠ helm-unittest skipped: helm plugin install https://github.com/helm-unittest/helm-unittest --version $(HELM_UNITTEST_VERSION) --verify=false"; \
 	fi

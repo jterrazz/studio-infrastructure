@@ -1,0 +1,52 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: mcp-gateway
+  title: MCP gateway
+  description: The one door to every MCP server the founder and his agents use; a client sees the groups its key opens.
+  owner: studio
+  links:
+    - name: Gateway
+      url: https://agentgateway.internal.jterrazz.com/ui
+    - name: Upstream
+      url: https://agentgateway.dev
+
+runtime:
+  mcp-gateway:
+    image: ghcr.io/agentgateway/agentgateway:v1.8.1
+    port: 8080
+    args: ["-f", "/app/config.yaml"]
+    # invariant: the catalogue: which servers, which group, which client. A client key is never
+    # there, only its sha256; the keys live with their clients (README.md, Clients).
+    files:
+      /app/config.yaml: upstream/config.yaml
+    # invariant: the UI's htpasswd, read as a file by the config.
+    secretFiles:
+      /secrets/UI_HTPASSWD: UI_HTPASSWD
+    resources:
+      cpu: 20m
+      memory: 64Mi
+      memoryLimit: 256Mi
+
+connections:
+  exposes:
+    # hazard: the host keeps the tool's name: every client's configuration holds this URL.
+    - name: web
+      kind: http
+      host: agentgateway.internal.jterrazz.com
+      to: [tailnet]
+  consumes: [openknowledge]
+
+health:
+  probes:
+    mcp-gateway:
+      ready: /health
+  checks:
+    # invariant: /health is a direct response of the gateway's own config: the listener is up and the config loaded.
+    - name: gateway-answers
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /health

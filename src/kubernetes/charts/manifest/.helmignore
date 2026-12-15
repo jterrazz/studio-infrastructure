@@ -1,0 +1,6 @@
+# invariant: what is published is what renders: the tests, the fixtures and the manual stay in the
+# tree, so a sentence of the README never changes the packaged chart nor its digest
+# (charts/manifest.digests).
+tests/
+ci/
+README.md

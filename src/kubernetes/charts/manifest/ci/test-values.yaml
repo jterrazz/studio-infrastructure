@@ -1,0 +1,239 @@
+# invariant: the chart's validation contract: an Application whose `prod` reaches one arm of every
+# switch and whose `staging` reaches the other; kubeconform renders prod, the unit tests both.
+# The Service shapes (chart, bundled, a multi-workload unit) are ci/service-*.yaml.
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: ci-test-app
+  title: CI test app
+  description: The fixture every branch of the chart is rendered from.
+  owner: studio
+  links:
+    - name: repository
+      url: https://github.com/jterrazz/ci-test-app
+
+runtime:
+  ci-test-app:
+    port: 3000
+    command: ["node", "server.js"]
+    args: ["--enable-source-maps"]
+    # invariant: exec form, no shell: the init container's argv; staging's [] is the other arm.
+    migrate: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+    # invariant: one capability back over the hardened defaults.
+    securityContext:
+      capabilities:
+        drop: ["ALL"]
+        add: ["NET_BIND_SERVICE"]
+    # value: >= 512Mi so the NODE_OPTIONS heap-cap branch renders (nothing below the floor).
+    resources:
+      cpu: 100m
+      memory: 512Mi
+      memoryLimit: 1Gi
+    env:
+      LOG_LEVEL: info
+    secrets: [DATABASE_URL, API_TOKEN]
+    secretFiles:
+      /etc/ci-test/token: FILE_TOKEN
+    mounts:
+      data: /data
+    files:
+      /app/ci-test.json: config/ci-test.json
+  # invariant: a second workload of the same release: a CronJob, no port, no Service, no probe.
+  ci-test-cron:
+    schedule: "0 3 * * *"
+    args: ["node", "prune.js"]
+    resources:
+      memory: 64Mi
+    mounts:
+      data: /data
+
+# hazard: `path: .` is the directory the app chart gave an Application's one volume.
+storage:
+  data:
+    size: 2Gi
+    path: .
+
+connections:
+  exposes:
+    # invariant: public sub-path -> stripPrefix, tunnel, external-dns.
+    - name: api
+      kind: http
+      host: ci-test-app.jterrazz.com
+      path: /api
+      to: [internet]
+    # invariant: private -> websecure alone, TLS from the default store.
+    - name: internal
+      kind: http
+      host: ci-test-app.internal.jterrazz.com
+      to: [tailnet]
+    # invariant: an MCP endpoint at a literal prefix: no strip Middleware, smoke opted out, an MCP record.
+    - name: mcp
+      kind: mcp
+      host: ci-test-app.jterrazz.com
+      path: /mcp
+      stripPrefix: false
+      to: [internet]
+    # invariant: redirect, preservePath defaulting TRUE.
+    - name: old
+      kind: http
+      host: ci-test-app-old.jterrazz.com
+      redirectTo: https://ci-test-app.jterrazz.com
+      to: [internet]
+    # invariant: redirect, preservePath false -> one fixed landing page.
+    - name: legacy
+      kind: http
+      host: ci-test-app-legacy.jterrazz.com
+      redirectTo: https://ci-test-app.jterrazz.com/moved
+      preservePath: false
+      to: [internet]
+    # invariant: an explicit smoke override replaces the derived path and 200.
+    - name: probe
+      kind: http
+      host: ci-test-app-probe.internal.jterrazz.com
+      to: [tailnet]
+      smoke:
+        path: /ready
+        expect: "204,200"
+    # invariant: the ingest shape: a string stripPrefix and an explicit smoke block with its verb.
+    - name: ingest
+      kind: http
+      host: ci-test-app-ingest.jterrazz.com
+      path: /api/track
+      stripPrefix: /api
+      to: [internet]
+      smoke:
+        method: POST
+        path: /api/track
+        expect: "401"
+    # invariant: no host: in-cluster alone, to a named Application, a Service unit and a capability.
+    - name: rpc
+      kind: tcp
+      port: 9000
+      to: [ci-test-client, ci-provider, analytics]
+  # invariant: a capability, a unit, the internet, an address, an Application.
+  consumes:
+    - telemetry
+    - ci-provider
+    - internet
+    - application: ci-test-other
+
+health:
+  probes:
+    # invariant: startup + liveness on /healthz, readiness on /health.
+    ci-test-app:
+      ready: /health
+      alive: /healthz
+  # invariant: one check of each type and every key the prober judges by.
+  checks:
+    - name: api
+      level: service
+      severity: critical
+      for: 2m
+      http:
+        connection: api
+        path: /health
+        expect: "200,204"
+        contentType: application/json
+        match: { status: ok, database.ready: true }
+        maxAge: { lastRunAt: 15m }
+    - name: rpc
+      level: detail
+      severity: warning
+      tcp: { connection: rpc }
+    # invariant: a listener `exposes` does not name, dialled through its workload's Service.
+    - name: admin
+      level: detail
+      http: { workload: ci-test-app, port: 9100, path: /metrics }
+    - name: tools
+      mcp: { connection: mcp, minTools: 3 }
+    - name: backlog
+      level: detail
+      metric: { query: "ci_test_backlog", above: 100, absent: ok }
+
+environments:
+  prod:
+    deploy: release
+  # invariant: the other arm of every switch prod takes.
+  staging:
+    deploy: push
+    runtime:
+      ci-test-app:
+        # invariant: a public image: no pull secret.
+        image: postgres:17-alpine
+        runAsRoot: true
+        resources:
+          memory: 256Mi
+        # invariant: a list replaces, so an environment opts out of the base migration.
+        migrate: []
+    connections:
+      exposes:
+        - name: internal
+          kind: http
+          host: ci-test-app.staging.jterrazz.com
+          to: [tailnet]
+      consumes: []
+    health:
+      probes:
+        ci-test-app:
+          exec: ["sh", "-c", "pg_isready"]
+      checks: []
+
+context:
+  environment: prod
+  image: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  repository: jterrazz/ci-test-app
+  files:
+    config/ci-test.json: |
+      { "fixture": true }
+  telemetry:
+    dashboards:
+      service: |
+        { "title": "anything", "uid": "anything", "id": 7, "panels": [] }
+    # hazard: two entries: the alerts ConfigMap is ONE object with a key per entry.
+    alerts:
+      ci-test-app: |
+        apiVersion: 1
+        groups:
+          - orgId: 1
+            name: ci-test-app
+            folder: ci-test-app
+            interval: 1m
+            rules: []
+      ci-test-app-extra: |
+        apiVersion: 1
+        groups:
+          - orgId: 1
+            name: ci-test-app-extra
+            folder: ci-test-app
+            interval: 5m
+            rules: []
+  # invariant: the fixture's own catalog, so the tests do not move with the tree.
+  catalog:
+    capabilities:
+      telemetry:
+        unit: ci-collector
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.platform-telemetry:4318
+    units:
+      ci-collector:
+        capability: telemetry
+        namespace: platform-telemetry
+        selector: { app.kubernetes.io/name: ci-collector-chart }
+        exposes:
+          - { name: telemetry, port: 4318, to: [applications], selector: { app.kubernetes.io/name: ci-collector-chart } }
+          - { name: otlp-grpc, port: 4317, to: [applications], selector: { app.kubernetes.io/name: ci-collector-chart } }
+          - { name: metrics, port: 8888, to: [ci-scraper], selector: { app.kubernetes.io/name: ci-collector-chart } }
+      ci-provider:
+        capability: analytics
+        namespace: platform-analytics
+        selector: { studio.jterrazz.com/unit: ci-provider }
+        exposes:
+          - name: api
+            port: 8317
+            to: [ci-test-app]
+            selector: { app.kubernetes.io/name: ci-provider-api, studio.jterrazz.com/unit: ci-provider }
+          - name: private
+            port: 5432
+            to: [ci-other]
+            selector: { app.kubernetes.io/name: ci-provider-db, studio.jterrazz.com/unit: ci-provider }

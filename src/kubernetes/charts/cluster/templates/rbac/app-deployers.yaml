@@ -35,13 +35,22 @@ subjects:
     name: github-actions:jterrazz
 ---
 # invariant: an app binds it to itself in the namespaces it owns; no exec, no RBAC.
+# invariant: the kinds the charts render for an application and no other: no Certificate, since
+# cert-manager would issue any name of the zone to whoever asks; the private zones' wildcards are
+# Traefik's (services/networking/traefik) and a public host's TLS is the Cloudflare edge's.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: app-namespace-admin
 rules:
+  # invariant: a ServiceAccount grants nothing by itself: an app binds no role (its RoleBinding is
+  # app-namespace-admin to its own deploy identity), so one is bound only by record-reader.
   - apiGroups: [""]
-    resources: [configmaps, secrets, services, persistentvolumeclaims]
+    resources: [configmaps, secrets, services, persistentvolumeclaims, serviceaccounts]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # invariant: the unit's own Record; record-identity binds it to the namespace.
+  - apiGroups: [studio.jterrazz.com]
+    resources: [records]
     verbs: [get, list, watch, create, update, patch, delete]
   - apiGroups: [""]
     resources: [pods, pods/log, events, endpoints]
@@ -60,9 +69,6 @@ rules:
     verbs: [get, list, watch, create, update, patch, delete]
   - apiGroups: [traefik.io]
     resources: [ingressroutes, middlewares]
-    verbs: [get, list, watch, create, update, patch, delete]
-  - apiGroups: [cert-manager.io]
-    resources: [certificates]
     verbs: [get, list, watch, create, update, patch, delete]
   - apiGroups: [secrets.infisical.com]
     resources: [infisicalsecrets]

@@ -1,0 +1,456 @@
+suite: every volume keeps the directory its data is in
+# hazard: THE data-safety invariant. Each case renders a real manifest, a Service of services/ or
+# one of the five applications (ci/applications), and pins, by hand, the directory of the node its
+# volume has always been: the 18 PersistentVolumes of 2026-12-14. A path that moves is a datastore
+# that starts empty beside its data. A new volume adds its line here; a line here never changes
+# without a migration of the data it names (MIGRATION-NOTES.md, Cutover).
+# invariant: every volume is kept when its claim is released, none shrinks, and a Service's
+# directory must already exist.
+templates:
+  - templates/storage.yaml
+tests:
+  - it: "victoria-metrics: data"
+    values:
+      - ../../../services/telemetry/victoria-metrics/manifest.yaml
+    set:
+      context.capability: telemetry
+    release:
+      name: victoria-metrics
+      namespace: platform-telemetry
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: victoria-metrics-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/victoria-metrics }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 20Gi
+        documentSelector: { path: spec.volumeName, value: victoria-metrics-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "victoria-logs: data"
+    values:
+      - ../../../services/telemetry/victoria-logs/manifest.yaml
+    set:
+      context.capability: telemetry
+    release:
+      name: victoria-logs
+      namespace: platform-telemetry
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: victoria-logs-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/victoria-logs }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 20Gi
+        documentSelector: { path: spec.volumeName, value: victoria-logs-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "victoria-traces: data"
+    values:
+      - ../../../services/telemetry/victoria-traces/manifest.yaml
+    set:
+      context.capability: telemetry
+    release:
+      name: victoria-traces
+      namespace: platform-telemetry
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: victoria-traces-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/victoria-traces }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 10Gi
+        documentSelector: { path: spec.volumeName, value: victoria-traces-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "grafana: data"
+    values:
+      - ../../../services/telemetry/grafana/manifest.yaml
+    set:
+      context.capability: telemetry
+    release:
+      name: grafana
+      namespace: platform-telemetry
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: grafana-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/grafana-node-local }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 1Gi
+        documentSelector: { path: spec.volumeName, value: grafana-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "zot: data"
+    values:
+      - ../../../services/registry/zot/manifest.yaml
+    set:
+      context.capability: registry
+    release:
+      name: zot
+      namespace: platform-registry
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: zot-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/registry/zot }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 20Gi
+        documentSelector: { path: spec.volumeName, value: zot-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "openpanel: postgres, redis, clickhouse"
+    values:
+      - ../../../services/analytics/openpanel/manifest.yaml
+    set:
+      context.capability: analytics
+    release:
+      name: openpanel
+      namespace: platform-analytics
+    asserts:
+      - hasDocuments:
+          count: 6
+      - equal:
+          path: metadata.name
+          value: openpanel-postgres
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/openpanel/postgres }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 3Gi
+        documentSelector: { path: spec.volumeName, value: openpanel-postgres }
+      - equal:
+          path: metadata.name
+          value: openpanel-redis
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/openpanel/redis }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 1Gi
+        documentSelector: { path: spec.volumeName, value: openpanel-redis }
+      - equal:
+          path: metadata.name
+          value: openpanel-clickhouse
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/openpanel/clickhouse }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 10Gi
+        documentSelector: { path: spec.volumeName, value: openpanel-clickhouse }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "plan: postgres, objects, backups"
+    values:
+      - ../../../services/workspace/plan/manifest.yaml
+    set:
+      context.capability: workspace
+    release:
+      name: plan
+      namespace: platform-workspace
+    asserts:
+      - hasDocuments:
+          count: 6
+      - equal:
+          path: metadata.name
+          value: plan-postgres
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/plan/postgres }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 2Gi
+        documentSelector: { path: spec.volumeName, value: plan-postgres }
+      - equal:
+          path: metadata.name
+          value: plan-objects
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/plan/objects }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 5Gi
+        documentSelector: { path: spec.volumeName, value: plan-objects }
+      - equal:
+          path: metadata.name
+          value: plan-backups
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/plan/backups }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 1Gi
+        documentSelector: { path: spec.volumeName, value: plan-backups }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "openknowledge: data"
+    values:
+      - ../../../services/workspace/openknowledge/manifest.yaml
+    set:
+      context.capability: workspace
+    release:
+      name: openknowledge
+      namespace: platform-workspace
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: openknowledge-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/openknowledge }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 2Gi
+        documentSelector: { path: spec.volumeName, value: openknowledge-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "paperclip: postgres, home"
+    values:
+      - ../../../services/ai/paperclip/manifest.yaml
+    set:
+      context.capability: ai
+    release:
+      name: paperclip
+      namespace: platform-ai
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: metadata.name
+          value: paperclip-postgres
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/paperclip/postgres }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 2Gi
+        documentSelector: { path: spec.volumeName, value: paperclip-postgres }
+      - equal:
+          path: metadata.name
+          value: paperclip-home
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/paperclip/home }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 20Gi
+        documentSelector: { path: spec.volumeName, value: paperclip-home }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "cli-proxy-api: data"
+    values:
+      - ../../../services/ai/cli-proxy-api/manifest.yaml
+    set:
+      context.capability: ai
+    release:
+      name: cli-proxy-api
+      namespace: platform-ai
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: cli-proxy-api-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/studio-intelligence }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 100Mi
+        documentSelector: { path: spec.volumeName, value: cli-proxy-api-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+      - equal:
+          path: spec.hostPath.type
+          value: Directory
+        documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
+
+  - it: "signews-api-prod: data"
+    values:
+      - ../ci/applications/signews-api.yaml
+    set:
+      context.environment: prod
+      context.image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release:
+      name: signews-api-prod
+      namespace: signews-api-prod
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: signews-api-prod-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/signews-api-prod }
+      - equal:
+          path: metadata.name
+          value: signews-api-data
+        documentSelector: { path: spec.volumeName, value: signews-api-prod-data }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 1Gi
+        documentSelector: { path: spec.volumeName, value: signews-api-prod-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume }
+
+  - it: "signews-api-staging: data"
+    values:
+      - ../ci/applications/signews-api.yaml
+    set:
+      context.environment: staging
+      context.image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release:
+      name: signews-api-staging
+      namespace: signews-api-staging
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: signews-api-staging-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/signews-api-staging }
+      - equal:
+          path: metadata.name
+          value: signews-api-data
+        documentSelector: { path: spec.volumeName, value: signews-api-staging-data }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 1Gi
+        documentSelector: { path: spec.volumeName, value: signews-api-staging-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume }
+
+  - it: "studio-console-prod: data"
+    values:
+      - ../ci/applications/studio-console.yaml
+    set:
+      context.environment: prod
+      context.image: registry.internal.jterrazz.com/studio-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release:
+      name: studio-console-prod
+      namespace: studio-console-prod
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: studio-console-prod-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/studio-console-prod }
+      - equal:
+          path: metadata.name
+          value: studio-console-data
+        documentSelector: { path: spec.volumeName, value: studio-console-prod-data }
+      - equal:
+          path: spec.resources.requests.storage
+          value: 1Gi
+        documentSelector: { path: spec.volumeName, value: studio-console-prod-data }
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: Retain
+        documentSelector: { path: kind, value: PersistentVolume }
+
+  - it: "signews-web-prod: no volume"
+    values:
+      - ../ci/applications/signews-web.yaml
+    set:
+      context.environment: prod
+      context.image: registry.internal.jterrazz.com/signews-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release:
+      name: signews-web-prod
+      namespace: signews-web-prod
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "jterrazz-web-prod: no volume"
+    values:
+      - ../ci/applications/jterrazz-web.yaml
+    set:
+      context.environment: prod
+      context.image: registry.internal.jterrazz.com/jterrazz-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release:
+      name: jterrazz-web-prod
+      namespace: jterrazz-web-prod
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "studio-alerts: no volume"
+    values:
+      - ../ci/applications/studio-alerts.yaml
+    set:
+      context.environment: shared
+      context.image: registry.internal.jterrazz.com/studio-alerts@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release:
+      name: studio-alerts
+      namespace: studio-alerts
+    asserts:
+      - hasDocuments:
+          count: 0

@@ -1,0 +1,151 @@
+{{- if not .Values.context.emit }}
+{{- /* invariant: one place decides what a route is. `to: [internet]` lives on the `tunnel`
+entrypoint alone, the only one cloudflared reaches, with no TLS of ours (the edge terminates it,
+ADR-001), and external-dns publishes its host from the target annotation (ADR-026);
+`to: [tailnet]` on `websecure` alone, served its zone's wildcard by the default TLSStore. A request
+that crossed Cloudflare therefore has no private route to match (ADR-002).
+invariant: a `*.zone` host is no route: it issues that zone's wildcard, `wildcard-<name>-tls`, the
+Secret the TLSStore names (charts/cluster/templates/traefik/tls-store.yaml).
+hazard: `match` is `Host(a) && PathPrefix(b)`, never v2's `Host(a, b)`, which Traefik v3 routes nowhere. */ -}}
+{{- $unit := fromYaml (include "manifest.unit" .) -}}
+{{- $labels := include "manifest.labels" (dict "root" . "unit" $unit) -}}
+{{- range $entry := $unit.exposes }}
+{{- if $entry.host }}
+{{- if eq $entry.kind "tcp" }}
+{{- fail (printf "connections.exposes.%s: a tcp connection has no `host`; Traefik routes http and mcp" $entry.name) }}
+{{- end }}
+{{- $public := has "internet" $entry.to }}
+{{- if and $public (has "tailnet" $entry.to) }}
+{{- fail (printf "connections.exposes.%s is exposed to both internet and tailnet; an entry sits on one entrypoint, so name the host twice" $entry.name) }}
+{{- end }}
+{{- if not (or $public (has "tailnet" $entry.to)) }}
+{{- fail (printf "connections.exposes.%s has a `host` and is exposed to neither internet nor tailnet; network visibility is never defaulted" $entry.name) }}
+{{- end }}
+{{- if hasPrefix "*." $entry.host }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-{{ $entry.name }}-tls
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  secretName: wildcard-{{ $entry.name }}-tls
+  issuerRef:
+    name: letsencrypt-production
+    kind: ClusterIssuer
+  dnsNames:
+    - {{ $entry.host | quote }}
+{{- else }}
+{{- $route := printf "%s-%s" $unit.name $entry.name }}
+{{- $service := include "manifest.exposedWorkload" (dict "unit" $unit "entry" $entry) }}
+{{- $port := include "manifest.exposedPort" (dict "unit" $unit "entry" $entry) }}
+{{- $path := $entry.path | default "/" }}
+{{- $hasPath := ne $path "/" }}
+{{- $stripPrefix := $path }}
+{{- if hasKey $entry "stripPrefix" }}
+{{- if kindIs "bool" $entry.stripPrefix }}
+{{- $stripPrefix = ternary $path "" $entry.stripPrefix }}
+{{- else }}
+{{- $stripPrefix = $entry.stripPrefix | toString }}
+{{- end }}
+{{- end }}
+{{- $redirectTo := $entry.redirectTo | default "" }}
+{{- $isRedirect := ne $redirectTo "" }}
+{{- $emitStripPrefix := and $hasPath (ne $stripPrefix "") (not $isRedirect) }}
+{{- $preservePath := true }}
+{{- if hasKey $entry "preservePath" }}{{ $preservePath = $entry.preservePath }}{{ end }}
+{{- if and $isRedirect $hasPath }}
+{{- fail (printf "connections.exposes.%s sets both `path` and `redirectTo`; a redirect answers for the whole host, so combining them silently ignores the path" $entry.name) }}
+{{- end }}
+{{- if $emitStripPrefix }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $route }}-strip-prefix
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  stripPrefix:
+    prefixes:
+      - {{ $stripPrefix }}
+{{- end }}
+{{- if $isRedirect }}
+{{- /* invariant: the regex anchors the scheme, so a path that contains the host is never rewritten. */}}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $route }}-redirect
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  redirectRegex:
+    regex: ^https?://{{ $entry.host | replace "." "\\." }}/(.*)
+    replacement: {{ ternary (printf "%s/${1}" $redirectTo) $redirectTo $preservePath }}
+    permanent: true
+{{- end }}
+{{- /* invariant: the derived smoke contract, read by specs/specs/api and the prober: the route's
+       prefix joined with the workload's `ready` path, 200; README.md tabulates it. */}}
+{{- $ready := dig $service "ready" "/" $unit.probes }}
+{{- $smoke := dict "probe" true "path" (printf "%s%s" (ternary $path "" $hasPath) $ready) "expect" "200" }}
+{{- if $isRedirect }}
+{{- $smoke = dict "probe" true "path" "/" "expect" "301" "location" (ternary (printf "%s/" $redirectTo) $redirectTo $preservePath) }}
+{{- else if and $hasPath (ne $stripPrefix $path) }}
+{{- $_ := set $smoke "probe" false }}
+{{- end }}
+{{- if hasKey $entry "smoke" }}
+{{- if kindIs "bool" $entry.smoke }}
+{{- $_ := set $smoke "probe" $entry.smoke }}
+{{- else }}
+{{- $_ := set $smoke "probe" true }}
+{{- $smoke = merge (deepCopy $entry.smoke) $smoke }}
+{{- end }}
+{{- end }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $route }}
+  annotations:
+    {{- if $public }}
+    external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+    {{- end }}
+    {{- if not $smoke.probe }}
+    studio.jterrazz.com/smoke-probe: "false"
+    {{- else }}
+    studio.jterrazz.com/smoke-path: {{ $smoke.path | toString | quote }}
+    studio.jterrazz.com/smoke-expect: {{ $smoke.expect | toString | quote }}
+    {{- with $smoke.location }}
+    studio.jterrazz.com/smoke-location: {{ . | toString | quote }}
+    {{- end }}
+    {{- with $smoke.method }}
+    studio.jterrazz.com/smoke-method: {{ . | toString | quote }}
+    {{- end }}
+    {{- end }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  entryPoints:
+    - {{ ternary "tunnel" "websecure" $public }}
+  routes:
+    {{- /* invariant: `except` leaves path prefixes out of the route: Traefik then has nothing to
+           match them, so they answer 404 on this host and are reached in the cluster alone. */}}
+    - match: Host(`{{ $entry.host }}`){{ if $hasPath }} && PathPrefix(`{{ $path }}`){{ end }}{{ range $entry.except }} && !PathPrefix(`{{ . }}`){{ end }}
+      kind: Rule
+      {{- if or $isRedirect $emitStripPrefix }}
+      middlewares:
+        - name: {{ $route }}-{{ ternary "redirect" "strip-prefix" $isRedirect }}
+      {{- end }}
+      {{- /* invariant: Traefik requires a service even on a redirect route. */}}
+      services:
+        - name: {{ $service }}
+          port: {{ $port }}
+  {{- if not $public }}
+  tls: {}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

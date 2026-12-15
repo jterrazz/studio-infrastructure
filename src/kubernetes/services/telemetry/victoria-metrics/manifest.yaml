@@ -1,0 +1,68 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: victoria-metrics
+  title: VictoriaMetrics
+  description: The metrics store, and the scraper of every annotated pod (ADR-005).
+  owner: studio
+
+runtime:
+  chart:
+    repository: https://victoriametrics.github.io/helm-charts/
+    name: victoria-metrics-single
+    version: 0.48.0
+    values: upstream/values.yaml
+
+# hazard: upstream/values.yaml mounts victoria-metrics-data by name; rename either and the store starts empty.
+storage:
+  data:
+    # value: nominal; the Mac disk is the cap.
+    size: 20Gi
+    path: /var/lib/k8s-data/victoria-metrics
+    # invariant: telemetry is not exported each night; the monthly cold snapshot is its only copy.
+    backup: none
+
+connections:
+  exposes:
+    # invariant: http, with no host: reached inside the cluster alone.
+    # hazard: the port takes writes and deletions as well as queries (no auth key is set): every
+    # name here can delete series. Only the writer (otel-collector) and Grafana are admitted.
+    - name: api
+      kind: http
+      port: 8428
+      to: [grafana, otel-collector]
+    # invariant: the read path: vmauth beside the store (upstream/values.yaml) forwards the query
+    # API alone to 8428; an import, a write or a deletion on this port answers 4xx and reaches
+    # nothing. The prober's metric checks and the portal's verdicts read here, never on `api`.
+    - name: query
+      kind: http
+      port: 8427
+      to: [studio-prober, studio-portal]
+  # invariant: scrape targets are discovered at runtime, the kubelet and the API server among them;
+  # each namespace guards its own ingress.
+  consumes: [anywhere]
+
+health:
+  # invariant: a down scrape target stays the rule platform-scrape-target-down, which names it.
+  checks:
+    # invariant: through the read path, so the prober is admitted on `query` alone; buildinfo is
+    # answered by the store itself, vmauth's own /health would prove only vmauth.
+    - name: answers
+      level: service
+      severity: critical
+      http:
+        connection: query
+        path: /api/v1/status/buildinfo
+    - name: ingesting
+      level: service
+      severity: critical
+      metric:
+        query: sum(rate(vm_rows_inserted_total[5m]))
+        below: 1
+    - name: storage-writable
+      level: detail
+      severity: critical
+      metric:
+        query: max(vm_storage_is_read_only)
+        above: 0

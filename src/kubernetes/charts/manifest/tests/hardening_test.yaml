@@ -1,0 +1,90 @@
+suite: a workload cannot leave baseline Pod Security
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/workloads.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+tests:
+  - it: refuses privileged
+    set:
+      runtime.ci-test-app.securityContext: { privileged: true }
+    asserts:
+      - failedTemplate:
+          errorPattern: "may not set privileged, allowPrivilegeEscalation or add a capability other than NET_BIND_SERVICE"
+
+  - it: refuses allowPrivilegeEscalation
+    set:
+      runtime.ci-test-app.securityContext: { allowPrivilegeEscalation: true }
+    asserts:
+      - failedTemplate:
+          errorPattern: "may not set privileged"
+
+  - it: refuses a capability beyond NET_BIND_SERVICE
+    set:
+      runtime.ci-test-app.securityContext: { capabilities: { add: [NET_ADMIN] } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "may not set privileged"
+
+  - it: still allows NET_BIND_SERVICE, over the hardened defaults
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL], add: [NET_BIND_SERVICE] }
+            runAsNonRoot: true
+            seccompProfile: { type: RuntimeDefault }
+
+  - it: runs as uid 1000 unless the workload names its image's own user
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value: { runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }
+
+  - it: leaves the pod's user to the image when the workload runs as root
+    set:
+      context.environment: staging
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext
+      - notExists:
+          path: spec.template.spec.containers[0].securityContext.runAsNonRoot
+
+  - it: mounts no service-account token
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+
+  - it: rolls on a change to a mounted file, not on every helm upgrade
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/files"]
+          pattern: ^[a-f0-9]{64}$
+
+  - it: lets the operator roll the pods when a synced secret changes
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: metadata.annotations["secrets.infisical.com/auto-reload"]
+          value: "true"

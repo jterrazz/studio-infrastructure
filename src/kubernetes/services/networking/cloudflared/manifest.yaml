@@ -1,0 +1,50 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: cloudflared
+  title: Cloudflare Tunnel
+  description: The public ingress, an outbound tunnel from the Cloudflare edge to Traefik (ADR-002).
+  owner: studio
+
+runtime:
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.3
+    # invariant: the metrics and /ready listener; nothing in the cluster dials it.
+    port: 2000
+    args:
+      - tunnel
+      - --no-autoupdate
+      - --metrics
+      - 0.0.0.0:2000
+      - run
+      # invariant: read from a mounted file, so the token is in no env and no argv.
+      - --token-file
+      - /etc/cloudflared/CLOUDFLARE_TUNNEL_TOKEN
+    secretFiles:
+      /etc/cloudflared/CLOUDFLARE_TUNNEL_TOKEN: CLOUDFLARE_TUNNEL_TOKEN
+    resources:
+      cpu: 10m
+      memory: 32Mi
+      memoryLimit: 128Mi
+
+connections:
+  # invariant: it dials out (the edge on 7844, Traefik's tunnel entrypoint) and nothing dials in.
+  # Where it sends a request is the tunnel's remote config, which the cloudflare role converges.
+  consumes: [internet, traefik]
+
+health:
+  probes:
+    # hazard: /ready answers 503 while no connection to the edge stands, which is an outage of
+    # Cloudflare or of the network: restarting on it changed nothing and hid the cause behind a
+    # crash loop. /healthcheck is the process alone.
+    cloudflared:
+      ready: /ready
+      alive: /healthcheck
+  checks:
+    - name: tunnel-connected
+      level: service
+      severity: critical
+      http:
+        workload: cloudflared
+        path: /ready

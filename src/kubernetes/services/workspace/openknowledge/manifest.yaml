@@ -1,0 +1,120 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: openknowledge
+  title: OpenKnowledge
+  description: The estate's knowledge base, a live clone of jterrazz/studio-knowledge with an editor and an MCP server.
+  owner: studio
+  links:
+    - name: Editor
+      url: https://openknowledge.internal.jterrazz.com
+    - name: Content
+      url: https://github.com/jterrazz/studio-knowledge
+
+runtime:
+  openknowledge:
+    # invariant: built here from upstream/Dockerfile (.github/workflows/images.yaml), which publishes
+    # the tag this names: the npm package's version, then the image's own revision.
+    image: registry.internal.jterrazz.com/openknowledge:0.89.22-1
+    port: 8080
+    # invariant: upstream/startup.sh, once per pod start, before the server.
+    migrate: ["/bin/sh", "/opt/openknowledge/startup.sh"]
+    files:
+      /opt/openknowledge/startup.sh: upstream/startup.sh
+    env:
+      # invariant: the origin the server checks every request's Host against, and consents to be
+      # reached at; without both it refuses Traefik's forwarded requests with 403.
+      OK_EXTERNAL_URL: "https://openknowledge.internal.jterrazz.com"
+      OK_ALLOW_EXTERNAL: "1"
+      # hazard: a listen list used as a host list. The server answers a Host only if it is loopback,
+      # the external URL's, or an entry of OK_BIND, and it has no other setting for that. So its
+      # one bind entry is its own Service name, exact and fully qualified (the short name and a
+      # trailing dot are refused), which `hostAliases` below resolves to every interface: the
+      # gateway then reaches it by that name, with no adapter and no address. A second entry
+      # would be a second listener on the same port, which fails. Overrides the image's 0.0.0.0.
+      OK_BIND: "openknowledge.platform-workspace.svc.cluster.local"
+      # value: remote MCP sessions are invisible to the idle timer; off, they are never cut.
+      OK_IDLE_SHUTDOWN: "off"
+      TZ: "Europe/Paris"
+      # invariant: git asks gh for the GitHub credential, gh reads GH_TOKEN; the same helper serves
+      # the startup task's clone and the server's sync.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: "credential.https://github.com.helper"
+      GIT_CONFIG_VALUE_0: "!gh auth git-credential"
+      GIT_AUTHOR_NAME: "openknowledge"
+      GIT_AUTHOR_EMAIL: "openknowledge@users.noreply.github.com"
+      GIT_COMMITTER_NAME: "openknowledge"
+      GIT_COMMITTER_EMAIL: "openknowledge@users.noreply.github.com"
+    # hazard: the token pushes to jterrazz/studio-knowledge; it is the founder's gh token, full
+    # scope, by his decision of 2026-12-13.
+    secrets: [GH_TOKEN]
+    hostAliases:
+      "0.0.0.0": [openknowledge.platform-workspace.svc.cluster.local]
+    # invariant: one writer per volume, which the mount's Recreate strategy guarantees.
+    mounts:
+      data: /data
+    resources:
+      cpu: 50m
+      memory: 256Mi
+      memoryLimit: 1Gi
+
+storage:
+  data:
+    size: 2Gi
+    path: /var/lib/k8s-data/openknowledge
+
+connections:
+  exposes:
+    # invariant: the editor, on the tailnet.
+    # hazard: the MCP server has no authentication of its own and its tools write, delete and
+    # import: `/mcp` is left out of the tailnet's route, where it answered anyone on the tailnet,
+    # and is reached through the gateway alone (below), which holds the keys.
+    - name: web
+      kind: http
+      host: openknowledge.internal.jterrazz.com
+      except: [/mcp]
+      to: [tailnet]
+    # invariant: the MCP server, for the gateway alone: agents reach it through mcp-gateway.
+    - name: mcp
+      kind: mcp
+      path: /mcp
+      to: [mcp-gateway]
+  # outside: github.com, for the clone and the sync.
+  consumes: [internet]
+
+health:
+  probes:
+    openknowledge:
+      ready: /readyz
+      alive: /healthz
+  checks:
+    - name: editor-ready
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /readyz
+        match:
+          ready: true
+    # hazard: /readyz says ready while the sync with GitHub fails, and the sync is what keeps the
+    # knowledge base from living in one pod. It is a check and not the readiness probe: a failed
+    # pull must not take the editor off its route.
+    - name: github-sync
+      level: service
+      severity: critical
+      for: 15m
+      http:
+        connection: web
+        path: /api/sync/status
+        match:
+          syncEnabled: true
+          conflictCount: 0
+        maxAge:
+          lastPullOkUtc: 15m
+    - name: mcp
+      level: service
+      severity: critical
+      mcp:
+        connection: mcp
+        minTools: 1

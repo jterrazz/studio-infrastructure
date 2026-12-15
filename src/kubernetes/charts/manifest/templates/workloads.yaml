@@ -1,0 +1,155 @@
+{{- if not .Values.context.emit }}
+{{- $unit := fromYaml (include "manifest.unit" .) -}}
+{{- $flows := fromYaml (include "manifest.flows" .) -}}
+{{- $reads := false }}
+{{- range $flows.reads }}{{ if . }}{{ $reads = true }}{{ end }}{{ end }}
+{{- if $reads }}
+---
+# invariant: the identity record-reader binds (charts/cluster), and nothing else binds; a pod
+# mounts its token only where its workload consumes `records`.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $unit.name }}
+  labels:
+    {{- include "manifest.labels" (dict "root" $ "unit" $unit) | nindent 4 }}
+automountServiceAccountToken: false
+{{- end }}
+{{- range $name, $w := $unit.workloads }}
+{{- $labels := include "manifest.labels" (dict "root" $ "unit" $unit "name" $name) }}
+{{- $ports := fromJsonArray (include "manifest.ports" (dict "unit" $unit "workload" $w)) }}
+{{- $usesUnitSecret := $w.secrets }}
+{{- range $w.secretFiles }}{{ if not (contains "/" .) }}{{ $usesUnitSecret = true }}{{ end }}{{ end }}
+{{- $files := dict }}
+{{- range $path, $source := $w.files }}
+{{- $content := index $.Values.context.files $source | required (printf "runtime.%s.files: the deployer supplied no content for %s (context.files)" $name $source) }}
+{{- $_ := set $files (include "manifest.fileKey" $path) $content }}
+{{- end }}
+{{- $pod := dict "root" $ "unit" $unit "workload" $w "injected" (index $flows.env $name) "probe" (index $unit.probes $name) "ports" $ports "job" (not (not $w.schedule)) "reads" (index $flows.reads $name) }}
+{{- $scrape := dict }}
+{{- range $entry := $unit.exposes }}
+{{- if and $entry.scrape (eq (include "manifest.exposedWorkload" (dict "unit" $unit "entry" $entry)) $name) }}
+{{- if $scrape }}{{ fail (printf "connections.exposes.%s: workload %s is already scraped on %s; a pod is scraped on one port" $entry.name $name $scrape.port) }}{{ end }}
+{{- $scrape = dict "port" (include "manifest.exposedPort" (dict "unit" $unit "entry" $entry)) "path" $entry.scrape }}
+{{- end }}
+{{- end }}
+{{- if $files }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-files
+  labels:
+    {{- $labels | nindent 4 }}
+data:
+  {{- range $key, $content := $files }}
+  {{ $key }}: |
+    {{- $content | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- if $w.schedule }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  {{- with $.Values.context.repository }}
+  annotations:
+    studio.jterrazz.com/repository: {{ . | quote }}
+  {{- end }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  schedule: {{ $w.schedule | quote }}
+  # invariant: a run that overlaps the next would be two writers on one volume.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- $labels | nindent 12 }}
+        spec:
+          {{- include "manifest.podSpec" $pod | nindent 10 }}
+{{- else }}
+{{- /* invariant: an RWO hostPath never gets two writers, so a mounted volume implies Recreate. */}}
+{{- $strategy := $w.strategy | default (ternary "Recreate" "" (not (empty $w.mounts))) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  {{- if or $.Values.context.repository $usesUnitSecret }}
+  annotations:
+    {{- with $.Values.context.repository }}
+    studio.jterrazz.com/repository: {{ . | quote }}
+    {{- end }}
+    {{- if $usesUnitSecret }}
+    {{- /* invariant: the operator rolls the pods when a synced value changes, the one event that needs it. */}}
+    secrets.infisical.com/auto-reload: "true"
+    {{- end }}
+  {{- end }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  replicas: {{ $w.replicas }}
+  revisionHistoryLimit: 3
+  {{- if $strategy }}
+  strategy:
+    type: {{ $strategy }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "manifest.selectorLabels" (dict "unit" $unit "name" $name) | nindent 6 }}
+  template:
+    metadata:
+      {{- /* invariant: a pod rolls on a new image, a file change or a secret change, never on a
+             bare upgrade, which would restart the registry under every platform deploy. */}}
+      annotations:
+        checksum/files: {{ $files | toJson | sha256sum | quote }}
+        {{- with $scrape }}
+        {{- /* outside: VictoriaMetrics discovers pods by these annotations (services/telemetry/victoria-metrics). */}}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .port | quote }}
+        prometheus.io/path: {{ .path | quote }}
+        {{- end }}
+      labels:
+        {{- $labels | nindent 8 }}
+    spec:
+      {{- include "manifest.podSpec" $pod | nindent 6 }}
+{{- if $ports }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  ports:
+    {{- range $ports }}
+    - name: port-{{ . }}
+      port: {{ . }}
+      targetPort: {{ . }}
+    {{- end }}
+    {{- /* hazard: temporary: the published `app` chart served every application on port 80, and
+           what was written against that (Grafana's contact point to studio-alerts, a URL in an
+           environment or a secret) must not break on the day the application moves to this
+           chart. Port 80 keeps answering, on the workload's own port, for an Application alone.
+           Remove with the next major of this chart, once nothing names an application without
+           its port (MIGRATION-NOTES.md, Ports). */}}
+    {{- $serves80 := false }}
+    {{- range $ports }}{{ if eq (int .) 80 }}{{ $serves80 = true }}{{ end }}{{ end }}
+    {{- if and $unit.isApp $w.port (not $serves80) }}
+    - name: v1-http
+      port: 80
+      targetPort: {{ $w.port }}
+    {{- end }}
+  selector:
+    {{- include "manifest.selectorLabels" (dict "unit" $unit "name" $name) | nindent 4 }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

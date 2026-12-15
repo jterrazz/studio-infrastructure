@@ -32,6 +32,9 @@ rules:
   - apiGroups: [traefik.io]
     resources: [ingressroutes]
     verbs: [get, list, watch]
+  - apiGroups: [studio.jterrazz.com]
+    resources: [records]
+    verbs: [get, list, watch]
   # invariant: asks the authorizer about another identity; grants nothing.
   - apiGroups: [authorization.k8s.io]
     resources: [subjectaccessreviews]

@@ -1,0 +1,33 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: node-exporter
+  title: node-exporter
+  description: The node's own metrics, and the files the host writes for it (the backup's last success).
+  owner: studio
+
+# outside: it runs on the host network, which no NetworkPolicy selects: the scrape dials the node's
+# address, and host-access admits it by its ServiceAccount (ADR-018).
+runtime:
+  chart:
+    repository: https://prometheus-community.github.io/helm-charts
+    name: prometheus-node-exporter
+    version: 4.60.1
+    values: upstream/values.yaml
+
+health:
+  checks:
+    - name: host-metrics-fresh
+      level: service
+      severity: critical
+      metric:
+        query: min(up{job="kubernetes-service-endpoints",instance=~".*:9100"})
+        below: 1
+    # invariant: the textfile collector carries the backup's and the export's freshness.
+    - name: textfile-readable
+      level: detail
+      severity: warning
+      metric:
+        query: max(node_textfile_scrape_error)
+        above: 0

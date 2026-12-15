@@ -1,0 +1,49 @@
+# invariant: the smallest Application, and the shared shape: one release every environment calls,
+# in namespace <app>, deployed as environment `shared`. It stores no secret, mounts nothing,
+# consumes nothing: every optional object is absent.
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: ci-shared
+  title: CI shared app
+  description: The shared-scope fixture.
+  owner: studio
+
+scope: shared
+deploy: push
+
+runtime:
+  ci-shared:
+    port: 8080
+
+storage:
+  data:
+    size: 1Gi
+    path: .
+
+connections:
+  exposes:
+    - name: api
+      kind: http
+      to: [ci-test-app]
+
+context:
+  environment: shared
+  image: registry.internal.jterrazz.com/ci-shared@sha256:1111111111111111111111111111111111111111111111111111111111111111
+  telemetry:
+    dashboards:
+      service: |
+        { "panels": [] }
+    alerts:
+      ci-shared: |
+        apiVersion: 1
+        groups:
+          - orgId: 1
+            name: ci-shared
+            folder: ci-shared
+            interval: 1m
+            rules: []
+  catalog:
+    capabilities: {}
+    units: {}

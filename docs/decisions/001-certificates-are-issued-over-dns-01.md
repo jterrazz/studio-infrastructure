@@ -3,8 +3,10 @@
 **Status:** Accepted
 **Date:** 2026-05-10
 
+Revised 2026-12-15: paths and releases follow the unit folders ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
 Written 2026-10-24 from the comments in
-`src/kubernetes/services/cert-manager/issuers.yaml` and the network policies that
+`src/kubernetes/services/networking/cert-manager/upstream/issuers.yaml` and the network policies that
 this record replaces. DNS-01 itself dates from the first cert-manager setup
 (2025-12-30, 587d6df); it became the only possible answer when public 80/443
 closed (6dc3915).
@@ -26,7 +28,7 @@ would mean a Public Hostname per private host.
 
 One ClusterIssuer, `letsencrypt-production`, solves DNS-01 through the
 Cloudflare API, and it issues two certificates: `*.internal.jterrazz.com` and
-`*.staging.jterrazz.com`, from the `traefik-platform` release. Traefik's
+`*.staging.jterrazz.com`, from the `traefik-manifest` release (Traefik's `*.zone` entries). Traefik's
 default TLSStore serves them by SNI to every private route, which writes
 `tls: {}`.
 

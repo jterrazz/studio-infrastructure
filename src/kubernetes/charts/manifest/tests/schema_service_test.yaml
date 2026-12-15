@@ -1,0 +1,24 @@
+suite: a Service is refused what only an Application has
+values:
+  - ../ci/service-workloads.yaml
+release:
+  name: ci-unit
+  namespace: platform-workspace
+tests:
+  - it: refuses environments, since a Service runs once
+    set:
+      environments.prod: { deploy: push }
+    asserts:
+      - failedTemplate: {}
+
+  - it: refuses a scope
+    set:
+      scope: shared
+    asserts:
+      - failedTemplate: {}
+
+  - it: refuses a deploy trigger, which is an application's CI
+    set:
+      deploy: push
+    asserts:
+      - failedTemplate: {}

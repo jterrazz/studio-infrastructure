@@ -1,0 +1,101 @@
+# invariant: one Grafana rule group, deployed with the app (studio-infrastructure ADR-025).
+# value: both windows are 1h because the proxy retries a refused refresh every 30 min and callers
+# arrive in 30-min batches; a 30-min window drops to zero between two lines and the rule flaps.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: cli-proxy-api
+    folder: cli-proxy-api
+    interval: 5m
+    rules:
+      - uid: cli-proxy-api-refresh-failing
+        title: cli-proxy-api upstream credential refresh failing
+        condition: C
+        for: 0s
+        noDataState: OK
+        labels:
+          severity: critical
+        annotations:
+          summary: >-
+            Claude refused to refresh the gateway's OAuth token in the last hour
+            (Refresh token expired / invalid_grant). Callers keep working only until
+            the current access token expires, about 4 h after the first refusal; then
+            every chat completion answers 503. Log in to Claude again now.
+          runbook_url: https://github.com/jterrazz/studio-intelligence/blob/main/docs/guides/log-in-to-claude.md
+          value: '{{ humanize $values.B.Value }} refusals in the last hour'
+          __dashboardUid__: cli-proxy-api-service
+          __panelId__: '6'
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: victoria-logs
+            model:
+              refId: A
+              queryType: stats
+              expr: '{k8s.namespace.name="platform-ai", k8s.container.name="cli-proxy-api"} ("Token refresh attempt" "failed" OR "credential refresh failed" OR "Refresh token expired" OR "invalid_grant") | stats count() as failures'
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+      - uid: cli-proxy-api-callers-failing
+        title: cli-proxy-api callers failing with 503
+        condition: C
+        for: 0s
+        noDataState: OK
+        labels:
+          severity: critical
+        annotations:
+          summary: >-
+            More than 5 POST requests to the gateway answered 503 in the last hour:
+            callers are failing, most likely auth_unavailable because no Claude
+            credential is usable. Check the refresh alert, then log in to Claude again.
+          runbook_url: https://github.com/jterrazz/studio-intelligence/blob/main/docs/guides/log-in-to-claude.md
+          value: '{{ humanize $values.B.Value }} completions answered 503 in the last hour'
+          __dashboardUid__: cli-proxy-api-service
+          __panelId__: '5'
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: victoria-logs
+            model:
+              refId: A
+              queryType: stats
+              expr: '{k8s.namespace.name="platform-ai", k8s.container.name="cli-proxy-api"} "gin_logger" "503 |" "POST" | stats count() as failures'
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [5]

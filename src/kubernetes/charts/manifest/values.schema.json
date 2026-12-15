@@ -1,0 +1,1114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "manifest.yaml",
+  "description": "The manifest chart's values: one unit's manifest.yaml, plus what its deployer sets under `context` (README.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "identity"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "studio.jterrazz.com/v2"
+    },
+    "kind": {
+      "enum": [
+        "Service",
+        "Application"
+      ]
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The one name: release, image, volume prefix, secrets folder leaf.",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https?://"
+              }
+            },
+            "required": [
+              "name",
+              "url"
+            ]
+          }
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "runtime": {
+      "type": "object",
+      "description": "One key per workload, or `chart`, or `bundled`.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+      },
+      "properties": {
+        "chart": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string",
+              "description": "The Helm repository's URL.",
+              "pattern": "^(https|oci)://"
+            },
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "values": {
+              "type": "string",
+              "description": "The upstream chart's values file, in the unit's folder.",
+              "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+            },
+            "selector": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "The labels of the upstream chart's pods, when they do not carry app.kubernetes.io/instance=<unit>."
+            },
+            "crds": {
+              "type": "boolean",
+              "description": "The chart installs CRDs other units render: it goes first (pass: operators)."
+            },
+            "secrets": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$"
+              },
+              "description": "Keys synced into <unit>-secrets, which the upstream values read by name."
+            },
+            "secretTemplates": {
+              "type": "object",
+              "description": "Key of <unit>-secrets -> a file the Infisical operator renders.",
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+              }
+            }
+          },
+          "required": [
+            "repository",
+            "name",
+            "version"
+          ]
+        },
+        "bundled": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "description": "Where k3s runs it.",
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+            },
+            "selector": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "config": {
+              "type": "string",
+              "description": "The HelmChartConfig the cluster role applies.",
+              "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+            }
+          },
+          "required": [
+            "namespace",
+            "selector"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/workload"
+      }
+    },
+    "storage": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/storage"
+        },
+        {
+          "additionalProperties": {
+            "required": [
+              "size",
+              "path"
+            ]
+          }
+        }
+      ]
+    },
+    "connections": {
+      "$ref": "#/definitions/connections"
+    },
+    "health": {
+      "$ref": "#/definitions/health"
+    },
+    "environments": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "deploy": {
+            "enum": [
+              "push",
+              "release"
+            ],
+            "description": "Read by app CI alone: a push to main, or a v* tag."
+          },
+          "runtime": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "chart"
+                  ]
+                },
+                {
+                  "required": [
+                    "bundled"
+                  ]
+                }
+              ]
+            },
+            "additionalProperties": {
+              "$ref": "#/definitions/workload"
+            }
+          },
+          "storage": {
+            "$ref": "#/definitions/storage"
+          },
+          "connections": {
+            "$ref": "#/definitions/connections"
+          },
+          "health": {
+            "$ref": "#/definitions/health"
+          }
+        },
+        "required": [
+          "deploy"
+        ]
+      }
+    },
+    "scope": {
+      "enum": [
+        "",
+        "shared"
+      ]
+    },
+    "deploy": {
+      "enum": [
+        "push",
+        "release"
+      ],
+      "description": "A shared Application's: what deploys its one release."
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workload": {
+          "$ref": "#/definitions/workload"
+        }
+      },
+      "description": "Chart-owned (values.yaml): what every workload starts from."
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "environment": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "capability": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"
+        },
+        "nodeName": {
+          "type": "string"
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "telemetry": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "dashboards": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "alerts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "catalog": {
+          "type": "object"
+        },
+        "emit": {
+          "enum": [
+            "",
+            "catalog"
+          ]
+        },
+        "secretsPathOverrides": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^/[^ ]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^/[^ ]*$"
+          }
+        },
+        "registry": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "server": {
+              "type": "string"
+            },
+            "infisicalProject": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "global": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "Service"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "environments": {
+            "maxProperties": 0
+          },
+          "scope": {
+            "const": ""
+          },
+          "deploy": false,
+          "storage": {
+            "additionalProperties": {
+              "properties": {
+                "path": {
+                  "pattern": "^/var/lib/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "runtime": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "chart"
+                  ]
+                },
+                {
+                  "required": [
+                    "bundled"
+                  ]
+                }
+              ]
+            }
+          },
+          "storage": {
+            "additionalProperties": {
+              "properties": {
+                "path": {
+                  "pattern": "^(\\.|[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)$"
+                }
+              }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "scope": {
+              "const": "shared"
+            }
+          },
+          "required": [
+            "scope"
+          ]
+        },
+        "then": {
+          "required": [
+            "deploy"
+          ],
+          "properties": {
+            "environments": {
+              "maxProperties": 0
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "deploy": false,
+            "environments": {
+              "minProperties": 1
+            }
+          },
+          "required": [
+            "environments"
+          ]
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "workload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "type": "string",
+          "description": "Required for a Service; an Application's CI injects context.image."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "The container port, and the Service's; absent, no Service and no probe by default."
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hostAliases": {
+          "type": "object",
+          "description": "hazard: names the pod resolves to an address, written to its own /etc/hosts: address -> names. For a server that only answers to a name it resolves itself (OpenKnowledge); never a way to reach another unit.",
+          "propertyNames": {
+            "pattern": "^[0-9]{1,3}(\\.[0-9]{1,3}){3}$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+            }
+          }
+        },
+        "migrate": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "The startup task's argv, run without a shell as the pod's init container."
+        },
+        "strategy": {
+          "enum": [
+            "",
+            "Recreate",
+            "RollingUpdate"
+          ]
+        },
+        "schedule": {
+          "type": "string",
+          "description": "A cron expression: the workload is a CronJob, with no Service and no probe."
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cpu": {
+              "type": "string"
+            },
+            "memory": {
+              "type": "string"
+            },
+            "memoryLimit": {
+              "type": "string"
+            }
+          }
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$"
+          },
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$"
+          },
+          "description": "Keys of the unit's own Infisical folder, as env."
+        },
+        "secretFiles": {
+          "type": "object",
+          "description": "Container path -> KEY of the unit's folder, or <secret>/<key> of a Secret the deploy writes.",
+          "propertyNames": {
+            "pattern": "^/[^ ]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z_][A-Za-z0-9_.-]*$"
+          }
+        },
+        "mounts": {
+          "type": "object",
+          "description": "Volume of `storage` -> container path.",
+          "propertyNames": {
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^/[^ ]*$"
+          }
+        },
+        "files": {
+          "type": "object",
+          "description": "Container path -> a file of the unit's folder, mounted read-only.",
+          "propertyNames": {
+            "pattern": "^/[^ ]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+          }
+        },
+        "securityContext": {
+          "type": "object"
+        },
+        "runAsRoot": {
+          "type": "boolean"
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "size": {
+            "type": "string",
+            "pattern": "^[0-9]+(Mi|Gi|Ti)$"
+          },
+          "path": {
+            "type": "string",
+            "description": "hazard: the directory of the node the data is in, always written. A Service's is absolute; an Application's is relative to its own directory, /var/lib/k8s-data/<app>[-<environment>] (`.` is that directory).",
+            "pattern": "^(\\.|/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*|[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)$"
+          },
+          "backup": {
+            "enum": [
+              "none"
+            ],
+            "description": "Every volume is exported each night; `none` states that this one is not, because it is rebuilt (a cache, a queue, a registry) or exported by its owner."
+          }
+        }
+      }
+    },
+    "connections": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exposes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+              },
+              "kind": {
+                "enum": [
+                  "http",
+                  "mcp",
+                  "tcp"
+                ]
+              },
+              "workload": {
+                "type": "string",
+                "description": "Optional when the unit has one workload; an upstream chart's Service name.",
+                "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The POD port; defaults to the workload's."
+              },
+              "host": {
+                "type": "string",
+                "description": "http and mcp: the hostname Traefik routes; `*.zone` issues that zone's wildcard certificate instead.",
+                "pattern": "^(\\*\\.)?[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+              },
+              "path": {
+                "type": "string",
+                "pattern": "^/[^ ]*$"
+              },
+              "to": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                },
+                "minItems": 1,
+                "description": "internet | tailnet | applications | apiserver | a unit | a capability."
+              },
+              "except": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^/[A-Za-z0-9._/-]+$"
+                },
+                "description": "http: path prefixes of the host this route does not serve, so what listens there (another entry's listener, an MCP server) is not published with the rest."
+              },
+              "stripPrefix": {
+                "type": [
+                  "boolean",
+                  "string"
+                ]
+              },
+              "redirectTo": {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              "preservePath": {
+                "type": "boolean"
+              },
+              "smoke": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "pattern": "^/[^ ]*$"
+                      },
+                      "expect": {
+                        "type": "string",
+                        "pattern": "^[1-4][0-9]{2}(,[1-4][0-9]{2})*$"
+                      },
+                      "method": {
+                        "enum": [
+                          "GET",
+                          "POST",
+                          "HEAD"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "capability": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "env"
+                ],
+                "description": "Makes this entry's name a capability others consume: they get this env."
+              },
+              "scrape": {
+                "type": "string",
+                "pattern": "^/[^ ]*$",
+                "description": "The path VictoriaMetrics scrapes on this entry's port; its `to` names victoria-metrics."
+              }
+            },
+            "required": [
+              "name",
+              "kind",
+              "to"
+            ]
+          }
+        },
+        "consumes": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "internet | apiserver | anywhere | records | checked-units | a capability | a unit.",
+                "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "application": {
+                    "type": "string",
+                    "description": "An Application, which no catalog lists.",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "workloads": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                    },
+                    "minItems": 1
+                  },
+                  "address": {
+                    "type": "string",
+                    "description": "One IPv4 address outside the cluster.",
+                    "pattern": "^([0-9]{1,3}\\.){3}[0-9]{1,3}$"
+                  },
+                  "ports": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 65535
+                    },
+                    "minItems": 1
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "application"
+                    ]
+                  }
+                ],
+                "dependencies": {
+                  "address": [
+                    "ports",
+                    "name"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "probes": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ready": {
+                "type": "string",
+                "pattern": "^/[^ ]*$"
+              },
+              "alive": {
+                "type": "string",
+                "pattern": "^/[^ ]*$"
+              },
+              "exec": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              }
+            }
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+              },
+              "level": {
+                "enum": [
+                  "service",
+                  "detail"
+                ]
+              },
+              "severity": {
+                "enum": [
+                  "critical",
+                  "warning"
+                ]
+              },
+              "http": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "connection": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+                    "description": "An `exposes` entry of this unit."
+                  },
+                  "workload": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+                    "description": "A listener `exposes` does not name (a datastore, a metrics or admin port), on `port` or the workload's own; the unit's own workload when only `port` is written."
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^/[^ ]*$"
+                  },
+                  "expect": {
+                    "type": "string",
+                    "pattern": "^[1-5][0-9]{2}(,[1-5][0-9]{2})*$",
+                    "description": "The status codes that pass, as `smoke.expect` writes them (`200,307`); 200 unset."
+                  },
+                  "contentType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A prefix of the Content-Type that passes: a single-page app answers 200 in HTML on every path."
+                  },
+                  "match": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "description": "JSON field -> the value it must hold. A field is a dotted path with list indexes: `data[0].object`.",
+                    "propertyNames": {
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\[[0-9]+\\])*(\\.[A-Za-z_][A-Za-z0-9_-]*(\\[[0-9]+\\])*)*$"
+                    }
+                  },
+                  "maxAge": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": {
+                      "type": "string",
+                      "pattern": "^[0-9]+(s|m|h|d)$"
+                    },
+                    "description": "JSON field (same paths as `match`) holding a date -> how old it may be.",
+                    "propertyNames": {
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\[[0-9]+\\])*(\\.[A-Za-z_][A-Za-z0-9_-]*(\\[[0-9]+\\])*)*$"
+                    }
+                  },
+                  "method": {
+                    "enum": [
+                      "GET",
+                      "HEAD"
+                    ],
+                    "description": "A check is read-only by construction: it never writes."
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "connection"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "workload"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "port"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "workload"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "port"
+                        ]
+                      }
+                    ],
+                    "not": {
+                      "required": [
+                        "connection"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "tcp": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "connection": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+                    "description": "An `exposes` entry of this unit."
+                  },
+                  "workload": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+                    "description": "A listener `exposes` does not name (a datastore, a metrics or admin port), on `port` or the workload's own; the unit's own workload when only `port` is written."
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "connection"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "workload"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "port"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "workload"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "port"
+                        ]
+                      }
+                    ],
+                    "not": {
+                      "required": [
+                        "connection"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "mcp": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "connection": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+                    "description": "An `exposes` entry of this unit."
+                  },
+                  "minTools": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The fewest tools `tools/list` may return."
+                  }
+                },
+                "required": [
+                  "connection"
+                ]
+              },
+              "metric": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "below": {
+                    "type": "number"
+                  },
+                  "above": {
+                    "type": "number"
+                  },
+                  "absent": {
+                    "enum": [
+                      "ok",
+                      "fail"
+                    ],
+                    "description": "What no series means; `fail` unset. `ok` is for a failure counter that exists only after a first failure."
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "below"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "above"
+                    ]
+                  }
+                ]
+              },
+              "for": {
+                "type": "string",
+                "pattern": "^[0-9]+(s|m|h|d)$",
+                "description": "How long it must fail before it counts; the prober's default is 5m."
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "http"
+                ]
+              },
+              {
+                "required": [
+                  "tcp"
+                ]
+              },
+              {
+                "required": [
+                  "mcp"
+                ]
+              },
+              {
+                "required": [
+                  "metric"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

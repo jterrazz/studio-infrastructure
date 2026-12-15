@@ -1,0 +1,153 @@
+suite: a workload's shape follows from what it declares
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/workloads.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+tests:
+  - it: derives Recreate from a mounted volume, so two writers never share an RWO volume
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.strategy
+          value: { type: Recreate }
+
+  - it: puts the workload's own ports on its Service, the numbers clients, routes and checks dial
+    documentSelector: { path: kind, value: Service }
+    asserts:
+      - equal:
+          path: spec.ports
+          value:
+            - { name: port-3000, port: 3000, targetPort: 3000 }
+            - { name: port-9000, port: 9000, targetPort: 9000 }
+            # invariant: the listener `admin` checks, which `exposes` does not name.
+            - { name: port-9100, port: 9100, targetPort: 9100 }
+            # hazard: temporary: the port the published app chart served, see the last case but one.
+            - { name: v1-http, port: 80, targetPort: 3000 }
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/environment: prod
+
+  - it: tells the workload its port
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: PORT, value: "3000" }
+
+  - it: holds SIGTERM for 5s, while Traefik drops the terminating endpoint
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop
+          value: { sleep: { seconds: 5 } }
+
+  - it: probes startup and liveness on `alive`, readiness on `ready`
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value: { httpGet: { path: /healthz, port: 3000 }, timeoutSeconds: 5, failureThreshold: 30 }
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value: { httpGet: { path: /healthz, port: 3000 }, timeoutSeconds: 5 }
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value: { httpGet: { path: /health, port: 3000 }, timeoutSeconds: 5 }
+
+  - it: probes with exec when the server does not speak HTTP
+    set:
+      context.environment: staging
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.exec.command
+          value: ["sh", "-c", "pg_isready"]
+      - notExists:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+
+  - it: mounts a tool's own file where the image wants it, read-only, one key of the workload's ConfigMap
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: files, mountPath: /app/ci-test.json, subPath: app_ci-test.json, readOnly: true }
+        documentSelector: { path: kind, value: Deployment }
+      - equal:
+          path: data["app_ci-test.json"]
+          value: |
+            { "fixture": true }
+        documentSelector: { path: kind, value: ConfigMap }
+
+  - it: pulls a digest from our registry once
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      - notExists:
+          path: spec.template.spec.containers[0].imagePullPolicy
+
+  - it: runs a scheduled workload as a CronJob that never overlaps itself, with no Service and no probe
+    documentSelector: { path: kind, value: CronJob }
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "0 3 * * *"
+      - equal:
+          path: spec.concurrencyPolicy
+          value: Forbid
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.restartPolicy
+          value: OnFailure
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].args
+          value: ["node", "prune.js"]
+      - notExists:
+          path: spec.jobTemplate.spec.template.spec.containers[0].readinessProbe
+      - notExists:
+          path: spec.jobTemplate.spec.template.spec.containers[0].lifecycle
+
+  - it: renders one Service, for the one workload that listens
+    asserts:
+      - containsDocument: { kind: Service, apiVersion: v1, name: ci-test-app, any: true }
+      - containsDocument: { kind: Service, apiVersion: v1, name: ci-test-cron, any: true }
+        not: true
+
+  - it: hard-fails a workload with no image, which an Application's CI sets and a Service pins
+    set:
+      context.image: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "runtime.ci-test-(app|cron).image is required"
+
+  - it: keeps three old ReplicaSets, not ten
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.revisionHistoryLimit
+          value: 3
+
+  - it: keeps an Application answering on port 80, as the published app chart served it
+    # hazard: temporary: what was written against port 80 (Grafana's contact point, a URL in a
+    # secret) must not break on the day the application changes chart.
+    documentSelector: { path: kind, value: Service }
+    asserts:
+      - contains:
+          path: spec.ports
+          content: { name: v1-http, port: 80, targetPort: 3000 }
+
+  - it: writes the names a pod resolves to an address into the pod, sorted by address
+    set:
+      runtime.ci-test-app.hostAliases:
+        "0.0.0.0": [ci-test-app.ci-test-app-prod.svc.cluster.local]
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.hostAliases
+          value:
+            - ip: "0.0.0.0"
+              hostnames: [ci-test-app.ci-test-app-prod.svc.cluster.local]

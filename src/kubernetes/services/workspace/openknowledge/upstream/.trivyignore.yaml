@@ -1,0 +1,20 @@
+# invariant: each exception names one CVE, why it does not reach this server, and an expiry;
+# an expired one blocks the image's publication again (.github/workflows/images.yaml).
+vulnerabilities:
+  - id: CVE-2026-102828
+    purls:
+      - pkg:npm/simple-git@3.36.0
+    statement: >-
+      simple-git's unsafe-operation guard misses trailer.<token>.cmd; it bites only when untrusted
+      values reach SimpleGitOptions.config or a -c argument. OpenKnowledge bundles simple-git 3.36
+      in its own dist and passes it its own config; the manifest sets the rest, and the server
+      answers the tailnet alone. The fix is simple-git 4, a major upstream must take.
+    expired_at: 2027-01-12
+  - id: CVE-2026-102829
+    purls:
+      - pkg:npm/%40simple-git/argv-parser@1.1.1
+    statement: >-
+      The argv-parser's unsafe-editor check misses VISUAL; it bites only when untrusted values
+      reach the environment simple-git hands git. The pod's environment is the manifest's, and
+      no request sets it. Same upstream fix as CVE-2026-102828.
+    expired_at: 2027-01-12

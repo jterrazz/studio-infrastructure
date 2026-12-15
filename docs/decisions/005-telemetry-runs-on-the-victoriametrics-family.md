@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-07-26
 
+Revised 2026-12-15: each store's volume is its unit's `storage`, rendered by `<name>-manifest` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
 Written 2026-10-24 from the comments in `src/kubernetes/services/{otel-collector,
 victoria-*,grafana,kube-state-metrics}/` (commit 5093096 and its follow-ups
 30c461e and 61be749) that this record replaces.
@@ -106,7 +108,7 @@ reads all three through core or signed datasources.
 - **Retention is by age only**: 90d logs (enforced, ingestion outside it is
   rejected), 30d traces, and no `-retention.maxDiskSpaceUsageBytes` on
   metrics, since a 2GB cap would silently clip the window to about 7d.
-- **Each store mounts the PVC its `<name>-platform` release creates**, by
+- **Each store mounts the PVC its `<name>-manifest` release creates**, by
   `existingClaim: <name>-data`; that makes the StatefulSet drop its
   volumeClaimTemplate. Unset, it provisions a fresh volume and starts empty.
   The charts' fsGroup does not apply to hostPath volumes, so logs and traces

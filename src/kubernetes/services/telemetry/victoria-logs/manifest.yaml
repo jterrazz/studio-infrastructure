@@ -1,0 +1,62 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: victoria-logs
+  title: VictoriaLogs
+  description: "The logs store: every pod's output and the OTLP logs, kept 90 days (ADR-005)."
+  owner: studio
+
+runtime:
+  chart:
+    repository: https://victoriametrics.github.io/helm-charts/
+    name: victoria-logs-single
+    version: 0.13.10
+    values: upstream/values.yaml
+
+# hazard: upstream/values.yaml mounts victoria-logs-data by name; rename either and the store starts empty.
+storage:
+  data:
+    # value: nominal; the Mac disk is the cap.
+    size: 20Gi
+    path: /var/lib/k8s-data/victoria-logs
+    # invariant: telemetry is not exported each night; the monthly cold snapshot is its only copy.
+    backup: none
+
+connections:
+  exposes:
+    # invariant: http, with no host: reached inside the cluster alone, and checked on /health.
+    - name: api
+      kind: http
+      port: 9428
+      to: [grafana, otel-collector, victoria-metrics]
+
+health:
+  checks:
+    - name: answers
+      level: service
+      severity: critical
+      http:
+        connection: api
+        path: /health
+    # hazard: two alert rules of cli-proxy-api read these logs with `noDataState: OK`: if nothing
+    # is ingested they go quiet, and this check is what says so.
+    - name: ingesting
+      level: service
+      severity: critical
+      metric:
+        query: sum(rate(vl_rows_ingested_total[10m]))
+        below: 0.01
+    - name: rows-dropped
+      level: detail
+      severity: warning
+      metric:
+        query: sum(increase(vl_rows_dropped_total[30m]))
+        above: 0
+        absent: ok
+    - name: storage-writable
+      level: detail
+      severity: critical
+      metric:
+        query: max(vl_storage_is_read_only)
+        above: 0

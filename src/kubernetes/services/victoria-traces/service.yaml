@@ -1,6 +1,0 @@
-# hazard: values.yaml mounts victoria-traces-data by name; rename either and the store starts empty.
-name: victoria-traces
-storage:
-  # value: nominal; the Mac disk is the cap.
-  data:
-    size: 10Gi

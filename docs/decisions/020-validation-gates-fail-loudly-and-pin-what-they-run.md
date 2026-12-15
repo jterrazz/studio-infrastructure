@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-15: the vendored schemas sit with the chart they judge, with the Record's generated from its CRD ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
 Written 2026-10-24 from the comments in `.github/workflows/validate.yaml`,
 `deploy-platform.yaml` and the `Makefile` that this record replaces.
 
@@ -23,7 +25,7 @@ run of a pull request (a push's run is what Deploy starts from, so it is never
 cancelled; the deploy workflows never cancel either), and follows four rules.
 
 - **Fail on the unknown.** kubeconform tries vendored schemas first
-  (`src/kubernetes/schemas/`, overrides for CRDs whose catalog copy lags the
+  (`src/kubernetes/charts/manifest/ci/kubeconform/`, overrides for CRDs whose catalog copy lags the
   version run: today the InfisicalSecret, whose catalog copy marked the
   deprecated `resyncInterval` required and rejected `syncConfig`), then the
   core kinds, then the datreeio catalog, and never

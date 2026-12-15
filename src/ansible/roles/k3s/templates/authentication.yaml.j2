@@ -23,6 +23,11 @@ jwt:
     claimValidationRules:
       - expression: "claims.repository_owner == 'jterrazz'"
         message: only repositories of the jterrazz account
+      # hazard: a name can be given up and taken by someone else; the account's id cannot. Both
+      # are held, so a renamed or re-registered `jterrazz` mints nothing this API server accepts.
+      # value: 18480834, as `gh api users/jterrazz --jq .id` answers (2026-12-14).
+      - expression: "claims.repository_owner_id == '18480834'"
+        message: only repositories of the account whose id is 18480834
       - expression: "claims.ref == 'refs/heads/main' || claims.ref.startsWith('refs/tags/v')"
         message: only workflows running on main or on a v* tag
     claimMappings:

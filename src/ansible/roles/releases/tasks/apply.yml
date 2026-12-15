@@ -6,13 +6,18 @@
   ansible.builtin.command:
     cmd: >-
       helmfile --file {{ platform_helmfile }}
-      apply --detailed-exitcode --concurrency 1
+      apply --detailed-exitcode --concurrency 1 --allow-no-matching-release
       {{ ('--selector pass=' ~ helmfile_pass) if (helmfile_pass | default('')) else '' }}
   environment:
     # invariant: read by the helmfile's `requiredEnv`, so the password never reaches argv.
     NODE_NAME: "{{ inventory_hostname }}"
     PLATFORM_HELM_WAIT: "{{ platform_helm_wait | default(true) | string | lower }}"
     GRAFANA_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
+    # invariant: empty on every deploy; the upgrade test names the admission contract's fixtures.
+    # hazard: temporary (src/kubernetes/cutover.yaml): `none` on a node that never held the
+    # pre-restructure releases, so every unit deploys; unset, the units still pending are skipped.
+    PLATFORM_CUTOVER_PENDING: "{{ platform_cutover_pending | default('') }}"
+    PLATFORM_CLUSTER_VALUES: "{{ platform_cluster_values | default('') }}"
   register: helmfile_apply
   changed_when: helmfile_apply.rc == 2
   failed_when: helmfile_apply.rc not in [0, 2]

@@ -1,0 +1,44 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+# invariant: a platform Application: its repository builds and deploys it, and files/grants.yaml
+# grants it `records` and `checked-units`, the two words no other Application may consume.
+identity:
+  name: studio-prober
+  title: Studio prober
+  description: The single executor of every unit's health checks, and the one writer of studio_check_success.
+  owner: studio
+  links:
+    - name: Repository
+      url: https://github.com/jterrazz/studio-prober
+
+# invariant: one prober for every environment's checks: one release in namespace studio-prober.
+scope: shared
+deploy: push
+
+runtime:
+  studio-prober:
+    port: 8080
+    resources:
+      cpu: 10m
+      memory: 64Mi
+      memoryLimit: 128Mi
+    # invariant: no `secrets`: the prober holds no credential, its own or any unit's.
+    env:
+      METRICS_STORE_URL: http://victoria-metrics.platform-telemetry.svc.cluster.local:8428
+
+connections:
+  exposes:
+    # invariant: VictoriaMetrics alone reads it, and scrapes it.
+    - name: metrics
+      kind: http
+      scrape: /metrics
+      to: [victoria-metrics]
+  # invariant: `records` is the LIST of every Record, `checked-units` every unit that declares a
+  # check, on the ports it checks, `victoria-metrics` the metric checks. Nothing else.
+  consumes: [records, checked-units, victoria-metrics]
+
+health:
+  probes:
+    studio-prober:
+      ready: /health

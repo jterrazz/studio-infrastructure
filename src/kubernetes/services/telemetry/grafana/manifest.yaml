@@ -1,0 +1,92 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: grafana
+  title: Grafana
+  description: Dashboards and alert rules, provisioned from every unit's telemetry/ folder.
+  owner: studio
+  links:
+    - name: Grafana
+      url: https://grafana.internal.jterrazz.com
+
+runtime:
+  chart:
+    repository: https://grafana-community.github.io/helm-charts
+    name: grafana
+    # hazard: grafana.db migrates on first boot, irreversibly; rollback is a data restore.
+    version: 14.0.1
+    # invariant: a .gotmpl, so the helmfile renders the admin password from the deploy's environment.
+    values: upstream/values.yaml.gotmpl
+    # invariant: the operator's template, not Helm's: the contact points, with the Slack webhook
+    # inside, as the file upstream/values.yaml.gotmpl mounts from grafana-secrets (ADR-028).
+    secretTemplates:
+      contact-point-slack.yaml: upstream/contact-point-slack.yaml
+
+storage:
+  data:
+    size: 1Gi
+    # value: in the VM, off virtiofs; a repave resets logins and history only (ADR-008).
+    path: /var/lib/grafana-node-local
+
+connections:
+  exposes:
+    - name: web
+      kind: http
+      port: 3000
+      host: grafana.internal.jterrazz.com
+      # invariant: the scrape reads /metrics on the same port.
+      to: [tailnet, victoria-metrics]
+      # invariant: an unauthenticated browser is sent to /login.
+      smoke:
+        expect: "302,200"
+  # invariant: notifications go to studio-alerts, the Slack relay (ADR-028); the sidecars watch
+  # ConfigMaps through the API server; the VictoriaLogs plugin installs from grafana.com.
+  consumes:
+    - victoria-metrics
+    - victoria-logs
+    - victoria-traces
+    - application: studio-alerts
+      ports: [8080]
+    - apiserver
+    - internet
+
+health:
+  checks:
+    # invariant: /api/health answers 503 when the database does not; /healthz would not notice.
+    - name: ui-answers
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /api/health
+        match:
+          database: ok
+    - name: rules-loaded
+      level: service
+      severity: critical
+      metric:
+        query: sum(grafana_alerting_rule_group_rules{state="active"})
+        below: 1
+    # hazard: this check cannot notify of itself: if Slack or the relay is down, its alert takes the
+    # same road. Only a heartbeat watched from outside the machine covers that.
+    - name: notifications-delivered
+      level: service
+      severity: critical
+      for: 0m
+      metric:
+        query: sum(increase(grafana_alerting_notifications_failed_total[15m]))
+        above: 0
+    - name: rules-evaluate
+      level: detail
+      severity: warning
+      metric:
+        query: sum(increase(grafana_alerting_rule_evaluation_failures_total[15m]))
+        above: 0
+        absent: ok
+    - name: scheduler-on-time
+      level: detail
+      severity: warning
+      metric:
+        query: max(grafana_alerting_scheduler_behind_seconds)
+        above: 60

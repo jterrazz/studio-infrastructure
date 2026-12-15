@@ -12,10 +12,15 @@ two vantages. The workflows that carry them are [CI](../reference/ci.md).
 
 | Check                                                                     | Proves                                                                                           |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `shellcheck src/scripts/*.sh src/scripts/lib/*.sh`                        | the shell is not quietly wrong: quoting, unset variables, word splitting                         |
+| `shellcheck` on `src/scripts/`, its `lib/` and `tests/`, and `roles/backup/files/` | the shell is not quietly wrong: quoting, unset variables, word splitting                |
+| `src/scripts/tests/studio-export.test.sh`                                 | the node's nightly export against a fake cluster: what is exported, skipped, sealed, counted, pruned, and what a failure leaves |
+| `src/scripts/tests/cutover-order.test.sh`                                 | `cutover.pending` and MIGRATION-NOTES.md give the units in the same order, and name every unit   |
+| `src/scripts/tests/alert-relay-port.test.sh`                              | Grafana's contact point, the Service the chart renders for studio-alerts and the old chart's port agree |
+| `src/scripts/tests/helmfile-passes.test.sh`                               | each release lands in the right pass: an operator's own objects before the operator              |
 | `ansible-lint -c src/ansible/.ansible-lint src/ansible/`                  | the whole Ansible tree, roles, templates and inventories                                         |
-| `helm lint` of `common` and `cluster`, then `app` and `platform` against their fixtures | the charts render, and render something                                                          |
-| `helm unittest --strict` on `app`, `platform` and `cluster`               | what the templates computed; `--strict` makes a typo'd assertion an error                        |
+| `helm lint` of `cluster`, and of `manifest` against `ci/test-values.yaml` | the charts render, and render something                                                          |
+| `src/scripts/catalog.sh --check`                                          | the catalog the chart ships is the tree's                                                        |
+| `helm unittest --strict` on `manifest` and `cluster`                      | what the templates computed, every volume's directory included; `--strict` makes a typo'd assertion an error |
 | `actionlint`                                                              | the workflow files                                                                               |
 | `make check-docs`                                                         | the repository as content: the manual's shape, the Markdown, the comments, the names, no secret  |
 | `make check-specs`                                                        | the specs project against its own toolchain: types, lint, format, `@jterrazz/test`'s conventions |
@@ -28,10 +33,13 @@ missing tool fails `make check`.
 
 - **`ansible-playbook --syntax-check`** of both playbooks, each against the
   inventory that runs it.
-- **kubeconform** over every chart, `cluster` included, each rendered with its
-  fixture, and every raw manifest under `src/kubernetes/services` (a file with
-  a top-level `apiVersion:`). Never `-ignore-missing-schemas`: a CRD kind with no
-  schema fails ([ADR-020](../decisions/020-validation-gates-fail-loudly-and-pin-what-they-run.md)).
+- **kubeconform** over the `cluster` chart and over `manifest` rendered with
+  each fixture in each environment it declares, the prober and the portal
+  included, with the Record's and the InfisicalSecret's schemas from
+  `charts/manifest/ci/kubeconform/` (the Record's generated from its CRD, with
+  a drift guard). Never `-ignore-missing-schemas`; the one kind skipped by name
+  is `CustomResourceDefinition`, which no catalog describes and the upgrade
+  test installs ([ADR-020](../decisions/020-validation-gates-fail-loudly-and-pin-what-they-run.md)).
 - **`helmfile template`** over every declared release: a bad chart version, a
   moved values file or a dangling `needs:` fails here, not mid-deploy.
 - **gitleaks** over the checked-out tree, never the history, which holds
@@ -39,11 +47,21 @@ missing tool fails `make check`.
 
 ### The fixtures are the validation contract
 
-Both charts render nothing with default values, so CI exercises only what
-`ci/test-values.yaml` reaches; `charts/common` has no fixture and is reached
-through the other two. Nothing can tell a new branch went unfixtured: adding a
-branch means adding the values that reach it, in the same change. The snapshot
-suites pin the whole render, and a failing snapshot is read before
+The chart renders nothing with default values, so CI exercises only what its
+fixtures reach, under `src/kubernetes/charts/manifest/ci/`:
+
+| Fixture                       | Reaches                                                          |
+| ----------------------------- | ---------------------------------------------------------------- |
+| `test-values.yaml`            | an Application, every key, in `prod` and `staging`               |
+| `application-shared.yaml`     | a shared Application                                             |
+| `service-workloads.yaml`      | a Service of several workloads and volumes                       |
+| `service-chart.yaml`          | a Service beside an upstream chart                               |
+| `service-bundled.yaml`        | a Service k3s bundles                                            |
+| `applications/*.yaml`         | the five applications, the prober and the portal, as their repositories hold them |
+
+Every Service of the tree is rendered too, by the snapshot suite. Nothing can
+tell a new branch went unfixtured: adding a branch means adding the values
+that reach it, in the same change. A failing snapshot is read before
 `helm unittest -u` regenerates it.
 
 ## The upgrade test runs the deploy itself
@@ -59,6 +77,12 @@ never `specs/specs/health`. It does not prove pods start: with dummy secrets
 most cannot, nothing syncs and no certificate issues, so
 `platform_helm_wait: false` keeps helm from waiting
 ([ADR-021](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md)).
+
+From the pre-restructure tree to this one the upgrade cannot pass: an old
+release owns the objects a new one creates (a volume, a claim), and moving them
+is what the cutover does, unit by unit. Until the cutover is over, a branch is proved
+by a manual Check run with `base=HEAD`, and the cutover itself by its
+rehearsal ([MIGRATION-NOTES.md](../../MIGRATION-NOTES.md)).
 
 ## What a deploy proves
 
@@ -91,7 +115,7 @@ probed today with no edit here.
 | `health/certificates/ready.test.ts`               | every Certificate is Ready (the two wildcards)                                                                                         | the API server           |
 | `health/secrets/synced.test.ts`                   | every InfisicalSecret syncs from its folder                                                                                            | the API server           |
 | `health/volumes/bound.test.ts`                    | every PersistentVolume is Bound and `Retain`                                                                                           | the API server           |
-| `admission/app-deployer-ownership/policy.test.ts` | the ownership policy's cases, admitted and denied, as an app's identity, its InfisicalSecrets included                                 | k3d, in the upgrade test |
+| `admission/app-deployer-ownership/`               | the ownership policy and `record-identity`, admitted and denied, as an app's identity: volumes, routes, secrets, network, Records, spwn-web's objects | k3d, in the upgrade test |
 | `admission/host-access/policy.test.ts`            | only kube-system and the two named telemetry agents may touch the host                                                                 | k3d, in the upgrade test |
 | `host/`                                           | sshd takes keys alone, the nft guard, no wildcard listener but sshd's, unattended-upgrades, Secret encryption, the Pod Security default | the node, as root        |
 
@@ -125,15 +149,28 @@ make test-host               # the node, as root through orb
 make test-admission KUBECONFIG=<a k3d kubeconfig>   # a throwaway cluster only
 ```
 
+`make test-export` is the one test of the backups that runs real engines: with
+docker, it starts the PostgreSQL and ClickHouse images the cluster runs, puts
+a kubectl shim in front of them, runs the node's export, then
+`export-drill.sh` on what it wrote, and checks the drill fails on a falsified
+count. It touches no cluster, and CI does not run it.
+
 `make smoke CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then `./kubeconfig.yaml`,
 instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset.
 
 ## What nothing proves
 
 - **That a deploy changes only what it should.** `make diff` previews it from a
-  tailnet client; it is a habit before a deploy, not a gate.
+  tailnet client and `make render-diff` compares the tree's render with a git
+  ref's; both are habits before a deploy, not gates. `render-diff` does not
+  compare `matchExpressions` selectors.
+- **That the checks a unit declares hold.** The prober runs them on the live
+  cluster; nothing runs them in CI.
+- **That last night's export restores.** The alert proves a night was
+  written; only `make export-drill`, by hand with the private key, proves it
+  loads ([Operate](operate.md#the-restore-drill)).
 - **The admission policies on the live cluster.** Their cases impersonate apps
   and offer host-touching pods, so they run on k3d against the same manifests.
 - **A template branch no fixture reaches** ([above](#the-fixtures-are-the-validation-contract)).
-- **A stale vendored CRD schema** still validates
+- **A stale vendored InfisicalSecret schema** still validates
   ([Hand-synced pairs](../reference/hand-synced-pairs.md)).

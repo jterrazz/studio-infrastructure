@@ -1,4 +1,25 @@
 ---
 # invariant: the public half of the backup key; the private half is BACKUP_AGE_IDENTITY in
-# Infisical /studio-infrastructure, needed to restore and nowhere on the node (ADR-024).
+# Infisical, in the host's folder (/host, read through the override table while it stands),
+# needed to restore and nowhere on the node (ADR-024).
 backup_age_recipient: age1xze70c8trgj4wp5ndm3ljryr072glvlt0845utxwnc7tr3drzujq6cdy2q
+
+# value: three monthly snapshots, a quarter of history at about 3.5 GB each on a disk shared with the data.
+backup_snapshot_keep: 3
+
+# value: a week of nights; a loss costs a day, and an older state is the monthly snapshot's (ADR-031).
+backup_export_keep: 7
+
+# invariant: every volume is exported unless its manifest says otherwise (`storage.<volume>.backup:
+# none`, which the chart writes on the PersistentVolume as studio.jterrazz.com/backup=none), or it
+# is a staging volume: the decision sits with the volume, in its unit (ADR-031).
+# hazard: temporary, this list: a volume of a pre-restructure release carries no such annotation
+# until its unit is cut over (src/kubernetes/cutover.yaml), so the same decisions are repeated
+# here under the names those volumes have today. Empty once `cutover.pending` is.
+backup_export_skip_volumes:
+  - victoria-metrics-data
+  - victoria-logs-data
+  - victoria-traces-data
+  - registry-zot
+  - openpanel-redis
+  - plan-backups

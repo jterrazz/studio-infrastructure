@@ -1,6 +1,6 @@
 # ADR-010: Every workload renders through two charts that share one library
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)
 **Date:** 2026-08-30
 
 Revised 2026-10-27: the `platform-service` chart is named `platform` (5.0.0), one word beside
@@ -105,7 +105,7 @@ image ever drops it, all three come back together, never one at a time,
 with `platform-analytics` admitted by `allow-traefik-ingress`.
 
 Its operating rules, adding a user among them, are in the
-[OpenPanel README](../../src/kubernetes/services/openpanel/README.md).
+[OpenPanel README](../../src/kubernetes/services/analytics/openpanel/README.md).
 
 ## Consequences
 

@@ -1,0 +1,103 @@
+suite: the Records a unit publishes, who reads them, and whom they speak for
+templates:
+  - templates/crds/record.yaml
+  - templates/rbac/record-reader.yaml
+  - templates/admission/record-identity.yaml
+set:
+  grants.records: [studio-portal, studio-prober]
+tests:
+  - it: is a namespaced kind, so a Record's identity is its namespace and its name
+    template: templates/crds/record.yaml
+    asserts:
+      - equal:
+          path: spec.scope
+          value: Namespaced
+      - equal:
+          path: metadata.name
+          value: records.studio.jterrazz.com
+
+  - it: refuses a check that writes, at the API server itself
+    template: templates/crds/record.yaml
+    asserts:
+      - equal:
+          path: spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.checks.items.properties.method.enum
+          value: [GET, HEAD]
+
+  - it: holds every check to a Service address or a URL, never a pod
+    template: templates/crds/record.yaml
+    asserts:
+      - notExists:
+          path: spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.checks.items.properties.pods
+      - equal:
+          path: spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.checks.items.properties.internal.pattern
+          value: ^http://[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+/[^ ]*$
+
+  - it: grants `list` on Records and nothing else, to the ServiceAccounts files/grants.yaml names
+    template: templates/rbac/record-reader.yaml
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [studio.jterrazz.com]
+              resources: [records]
+              verbs: [list]
+        documentSelector: { path: kind, value: ClusterRole }
+      - equal:
+          path: subjects
+          value:
+            - { kind: ServiceAccount, name: studio-portal, namespace: studio-portal }
+            - { kind: ServiceAccount, name: studio-prober, namespace: studio-prober }
+        documentSelector: { path: kind, value: ClusterRoleBinding }
+
+  - it: binds no one while nobody is granted
+    template: templates/rbac/record-reader.yaml
+    set:
+      grants.records: []
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: binds a Record to its namespace, for every writer, the platform's deploy included
+    template: templates/admission/record-identity.yaml
+    asserts:
+      - equal:
+          path: spec.validations[0].expression
+          value: object.spec.namespace == request.namespace
+        documentSelector: { path: kind, value: ValidatingAdmissionPolicy }
+      - notExists:
+          path: spec.matchConditions
+        documentSelector: { path: kind, value: ValidatingAdmissionPolicy }
+      - equal:
+          path: spec.validationActions
+          value: [Deny]
+        documentSelector: { path: kind, value: ValidatingAdmissionPolicyBinding }
+
+  - it: holds every check to a Service of the Record's own namespace
+    template: templates/admission/record-identity.yaml
+    documentSelector: { path: kind, value: ValidatingAdmissionPolicy }
+    asserts:
+      - matchRegex:
+          path: spec.validations[1].expression
+          pattern: c\.internal\.substring\(7\)\.split\('\.'\)\[1\] == request\.namespace
+      - matchRegex:
+          path: spec.validations[1].expression
+          pattern: c\.address\.split\('\.'\)\[1\] == request\.namespace
+
+  - it: makes a Record in an application's namespace that application, in that environment
+    template: templates/admission/record-identity.yaml
+    documentSelector: { path: kind, value: ValidatingAdmissionPolicy }
+    asserts:
+      - matchRegex:
+          path: spec.validations[2].expression
+          pattern: object\.metadata\.name == variables\.app && object\.spec\.kind == 'Application'
+      - matchRegex:
+          path: spec.validations[2].expression
+          pattern: object\.spec\.environment == variables\.environment
+
+  - it: makes a Record in platform-<capability> a Service of that capability
+    template: templates/admission/record-identity.yaml
+    documentSelector: { path: kind, value: ValidatingAdmissionPolicy }
+    asserts:
+      - matchRegex:
+          path: spec.validations[3].expression
+          pattern: object\.spec\.capability == request\.namespace\.substring\(9\)

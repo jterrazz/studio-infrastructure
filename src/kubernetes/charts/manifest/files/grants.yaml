@@ -1,0 +1,11 @@
+# hazard: a grant, read by both charts. The Applications listed under a word may consume it, and no
+# other Application may (charts/manifest refuses the render, the ownership policy refuses what it
+# would write):
+#   records        list every unit's Record: charts/cluster binds their ServiceAccount to the
+#                  ClusterRole record-reader, and admits their egress to the API server's port.
+#   checked-units  dial every unit that declares a check: each such unit admits them on each port
+#                  it checks, and nothing else.
+# invariant: an Application here is `scope: shared`, so its namespace and ServiceAccount are both
+# named after it; the chart refuses one that is not.
+records: [studio-portal, studio-prober]
+checked-units: [studio-prober]

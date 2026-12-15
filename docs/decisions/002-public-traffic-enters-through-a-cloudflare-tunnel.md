@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-05-10
 
+Revised 2026-12-15: cloudflared is one unit, `services/networking/cloudflared/` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
 Written 2026-10-24 from the comments in `src/kubernetes/services/cloudflared/`,
 `group_vars` and `roles/platform` that this record replaces (the tunnel
 landed in 10ac6e2, before public 80/443 were closed in 6dc3915).
@@ -37,7 +39,7 @@ cloudflared dials the edge, and the edge sends traffic back to Traefik's
   off its IngressRoute ([ADR-026](026-a-public-route-is-published-by-its-ingressroute.md)).
   Until 2026-10-25 every hostname was a Public Hostname rule clicked into the
   Zero Trust UI.
-- **cloudflared is an app-chart release** (`services/cloudflared/app.yaml`)
+- **cloudflared is one workload of its unit** (`services/networking/cloudflared/manifest.yaml`)
   on ordinary pod networking, `isolated` with egress only to the edge and to
   Traefik's pod port. It ran with `hostNetwork` until 2026-10-25 to dodge an
   OrbStack CNI reset of the tunnel handshake; a probe from a plain pod that
@@ -49,8 +51,8 @@ cloudflared dials the edge, and the edge sends traffic back to Traefik's
 - **One replica, rolling.** A replica holds four redundant edge connections;
   during a rollout the old and the new connector serve together. `/ready`
   (200 once an edge connection is up) backs both probes.
-- **The token is the only secret**, synced by the `cloudflared-platform`
-  release into `cloudflared-secrets` and mounted as a file (`--token-file`),
+- **The token is the only secret**, synced by its unit's `InfisicalSecret`
+  into `cloudflared-secrets` and mounted as a file (`--token-file`),
   so it is in no environment variable and no argv. It is read once at start:
   a rotation needs a `kubectl rollout restart`.
 

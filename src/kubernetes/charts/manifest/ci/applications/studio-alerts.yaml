@@ -1,0 +1,48 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: studio-alerts
+  title: Studio alerts
+  description: The relay that turns Grafana's notifications into one Slack message per incident.
+  owner: studio
+  links:
+    - name: Repository
+      url: https://github.com/jterrazz/studio-alerts
+
+# invariant: one relay for every environment's alerts: one release in namespace studio-alerts,
+# deployed on a push to main.
+scope: shared
+deploy: push
+
+runtime:
+  studio-alerts:
+    port: 8080
+    resources:
+      cpu: 10m
+      memory: 48Mi
+      memoryLimit: 128Mi
+    # hazard: each key is a secretKeyRef with no `optional`: one missing from Infisical leaves the pod
+    # in CreateContainerConfigError, so a key is created there before it is listed here.
+    secrets: [SLACK_BOT_TOKEN, SLACK_CHANNEL_CRITICAL, SLACK_CHANNEL_WARNING]
+
+connections:
+  exposes:
+    # invariant: Grafana alone calls it; the NetworkPolicy is its only authentication.
+    - name: relay
+      kind: http
+      to: [grafana]
+  # outside: `internet` is Slack's API, which the app chart let it reach without being asked.
+  consumes: [telemetry, internet]
+
+health:
+  probes:
+    studio-alerts:
+      ready: /health
+  checks:
+    - name: relay-answers
+      level: service
+      severity: critical
+      http:
+        connection: relay
+        path: /health

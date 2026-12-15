@@ -1,0 +1,128 @@
+name: Images
+
+# invariant: the images this repository builds itself: a service whose folder holds
+# upstream/Dockerfile (services/<capability>/<service>/upstream/). Its manifest names the tag,
+# `<upstream version>-<revision>`; this workflow publishes that tag, once: built, scanned with
+# Trivy, and only then given the name the manifest pulls.
+# hazard: a published tag is never rebuilt. A change to a Dockerfile ships by a new revision in
+# the manifest's tag; an unchanged tag publishes nothing.
+# invariant: Deploy calls it before it applies the platform, so a release never names an image
+# the registry does not hold; a manual run publishes ahead of a deploy.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: registry.internal.jterrazz.com
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-26.04-arm
+    outputs:
+      images: ${{ steps.plan.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # invariant: derived from the tree, like the releases: no list of images here. A unit's image
+      # is the one its manifest pulls from the in-house registry under the unit's own name.
+      # hazard: the Dockerfile's `ARG <NAME>_VERSION` is what it installs and the tag is what the
+      # cluster pulls: a tag that does not start with that version would name another build.
+      - name: Read the images the tree builds
+        id: plan
+        run: |
+          set -euo pipefail
+          images='[]'
+          while IFS= read -r dockerfile; do
+            unit_dir="$(dirname "$(dirname "$dockerfile")")"
+            unit="$(basename "$unit_dir")"
+            image="$(yq ".runtime[] | select(has(\"image\")) | .image | select(test(\"^$REGISTRY/$unit:\"))" "$unit_dir/manifest.yaml" | head -1)"
+            if [ -z "$image" ]; then
+              echo "::error file=$unit_dir/manifest.yaml::$unit holds upstream/Dockerfile but no workload pulls $REGISTRY/$unit:<tag>"
+              exit 1
+            fi
+            tag="${image##*:}"
+            version="$(sed -nE 's/^ARG [A-Z_]*VERSION=(.+)$/\1/p' "$dockerfile" | head -1)"
+            if [ -z "$version" ] || [[ "$tag" != "$version"-* ]]; then
+              echo "::error file=$unit_dir/manifest.yaml::$unit pulls tag $tag, but $dockerfile installs version ${version:-<none>}: the tag is <version>-<revision>"
+              exit 1
+            fi
+            images="$(jq -c --arg unit "$unit" --arg dir "$unit_dir/upstream" --arg tag "$tag" \
+              '. + [{unit: $unit, dir: $dir, tag: $tag}]' <<< "$images")"
+          done < <(find src/kubernetes/services -mindepth 4 -maxdepth 4 -path '*/upstream/Dockerfile' | LC_ALL=C sort)
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          jq . <<< "$images"
+
+  # invariant: the images are linux/arm64 (the node is Apple silicon), built natively.
+  publish:
+    name: Publish · ${{ matrix.image.unit }}:${{ matrix.image.tag }}
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
+    runs-on: ubuntu-26.04-arm
+    # invariant: id-token is how the registry account is read and the tailnet joined; a reusable
+    # workflow can only narrow what its caller grants, so the calling job grants it too.
+    permissions:
+      contents: read
+      id-token: write
+    # invariant: one publication of a tag at a time, never cancelled.
+    concurrency:
+      group: image-${{ matrix.image.unit }}-${{ matrix.image.tag }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.plan.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Connect to infrastructure
+        uses: jterrazz/studio-actions/actions/connect-infra@b47b5a503bbcf3c755d626624d188189db491fbb # main, 2026-11-01
+
+      - name: Read whether the tag is published
+        id: published
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ matrix.image.unit }}:${{ matrix.image.tag }}
+        run: |
+          set -euo pipefail
+          if docker buildx imagetools inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "$IMAGE is published: nothing to build."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # invariant: pushed as sha-<commit> alone: the tag the manifest pulls does not exist until
+      # the scan below lets the image through.
+      - name: Build image
+        id: build
+        if: steps.published.outputs.published == 'false'
+        uses: jterrazz/studio-actions/actions/build-image@b47b5a503bbcf3c755d626624d188189db491fbb # main, 2026-11-01
+        with:
+          image-name: ${{ matrix.image.unit }}
+          context: ${{ matrix.image.dir }}
+          dockerfile: ${{ matrix.image.dir }}/Dockerfile
+          alias: ${{ matrix.image.tag }}
+
+      # invariant: a critical vulnerability with a published fix fails the run here; the
+      # exceptions are the unit's own, each with a statement and an expiry.
+      - name: Scan image
+        if: steps.published.outputs.published == 'false'
+        uses: jterrazz/studio-actions/actions/scan-image@b47b5a503bbcf3c755d626624d188189db491fbb # main, 2026-11-01
+        with:
+          image: ${{ steps.build.outputs.image }}
+          tag: ${{ steps.build.outputs.tag }}
+          ignore-file: ${{ matrix.image.dir }}/.trivyignore.yaml
+
+      # invariant: a name for the digest that was scanned, not a second build.
+      - name: Publish the tag the manifest pulls
+        if: steps.published.outputs.published == 'false'
+        env:
+          SCANNED: ${{ steps.build.outputs.image }}
+          IMAGE: ${{ env.REGISTRY }}/${{ matrix.image.unit }}:${{ matrix.image.tag }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create --tag "$IMAGE" "$SCANNED"
+          echo "Published \`$IMAGE\` from \`$SCANNED\`." >> "$GITHUB_STEP_SUMMARY"

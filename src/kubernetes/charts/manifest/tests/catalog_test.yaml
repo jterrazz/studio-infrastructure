@@ -1,0 +1,102 @@
+suite: the catalog is rendered from the manifests, by the chart's own rules
+# invariant: src/scripts/catalog.sh renders this for every unit of the tree and merges the
+# results into files/catalog.yaml, which `consumes` and `to:` are resolved against.
+templates:
+  - templates/catalog-entry.yaml
+tests:
+  - it: renders nothing in a deploy
+    values:
+      - ../ci/service-workloads.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: states a workload unit's namespace, its pods, each entry's pod port and consumers, and its volumes' directories
+    values:
+      - ../ci/service-workloads.yaml
+    set:
+      context.emit: catalog
+    asserts:
+      - equal:
+          path: data["entry.yaml"]
+          value: |
+            capabilities: {}
+            units:
+              ci-unit:
+                capability: workspace
+                exposes:
+                - name: api
+                  port: 3000
+                  selector:
+                    app.kubernetes.io/name: ci-api
+                    studio.jterrazz.com/unit: ci-unit
+                  to:
+                  - tailnet
+                - name: ingest
+                  port: 3000
+                  selector:
+                    app.kubernetes.io/name: ci-api
+                    studio.jterrazz.com/unit: ci-unit
+                  to:
+                  - internet
+                - name: objects
+                  port: 9000
+                  selector:
+                    app.kubernetes.io/name: ci-objects
+                    studio.jterrazz.com/unit: ci-unit
+                  to:
+                  - ci-scraper
+                  - applications
+                namespace: platform-workspace
+                selector:
+                  studio.jterrazz.com/unit: ci-unit
+                volumes:
+                - /var/lib/k8s-data/ci-unit/backups
+                - /var/lib/k8s-data/registry/zot
+                - /var/lib/k8s-data/ci-unit/objects
+                - /var/lib/k8s-data/ci-unit/postgres
+
+  - it: reads no catalog to render one, so a new unit never needs itself
+    values:
+      - ../ci/service-workloads.yaml
+    set:
+      context.emit: catalog
+      context.catalog: { capabilities: {}, units: {} }
+      connections.consumes: [not-yet-in-the-catalog]
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: states k3s' own namespace and pods for a bundled unit, and skips its wildcard hosts
+    values:
+      - ../ci/service-bundled.yaml
+    set:
+      context.emit: catalog
+    asserts:
+      - matchRegex:
+          path: data["entry.yaml"]
+          pattern: "namespace: kube-system"
+      - matchRegex:
+          path: data["entry.yaml"]
+          pattern: "- name: tunnel\n      port: 8090\n      selector:\n        app.kubernetes.io/name: ci-door"
+      - notMatchRegex:
+          path: data["entry.yaml"]
+          pattern: "name: internal"
+
+  - it: makes an entry that carries `capability` a name others consume
+    values:
+      - ../ci/service-chart.yaml
+    set:
+      context.emit: catalog
+      connections.exposes:
+        - name: intelligence
+          kind: http
+          port: 8317
+          to: [applications]
+          capability:
+            env:
+              BASE_URL: http://ci-chart.platform-workspace:8317
+    asserts:
+      - matchRegex:
+          path: data["entry.yaml"]
+          pattern: "capabilities:\n  intelligence:\n    env:\n      BASE_URL: http://ci-chart.platform-workspace:8317\n    unit: ci-chart"

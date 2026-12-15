@@ -11,6 +11,8 @@ Written 2026-10-24 from the comments in the charts, `group_vars`,
 landed on 2026-08-30 in c64340d and 74a0144; `assert-sync.py` was deleted
 on 2026-10-24 in 52aa825, -1,150 lines).
 
+Revised 2026-12-15: the smoke annotations are stamped by `charts/manifest` (`templates/routes.yaml`), and an application pins the chart's version instead of pulling it unversioned ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
 ## Context
 
 Facts written down twice drift. This tree used to hold many such pairs (a
@@ -32,7 +34,7 @@ derive it from the cluster.
 - **Smoke reads its checks off the routes.** Each IngressRoute carries
   `smoke.jterrazz.com/{path,expect,method,location,probe}` annotations, which
   the charts stamp from facts the service already declares (the contract is
-  `common/templates/_smoke.tpl`). The annotations ARE the check: a wrong one
+  `charts/manifest/templates/routes.yaml`). The annotations ARE the check: a wrong one
   is a probe that passes while the service is down, and a missing one falls
   back to the weakest claim (`GET / -> 200`), named in the output.
 - **The defaults are derived.** The app

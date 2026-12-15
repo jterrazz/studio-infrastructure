@@ -1,0 +1,147 @@
+# invariant: a Service of several workloads, one release: an api with a startup task and a tool's
+# own file, a worker with no port, a datastore under the image's own user, an object store reading
+# its credential from files. Every volume shape: derived, the unit's own directory, pinned.
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: ci-unit
+  title: CI unit
+  description: The multi-workload fixture.
+  owner: studio
+
+runtime:
+  ci-api:
+    image: ghcr.io/ci/api:1.0.0
+    port: 3000
+    migrate: ["bun", "run", "init.ts"]
+    env:
+      <<: &shared
+        NODE_ENV: production
+        S3_ENDPOINT: http://ci-objects:9000
+      API_URL: https://ci-api.internal.jterrazz.com
+    secrets: [DATABASE_URL, S3_ACCESS_KEY_ID]
+    mounts:
+      backups: /backups
+    files:
+      /app/init.ts: upstream/init.ts
+  # invariant: no port: no Service, no PORT, no probe, never a faked one.
+  ci-worker:
+    image: ghcr.io/ci/worker:1.0.0
+    env:
+      <<: *shared
+    secrets: [DATABASE_URL]
+  ci-db:
+    image: postgres:17-alpine
+    port: 5432
+    securityContext:
+      runAsUser: 70
+      runAsGroup: 70
+    secrets: [POSTGRES_PASSWORD]
+    mounts:
+      postgres: /var/lib/postgresql/data
+  ci-objects:
+    image: rustfs/rustfs:1.0.0
+    port: 9000
+    # invariant: two files of one directory from the unit's Secret, one from a Secret the deploy writes.
+    secretFiles:
+      /run/secrets/rustfs/access-key: S3_ACCESS_KEY_ID
+      /run/secrets/rustfs/secret-key: S3_SECRET_ACCESS_KEY
+      /auth/htpasswd: ci-auth/htpasswd
+    mounts:
+      objects: /data
+      legacy: /legacy
+
+# invariant: every directory in full; `legacy` is one that keeps a name the unit no longer has.
+storage:
+  postgres:
+    size: 2Gi
+    path: /var/lib/k8s-data/ci-unit/postgres
+  backups:
+    size: 1Gi
+    path: /var/lib/k8s-data/ci-unit/backups
+  objects:
+    size: 5Gi
+    path: /var/lib/k8s-data/ci-unit/objects
+  legacy:
+    size: 20Gi
+    path: /var/lib/k8s-data/registry/zot
+
+connections:
+  exposes:
+    - name: api
+      kind: http
+      workload: ci-api
+      host: ci-api.internal.jterrazz.com
+      to: [tailnet]
+    - name: ingest
+      kind: http
+      workload: ci-api
+      host: ci-ingest.jterrazz.com
+      path: /api/track
+      stripPrefix: /api
+      to: [internet]
+      smoke:
+        method: POST
+        path: /api/track
+        expect: "400"
+    # invariant: in-cluster alone: a unit by name, every application.
+    - name: objects
+      kind: tcp
+      workload: ci-objects
+      to: [ci-scraper, applications]
+  consumes:
+    - name: internet
+      ports: [443]
+      workloads: [ci-api, ci-worker]
+    - name: ci-collector
+      workloads: [ci-api]
+    - apiserver
+    # invariant: one host, by its address: a Service's alone, since an Application may not name one.
+    - name: ci-host
+      address: 100.101.233.46
+      ports: [22]
+      workloads: [ci-api]
+
+health:
+  probes:
+    ci-api:
+      ready: /healthz
+    ci-db:
+      exec: ["sh", "-c", "pg_isready"]
+
+context:
+  capability: workspace
+  nodeName: ci-node
+  files:
+    upstream/init.ts: |
+      console.log("fixture");
+  telemetry:
+    dashboards:
+      service: |
+        { "title": "anything", "panels": [] }
+  # invariant: the fixture's own catalog, so the tests do not move with the tree.
+  catalog:
+    capabilities:
+      telemetry:
+        unit: ci-collector
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.platform-telemetry:4318
+    units:
+      ci-collector:
+        capability: telemetry
+        namespace: platform-telemetry
+        selector: { app.kubernetes.io/instance: ci-collector }
+        exposes:
+          - { name: telemetry, port: 4318, to: [applications], selector: { app.kubernetes.io/instance: ci-collector } }
+          - { name: store, port: 8428, to: [ci-unit, workspace], selector: { app.kubernetes.io/instance: ci-collector } }
+      ci-scraper:
+        capability: telemetry
+        namespace: platform-telemetry
+        selector: { app.kubernetes.io/instance: ci-scraper }
+        exposes: []
+      ci-tunnel:
+        capability: networking
+        namespace: platform-networking
+        selector: { studio.jterrazz.com/unit: ci-tunnel }
+        exposes: []

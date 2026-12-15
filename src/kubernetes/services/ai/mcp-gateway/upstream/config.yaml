@@ -1,0 +1,39 @@
+gateways:
+  main: {port: 8080}
+
+# invariant: the groups: one endpoint each, its servers, the keys it admits.
+mcp:
+  gateways: main
+  prefixMode: always
+  endpoints:
+  - path: /studio/mcp
+    targets:
+    - name: openknowledge
+      # invariant: by its Service name, which OpenKnowledge takes as a Host of its own
+      # (services/workspace/openknowledge/manifest.yaml, OK_BIND).
+      mcp: {host: "http://openknowledge.platform-workspace.svc.cluster.local:8080/mcp"}
+    policies:
+      apiKey:
+        mode: strict
+        keys:
+        - keyHash: "sha256:300d1f076a358a020b84fb415d748b7fe2085d8c729e0dfe351b16ead41110c3"
+          metadata: {client: founder}
+        - keyHash: "sha256:e6597de9314e2569ca086ee81e0b6c6ba3cf9ada0cbdb0cd6922245bb9403345"
+          metadata: {client: agents}
+
+# invariant: the UI edits nothing: config.yaml is a read-only ConfigMap mount, so a save from
+# the UI fails; it reads the catalogue and the policies, and runs the tool playground.
+ui:
+  gateways: main
+  policies:
+    basicAuth:
+      mode: strict
+      realm: agentgateway
+      htpasswd: {file: /secrets/UI_HTPASSWD}
+
+routes:
+- name: health
+  gateways: main
+  matches: [{path: {exact: /health}}]
+  policies:
+    directResponse: {body: "ok", status: 200}

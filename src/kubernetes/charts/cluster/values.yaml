@@ -1,31 +1,74 @@
-# invariant: every platform namespace and what its baseline allows; an app's namespace is created by
-# the app's own deploy, labelled tier app (ADR-017, ADR-023). Every namespace denies ingress by
-# default and lets its pods resolve DNS; a pod's own rules come from its release (ADR-011).
-# sameNamespace admits ingress between the namespace's pods; sameNamespaceEgress lets every pod
-# dial them, which an isolated datastore's release would otherwise refuse.
+# invariant: every platform namespace, platform-<capability>: one per folder of services/. An
+# app's namespace is created by the app's own deploy, labelled tier app (ADR-017, ADR-023).
+# invariant: the baseline is the same everywhere: nothing enters a pod, and it dials nothing but
+# DNS. Every flow beyond that is a unit's own policy, rendered from the `connections` of its
+# manifest (charts/manifest/README.md); nothing here names a workload.
+# invariant: this file is the cluster once the cutover is over; what the cutover still needs on top
+# of it is ../../cutover.yaml, alone (MIGRATION-NOTES.md, The cutover).
 namespaces:
   platform-networking:
     podSecurity: baseline
-  platform-registry:
-    podSecurity: baseline
-    sameNamespace: true
   platform-secrets:
     podSecurity: baseline
-    # outside: the operator reads Infisical and the API server.
-    https: true
+  platform-registry:
+    podSecurity: baseline
   platform-telemetry:
     # invariant: node-exporter and the log collector need the host, which baseline forbids;
     # host-access admits those two alone (ADR-018).
     podSecurity: privileged
-    sameNamespace: true
-    sameNamespaceEgress: true
-    https: true
   platform-analytics:
     podSecurity: baseline
-    sameNamespace: true
-  platform-planning:
+  platform-workspace:
     podSecurity: baseline
-    sameNamespace: true
-  platform-agents:
+  platform-ai:
     podSecurity: baseline
-    sameNamespace: true
+
+# invariant: the environments an application may deploy to; a namespace <app>-<environment> and a
+# volume's instance are judged against this list, never against a pattern (app-deployer-ownership).
+environments: [prod, staging]
+
+# hazard: an entry is a grant: the hosts each application may route, which is what keeps one
+# repository from serving another's hostname, or a platform one. An application's manifest declares
+# the host, this table consents to it; a host missing here fails that application's deploy at
+# admission, loudly.
+applicationHosts:
+  jterrazz-web: [www.jterrazz.com, jterrazz.com, blog.jterrazz.com]
+  signews-api:
+    - signews.jterrazz.com
+    - signews-next.jterrazz.com
+    - signews.internal.jterrazz.com
+    - signews.staging.jterrazz.com
+  signews-web: [sig.news]
+  studio-console: [console.internal.jterrazz.com]
+  spwn-web: [spwn.sh]
+
+# hazard: temporary: the applications that deploy through the published `app` chart, the one this
+# tree no longer holds. The ownership policy admits these alone what that chart renders and the
+# manifest chart does not: a secrets folder named /<app>, and a volume that names no claim. Every
+# other rule is the same for both charts, and specs/specs/admission holds spwn-web's objects to them.
+# outside: spwn-web is not this estate's to migrate; it stays here until its repository holds a
+# manifest.yaml and deploys through charts/manifest. Then this list is empty and both clauses go.
+legacyChartApps: [spwn-web]
+
+# hazard: a grant: the Applications that may consume `records` and `checked-units`; the helmfile
+# fills it from charts/manifest/files/grants.yaml, the one home of both lists.
+grants:
+  records: []
+  checked-units: []
+
+# hazard: temporary: an Application's derived secrets folder -> the folder it reads today; the
+# helmfile fills it from src/kubernetes/secrets-path-overrides.yaml and the ownership policy
+# admits either path. Empty once that table is.
+secretsPathOverrides: {}
+
+# hazard: temporary: what the cutover adds; ../../cutover.yaml sets it and says when each line goes.
+cutover:
+  # invariant: cert-manager's and external-dns's pre-restructure allowances, which lived in this chart.
+  cloudflareClients: false
+  # invariant: the pre-restructure cloudflared, which carries no unit label, on the tunnel entrypoint.
+  tunnel: false
+  # invariant: the units whose pre-restructure releases still run; the helmfile reads it (no release
+  # for a pending unit), this chart only to know when an alias may exist.
+  pending: []
+  # invariant: {unit, name, from, to}: Service `name` of `unit` moved from namespace `from` to `to`.
+  aliases: []

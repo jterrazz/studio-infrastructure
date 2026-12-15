@@ -1,0 +1,82 @@
+# invariant: every default the templates read, here and nowhere else; a manifest.yaml is this
+# file's shape and values.schema.json judges it strictly (README.md).
+
+apiVersion: studio.jterrazz.com/v2
+kind: ""
+
+identity:
+  name: ""
+  title: ""
+  description: ""
+  owner: studio
+  links: []
+
+# invariant: one key per workload, or `chart` (an upstream Helm chart), or `bundled` (k3s' own).
+runtime: {}
+
+# hazard: the only section where a mistake can lose data.
+storage: {}
+
+connections:
+  exposes: []
+  consumes: []
+
+health:
+  probes: {}
+  checks: []
+
+environments: {}
+
+# invariant: "shared" is one release in namespace <app> for every environment; empty, one release
+# per `environments` key.
+scope: ""
+
+# invariant: what every workload starts from; a manifest overrides a key, never this block.
+defaults:
+  workload:
+    replicas: 1
+    command: []
+    args: []
+    migrate: []
+    strategy: ""
+    schedule: ""
+    resources:
+      cpu: 100m
+      memory: 256Mi
+      memoryLimit: ""
+    env: {}
+    secrets: []
+    secretFiles: {}
+    mounts: {}
+    files: {}
+    securityContext: {}
+    runAsRoot: false
+
+# invariant: set by the deployer (the helmfile here, app CI there), never written in a manifest.
+context:
+  # invariant: an Application's: a key of `environments`, or `shared`.
+  environment: ""
+  # invariant: an Application's image, by digest; a workload that names its own keeps it.
+  image: ""
+  # invariant: <owner>/<repo>, the annotation `make redeploy-apps` reads.
+  repository: ""
+  # invariant: a Service's: the directory above it, which names its namespace and secrets folder.
+  capability: ""
+  # invariant: the PV's nodeAffinity target; empty renders none.
+  nodeName: ""
+  # invariant: source path -> content, for every `files` and `secretTemplates` entry.
+  files: {}
+  # invariant: file name -> content, from telemetry/{dashboards/*.json,alerts/*.yaml}.
+  telemetry:
+    dashboards: {}
+    alerts: {}
+  # invariant: `catalog` renders the unit's catalog entry and nothing else (src/scripts/catalog.sh).
+  emit: ""
+  # invariant: replaces files/catalog.yaml when set; the unit tests' fixture.
+  catalog: {}
+  # invariant: replaces files/secrets-path-overrides.yaml when set; the unit tests' fixture.
+  secretsPathOverrides: {}
+  # invariant: no credential: the pull secret is synced from this Infisical project.
+  registry:
+    server: registry.internal.jterrazz.com
+    infisicalProject: studio-ci

@@ -1,0 +1,213 @@
+suite: dashboards and rules are Grafana's own files, checked at render
+# hazard: Grafana reloads every unit's rules as one set: one file it refuses stops alerting for
+# the whole cluster.
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/telemetry.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+tests:
+  - it: renders a ConfigMap Grafana's sidecar loads into the unit's folder
+    documentSelector: { path: metadata.name, value: ci-test-app-dashboard-service }
+    asserts:
+      - equal:
+          path: metadata.labels.grafana_dashboard
+          value: "1"
+      - equal:
+          path: metadata.annotations.grafana_folder
+          value: ci-test-app
+
+  - it: derives uid, title, tags and links, whatever the file says, and drops its id
+    documentSelector: { path: metadata.name, value: ci-test-app-dashboard-service }
+    asserts:
+      - matchRegex:
+          path: data["ci-test-app-service.json"]
+          pattern: '"uid": "ci-test-app-service"'
+      - matchRegex:
+          path: data["ci-test-app-service.json"]
+          pattern: '"title": "ci-test-app / Service"'
+      - notMatchRegex:
+          path: data["ci-test-app-service.json"]
+          pattern: '"id": 7'
+      - matchRegex:
+          path: data["ci-test-app-service.json"]
+          pattern: /d/platform-workload\?var-namespace=ci-test-app-prod"
+
+  - it: titles a kebab-case kind word by word
+    set:
+      context.telemetry.dashboards:
+        report-pipeline: '{"panels": []}'
+    documentSelector: { path: metadata.name, value: ci-test-app-dashboard-report-pipeline }
+    asserts:
+      - matchRegex:
+          path: data["ci-test-app-report-pipeline.json"]
+          pattern: '"title": "ci-test-app / Report Pipeline"'
+
+  - it: refuses a catch-all kind
+    set:
+      context.telemetry.dashboards:
+        overview: '{"panels": []}'
+    asserts:
+      - failedTemplate:
+          errorPattern: 'telemetry/dashboards/overview.json: "overview" names no audience'
+
+  - it: refuses a file name that is not a kebab-case kind
+    set:
+      context.telemetry.dashboards:
+        My_Dashboard: '{"panels": []}'
+    asserts:
+      - failedTemplate:
+          errorPattern: "a dashboard file is named by its kind in kebab-case"
+
+  - it: refuses a payload that is not JSON
+    set:
+      context.telemetry.dashboards:
+        service: "not json"
+    asserts:
+      - failedTemplate:
+          errorPattern: "telemetry/dashboards/service.json: not a JSON dashboard"
+
+  - it: refuses a payload that is not JSON in staging too, before it reaches prod
+    set:
+      context.environment: staging
+      context.telemetry.dashboards:
+        service: "not json"
+    asserts:
+      - failedTemplate:
+          errorPattern: "not a JSON dashboard"
+
+  - it: puts every rules file in ONE ConfigMap named <unit>-alerts, each under its own key
+    documentSelector: { path: metadata.name, value: ci-test-app-alerts }
+    asserts:
+      - equal:
+          path: metadata.labels.grafana_alert
+          value: "1"
+      - exists:
+          path: data["ci-test-app.yaml"]
+      - exists:
+          path: data["ci-test-app-extra.yaml"]
+      - matchRegex:
+          path: data["ci-test-app-extra.yaml"]
+          pattern: "interval: 5m"
+
+  - it: renders nothing when the unit ships no dashboard and no rules
+    set:
+      context.telemetry: { dashboards: null, alerts: null }
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no rule for `health.checks`, since the prober ships the one generic rule and a unit never doubles it
+    documentSelector: { path: metadata.name, value: ci-test-app-alerts }
+    asserts:
+      - notExists:
+          path: data["health-checks.yaml"]
+      - notMatchRegex:
+          path: data["ci-test-app.yaml"]
+          pattern: studio_check
+
+  - it: passes a rule whose uid is exactly 40 characters
+    set:
+      context.telemetry.alerts:
+        ci-test-app: |
+          apiVersion: 1
+          groups:
+            - orgId: 1
+              name: g
+              folder: ci-test-app
+              rules:
+                - uid: a123456789012345678901234567890123456789
+    asserts:
+      - containsDocument: { kind: ConfigMap, apiVersion: v1, name: ci-test-app-alerts, any: true }
+
+  - it: fails the render on a rule uid over 40 characters
+    set:
+      context.telemetry.alerts:
+        ci-test-app: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: g, folder: f, rules: [{ uid: a1234567890123456789012345678901234567890 }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "is 41 characters; Grafana caps a uid at 40"
+
+  - it: fails the render in staging too, before the rule reaches prod
+    set:
+      context.environment: staging
+      context.telemetry.alerts:
+        ci-test-app: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: g, folder: f, rules: [{ uid: a1234567890123456789012345678901234567890 }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "Grafana caps a uid at 40"
+
+  - it: fails the render on a rule with no uid
+    set:
+      context.telemetry.alerts:
+        ci-test-app: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: g, folder: f, rules: [{ title: t }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'rule 0 of group "g" has no `uid`'
+
+  - it: fails the render on a uid outside [a-zA-Z0-9_-]
+    set:
+      context.telemetry.alerts:
+        ci-test-app: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: g, folder: f, rules: [{ uid: "a b" }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "may hold only letters, digits"
+
+  - it: fails the render on one uid used by two files
+    set:
+      context.telemetry.alerts:
+        ci-test-app: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: g, folder: f, rules: [{ uid: same }] }
+        ci-test-app-extra: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: h, folder: f, rules: [{ uid: same }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'rule uid "same" is already used by telemetry/alerts/ci-test-app.yaml'
+
+  - it: fails the render on a payload that is not an apiVersion 1 document
+    set:
+      context.telemetry.alerts:
+        ci-test-app: "groups: []"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must be a Grafana provisioning document with `apiVersion: 1`"
+
+  - it: fails the render on a group with no folder
+    set:
+      context.telemetry.alerts:
+        ci-test-app: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: g, rules: [] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "group 0 must name both `name` and `folder`"
+
+  - it: fails the render on a rule that hides its own query errors
+    set:
+      context.telemetry.alerts:
+        ci-test-app: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: g, folder: f, rules: [{ uid: quiet, execErrState: OK }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "sets `execErrState: OK`, which keeps a broken query green"

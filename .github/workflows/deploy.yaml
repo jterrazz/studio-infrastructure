@@ -35,6 +35,16 @@ jobs:
     outputs:
       apply: ${{ steps.plan.outputs.apply }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # hazard: temporary (src/kubernetes/cutover.yaml): while a unit is pending on the commit, the
+      # cutover's own steps are the only deployer; a merge or a dispatch fails here, red, and
+      # applies nothing (merged before step 00 included).
+      - name: Refuse a tree whose cutover is under way
+        run: ./src/scripts/cutover-gate.sh
+
       - name: Read the Check run
         id: plan
         env:
@@ -56,9 +66,20 @@ jobs:
             echo "Nothing the platform deploys changed: nothing to apply."
           fi
 
+  # invariant: the images the tree builds itself are in the registry before a release names
+  # one: built, scanned and published by images.yaml, which does nothing for a tag already there.
+  images:
+    name: Images
+    needs: plan
+    if: needs.plan.outputs.apply == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/images.yaml
+
   deploy:
     name: Deploy · platform
-    needs: plan
+    needs: [plan, images]
     if: needs.plan.outputs.apply == 'true'
     runs-on: ubuntu-26.04-arm
     # hazard: no `environment:`: it rewrites the OIDC subject, which Tailscale's trust

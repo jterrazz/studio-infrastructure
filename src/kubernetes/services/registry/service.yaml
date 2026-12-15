@@ -1,8 +1,0 @@
-# invariant: the store alone; the route lives with the workload, in app.yaml.
-name: registry
-
-storage:
-  zot:
-    size: 20Gi
-    pathSuffix: zot
-

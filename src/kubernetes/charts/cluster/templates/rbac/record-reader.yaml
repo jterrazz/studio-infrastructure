@@ -1,0 +1,29 @@
+# invariant: the one cross-namespace read an Application is ever granted: `list` on Records, no
+# get, no watch, nothing else, to the Applications charts/manifest/files/grants.yaml names under
+# `records` (each `scope: shared`, so its ServiceAccount is <app>/<app>). A Record holds no secret.
+# hazard: a grant, held in that file alone: adding a name there is giving it the estate's map.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: record-reader
+rules:
+  - apiGroups: [studio.jterrazz.com]
+    resources: [records]
+    verbs: [list]
+{{- with .Values.grants.records }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: record-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: record-reader
+subjects:
+  {{- range . }}
+  - kind: ServiceAccount
+    name: {{ . }}
+    namespace: {{ . }}
+  {{- end }}
+{{- end }}

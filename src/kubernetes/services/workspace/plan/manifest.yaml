@@ -1,0 +1,213 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: plan
+  title: It's a Plan
+  description: The project tracker the founder and his agents plan in.
+  owner: studio
+  links:
+    - name: Plan
+      url: https://plan.internal.jterrazz.com
+    - name: Upstream
+      url: https://itsaplan.com
+
+runtime:
+  plan-api:
+    image: ghcr.io/croffasia/itsaplan-api:1.15.0
+    port: 3000
+    # invariant: the image's own CMD migrates then serves through a shell; the startup task does the
+    # first half (ADR-030), this the second.
+    command: ["bun", "run", "apps/api/src/index.ts"]
+    # invariant: upstream/plan-init.ts creates the attachments bucket, then migrates; it runs from
+    # apps/api/ so @aws-sdk/client-s3 resolves.
+    migrate: ["bun", "run", "apps/api/plan-init.ts"]
+    files:
+      /app/apps/api/plan-init.ts: upstream/plan-init.ts
+    # invariant: one migrator against the database; the backups volume already forces Recreate.
+    strategy: Recreate
+    env:
+      # invariant: what plan-api and plan-worker share.
+      <<: &plan-env
+        NODE_ENV: "production"
+        S3_ENDPOINT: "http://plan-objects:9000"
+        S3_BUCKET: "planner-attachments"
+        S3_REGION: "us-east-1"
+        # outside: upstream's anonymous usage telemetry (TELEMETRY.md); off.
+        TELEMETRY_DISABLED: "1"
+      API_URL: "https://plan-api.internal.jterrazz.com"
+      APP_URL: "https://plan.internal.jterrazz.com"
+      # hazard: web and api are sibling hosts, so the session cookie is set on their parent, the whole
+      # private zone; it is what upstream derives, written down so it is never a surprise.
+      COOKIE_DOMAIN: ".internal.jterrazz.com"
+    # hazard: APP_ENCRYPTION_KEY encrypts the provider keys stored in the database; a new value makes
+    # them unreadable.
+    secrets: [DATABASE_URL, APP_ENCRYPTION_KEY, BETTER_AUTH_SECRET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY]
+    mounts:
+      backups: /backups
+    resources:
+      cpu: 50m
+      memory: 256Mi
+      memoryLimit: 768Mi
+
+  # invariant: webhook and notification delivery, imports and the agent schedules, polled from the
+  # database; it listens on no port, so it has no Service and no probe.
+  plan-worker:
+    image: ghcr.io/croffasia/itsaplan-worker:1.15.0
+    env:
+      <<: *plan-env
+    # invariant: the keys plan-api reads, but its auth secret.
+    secrets: [DATABASE_URL, APP_ENCRYPTION_KEY, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY]
+    resources:
+      cpu: 25m
+      memory: 96Mi
+      memoryLimit: 384Mi
+
+  # invariant: the Next.js UI; it reads the api origin at startup and hands it to the browser, and
+  # streams avatars and attachments from plan-api's Service under its own /media.
+  plan-web:
+    image: ghcr.io/croffasia/itsaplan-web:1.15.0
+    port: 3001
+    env:
+      NODE_ENV: "production"
+      HOSTNAME: "0.0.0.0"
+      API_URL: "https://plan-api.internal.jterrazz.com"
+      SERVICE_URL_API: "http://plan-api:3000"
+      NODE_OPTIONS: "--max-old-space-size=256"
+    resources:
+      cpu: 25m
+      memory: 128Mi
+      memoryLimit: 384Mi
+
+  # hazard: a major is a dump and restore (docs/guides/operate.md), never an image swap.
+  plan-postgres:
+    # invariant: by digest, the one the cluster runs (2026-12-14): a tag that moves is an engine
+    # that changes under a data directory on a restart nobody chose.
+    image: postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb
+    port: 5432
+    # outside: the alpine image's `postgres` user.
+    securityContext:
+      runAsUser: 70
+      runAsGroup: 70
+    env:
+      POSTGRES_USER: itsaplan
+      POSTGRES_DB: itsaplan
+      # invariant: a subdirectory, so initdb's empty-directory check never sees the mount root.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    secrets: [POSTGRES_PASSWORD]
+    mounts:
+      postgres: /var/lib/postgresql/data
+    resources:
+      cpu: 25m
+      memory: 64Mi
+      memoryLimit: 384Mi
+
+  # invariant: the attachments store, S3 over path-style URLs; plan-api streams every byte through
+  # itself, so nothing outside the unit reaches it.
+  plan-objects:
+    # hazard: upstream's compose and chart pin this tag beside each Plan release; follow theirs.
+    image: rustfs/rustfs:1.0.0
+    port: 9000
+    env:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ACCESS_KEY_FILE: /run/secrets/rustfs/access-key
+      RUSTFS_SECRET_KEY_FILE: /run/secrets/rustfs/secret-key
+      RUSTFS_CONSOLE_ENABLE: "false"
+    # invariant: RustFS reads its root credential from files: the two keys plan-api holds as env.
+    secretFiles:
+      /run/secrets/rustfs/access-key: S3_ACCESS_KEY_ID
+      /run/secrets/rustfs/secret-key: S3_SECRET_ACCESS_KEY
+    mounts:
+      objects: /data
+    resources:
+      cpu: 25m
+      memory: 96Mi
+      memoryLimit: 384Mi
+
+storage:
+  postgres:
+    size: 2Gi
+    path: /var/lib/k8s-data/plan/postgres
+  objects:
+    size: 5Gi
+    path: /var/lib/k8s-data/plan/objects
+  # invariant: plan-api's startup task dumps the database here before it applies a release's
+  # migrations, kept 30 days, so a downgrade has something to restore.
+  backups:
+    size: 1Gi
+    path: /var/lib/k8s-data/plan/backups
+    # invariant: dumps of the database the export already takes.
+    backup: none
+
+connections:
+  exposes:
+    # invariant: its own host: better-auth mounts at /api/auth/* and reads a path in API_URL as its
+    # base path, so the api cannot sit under a prefix of the web host. The MCP endpoint is /mcp.
+    - name: api
+      kind: http
+      workload: plan-api
+      host: plan-api.internal.jterrazz.com
+      to: [tailnet]
+    - name: web
+      kind: http
+      workload: plan-web
+      host: plan.internal.jterrazz.com
+      to: [tailnet]
+      # invariant: an unauthenticated browser is sent to /login.
+      smoke:
+        path: /
+        expect: "307,200"
+  consumes:
+    # outside: LLM providers, webhooks and imports; the datastores dial nothing.
+    - name: internet
+      workloads: [plan-api, plan-worker, plan-web]
+
+health:
+  probes:
+    plan-api:
+      ready: /
+    # invariant: /login renders without a session and without reaching the api.
+    plan-web:
+      ready: /login
+    plan-postgres:
+      exec: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+    # invariant: /health/ready reports the storage quorum, IAM and locks; /health the process.
+    plan-objects:
+      ready: /health/ready
+      alive: /health
+  checks:
+    - name: web-answers
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /login
+        contentType: text/html
+    - name: api-answers
+      level: service
+      severity: critical
+      http:
+        connection: api
+        path: /
+        match:
+          status: ok
+    - name: objects-ready
+      level: detail
+      severity: critical
+      http:
+        workload: plan-objects
+        path: /health/ready
+        match:
+          ready: true
+    - name: postgres
+      level: detail
+      severity: critical
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="platform-workspace",deployment="plan-postgres"})
+        below: 1
+    - name: worker-running
+      level: detail
+      severity: warning
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="platform-workspace",deployment="plan-worker"})
+        below: 1

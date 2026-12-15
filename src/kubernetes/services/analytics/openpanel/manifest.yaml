@@ -1,0 +1,260 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: openpanel
+  title: OpenPanel
+  description: Self-hosted product analytics; the dashboard is private, the ingest public.
+  owner: studio
+  links:
+    - name: Dashboard
+      url: https://openpanel.internal.jterrazz.com
+    - name: Upstream
+      url: https://openpanel.dev
+
+runtime:
+  op-api:
+    image: lindesvard/openpanel-api:2.3.0
+    port: 3000
+    # invariant: never two migrators against one database.
+    strategy: Recreate
+    # invariant: op-api migrates the schema before it starts.
+    command:
+      - sh
+      - -c
+      - |
+        echo 'Running migrations...'
+        CI=true pnpm -r run migrate:deploy
+        pnpm start
+    env:
+      # invariant: what op-api, op-worker and op-dashboard share; each merges it under its own.
+      <<: &openpanel-env
+        NODE_ENV: "production"
+        SELF_HOSTED: "true"
+        REDIS_URL: "redis://op-redis:6379"
+        # invariant: upstream/clickhouse-init-db.sh creates the `openpanel` database.
+        CLICKHOUSE_URL: "http://op-clickhouse:8123/openpanel"
+        DASHBOARD_URL: "https://openpanel.internal.jterrazz.com"
+        API_URL: "https://openpanel.internal.jterrazz.com/api"
+        # invariant: the dashboard's server-side fetches; dropping it brings back three workarounds
+        # together (ADR-010).
+        API_URL_SSR: "http://op-api:3000"
+        # hazard: a sending site missing here is refused at the CORS preflight, silently.
+        API_CORS_ORIGINS: "https://openpanel.internal.jterrazz.com,https://jterrazz.com,https://www.jterrazz.com,https://spwn.sh,https://sig.news"
+      ALLOW_REGISTRATION: "false"
+      # value: the V8 default heap aborts long before the 1Gi limit.
+      NODE_OPTIONS: "--max-old-space-size=768"
+    secrets: &openpanel-secrets [DATABASE_URL, DATABASE_URL_DIRECT, COOKIE_SECRET]
+    resources:
+      cpu: 50m
+      memory: 576Mi
+      memoryLimit: 1Gi
+
+  op-worker:
+    image: lindesvard/openpanel-worker:2.3.0
+    port: 3000
+    env:
+      <<: *openpanel-env
+      NODE_OPTIONS: "--max-old-space-size=512"
+    secrets: *openpanel-secrets
+    resources:
+      cpu: 50m
+      memory: 416Mi
+      memoryLimit: 768Mi
+
+  op-dashboard:
+    image: lindesvard/openpanel-dashboard:2.3.0
+    port: 3000
+    env:
+      <<: *openpanel-env
+      NODE_OPTIONS: "--max-old-space-size=384"
+    secrets: *openpanel-secrets
+    resources:
+      cpu: 50m
+      memory: 128Mi
+      memoryLimit: 384Mi
+
+  # hazard: a major is a dump and restore (README.md), never an image swap (ADR-019).
+  op-postgres:
+    # invariant: by digest, the one the cluster runs (2026-12-14): a tag that moves is an engine
+    # that changes under a data directory on a restart nobody chose.
+    image: postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb
+    port: 5432
+    # outside: the alpine image's `postgres` user.
+    securityContext:
+      runAsUser: 70
+      runAsGroup: 70
+    env:
+      POSTGRES_USER: openpanel
+      POSTGRES_DB: openpanel
+      # invariant: a subdirectory, so initdb's empty-directory check never sees the mount root.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    secrets: [POSTGRES_PASSWORD]
+    mounts:
+      postgres: /var/lib/postgresql/data
+    resources:
+      cpu: 25m
+      memory: 64Mi
+      memoryLimit: 384Mi
+
+  # hazard: the BullMQ queue, unauthenticated: reachable from this unit's pods alone (ADR-019).
+  op-redis:
+    # hazard: 7.x, not 8; 7.4's AOF is unreadable by 7.2, so forward only (ADR-019).
+    image: redis:7.4.11-alpine
+    port: 6379
+    # outside: the image's `redis` user.
+    securityContext:
+      runAsUser: 999
+      runAsGroup: 1000
+    args:
+      - "redis-server"
+      - "--appendonly"
+      - "yes"
+      # value: not `everysec`: an fsync per second over virtiofs (ADR-008).
+      - "--appendfsync"
+      - "no"
+      # value: no RDB snapshot beside the AOF, one fsync every five minutes less (ADR-008).
+      - "--save"
+      - ""
+    mounts:
+      redis: /data
+    resources:
+      cpu: 25m
+      memory: 32Mi
+      memoryLimit: 256Mi
+
+  # hazard: ClickHouse's no-auth default user: reachable from this unit's pods alone (ADR-019).
+  op-clickhouse:
+    # hazard: the 26.3 LTS line; a minor bump re-runs the boot test on a copy of the data (ADR-019).
+    image: clickhouse/clickhouse-server:26.3.60.2
+    port: 8123
+    # outside: the image's `clickhouse` user.
+    securityContext:
+      runAsUser: 101
+      runAsGroup: 101
+    env:
+      CLICKHOUSE_SKIP_USER_SETUP: "1"
+    mounts:
+      clickhouse: /var/lib/clickhouse
+    files:
+      /etc/clickhouse-server/config.d/op-config.xml: upstream/clickhouse-op-config.xml
+      /etc/clickhouse-server/users.d/op-user-config.xml: upstream/clickhouse-op-user-config.xml
+      # invariant: run once, on an empty data directory.
+      /docker-entrypoint-initdb.d/init-db.sh: upstream/clickhouse-init-db.sh
+    resources:
+      cpu: 100m
+      memory: 512Mi
+      memoryLimit: 1536Mi
+
+storage:
+  postgres:
+    size: 3Gi
+    path: /var/lib/k8s-data/openpanel/postgres
+  redis:
+    size: 1Gi
+    path: /var/lib/k8s-data/openpanel/redis
+    # invariant: queues and buffers of minutes; the events are in ClickHouse.
+    backup: none
+  clickhouse:
+    size: 10Gi
+    path: /var/lib/k8s-data/openpanel/clickhouse
+
+connections:
+  exposes:
+    # invariant: /api of the private host, and the public ingest alone.
+    - name: api
+      kind: http
+      workload: op-api
+      host: openpanel.internal.jterrazz.com
+      path: /api
+      to: [tailnet]
+    - name: ingest
+      kind: http
+      workload: op-api
+      host: analytics.jterrazz.com
+      path: /api/track
+      # invariant: routed on /api/track, served on /track.
+      stripPrefix: /api
+      to: [internet]
+      smoke:
+        method: POST
+        path: /api/track
+        # invariant: 2.3.0 refuses the empty body with 400, which proves the route reaches op-api.
+        expect: "400"
+    # invariant: the private host's catch-all; the /api route is more specific.
+    - name: dashboard
+      kind: http
+      workload: op-dashboard
+      host: openpanel.internal.jterrazz.com
+      to: [tailnet]
+      # invariant: the derived path would be the static file the probe reads.
+      smoke:
+        path: /
+        expect: "307,200"
+  consumes:
+    # outside: enrichment and avatars from hosts nobody has enumerated; the datastores dial nothing.
+    - name: internet
+      ports: [443]
+      workloads: [op-api, op-worker, op-dashboard]
+
+health:
+  probes:
+    # hazard: /healthcheck is Redis, Postgres and ClickHouse in one answer. As the liveness probe
+    # it restarted the api and the worker whenever a datastore was down, which repaired nothing and
+    # hid the cause behind a crash loop: life is the process, readiness is the dependencies.
+    op-api:
+      ready: /healthz/ready
+      alive: /healthz/live
+    op-worker:
+      ready: /healthz/ready
+      alive: /healthz/live
+    # hazard: every server-rendered response prints the whole environment, secrets included;
+    # probed on /api/healthcheck that was 86% of all logs, kept 90 days. A static file renders nothing.
+    op-dashboard:
+      ready: /favicon.ico
+    op-postgres:
+      exec: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+    op-redis:
+      exec: ["redis-cli", "ping"]
+    op-clickhouse:
+      ready: /ping
+  checks:
+    # invariant: a check's path is the workload's own, past the prefix its route strips.
+    - name: ingest-ready
+      level: service
+      severity: critical
+      http:
+        connection: api
+        path: /healthcheck
+        match:
+          ready: true
+    # invariant: no check on the public ingest: proving it takes a POST, and a check never writes.
+    # Its workload is op-api, which ingest-ready judges; the route itself is the smoke contract's,
+    # asserted from outside (specs/specs/api).
+    - name: dashboard-answers
+      level: service
+      severity: warning
+      http:
+        connection: dashboard
+        path: /
+        expect: "200,307"
+    - name: clickhouse
+      level: detail
+      severity: critical
+      http:
+        workload: op-clickhouse
+        path: /ping
+    # invariant: a datastore with no HTTP is judged on what is already collected: a tcp check would
+    # open a flow to each to learn what its exec probe already says.
+    - name: postgres
+      level: detail
+      severity: critical
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="op-postgres"})
+        below: 1
+    - name: redis
+      level: detail
+      severity: critical
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="op-redis"})
+        below: 1

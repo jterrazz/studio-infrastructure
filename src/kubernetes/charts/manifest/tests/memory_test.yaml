@@ -1,0 +1,98 @@
+suite: the memory limit and the Node heap derive from the request
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/workloads.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+tests:
+  - it: passes a Mi request through and doubles it for the limit
+    set:
+      runtime.ci-test-app.resources: { memory: 300Mi, memoryLimit: "" }
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value: { requests: { cpu: 100m, memory: 300Mi }, limits: { memory: 600Mi } }
+
+  - it: converts a Gi request to Mi for the derived limit
+    set:
+      runtime.ci-test-app.resources: { memory: 1Gi, memoryLimit: "" }
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 2048Mi
+
+  - it: uses an explicit memoryLimit verbatim, without unit conversion
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 1Gi
+
+  - it: sets no CPU limit, which would throttle a burst
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+
+  - it: injects no NODE_OPTIONS one MiB under the 512Mi floor
+    set:
+      runtime.ci-test-app.resources.memory: 511Mi
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: { name: NODE_OPTIONS }
+
+  - it: injects a 75% cap exactly AT the floor
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS, value: "--max-old-space-size=384" }
+
+  - it: derives the cap from a Gi request
+    set:
+      runtime.ci-test-app.resources.memory: 2Gi
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS, value: "--max-old-space-size=1536" }
+
+  - it: lets a declared NODE_OPTIONS win and injects nothing extra
+    set:
+      runtime.ci-test-app.env.NODE_OPTIONS: "--max-old-space-size=100"
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS, value: "--max-old-space-size=100" }
+          count: 1
+
+  - it: derives the cap from an environment's own request
+    set:
+      context.environment: staging
+      environments.staging.runtime.ci-test-app.resources.memory: 1024Mi
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS, value: "--max-old-space-size=768" }
+
+  - it: leaves a request it cannot read as written, and derives nothing from it
+    set:
+      runtime.ci-test-app.resources: { memory: 1G, memoryLimit: "" }
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: 1G
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS }
+          any: true

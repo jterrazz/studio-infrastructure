@@ -34,9 +34,10 @@ spec:
           protocol: TCP
 
 ---
-# hazard: the tailnet (svclb pods) reaches web and websecure alone, cloudflared the tunnel
-# entrypoint alone, and no other pod reaches Traefik: this split is what keeps a request that
-# crossed Cloudflare off every private route (ADR-002, ADR-003).
+# hazard: the tailnet (svclb pods) reaches web and websecure alone, and no pod reaches Traefik
+# here. cloudflared's way in, the tunnel entrypoint alone, is Traefik's own manifest
+# (services/networking/traefik): that split is what keeps a request that crossed Cloudflare off
+# every private route (ADR-002, ADR-003).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -64,17 +65,6 @@ spec:
           protocol: TCP
         - port: 8443
           protocol: UDP
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: platform-networking
-          podSelector:
-            matchLabels:
-              # invariant: the app chart's pod selector label (ADR-029); a rename 502s the tunnel.
-              app.kubernetes.io/name: cloudflared
-      ports:
-        - port: 8090
-          protocol: TCP
 
 ---
 # hazard: without it every tailnet client gets `connection refused` while public traffic works.

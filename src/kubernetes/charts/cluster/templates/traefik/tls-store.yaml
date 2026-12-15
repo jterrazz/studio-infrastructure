@@ -1,6 +1,6 @@
 ---
-# invariant: every route's certificate, chosen by SNI; the wildcards are issued by the
-# traefik-platform release (services/traefik/service.yaml). A route writes `tls: {}` (ADR-001).
+# invariant: every route's certificate, chosen by SNI; the wildcards are issued by Traefik's
+# manifest (services/networking/traefik/manifest.yaml). A route writes `tls: {}` (ADR-001).
 apiVersion: traefik.io/v1alpha1
 kind: TLSStore
 metadata:

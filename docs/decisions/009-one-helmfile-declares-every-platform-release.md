@@ -11,6 +11,9 @@ Revised 2026-10-25: the passes are selected by `pass: operators | claims`, no
 longer `tier:`, which names the namespace label alone. Later that day a
 `pass: cluster` went first: the `cluster` release owns the namespaces, and the
 bootstrap Secrets need them to exist on a repave.
+Revised 2026-12-15: the helmfile derives every release from the folders
+`services/<capability>/<service>/manifest.yaml` and names none; the `claims`
+pass applies the `<service>-manifest` releases ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 
 ## Context
 
@@ -22,10 +25,13 @@ nothing rendered the whole set before a deploy touched the cluster.
 
 ## Decision
 
-`src/kubernetes/helmfile.yaml.gotmpl` is the only declaration of every platform
-release (name, namespace, chart, pinned version, values file) and of the
-chart repositories. Ansible holds no chart fact; it applies the file on the
-node, and `make diff` reads it from the Mac.
+`src/kubernetes/helmfile.yaml.gotmpl` is the only place every platform release
+is assembled, and it lists none: it reads each
+`services/<capability>/<service>/manifest.yaml` and derives the release name
+(the folder), the namespace (`platform-<capability>`), the chart (`charts/manifest`,
+plus the upstream chart a manifest's `runtime.chart` pins) and the chart
+repositories. Ansible holds no chart fact; it applies the file on the node,
+and `make diff` reads it from the Mac.
 
 - **It lives in `src/kubernetes/`**, because the node only ever receives that
   subtree (staged to `/tmp/k8s-manifests`) and every path in it is relative.
@@ -42,9 +48,9 @@ node, and `make diff` reads it from the Mac.
   `pass: operators`
   (cert-manager and the Infisical operator, whose CRDs later passes apply),
   after the three Secrets Infisical cannot provide and before the
-  ClusterIssuers; `pass: claims` second (the `<name>-platform` releases:
-  PVs, PVCs, Certificates, IngressRoutes and InfisicalSecrets that workloads
-  mount and read by name);
+  ClusterIssuers; `pass: claims` second (the `<service>-manifest` releases
+  beside an upstream chart: PVs, PVCs, IngressRoutes and InfisicalSecrets
+  that the upstream chart mounts and reads by name);
   then an unselected pass, so a release with no `pass:` label is still applied.
   Redeploying one release is `helmfile apply -l name=<release>`, not an
   Ansible tag.
@@ -73,11 +79,10 @@ node, and `make diff` reads it from the Mac.
 
 ## Consequences
 
-- Adding a platform service is one release block, one values file, a
-  namespace and a NetworkPolicy ([Operate](../guides/operate.md#add-a-platform-service)).
-- The release name and namespace are the identity of live data: renaming
-  either creates a new release and orphans the hostPath PV the old one bound,
-  which is why the `-platform` suffix is frozen.
+- Adding a platform service is adding its folder ([Add a service](../guides/add-a-service.md)).
+- The release name and namespace are the identity of live data, and both
+  derive from the folder's two names: renaming either creates a new release
+  and orphans the hostPath PV the old one bound.
 - CI renders the whole file on every change, so a bad version or a dangling
   `needs:` fails before a deploy rather than halfway through one.
 - `deploy.yaml` runs the same play, so it never assumes the host

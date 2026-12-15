@@ -1,0 +1,79 @@
+# invariant: a Service an upstream chart runs: this release holds what that chart mounts and what
+# surrounds it (volume, Secret, route, policy, records), never the workload.
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: ci-chart
+  title: CI chart unit
+  description: The upstream-chart fixture.
+  owner: studio
+  links:
+    - name: UI
+      url: https://ci-chart.internal.jterrazz.com
+
+runtime:
+  chart:
+    repository: https://charts.example.com
+    name: ci-upstream
+    version: 1.2.3
+    values: upstream/values.yaml
+    secrets: [ADMIN_TOKEN]
+    secretTemplates:
+      contact-points.yaml: upstream/contact-points.yaml
+
+storage:
+  data:
+    size: 1Gi
+    path: /var/lib/ci-node-local
+
+connections:
+  exposes:
+    - name: web
+      kind: http
+      port: 3000
+      host: ci-chart.internal.jterrazz.com
+      to: [tailnet, ci-scraper]
+      smoke:
+        expect: "302,200"
+    - name: webhook
+      kind: tcp
+      port: 10250
+      to: [apiserver]
+  consumes:
+    - ci-collector
+    - application: ci-relay
+      ports: [8080]
+    - apiserver
+    - anywhere
+
+context:
+  capability: workspace
+  files:
+    upstream/contact-points.yaml: |
+      url: {{ .WEBHOOK_URL.Value }}
+  # invariant: the fixture's own catalog, so the tests do not move with the tree.
+  catalog:
+    capabilities:
+      telemetry:
+        unit: ci-collector
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.platform-telemetry:4318
+    units:
+      ci-collector:
+        capability: telemetry
+        namespace: platform-telemetry
+        selector: { app.kubernetes.io/instance: ci-collector }
+        exposes:
+          - { name: telemetry, port: 4318, to: [applications], selector: { app.kubernetes.io/instance: ci-collector } }
+          - { name: store, port: 8428, to: [ci-unit, workspace], selector: { app.kubernetes.io/instance: ci-collector } }
+      ci-scraper:
+        capability: telemetry
+        namespace: platform-telemetry
+        selector: { app.kubernetes.io/instance: ci-scraper }
+        exposes: []
+      ci-tunnel:
+        capability: networking
+        namespace: platform-networking
+        selector: { studio.jterrazz.com/unit: ci-tunnel }
+        exposes: []

@@ -1,0 +1,30 @@
+fullnameOverride: node-exporter
+
+# value: 3, not 10 (ADR-013).
+revisionHistoryLimit: 3
+
+# outside: OrbStack publishes every wildcard listener on every interface of the Mac; false binds
+# the node address alone, which the scrapes dial (ADR-006).
+service:
+  listenOnAllInterfaces: false
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 64Mi
+
+# invariant: metrics the host writes as files, read-only here; the snapshot's and the export's
+# last success are two (roles/backup, the platform-backup-stale and platform-export-stale alerts).
+# hazard: extraArgs replaces the chart's list, so its two filesystem filters are carried here.
+extraArgs:
+  - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+  - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
+  - --collector.textfile.directory=/host/textfile
+extraHostVolumeMounts:
+  - name: textfile
+    hostPath: /var/lib/node-exporter/textfile
+    mountPath: /host/textfile
+    readOnly: true
+    mountPropagation: HostToContainer
