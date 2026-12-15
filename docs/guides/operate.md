@@ -186,7 +186,7 @@ exports/20261215T023000Z/
 ```
 
 The snapshot
-([ADR-024](../decisions/024-backups-are-weekly-consistent-and-encrypted-to-a-public-key.md))
+([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md))
 is the only copy of the telemetry stores and the restore of last resort.
 
 | Gesture                           | Does                                                                              |
