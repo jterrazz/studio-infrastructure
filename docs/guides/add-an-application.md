@@ -54,6 +54,13 @@ Most applications need nothing here; what does:
   already says `applications`, or names it, needs nothing.
 - **A grant.** `records` and `checked-units` are given by name in
   `charts/manifest/files/grants.yaml` to the portal and the prober alone.
+- **A repository named apart from its app.** An app is named after its
+  repository; a repository that deploys an app of another name is paired with
+  it in `repositoryApplications`, `src/kubernetes/charts/cluster/values.yaml`.
+
+Never a copy of the manifest: the application's own CI renders it against the
+pinned chart and checks its hosts against `applicationHosts`
+([ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
 
 ## For the founder
 

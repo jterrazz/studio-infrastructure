@@ -3,7 +3,7 @@ suite: a Service's dashboards and rules sit in Services/<capability>/<service>, 
 # Applications > <app>, and Host for the host level (ADR-041). The capability and the level are the
 # deployer's, read from the unit's place in the tree; the name is the manifest's identity.
 values:
-  - ../ci/service-workloads.yaml
+  - ../ci/service-workloads-values.yaml
 templates:
   - templates/telemetry.yaml
 release:

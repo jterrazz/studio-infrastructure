@@ -109,6 +109,32 @@ boundary as what it does.
 | The MCP gateway           | the one door to every MCP server, by group and client                                | is bypassed                                   |
 | The Infisical operator    | syncs each unit's own folder into `<unit>-secrets`                                    | reads a folder the unit did not derive        |
 
+## The platform knows an application by its grants and its Records
+
+An application belongs to its repository: its manifest, its tests, its
+dashboards and rules are there, and its own CI renders the manifest against the
+pinned chart before anything builds. The platform never holds a copy of an
+application's manifest, and no chart test, fixture or script is keyed on one:
+the chart is proved on synthetic scenarios (`charts/manifest/ci/*-values.yaml`,
+[Testing](../guides/test.md#where-a-test-lives)), and an application learns
+what the chart refuses from its own CI.
+
+The platform names an application only where the name is the platform's own
+policy, each kind in one place:
+
+| Kind                                               | The one place                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------------- |
+| the hosts an application may route                 | `charts/cluster/values.yaml`, `applicationHosts`                          |
+| a repository deploying an app named apart from it   | `charts/cluster/values.yaml`, `repositoryApplications`                    |
+| who reads the Records, who dials every checked unit | `charts/manifest/files/grants.yaml`                                       |
+| a Service consenting to an application as client   | that Service's `manifest.yaml` (`exposes ... to:`), and the generated catalog |
+| where Grafana sends a notification                 | `services/telemetry/grafana/upstream/contact-point-slack.yaml`            |
+| who the MCP gateway admits                         | `services/ai/mcp-gateway/upstream/config.yaml`                            |
+
+Everything else the platform knows of an application it reads from the
+application's Records, live
+([ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
+
 ## The machine
 
 A single OrbStack VM (`studio-infrastructure`, Debian 13 trixie, arm64) on
@@ -174,7 +200,8 @@ through OrbStack's `/mnt/mac` share, so `make destroy && make deploy` repaves
 the VM and keeps the data
 ([ADR-008](../decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
 A volume's directory is the one fact never derived: `storage.<volume>.path` is
-always written, and a test pins every live one. Every volume is exported each
+always written; a test pins every Service's, and the rule an Application's
+follows (`/var/lib/k8s-data/<instance>`). Every volume is exported each
 night; how, and how it comes back, is [Operate](../guides/operate.md#backups).
 
 ## Names

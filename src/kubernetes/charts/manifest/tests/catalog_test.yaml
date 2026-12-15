@@ -6,14 +6,14 @@ templates:
 tests:
   - it: renders nothing in a deploy
     values:
-      - ../ci/service-workloads.yaml
+      - ../ci/service-workloads-values.yaml
     asserts:
       - hasDocuments:
           count: 0
 
   - it: states a workload unit's namespace, its pods, each entry's pod port and consumers, and its volumes' directories
     values:
-      - ../ci/service-workloads.yaml
+      - ../ci/service-workloads-values.yaml
     set:
       context.emit: catalog
     asserts:
@@ -58,7 +58,7 @@ tests:
 
   - it: reads no catalog to render one, so a new unit never needs itself
     values:
-      - ../ci/service-workloads.yaml
+      - ../ci/service-workloads-values.yaml
     set:
       context.emit: catalog
       context.catalog: { capabilities: {}, units: {} }
@@ -69,7 +69,7 @@ tests:
 
   - it: states k3s' own namespace and pods for a bundled unit, and skips its wildcard hosts
     values:
-      - ../ci/service-bundled.yaml
+      - ../ci/service-bundled-values.yaml
     set:
       context.emit: catalog
     asserts:
@@ -85,7 +85,7 @@ tests:
 
   - it: makes an entry that carries `capability` a name others consume
     values:
-      - ../ci/service-chart.yaml
+      - ../ci/service-chart-values.yaml
     set:
       context.emit: catalog
       connections.exposes:

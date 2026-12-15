@@ -243,10 +243,10 @@ tests:
         runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, folder: signews-api, rules: [{ uid: g1 }] }
+            - { orgId: 1, folder: example-api, rules: [{ uid: g1 }] }
     asserts:
       - failedTemplate:
-          errorPattern: 'writes `folder: signews-api`; the folder is derived from the unit, "Applications/ci-test-app", never written'
+          errorPattern: 'writes `folder: example-api`; the folder is derived from the unit, "Applications/ci-test-app", never written'
 
   - it: refuses a group that writes the derived path itself, since a written folder is never the source
     set:

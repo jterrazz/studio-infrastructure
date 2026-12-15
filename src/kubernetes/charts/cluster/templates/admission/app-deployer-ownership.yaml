@@ -3,6 +3,16 @@
 {{- range $derived, $current := .Values.secretsPathOverrides -}}
 {{- if hasPrefix "/applications/" $derived }}{{ $_ := set $overrides $derived $current }}{{ end -}}
 {{- end -}}
+{{- /* hazard: an Application granted `records` shows the whole estate and has no authentication
+       of its own: the websecure entrypoint, which only the tailnet reaches, is its gate, so a
+       public host granted to it is refused here, before any deploy could route one. */ -}}
+{{- range $app := index .Values.grants "records" | default list -}}
+{{- range $host := index $.Values.applicationHosts $app | default list -}}
+{{- if not (hasSuffix ".internal.jterrazz.com" $host) -}}
+{{- fail (printf "applicationHosts.%s: %s is public, and %s is granted `records`: a reader of the estate is granted tailnet hosts (*.internal.jterrazz.com) alone" $app $host $app) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 ---
 # invariant: the ownership RBAC cannot express, keyed on the studio.jterrazz.com/repository label;
 # each message states its rule. hazard: nothing owns a hostname (ADR-017).
@@ -27,10 +37,10 @@ spec:
       expression: "request.userInfo.username.substring(request.userInfo.username.indexOf('/') + 1)"
     - name: key
       expression: "'studio.jterrazz.com/repository'"
-    # invariant: an app is named after its repository; these are the repositories whose app is
-    # named apart, each with the apps it may deploy (ADR-029). hazard: an entry here is a grant.
+    # hazard: a grant: the repositories whose app is named apart from them, each with the apps it
+    # may deploy (values.yaml, repositoryApplications; ADR-029).
     - name: repositoryApps
-      expression: "{'studio-os': ['studio-console']}"
+      expression: {{ .Values.repositoryApplications | toJson | quote }}
     - name: newOwner
       expression: "object == null || !has(object.metadata.labels) || !(variables.key in object.metadata.labels) ? '' : object.metadata.labels[variables.key]"
     - name: oldOwner

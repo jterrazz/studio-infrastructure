@@ -886,11 +886,7 @@
         "definition": "query_result(max by (namespace) (kube_pod_container_info))",
         "regex": "/namespace=\"([^\"]+)\"/",
         "refresh": 2,
-        "sort": 1,
-        "current": {
-          "text": "signews-api-prod",
-          "value": "signews-api-prod"
-        }
+        "sort": 1
       },
       {
         "name": "container",

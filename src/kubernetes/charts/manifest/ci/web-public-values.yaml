@@ -1,0 +1,63 @@
+# invariant: a synthetic Application, never a copy of one: a public site in prod alone, with an
+# apex and a second host redirecting to it (one keeping the path, one not), a check on the content
+# type, and exactly the 512Mi at which the chart starts capping the heap.
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: example-web
+  title: Example web
+  description: A synthetic public site.
+  owner: studio
+  links:
+    - name: Site
+      url: https://www.example-web.jterrazz.com
+    - name: Repository
+      url: https://github.com/jterrazz/example-web
+
+runtime:
+  example-web:
+    port: 3000
+    resources:
+      cpu: 50m
+      memory: 512Mi
+      memoryLimit: 1Gi
+    env:
+      VIPS_CONCURRENCY: "1"
+
+connections:
+  consumes: [internet]
+
+health:
+  probes:
+    example-web:
+      ready: /
+  checks:
+    - name: home-renders
+      level: service
+      severity: critical
+      http:
+        connection: www
+        path: /
+        contentType: text/html
+
+environments:
+  prod:
+    deploy: push
+    connections:
+      exposes:
+        - name: www
+          kind: http
+          host: www.example-web.jterrazz.com
+          to: [internet]
+        - name: apex
+          kind: http
+          host: example-web.jterrazz.com
+          redirectTo: https://www.example-web.jterrazz.com
+          to: [internet]
+        - name: blog
+          kind: http
+          host: blog.example-web.jterrazz.com
+          redirectTo: https://www.example-web.jterrazz.com/articles
+          preservePath: false
+          to: [internet]

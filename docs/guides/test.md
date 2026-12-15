@@ -6,6 +6,28 @@ the upgrade test, which runs the real deploy against a throwaway cluster; and
 the platform contract, a TypeScript suite run against the deployed state from
 two vantages. The workflows that carry them are [CI](../reference/ci.md).
 
+## Where a test lives
+
+A test lives beside what it proves and belongs to the owner of the thing under
+test. A platform test that needs an application's manifest is testing the
+wrong thing: the chart's behaviour is proved on synthetic values, and the
+application's use of it in the application's own CI.
+
+| Layer                                  | Location                                                   | Tool                                    | Owner                     |
+| -------------------------------------- | ---------------------------------------------------------- | --------------------------------------- | ------------------------- |
+| a chart's behaviour                    | `charts/<chart>/tests/*_test.yaml`                         | helm-unittest, synthetic values only    | this repository           |
+| a chart's test inputs                  | `charts/<chart>/ci/<scenario>-values.yaml`                 | the Helm `ci/` convention, kubeconform  | this repository           |
+| the contract the chart offers apps     | `charts/manifest/values.schema.json`                       | the schema, enforced at every render    | this repository (provider) |
+| an application's use of that contract  | the application's `.infrastructure/manifest.yaml`          | studio-actions `scripts/manifest.sh`, against the pinned chart and this repository's host grants | the application (consumer) |
+| a script's behaviour                   | `src/scripts/tests/<script>.test.sh`                       | bash, synthetic inputs                  | this repository           |
+| an Ansible role                        | `src/ansible/roles/<role>/` (no per-role test yet)         | ansible-lint, syntax check, the upgrade test | this repository      |
+| the live platform contract             | `specs/specs/`                                             | vitest on `@jterrazz/test`              | this repository           |
+| an application's behaviour             | the application's repository                               | its own `make test`                     | the application           |
+
+The names of real applications appear in a test only where they are the
+policy under test: a grant (`files/grants.yaml`, `applicationHosts`,
+`repositoryApplications`), or a service's consent to its client.
+
 ## The tree-side checks
 
 `make check` (alias `make lint`) is the local form of `check.yaml`'s tree-side jobs:
@@ -14,7 +36,7 @@ two vantages. The workflows that carry them are [CI](../reference/ci.md).
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `shellcheck` on `src/scripts/`, its `lib/` and `tests/`, and `roles/backup/files/` | the shell is not quietly wrong: quoting, unset variables, word splitting                |
 | `src/scripts/tests/studio-export.test.sh`                                 | the node's nightly export against a fake cluster: what is exported, skipped, sealed, counted, pruned, and what a failure leaves |
-| `src/scripts/tests/alert-relay-port.test.sh`                              | Grafana's contact point, the Service the chart renders for studio-alerts and the old chart's port agree |
+| `src/scripts/tests/alert-relay-port.test.sh`                              | Grafana's contact point, the Service the chart renders for any shared Application and the old chart's port agree |
 | `src/scripts/tests/helmfile-passes.test.sh`                               | each release lands in the right pass: an operator's own objects before the operator              |
 | `ansible-lint -c src/ansible/.ansible-lint src/ansible/`                  | the whole Ansible tree, roles, templates and inventories                                         |
 | `helm lint` of `cluster`, and of `manifest` against `ci/test-values.yaml` | the charts render, and render something                                                          |
@@ -33,7 +55,7 @@ missing tool fails `make check`.
 - **`ansible-playbook --syntax-check`** of both playbooks, each against the
   inventory that runs it.
 - **kubeconform** over the `cluster` chart and over `manifest` rendered with
-  each fixture in each environment it declares, the prober and the portal
+  each fixture in each environment it declares, every synthetic scenario
   included, with the Record's and the InfisicalSecret's schemas from
   `charts/manifest/ci/kubeconform/` (the Record's generated from its CRD, with
   a drift guard). Never `-ignore-missing-schemas`; the one kind skipped by name
@@ -49,14 +71,26 @@ missing tool fails `make check`.
 The chart renders nothing with default values, so CI exercises only what its
 fixtures reach, under `src/kubernetes/charts/manifest/ci/`:
 
-| Fixture                       | Reaches                                                          |
-| ----------------------------- | ---------------------------------------------------------------- |
-| `test-values.yaml`            | an Application, every key, in `prod` and `staging`               |
-| `application-shared.yaml`     | a shared Application                                             |
-| `service-workloads.yaml`      | a Service of several workloads and volumes                       |
-| `service-chart.yaml`          | a Service beside an upstream chart                               |
-| `service-bundled.yaml`        | a Service k3s bundles                                            |
-| `applications/*.yaml`         | the five applications, the prober and the portal, as their repositories hold them |
+| Fixture                                 | Reaches                                                                                  |
+| --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `test-values.yaml`                      | an Application, every key, in `prod` and `staging`                                       |
+| `application-shared-values.yaml`        | the smallest shared Application                                                          |
+| `api-with-storage-values.yaml`          | an API in two environments that differ: startup task, secrets, a volume, an `mcp` entry |
+| `web-public-values.yaml`                | a public site with redirects, at the heap-cap threshold                                  |
+| `web-tailnet-with-storage-values.yaml`  | a tailnet-only app with a database and two checks                                        |
+| `shared-relay-values.yaml`              | a shared relay only a platform service calls, with a tailnet status page                 |
+| `shared-reader-values.yaml`             | the shape of a platform reader; `grants_test.yaml` renders it under the granted names    |
+| `service-workloads-values.yaml`         | a Service of several workloads and volumes                                               |
+| `service-chart-values.yaml`             | a Service beside an upstream chart                                                       |
+| `service-bundled-values.yaml`           | a Service k3s bundles                                                                    |
+
+Every fixture is synthetic, named after the scenario it reaches, never after an
+application: the platform keeps no copy of an application's manifest
+([architecture](../concepts/architecture.md#the-platform-knows-an-application-by-its-grants-and-its-records)).
+Each application renders its own manifest against the pinned chart in its own
+CI, on every pull request and before every build (studio-actions,
+`scripts/manifest.sh`), and checks there that the platform grants each host it
+routes.
 
 Every Service of the tree is rendered too, by the snapshot suite. Nothing can
 tell a new branch went unfixtured: adding a branch means adding the values

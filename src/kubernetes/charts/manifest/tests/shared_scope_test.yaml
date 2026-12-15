@@ -1,6 +1,6 @@
 suite: a shared Application is one release, in namespace <app>
 values:
-  - ../ci/application-shared.yaml
+  - ../ci/application-shared-values.yaml
 release:
   name: ci-shared
   namespace: ci-shared

@@ -1,6 +1,6 @@
 suite: a Service of several workloads is one release
 values:
-  - ../ci/service-workloads.yaml
+  - ../ci/service-workloads-values.yaml
 release:
   name: ci-unit
   namespace: platform-workspace

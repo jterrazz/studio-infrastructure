@@ -2,7 +2,7 @@ suite: a volume is a directory of the node, always written and never moved
 # hazard: a name or a path that changes is a volume that starts empty (tests/storage_paths_test.yaml
 # pins every directory of the tree and of the five applications).
 values:
-  - ../ci/service-workloads.yaml
+  - ../ci/service-workloads-values.yaml
 templates:
   - templates/storage.yaml
 release:

@@ -150,7 +150,7 @@ matches the recorded render:
           name: repo
         - expression: '''studio.jterrazz.com/repository'''
           name: key
-        - expression: '{''studio-os'': [''studio-console'']}'
+        - expression: '{"studio-os":["studio-console"]}'
           name: repositoryApps
         - expression: 'object == null || !has(object.metadata.labels) || !(variables.key in object.metadata.labels) ? '''' : object.metadata.labels[variables.key]'
           name: newOwner

@@ -1,6 +1,6 @@
 suite: a unit an upstream chart runs gets everything but the workload
 values:
-  - ../ci/service-chart.yaml
+  - ../ci/service-chart-values.yaml
 release:
   name: ci-chart-manifest
   namespace: platform-workspace

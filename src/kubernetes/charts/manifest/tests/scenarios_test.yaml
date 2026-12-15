@@ -1,0 +1,83 @@
+suite: the synthetic Application scenarios render in every environment they declare
+# invariant: ci/*-values.yaml are synthetic scenarios, never a copy of an application's manifest:
+# each application renders its own manifest against the pinned chart in its own CI (studio-actions,
+# scripts/manifest.sh). The snapshots pin the full render, so a template change shows what it does
+# to each shape an application takes before one deploys.
+tests:
+  - it: "api-with-storage in prod"
+    values:
+      - ../ci/api-with-storage-values.yaml
+    set:
+      context.environment: prod
+      context.image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.repository: jterrazz/example-api
+    release:
+      name: example-api-prod
+      namespace: example-api-prod
+    asserts:
+      - matchSnapshot: {}
+
+  - it: "api-with-storage in staging"
+    values:
+      - ../ci/api-with-storage-values.yaml
+    set:
+      context.environment: staging
+      context.image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.repository: jterrazz/example-api
+    release:
+      name: example-api-staging
+      namespace: example-api-staging
+    asserts:
+      - matchSnapshot: {}
+
+  - it: "web-public in prod"
+    values:
+      - ../ci/web-public-values.yaml
+    set:
+      context.environment: prod
+      context.image: registry.internal.jterrazz.com/example-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.repository: jterrazz/example-web
+    release:
+      name: example-web-prod
+      namespace: example-web-prod
+    asserts:
+      - matchSnapshot: {}
+
+  - it: "web-tailnet-with-storage in prod"
+    values:
+      - ../ci/web-tailnet-with-storage-values.yaml
+    set:
+      context.environment: prod
+      context.image: registry.internal.jterrazz.com/example-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.repository: jterrazz/example-console
+    release:
+      name: example-console-prod
+      namespace: example-console-prod
+    asserts:
+      - matchSnapshot: {}
+
+  - it: "shared-relay in shared"
+    values:
+      - ../ci/shared-relay-values.yaml
+    set:
+      context.environment: shared
+      context.image: registry.internal.jterrazz.com/example-relay@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.repository: jterrazz/example-relay
+    release:
+      name: example-relay
+      namespace: example-relay
+    asserts:
+      - matchSnapshot: {}
+
+  - it: "shared-reader in shared"
+    values:
+      - ../ci/shared-reader-values.yaml
+    set:
+      context.environment: shared
+      context.image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.repository: jterrazz/example-reader
+    release:
+      name: example-reader
+      namespace: example-reader
+    asserts:
+      - matchSnapshot: {}

@@ -38,10 +38,17 @@ applicationHosts:
     - signews.staging.jterrazz.com
   signews-web: [sig.news]
   studio-console: [console.internal.jterrazz.com]
-  # hazard: tailnet-only, and the websecure entrypoint is the portal's only authentication: it has
-  # none of its own and shows the whole estate. Never a public host.
+  # hazard: tailnet-only: granted `records`, so a public host here fails the render
+  # (templates/admission/app-deployer-ownership.yaml).
   studio-portal: [portal.internal.jterrazz.com]
   spwn-web: [spwn.sh]
+
+# hazard: an entry is a grant: an app is named after its repository, and a repository listed here
+# may also deploy the apps it names, which no other repository may (the ownership policy refuses a
+# namespace, a volume or a secrets folder of one). An app named after its own repository needs no
+# entry.
+repositoryApplications:
+  studio-os: [studio-console]
 
 # hazard: a grant: the Applications that may consume `records` and `checked-units`; the helmfile
 # fills it from charts/manifest/files/grants.yaml, the one home of both lists.

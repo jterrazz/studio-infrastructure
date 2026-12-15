@@ -30,8 +30,9 @@ export const identity = (repository: string): string[] => [
     '--as-group=github-actions:jterrazz',
     '--as-group=system:authenticated',
 ];
-// invariant: the one repository the policy pairs with an app named apart from it.
-export const PAIRED = { app: 'studio-console', repository: 'studio-os' };
+// invariant: a repository the upgrade test pairs with an app named apart from it
+// (charts/cluster/ci/admission-values.yaml, repositoryApplications); neither exists anywhere else.
+export const PAIRED = { app: 'contract-probe-console', repository: 'contract-probe-monorepo' };
 
 export const namespace = (name: string, labels: Record<string, string>): object => ({
     apiVersion: 'v1',

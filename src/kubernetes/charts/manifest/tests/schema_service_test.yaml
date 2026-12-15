@@ -1,6 +1,6 @@
 suite: a Service is refused what only an Application has
 values:
-  - ../ci/service-workloads.yaml
+  - ../ci/service-workloads-values.yaml
 release:
   name: ci-unit
   namespace: platform-workspace

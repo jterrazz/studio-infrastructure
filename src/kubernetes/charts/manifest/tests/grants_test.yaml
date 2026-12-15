@@ -1,14 +1,17 @@
 suite: what the platform's own Applications are granted, and nobody else
 # invariant: files/grants.yaml names who may consume `records` (list every Record) and
-# `checked-units` (dial every checked unit); the prober and the portal are rendered from
-# ci/applications as their repositories hold them.
+# `checked-units` (dial every checked unit). The names below are that policy, the thing under
+# test; the manifest is the synthetic ci/shared-reader-values.yaml (workload example-reader), never
+# a copy of the grantee's own, which its repository's CI renders against the pinned chart.
 templates:
   - templates/workloads.yaml
   - templates/network-policy.yaml
 tests:
   - it: gives a reader of the Records its own ServiceAccount, and the token on its pod alone
-    values: [../ci/applications/studio-prober.yaml]
+    values: [../ci/shared-reader-values.yaml]
     set: &prober
+      identity.name: studio-prober
+      connections.consumes: [records, checked-units, victoria-metrics]
       context.environment: shared
       context.image: registry.internal.jterrazz.com/studio-prober@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release: { name: studio-prober, namespace: studio-prober }
@@ -35,11 +38,11 @@ tests:
         documentSelector: { path: kind, value: Deployment }
 
   - it: opens the API server's port alone to a reader of the Records, never 443 and never the internet
-    values: [../ci/applications/studio-prober.yaml]
+    values: [../ci/shared-reader-values.yaml]
     set: *prober
     release: { name: studio-prober, namespace: studio-prober }
     template: templates/network-policy.yaml
-    documentSelector: { path: metadata.name, value: studio-prober }
+    documentSelector: { path: metadata.name, value: example-reader }
     asserts:
       - contains:
           path: spec.egress
@@ -53,11 +56,11 @@ tests:
             ports: [{ port: 443 }]
 
   - it: lets the prober dial every namespace of the estate and Traefik's pod, each checked unit admitting it on its own ports
-    values: [../ci/applications/studio-prober.yaml]
+    values: [../ci/shared-reader-values.yaml]
     set: *prober
     release: { name: studio-prober, namespace: studio-prober }
     template: templates/network-policy.yaml
-    documentSelector: { path: metadata.name, value: studio-prober }
+    documentSelector: { path: metadata.name, value: example-reader }
     asserts:
       - contains:
           path: spec.egress
@@ -69,7 +72,7 @@ tests:
                 podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
 
   - it: annotates a scraped entry's pods and admits VictoriaMetrics on its port
-    values: [../ci/applications/studio-prober.yaml]
+    values: [../ci/shared-reader-values.yaml]
     set: *prober
     release: { name: studio-prober, namespace: studio-prober }
     asserts:
@@ -90,16 +93,18 @@ tests:
                 podSelector: { matchLabels: { app.kubernetes.io/instance: victoria-metrics } }
             ports: [{ port: 8080 }]
         template: templates/network-policy.yaml
-        documentSelector: { path: metadata.name, value: studio-prober }
+        documentSelector: { path: metadata.name, value: example-reader }
 
   - it: gives the portal the Records and not the checked units
-    values: [../ci/applications/studio-portal.yaml]
+    values: [../ci/shared-reader-values.yaml]
     set:
+      identity.name: studio-portal
+      connections.consumes: [records, victoria-metrics]
       context.environment: shared
       context.image: registry.internal.jterrazz.com/studio-portal@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release: { name: studio-portal, namespace: studio-portal }
     template: templates/network-policy.yaml
-    documentSelector: { path: metadata.name, value: studio-portal }
+    documentSelector: { path: metadata.name, value: example-reader }
     asserts:
       - contains:
           path: spec.egress
@@ -115,8 +120,9 @@ tests:
                   matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, platform] }]
 
   - it: refuses the portal `checked-units`, which files/grants.yaml grants the prober alone
-    values: [../ci/applications/studio-portal.yaml]
+    values: [../ci/shared-reader-values.yaml]
     set:
+      identity.name: studio-portal
       context.environment: shared
       context.image: registry.internal.jterrazz.com/studio-portal@sha256:0000000000000000000000000000000000000000000000000000000000000000
       connections.consumes: [records, checked-units]
@@ -163,7 +169,7 @@ tests:
         documentSelector: { path: kind, value: Deployment }
 
   - it: refuses `scrape` on an entry not offered to victoria-metrics
-    values: [../ci/applications/studio-prober.yaml]
+    values: [../ci/shared-reader-values.yaml]
     set:
       <<: *prober
       connections.exposes:
