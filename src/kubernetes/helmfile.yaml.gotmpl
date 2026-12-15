@@ -160,7 +160,8 @@ releases:
        chart's copy, which names applications only. */}}
 {{- $overrides := readFile "secrets-path-overrides.yaml" | fromYaml | default dict }}
 {{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "telemetry" $telemetry "secretsPathOverrides" $overrides }}
-{{- with dig "level" "" $unit }}{{ $_ := set $context "level" . }}{{ end }}
+{{- /* invariant: the level is the tree's, always written here, so a unit's own values cannot set it. */}}
+{{- $_ := set $context "level" (dig "level" "" $unit) }}
 
   - name: {{ $unit.name }}{{ if $external }}-manifest{{ end }}
     namespace: {{ $unit.namespace }}
