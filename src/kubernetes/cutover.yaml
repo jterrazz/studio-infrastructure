@@ -51,7 +51,6 @@ cutover:
   # MIGRATION-NOTES.md (The cutover) holds the order and what each step owes. Listed in that order.
   pending:
     # invariant: traces first of the three: the store whose loss costs least proves the volume step.
-    - victoria-metrics
     - grafana
     - openpanel
     - plan
