@@ -97,12 +97,15 @@ check: ## Run the checks CI runs on the tree
 	shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
 	./src/scripts/tests/studio-export.test.sh
 	./src/scripts/tests/cutover-order.test.sh
+	./src/scripts/tests/cutover-gate.test.sh
 	./src/scripts/tests/alert-relay-port.test.sh
 	./src/scripts/tests/helmfile-passes.test.sh
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
 	helm lint src/kubernetes/charts/cluster
 	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml
 	./src/scripts/catalog.sh --check
+	./src/scripts/tests/record-schema.test.sh
+	./src/scripts/tests/chart-pin.test.sh
 	@if helm plugin list 2>/dev/null | awk '$$1 == "unittest" { found = 1 } END { exit !found }'; then \
 		helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster; \
 	else \

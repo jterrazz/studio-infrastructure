@@ -35,6 +35,27 @@
   ansible.builtin.set_fact:
     publish_chart_version: "{{ (publish_chart_yaml.content | b64decode | from_yaml).version }}"
 
+# invariant: a version is frozen from the commit that records its digest (charts/manifest.digests):
+# the tree's packaged chart must be that digest before anything is published or compared. The
+# algorithm is src/scripts/chart-digest.sh's, which an application repeats on the chart it pulls.
+- name: Refuse a chart whose digest is not the one recorded for its version
+  ansible.builtin.shell: |
+    set -euo pipefail
+    want=$(awk -v v="{{ publish_chart_version }}" '!/^#/ && $1 == v { print $2 }' {{ kubernetes_dir }}/charts/manifest.digests)
+    [ -n "$want" ] || { echo "manifest {{ publish_chart_version }} has no line in charts/manifest.digests: record it"; exit 1; }
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    helm package {{ kubernetes_dir }}/charts/manifest --destination "$work" >/dev/null
+    mkdir "$work/x"
+    tar -xzf "$work/manifest-{{ publish_chart_version }}.tgz" -C "$work/x"
+    cd "$work/x/manifest"
+    got="sha256:$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+    [ "$got" = "$want" ] || { echo "manifest {{ publish_chart_version }} packages $got, charts/manifest.digests records $want: bump the version"; exit 1; }
+    echo "$got"
+  args:
+    executable: /bin/bash
+  changed_when: false
+
 # hazard: not `helm pull --destination`, which fails on a missing directory and reads as
 # unpublished.
 - name: Check whether this chart version is already published

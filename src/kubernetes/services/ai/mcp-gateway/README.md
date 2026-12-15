@@ -91,7 +91,7 @@ a check that compares it with the API server's.
 
 - The client keys, in `~/.config/studio-mcp/keys.env` on agent-mac (above).
 - Its upstreams' and the UI's secrets, in `/services/ai/mcp-gateway` (today where
-  `charts/manifest/files/secrets-path-overrides.yaml` says).
+  `src/kubernetes/secrets-path-overrides.yaml` says).
 - claude.ai's web connectors stay outside: every client runs on the tailnet.
 - Its `/metrics` are not scraped yet: config sync and the 5xx rate are not checked.
 

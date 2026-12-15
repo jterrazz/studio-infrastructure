@@ -25,7 +25,7 @@ every secret and its reader is [Secrets](../../../../../docs/reference/secrets.m
 
 - The Infisical project `studio-infrastructure`, its folders and its identity are
   configured in Infisical, by the founder. Until the folders move,
-  `charts/manifest/files/secrets-path-overrides.yaml` says where each is.
+  `src/kubernetes/secrets-path-overrides.yaml` says where each is.
 - A managed Secret deleted by hand does not come back by itself:
   [Operate](../../../../../docs/guides/operate.md#a-deleted-managed-secret-does-not-come-back).
 - Its InfisicalSecret schema is vendored for CI

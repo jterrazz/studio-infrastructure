@@ -1,9 +1,12 @@
 #!/bin/bash
 # hazard: temporary (src/kubernetes/cutover.yaml): goes with that file.
-# invariant: the cutover has ONE order, written twice: `cutover.pending` (what the helmfile reads)
-# and MIGRATION-NOTES.md (what the operator reads). This proves they are the same list, that it
-# names every unit of services/ once, and the two positions the order exists for: the trace store
-# before the other two (the volume step is proven on what costs least), the registry last.
+# invariant: the cutover has ONE order, written twice: MIGRATION-NOTES.md (what the operator reads)
+# and `cutover.pending` (what the helmfile reads), which the steps shorten from its head as each
+# unit is cut over and which `main` carries as the operator left it (cutover/README.md, The order
+# of merges). This proves the notes name every unit of services/ once, that `pending` is the end
+# of that order (all of it before step 03, empty after the last unit), and the positions the order
+# exists for: the trace store before the other two (the volume step is proven on what costs
+# least), the registry last.
 #
 #   ./src/scripts/tests/cutover-order.test.sh
 set -euo pipefail
@@ -32,15 +35,17 @@ notes=$(awk -v m="$marker" 'index($0, m) { on = 1 } on && /^[0-9]+\. / && !index
     | tr '\n' ' ' | sed -e 's/^[^:]*: *//' -e 's/\. .*//' -e 's/,/ /g' | tr -s ' ' | sed 's/^ //; s/ $//')
 units=$(for m in "$ROOT"/src/kubernetes/services/*/*/manifest.yaml; do basename "$(dirname "$m")"; done | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
 # shellcheck disable=SC2086
-sorted=$(printf '%s\n' $pending | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
+sorted_notes=$(printf '%s\n' $notes | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
+
+suffix() { case " $2" in *" $1") return 0;; esac; [ -z "$1" ] && return 0; echo "      not the end of the order: $1"; return 1; }
 
 echo "cutover order"
-check "MIGRATION-NOTES.md gives the units in the order of cutover.pending" equals "$notes" "$pending"
-check "cutover.pending names every unit of services/, once" equals "$sorted" "$units"
-check "victoria-traces is cut over before victoria-logs" before victoria-traces victoria-logs "$pending"
-check "victoria-logs is cut over before victoria-metrics" before victoria-logs victoria-metrics "$pending"
-check "zot is the last unit" equals "${pending##* }" zot
-check "the cluster's own objects (platform) come first" equals "${pending%% *}" platform
+check "MIGRATION-NOTES.md names every unit of services/, once" equals "$sorted_notes" "$units"
+check "cutover.pending is the end of the notes' order (the units not cut over yet)" suffix "$pending" "$notes"
+check "victoria-traces is cut over before victoria-logs" before victoria-traces victoria-logs "$notes"
+check "victoria-logs is cut over before victoria-metrics" before victoria-logs victoria-metrics "$notes"
+check "zot is the last unit" equals "${notes##* }" zot
+check "the cluster's own objects (platform) come first" equals "${notes%% *}" platform
 
 echo "$checks checks, $failures failures"
 [ "$failures" = 0 ]

@@ -57,7 +57,7 @@ grants:
   checked-units: []
 
 # hazard: temporary: an Application's derived secrets folder -> the folder it reads today; the
-# helmfile fills it from charts/manifest/files/secrets-path-overrides.yaml and the ownership policy
+# helmfile fills it from src/kubernetes/secrets-path-overrides.yaml and the ownership policy
 # admits either path. Empty once that table is.
 secretsPathOverrides: {}
 

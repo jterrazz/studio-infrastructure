@@ -214,7 +214,7 @@ with the step that removes it ([MIGRATION-NOTES.md](../../MIGRATION-NOTES.md)):
 
 - `src/kubernetes/cutover.yaml`: the units whose old releases still run, the
   old namespace baselines, the aliases of moved Services;
-- `charts/manifest/files/secrets-path-overrides.yaml`: where each derived
+- `src/kubernetes/secrets-path-overrides.yaml`: where each derived
   Infisical folder is until the founder moves it;
 - `legacyChartApps: [spwn-web]` in `charts/cluster/values.yaml`: spwn-web,
   out of this restructure's reach, keeps deploying through the frozen `app`

@@ -15,7 +15,7 @@ is the tree before it. Nothing here has been applied to the cluster.
 | The five applications' files  | `src/kubernetes/charts/manifest/ci/applications/`, rendered and pinned by tests |
 | The proof of what changes     | `src/scripts/render-diff.sh` (`make render-diff`)                    |
 | The catalog `consumes` reads  | `src/kubernetes/charts/manifest/files/catalog.yaml`, generated (`make catalog`) |
-| The temporary secrets table   | `src/kubernetes/charts/manifest/files/secrets-path-overrides.yaml`   |
+| The temporary secrets table   | `src/kubernetes/secrets-path-overrides.yaml`   |
 | Who reads the Records, who dials checked units | `src/kubernetes/charts/manifest/files/grants.yaml`, read by both charts |
 | What a unit publishes         | one `Record` (`studio.jterrazz.com/v1`, `charts/cluster/templates/crds/record.yaml`) per unit |
 | The image built here          | `.github/workflows/images.yaml` (OpenKnowledge), called by Deploy    |
@@ -104,17 +104,34 @@ running it: see "Not verified".
 publishes `registry.internal.jterrazz.com/openknowledge:<version>-<revision>` with the
 studio-actions actions, and never rebuilds a published tag. Deploy calls it first.
 
-### The chart is 2.0.0, and every change after this bumps it
+### The chart is 2.0.0, frozen by its digest
 
-**Rule, from this commit on: any change to `charts/manifest` (templates, schema,
-`values.yaml`, `files/`: the catalog, the secrets table, the grants) bumps `version:` in
-its `Chart.yaml`, and an application gets the change by moving its pin.** A published
-version is never rewritten: zot grants `charts/**` read and create, never update; the
-`publish` role pulls the version already published and **fails the deploy** when its content
-differs from the tree's, instead of skipping in silence. The first version published is
+**Rule: any change to a packaged file of `charts/manifest` (templates, schema, `values.yaml`,
+`files/`: the catalog, the applications' secrets lines, the grants) bumps `version:` in its
+`Chart.yaml` and appends the new version's digest to `charts/manifest.digests`; an
+application gets the change by moving its pin.** The digest is `src/scripts/chart-digest.sh`'s:
+every file `helm package` writes, sorted by path, `sha256  ./path` per line, then the sha256 of
+those lines. `src/scripts/tests/chart-pin.test.sh` (`make check`, Check) fails a tree whose
+packaged chart is not its version's line, so 2.0.0 is frozen from the commit that recorded
+it, published or not. The README, `tests/` and `ci/` are not packaged (`.helmignore`): a
+sentence of documentation never moves the digest.
+
+A published version is never rewritten: zot grants `charts/**` read and create, never update;
+the `publish` role refuses a version whose digest is not recorded, and **fails the deploy**
+when the registry holds the version with other content. The first version published is
 **2.0.0**: `charts/manifest` was never in the registry, and 1.0.0 is skipped because
-studio-actions pinned it while the chart still moved, so that pin names content that never
-existed. Every application's `restructure/manifest` branch pins `2.0.0`.
+studio-actions pinned it while the chart still moved.
+
+**What an application pins** (studio-actions, `scripts/chart.sh`): the pair, version and
+digest, nothing else. Build pulls the version and refuses an archive whose digest differs;
+Check renders a copy fetched from any commit of this repository, verified the same way
+against the same digest, so the commit is an address, never the trust. No commit here that
+leaves the packaged files alone can break an application's build.
+
+The temporary secrets table is `src/kubernetes/secrets-path-overrides.yaml`, outside the chart:
+deleting a Service's line is a deploy, not a chart change. Its `/applications/*` lines are
+also in `files/secrets-path-overrides.yaml`, the copy an application's CI reads from the chart
+it pins; deleting one is a bump (cutover step 26 does it).
 
 ### Records are a kind of their own, not ConfigMaps
 
@@ -148,6 +165,16 @@ which gains that port; `record-identity` refuses a check whose target is in anot
 namespace. `match` paths index lists in brackets (`data[0].object`, cli-proxy-api's
 `models-listed`); the schema refuses `data.0`. `context.prober` is gone: the probers are
 admitted from the grant, and the prober ships the one generic alert rule over its own metric.
+
+### The metrics store has a read path
+
+VictoriaMetrics' port 8428 takes imports and `delete_series` as well as queries, with no key.
+Only its writer (otel-collector) and Grafana reach it now. The prober and the portal read
+through `query`, port 8427 of the same pod: vmauth (`upstream/values.yaml`, the store's own
+release v1.153.0, pinned by digest) forwards `/api/v1/query`, `query_range`, `series`,
+`labels`, `label/<name>/values` and `status/buildinfo` to 127.0.0.1:8428 and answers 4xx to
+anything else. The store's `answers` check reads `status/buildinfo` through it, so the prober is
+admitted on 8427 alone. Their `METRICS_STORE_URL` / `METRICS_URL` name port 8427.
 
 ### `observability/` is `telemetry/`
 

@@ -73,8 +73,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends age sqlite3 jq
           ./src/scripts/tests/studio-export.test.sh
-          # hazard: temporary (src/kubernetes/cutover.yaml): the order, in the file and in the notes.
+          # hazard: temporary (src/kubernetes/cutover.yaml): the order, in the file and in the notes,
+          # and Deploy's refusal while a unit is pending.
           ./src/scripts/tests/cutover-order.test.sh
+          ./src/scripts/tests/cutover-gate.test.sh
 
   docs:
     name: Docs
@@ -185,10 +187,8 @@ jobs:
           helm template cluster src/kubernetes/charts/cluster \
             | kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -skip CustomResourceDefinition -summary -
           # invariant: the Record schema kubeconform reads is the CRD's, CEL rules aside: a
-          # change to crds/record.yaml regenerates it (the command is this one).
-          helm template cluster src/kubernetes/charts/cluster -s templates/crds/record.yaml \
-            | yq -o json '.spec.versions[0].schema.openAPIV3Schema | (.. | select(type == "!!map")) |= with_entries(select(.key | test("^x-kubernetes-") | not)) | . + {"$schema": "http://json-schema.org/draft-07/schema#"}' \
-            | diff - src/kubernetes/charts/manifest/ci/kubeconform/record_v1.json
+          # change to crds/record.yaml regenerates it (the script's --write); `make check` runs it too.
+          ./src/scripts/tests/record-schema.test.sh
 
       # invariant: default values render nothing; each fixture is one branch of the chart: an
       # Application in every environment, a shared one, a Service of workloads, one beside an
@@ -239,6 +239,10 @@ jobs:
       # hazard: without `--strict` a typo'd assertion name silently never runs.
       - name: Helm chart unit tests
         run: helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
+
+      # invariant: a published version is frozen: the packaged chart is its recorded digest.
+      - name: Chart pin
+        run: ./src/scripts/tests/chart-pin.test.sh
 
       # hazard: temporary, with `v1-http`: Grafana's contact point is served before and after the cutover.
       - name: Alert relay port

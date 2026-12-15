@@ -30,7 +30,7 @@ Setting up a tunnel:
    `studio-infrastructure` and copy its token (`eyJ...`).
 2. Store it as `CLOUDFLARE_TUNNEL_TOKEN` in Infisical, project `studio-infrastructure`,
    env `prod`, folder `/services/networking/cloudflared` (today where
-   `charts/manifest/files/secrets-path-overrides.yaml` says).
+   `src/kubernetes/secrets-path-overrides.yaml` says).
 3. Nothing else. Add no Public Hostname in the dashboard: the deploy overwrites the rules.
 
 A tunnel load-balances up to four connectors, so a second cluster with the same token

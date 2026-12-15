@@ -163,12 +163,12 @@
               "address": {
                 "type": "string",
                 "maxLength": 256,
-                "pattern": "^[a-z0-9.-]+[.]svc[.]cluster[.]local:[0-9]+$"
+                "pattern": "^[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+$"
               },
               "internal": {
                 "type": "string",
                 "maxLength": 512,
-                "pattern": "^http://[a-z0-9.-]+[.]svc[.]cluster[.]local:[0-9]+/[^ ]*$"
+                "pattern": "^http://[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+/[^ ]*$"
               },
               "host": {
                 "type": "string",
@@ -277,12 +277,12 @@
               "internal": {
                 "type": "string",
                 "maxLength": 512,
-                "pattern": "^http://[a-z0-9.-]+[.]svc[.]cluster[.]local:[0-9]+/[^ ]*$"
+                "pattern": "^http://[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+/[^ ]*$"
               },
               "address": {
                 "type": "string",
                 "maxLength": 256,
-                "pattern": "^[a-z0-9.-]+[.]svc[.]cluster[.]local:[0-9]+$"
+                "pattern": "^[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+$"
               },
               "host": {
                 "type": "string",

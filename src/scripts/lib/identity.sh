@@ -12,8 +12,8 @@ identity() {
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
     env_file="$root/.env"
     # hazard: temporary, the lookup: the host's folder is /host, read today from wherever the
-    # override table says it still is (charts/manifest/files/secrets-path-overrides.yaml).
-    folder=$(yq '."/host" // "/host"' "$root/src/kubernetes/charts/manifest/files/secrets-path-overrides.yaml")
+    # override table says it still is (src/kubernetes/secrets-path-overrides.yaml).
+    folder=$(yq '."/host" // "/host"' "$root/src/kubernetes/secrets-path-overrides.yaml")
     # shellcheck disable=SC1090
     [ -f "$env_file" ] && { set -a; . "$env_file"; set +a; }
     token=$(jq -n --arg id "${INFISICAL_CLIENT_ID:?}" --arg secret "${INFISICAL_CLIENT_SECRET:?}" \

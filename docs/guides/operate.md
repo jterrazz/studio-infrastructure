@@ -313,7 +313,7 @@ deletion the `Retain` policy protects against.
 
 Every folder below is the derived one ([Secrets](../reference/secrets.md));
 until the founder moves it, the key sits where
-`charts/manifest/files/secrets-path-overrides.yaml` says.
+`src/kubernetes/secrets-path-overrides.yaml` says.
 
 | What                       | How                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

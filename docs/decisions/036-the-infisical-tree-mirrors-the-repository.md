@@ -39,7 +39,7 @@ reader lives in this repository:
 - **CI's registry accounts** stay in the project `studio-ci`, which CI reads
   over GitHub OIDC.
 - **Until the founder moves the folders**, one table maps each derived folder
-  to where the keys are today: `charts/manifest/files/secrets-path-overrides.yaml`
+  to where the keys are today: `src/kubernetes/secrets-path-overrides.yaml`
   (`hazard: temporary`), read by the chart, the ownership policy and Ansible.
   Removing it is the last step of the restructure.
 

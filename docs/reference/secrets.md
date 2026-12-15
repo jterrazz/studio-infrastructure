@@ -26,7 +26,7 @@ folder.
 ### Where they are today
 
 The founder has not yet moved the secrets into this tree.
-`src/kubernetes/charts/manifest/files/secrets-path-overrides.yaml` maps each
+`src/kubernetes/secrets-path-overrides.yaml` maps each
 derived folder to the one its keys are in today; the chart, the ownership
 policy, the `secrets` role and `src/scripts/lib/identity.sh` all read that one
 table (`hazard: temporary`). A folder it does not list is read where derived.

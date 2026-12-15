@@ -2,11 +2,11 @@ apiVersion: v2
 name: manifest
 description: Renders one manifest.yaml, a Service of this repository or an Application of its own
 type: application
-# hazard: bump with any change to templates, the schema, values.yaml or files/ (the catalog, the
-# secrets table, the grants): an application's CI pulls the version it pins, the registry never
-# takes a version twice and the publisher fails a deploy whose chart differs from the published
-# one at its version; a bumped change reaches an application only when its repository moves its
-# pin (README.md, Versions).
+# hazard: bump with any change to a packaged file (templates, the schema, values.yaml, files/: the
+# catalog, the applications' secrets lines, the grants), and append the new version's digest to
+# ../manifest.digests (src/scripts/chart-digest.sh): src/scripts/tests/chart-pin.test.sh fails the
+# tree otherwise. An application pins version and digest, the registry never takes a version
+# twice, and the publisher refuses a digest that is not recorded (README.md, Versions).
 # value: 2.0.0, the first version published: 1.0.0 was pinned by studio-actions while the chart
 # still moved, and never published; a pin of it names content that never existed.
 version: 2.0.0

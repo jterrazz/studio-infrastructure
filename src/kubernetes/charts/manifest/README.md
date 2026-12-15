@@ -102,9 +102,11 @@ KEY }`, as files). The chart syncs exactly those keys from the unit's Infisical 
 into one Secret, `<unit>-secrets`. The folder is derived, never written: see the table
 above. `secretFiles: { <path>: <secret>/<key> }` mounts a Secret the deploy itself writes.
 
-`files/secrets-path-overrides.yaml` is the one **temporary** table from a derived folder
-to the folder the secrets are in today. The chart, the ownership policy and Ansible read
-the same file; it ends as `{}`.
+`src/kubernetes/secrets-path-overrides.yaml` is the one **temporary** table from a derived
+folder to the folder the secrets are in today. The helmfile hands it to every Service
+(`context.secretsPathOverrides`) and to the ownership policy; Ansible reads it too; it ends
+as `{}`. `files/secrets-path-overrides.yaml` is its published part, the `/applications/*`
+lines an Application reads from the chart it pins: deleting one is a new chart version.
 
 ## Connections
 
@@ -183,12 +185,20 @@ every environment still renders them, so a bad file fails staging first.
 ## Versions
 
 The chart is published as `oci://registry.internal.jterrazz.com/charts/manifest` by
-version (`src/ansible/roles/publish`), and a published version is never written twice: the
-registry grants no overwrite under `charts/**`, and the publisher fails a deploy whose
-chart differs from the one published at its version. **Any change to the chart bumps
-`version:`, and an application gets it by moving its pin.** An
-application's CI pulls the version its repository pins. `charts/app`, the chart
-applications deployed through before, stays in the registry as last published.
+version (`src/ansible/roles/publish`), and a version is frozen from the commit that records
+it in `../manifest.digests`: one line per version, the digest of the chart as `helm package`
+writes it (`src/scripts/chart-digest.sh`: every packaged file's sha256, sorted by path, then
+the sha256 of that list; the README, `tests/` and `ci/` are not packaged).
+`src/scripts/tests/chart-pin.test.sh` (`make check`, Check) fails a tree whose packaged
+chart is not its version's line, and the publisher refuses a version whose digest is not
+recorded or that the registry holds with other content. **Any change to a packaged file
+bumps `version:` and appends a line; an application gets it by moving its pin.**
+
+An application pins the pair, version and digest (studio-actions, `scripts/chart.sh`): its
+CI pulls the version, digests the archive the same way and refuses it on any difference.
+Nothing else is pinned, so a commit of this repository that changes no packaged file never
+breaks an application's build. `charts/app`, the chart applications deployed through
+before, stays in the registry as last published.
 
 ## Fixtures and tests
 

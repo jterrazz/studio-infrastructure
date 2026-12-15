@@ -284,6 +284,11 @@ units:
         to:
           - grafana
           - otel-collector
+      - name: query
+        port: 8427
+        selector:
+          app.kubernetes.io/instance: victoria-metrics
+        to:
           - studio-prober
           - studio-portal
     namespace: platform-telemetry

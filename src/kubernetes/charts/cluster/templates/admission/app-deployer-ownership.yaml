@@ -91,7 +91,7 @@ spec:
     - name: registryProject
       expression: "'studio-ci'"
     # hazard: temporary: the folders applications read until theirs are moved to /applications/<app>
-    # (charts/manifest/files/secrets-path-overrides.yaml, through the helmfile); empty afterwards.
+    # (src/kubernetes/secrets-path-overrides.yaml, through the helmfile); empty afterwards.
     - name: secretsPathOverrides
       expression: {{ $overrides | toJson | quote }}
     # hazard: temporary, its last term: the `app` chart reads /<app>, admitted for the applications
