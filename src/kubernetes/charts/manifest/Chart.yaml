@@ -18,9 +18,10 @@ type: application
 # Grafana folder is `Host`, as Infisical's /host; the catalog loses the host unit, which exposes
 # nothing. An application on 2.2.0 renders as before: its deployer sets no level (ADR-041).
 # 2.3.0 also says no name twice under a folder that names the unit: a dashboard is titled
-# `<Kind>`, a rules file is one group named by the file, a rule titled with the unit's name
-# fails, and any group `folder` fails (2.2.0 still replaced the flat one). An application whose
-# rules file is named after it, or whose rule titles start with its name, renames them first.
+# `<Kind>` (in Grafana and in the Record), a rules file is one group named by the file, a rule
+# titled with the unit's name fails, and any group `folder` fails (2.2.0 still replaced the flat
+# one). An application whose rules file is named after it, or whose rule titles start with its
+# name, renames them first.
 # Its ConfigMap keys each rules document `<unit>.<file>.yaml` (was `<file>.yaml`): the sidecar
 # writes every unit's into one directory, where two units' file names met.
 version: 2.3.0

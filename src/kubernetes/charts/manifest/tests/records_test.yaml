@@ -63,7 +63,7 @@ tests:
       - equal:
           path: spec.dashboards
           value:
-            - { uid: ci-test-app-service, title: ci-test-app / Service }
+            - { uid: ci-test-app-service, title: Service }
 
   - it: lists no dashboard from a release that provisions none (staging)
     set:

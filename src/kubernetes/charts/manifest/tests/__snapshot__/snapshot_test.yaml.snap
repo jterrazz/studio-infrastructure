@@ -334,7 +334,7 @@ matches the recorded render of the Application fixture, in prod:
         - internet
         - ci-test-other
       dashboards:
-        - title: ci-test-app / Service
+        - title: Service
           uid: ci-test-app-service
       description: The fixture every branch of the chart is rendered from.
       environment: prod
@@ -2068,7 +2068,7 @@ matches the recorded render of the multi-workload Service fixture:
         - apiserver
         - ci-host
       dashboards:
-        - title: ci-unit / Service
+        - title: Service
           uid: ci-unit-service
       description: The multi-workload fixture.
       environment: prod
@@ -3092,7 +3092,7 @@ matches the recorded render of the shared Application fixture:
       checks: []
       consumes: []
       dashboards:
-        - title: ci-shared / Service
+        - title: Service
           uid: ci-shared-service
       description: The shared-scope fixture.
       environment: shared
