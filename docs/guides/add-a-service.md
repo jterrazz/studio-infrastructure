@@ -31,8 +31,9 @@ owed: the template is any sibling's (four headings, each short).
 ## 3. Say how it runs
 
 - **It ships an image**: one `runtime.<workload>` per process, the image
-  pinned by tag (by digest for a database engine), its config files mounted
-  with `files:` from `upstream/`. `plan` is the multi-workload example, `zot`
+  pinned by tag and digest (`name:tag@sha256:…`, the multi-arch index digest;
+  Renovate moves both in one PR), its config files mounted with `files:` from
+  `upstream/`. `plan` is the multi-workload example, `zot`
   the single one.
 - **It ships a Helm chart**: `runtime.chart` (`repository`, `name`, `version`,
   `values: upstream/values.yaml`). The helmfile installs it as `<service>` and
