@@ -25,3 +25,36 @@ so it is a Service: nothing of its code is the founder's
   password `MANAGEMENT_PASSWORD` is in `/services/ai/cli-proxy-api`.
 - The data directory keeps the old name, `/var/lib/k8s-data/studio-intelligence`.
 - Upstream's image declares no user; it runs as the chart's uid 1000.
+
+## Log in to Claude
+
+The two rules of `telemetry/alerts` link here. A login is needed when the volume holds
+no working token: a fresh volume, or a refresh token Claude no longer accepts.
+
+- **A fresh volume** still turns ready: `GET /v1/models` answers 200 with an empty list
+  when no credential is loaded. A model list with no `claude-*` id is this case.
+- **A refused refresh** shows twice, about four hours apart. First the log carries
+  `Token refresh attempt 1 failed` with `Refresh token expired` or `invalid_grant`
+  (retried after 1, 2, 4, 8 and 16 minutes, then every 30), while callers still succeed
+  on the access token already issued: `cli-proxy-api upstream credential refresh failing`
+  fires here, leaving the four hours to log in. When that token expires, callers get 503
+  `auth_unavailable`: `cli-proxy-api callers failing with 503` fires past five in an hour.
+
+Two ways land the same token in `/data`; the running proxy picks the file up by itself,
+with no restart, and it survives every deploy because the volume does.
+
+1. **The management panel**, from a browser on the tailnet: open
+   `https://intelligence.internal.jterrazz.com/management.html`, sign in with
+   `MANAGEMENT_PASSWORD`, start the Claude login on the OAuth page and approve it. Claude
+   then redirects to `http://localhost:54545/callback?code=...&state=...`, which fails to
+   load: that listener is in the pod. Paste the whole failed URL into the panel's
+   callback field; the proxy exchanges the code and writes the token.
+2. **kubectl**, when the panel is unreachable, from two terminals. The first forwards the
+   callback port, the second runs the login against the deployed config, so the token
+   lands in its `auth-dir`; open the URL it prints and approve:
+
+   ```bash
+   kubectl -n platform-ai port-forward deploy/cli-proxy-api 54545:54545
+   kubectl -n platform-ai exec -it deploy/cli-proxy-api -c cli-proxy-api -- \
+     /CLIProxyAPI/CLIProxyAPI -config /CLIProxyAPI/config.yaml -claude-login -no-browser
+   ```
