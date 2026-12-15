@@ -26,9 +26,7 @@ groups:
       datasourceUid: victoria-metrics
       model:
         refId: A
-        # hazard: temporary: `or` the series' old name until the host layer has run with the
-        # studio-snapshot units (roles/backup); the follow-up PR keeps the new name alone.
-        expr: (time() - max(studio_snapshot_last_success_timestamp_seconds or studio_backup_last_success_timestamp_seconds)) / 86400
+        expr: (time() - max(studio_snapshot_last_success_timestamp_seconds)) / 86400
         instant: true
     - refId: B
       datasourceUid: __expr__

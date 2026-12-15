@@ -435,7 +435,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "time() - max(studio_snapshot_last_success_timestamp_seconds or studio_backup_last_success_timestamp_seconds)",
+          "expr": "time() - max(studio_snapshot_last_success_timestamp_seconds)",
           "legendFormat": "",
           "refId": "A"
         }
