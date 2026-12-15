@@ -17,7 +17,7 @@ export KUBECONFIG=./kubeconfig.yaml                         # from a tailnet cli
 Every `make deploy` writes `kubeconfig.yaml` with the node's MagicDNS name as
 its server, so it works only from the tailnet; `make kubeconfig` rewrites it
 without a deploy. The `orb` SSH alias needs `~/.orbstack/ssh/config`, which is
-why `inventories/laptop.yml` passes it explicitly.
+why `inventories/orbstack.yml` passes it explicitly.
 
 ## Troubleshooting
 
