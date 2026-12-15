@@ -447,6 +447,19 @@ jobs:
           # outside: helm as the runner's user, kubeconfig named: `sudo -E` drops KUBECONFIG here.
           for release in $old; do
             if helm --kubeconfig "$KUBECONFIG" status -n "${release%%/*}" "${release##*/}" > /dev/null 2>&1; then
+              # invariant: a release kept in place (grafana, victoria-*) still mounts a claim the
+              # `-platform` release holds: stopped first, as the step stopped it; its upgrade
+              # starts it again on the new claim.
+              claims=$(helm --kubeconfig "$KUBECONFIG" get manifest -n "${release%%/*}" "${release##*/}" \
+                | yq -N 'select(.kind == "PersistentVolumeClaim") | .metadata.name')
+              for claim in $claims; do
+                kubectl -n "${release%%/*}" get deploy,statefulset -o json \
+                  | jq -r --arg c "$claim" '.items[] | select(any(.spec.template.spec.volumes[]?; .persistentVolumeClaim.claimName == $c)) | "\(.kind | ascii_downcase)/\(.metadata.name)"' \
+                  | while read -r workload; do
+                      echo "stop ${release%%/*}/$workload (mounts $claim)"
+                      kubectl -n "${release%%/*}" scale "$workload" --replicas=0
+                    done
+              done
               echo "uninstall $release"
               helm --kubeconfig "$KUBECONFIG" uninstall -n "${release%%/*}" "${release##*/}" --wait --timeout 180s
             else
