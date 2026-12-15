@@ -80,9 +80,9 @@ most cannot, nothing syncs and no certificate issues, so
 
 From the pre-restructure tree to this one the upgrade cannot pass: an old
 release owns the objects a new one creates (a volume, a claim), and moving them
-is what the cutover does, unit by unit. Until the cutover is over, a branch is proved
-by a manual Check run with `base=HEAD`, and the cutover itself by its
-rehearsal ([MIGRATION-NOTES.md](../../MIGRATION-NOTES.md)).
+is what the cutover did, unit by unit, on 2026-12-15
+([MIGRATION-NOTES.md](../../MIGRATION-NOTES.md)). A branch based on a commit
+before that merge is proved by a manual Check run with `base=HEAD`.
 
 ## What a deploy proves
 

@@ -57,6 +57,5 @@ unit or make it look healthy.
 - VictoriaMetrics' port takes deletions as well as queries, with no key: the
   readers it admits for verdicts could write. A read-only door (vmauth) is
   open work.
-- On 2026-12-15 neither reader reads Records yet: both list ConfigMaps, and
-  each must change before it deploys. Until the prober runs, the rules of
-  `telemetry/platform` are what alerts.
+- Both readers list Records and run in production since 2026-12-15 (the
+  prober and the portal, each from its own repository).

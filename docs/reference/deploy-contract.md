@@ -89,13 +89,12 @@ and deploys the image by digest.
 - **Its data kept**: every volume exported nightly unless it says
   `backup: none`, restorable by [Operate](../guides/operate.md#restoring-from-backup).
 
-## Not aligned yet
+## The pin today
 
-studio-actions still renders the chart at 1.0.0, which was never published,
-and hands it `context.observability`, the folder's old name. Until its
-`chart.sh` pins 2.0.0 and its deploy passes `context.telemetry`, no
-application deploys through this contract; and each application's
-`.infrastructure/observability/` must become `telemetry/` in the same move.
+Every application deploys through this contract since 2026-12-15:
+studio-actions' `scripts/chart.sh` pins chart 2.0.0 by version and digest, and
+passes `context.telemetry`. The tree is at 2.1.0 (`connections.clients`, for
+the MCP gateway); an application gets it when that pin moves.
 
 ## Consequences worth knowing
 

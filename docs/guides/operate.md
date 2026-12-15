@@ -172,7 +172,8 @@ telemetry stores, the registry, OpenPanel's Redis, Plan's pre-migration
 dumps), which the chart writes on the PV as `studio.jterrazz.com/backup: none`,
 or a `staging` environment label. `backup_export_skip_volumes` in
 `group_vars/all/backup.yml` repeats those decisions for the pre-restructure
-releases, which carry no annotation, and is emptied when the cutover ends.
+releases, which carry no annotation; every unit is cut over since 2026-12-15, so
+the list is now redundant and goes with the cutover's clean-up (TODO.md).
 
 A night holds one file per export, plus two that describe it:
 

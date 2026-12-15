@@ -81,9 +81,6 @@ These hold by construction, not by convention:
 
 ## What is not there yet
 
-- The prober and the portal still list ConfigMaps (their branches predate the
-  Record); both must read Records before they deploy. Until the prober runs,
-  the rules of `telemetry/platform` are what alerts.
 - VictoriaMetrics' port takes deletions as well as queries, with no key: the
   two readers it admits could write. A read-only door is open work.
 - A notification failure cannot announce itself: if Slack or the relay is

@@ -17,7 +17,8 @@ living at the repository's root
 - Its rules name their culprit (a certificate, a scrape target, a crash loop, a stale
   backup): a fact here is never also a check of another unit.
 - Its uids are `platform-*`, its folder `platform`.
-- Until the prober runs, these rules are what alerts.
+- The prober (since 2026-12-15) alerts on the units' checks; these rules on the facts no
+  unit owns.
 
 ## Not in code
 

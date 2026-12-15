@@ -1,15 +1,12 @@
 # TODO
 
 Work deliberately left for later. Each line says what unblocks it. The
-cutover of the 2026-12 restructure itself is [MIGRATION-NOTES.md](MIGRATION-NOTES.md);
-what follows it is here.
+cutover of the 2026-12 restructure is [MIGRATION-NOTES.md](MIGRATION-NOTES.md):
+steps 00 to 24 ran on 2026-12-15, 25 and 26 wait on the founder; what follows
+it is here.
 
 ## After the restructure
 
-- **The prober and the portal deploy** from their own repositories
-  (`jterrazz/studio-prober`, `jterrazz/studio-portal`), once this tree grants
-  the portal its host (`applicationHosts`) and is deployed. Until the prober
-  runs, no declared check alerts; what alerts is `telemetry/platform`.
 - **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
   creates (`services/ai/mcp-gateway/upstream/inactive.yaml` says which, where
@@ -20,17 +17,22 @@ what follows it is here.
   token of audience `mcp-gateway` yet, and the prober does not send one. Then a
   server behind a credential (Plan, `smoke: false`) is checked, and each
   server's check counts its prefixed tools in its group.
-- **The Infisical folders move to the derived tree** (ADR-036), one unit at a
-  time, then `secrets-path-overrides.yaml` is `{}`; cert-manager's DNS-01 token
+- **The Infisical folders move to the derived tree** (ADR-036; cutover step
+  26, waits on the founder), one unit at a time, then `secrets-path-overrides.yaml` is `{}`; cert-manager's DNS-01 token
   then sits in `/host`, which is the node's, beside the backups' key.
-- **The cutover's clean-up**: `cutover.yaml`, the aliases, the old namespaces,
+- **The cutover's clean-up**: step 25 (waits on the founder confirming no
+  secret spells an old namespace) deletes `cutover.yaml`, the aliases and the
+  four retired namespaces; by hand after it,
   `backup_export_skip_volumes`, and `v1-http` once Grafana's contact point
   dials studio-alerts on its pod port.
+- **The retired `studio-intelligence` repository** is archived once
+  cli-proxy-api's runbook (`log-in-to-claude.md`, linked by its alert rules)
+  lives in `services/ai/cli-proxy-api/`. Its deploy workflow and
+  openknowledge's stay disabled meanwhile.
 - **spwn-web moves to `charts/manifest`**, by its own repository; then
   `legacyChartApps` is empty, its two admission clauses and the frozen
   `app` chart go, and its dashboard link to `/d/platform-workload` is fixed.
-- **The founder's configuration**: `chmod 600` on the cluster Mac's `.env`;
-  one registry push account and one Infisical identity per repository; the
+- **The founder's configuration**: one registry push account and one Infisical identity per repository; the
   Tailscale ACL and GitHub environment rules the security audit listed.
 - **Checks that wait on code elsewhere**: the list in MIGRATION-NOTES.md,
   "Health"; and scraping cloudflared, external-dns and the Infisical operator,
@@ -83,7 +85,7 @@ what follows it is here.
     station's `base-debian`, 16 CPU and 30 GB (the new Mac mini M5 Pro), a
     data disk at `/srv/data` with k3s's local-path at `/srv/data/k3s`, and
     the settings with this repository's values (the sysctls of
-    `security/defaults`, upstreams 1.1.1.1 and 9.9.9.9, the CI key). Proof:
+    `security/defaults`, upstreams 1.1.1.1 and 8.8.8.8 (ADR-040), the CI key). Proof:
     a new host spec beside `specs/specs/host/sshd/` reading it and the
     node.
   - I1, the roles cut: `site.yml` loses `resolved` and `tailscale` (keeping

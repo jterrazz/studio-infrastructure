@@ -1,7 +1,7 @@
 # The five applications, as `manifest.yaml`
 
-What each application's `.infrastructure/manifest.yaml` (in studio-os, under its console app's folder) is once its repository moves to this chart: its `application.yaml` of 2026-12-14,
-key for key, in the v2 shape. They are fixtures: `../../tests/applications_test.yaml` renders each
+What each application's `.infrastructure/manifest.yaml` (in studio-os, under its console app's folder) was when its repository moved to this chart on 2026-12-15: its `application.yaml` of 2026-12-14,
+key for key, in the v2 shape. Each repository now owns its copy, which may have moved on. They are fixtures: `../../tests/applications_test.yaml` renders each
 one in every environment it declares, and `../../tests/storage_paths_test.yaml` pins the directory of
 each volume, which is where the data is today.
 

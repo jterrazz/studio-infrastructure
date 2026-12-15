@@ -26,5 +26,7 @@ that nothing of its code is the founder's
   password `MANAGEMENT_PASSWORD` is in `/services/ai/cli-proxy-api` (today
   `/studio-intelligence`).
 - The data directory keeps the old name, `/var/lib/k8s-data/studio-intelligence`.
-- Upstream's image declares no user; it runs as the chart's uid 1000, which has not been
-  proved against the live login yet.
+- Upstream's image declares no user; it runs as the chart's uid 1000, with the live login,
+  since 2026-12-15 (signews-api's calls succeed through it).
+- Its two alert rules link their runbook, `log-in-to-claude.md`, in the retired
+  `studio-intelligence` repository: it moves here before that repository is archived.

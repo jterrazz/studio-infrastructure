@@ -25,13 +25,15 @@ folder.
 
 ### Where they are today
 
-The founder has not yet moved the secrets into this tree.
-`src/kubernetes/secrets-path-overrides.yaml` maps each
+The founder has not yet moved the secrets into this tree (cutover step 26,
+pending). `src/kubernetes/secrets-path-overrides.yaml` maps each
 derived folder to the one its keys are in today; the chart, the ownership
 policy, the `secrets` role and `src/scripts/lib/identity.sh` all read that one
 table (`hazard: temporary`). A folder it does not list is read where derived.
-Moving a folder is: copy its keys to the derived folder, delete its line, bump
-the chart's version, deploy. The table is empty when the move is done.
+Moving a folder is: the founder MOVES it (never recreates its keys), then its
+line is deleted and the tree deployed; an `/applications/*` line also bumps the
+chart's version. Cutover step 26 does it one folder at a time; the table is
+`{}` when the move is done.
 
 ## Read by the deploy
 

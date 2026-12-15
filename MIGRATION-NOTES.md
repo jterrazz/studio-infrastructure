@@ -1,8 +1,21 @@
 # Migration notes: one manifest, one chart
 
 What the restructure of 2026-12 changed, why, where it left the spec, and everything the
-cutover must know. Written on the branch `restructure/manifest`; the tag `pre-restructure`
-is the tree before it. Nothing here has been applied to the cluster.
+cutover must know. The tag `pre-restructure` is the tree before it.
+
+**Status (2026-12-15):** applied. Cutover steps 00 to 24 ran on the cluster (merged as
+pull request 22): every unit and the six application releases render through `charts/manifest`,
+no row was lost and every volume kept its directory. Two steps wait on the founder, and
+everything below that they remove stays until then:
+
+- **25**: delete `src/kubernetes/cutover.yaml`, the six aliases and the four retired
+  namespaces (`openknowledge`, `studio-intelligence`, `platform-planning`,
+  `platform-agents`), once the founder confirms no secret spells an old namespace.
+- **26**: the founder moves each Infisical folder to its derived path, and the
+  `secrets-path-overrides.yaml` table empties line by line.
+
+What follows 26 (the export's skip list, `v1-http`, spwn-web) is in [TODO.md](TODO.md).
+The sections below were written before the cutover and keep its tense.
 
 ## What exists now
 
@@ -409,7 +422,7 @@ releases.)
   name 200, another Host 403, Traefik's forwarded headers 200. A client must dial the full
   name; the short one is refused.
 - **`/mcp` is closed on the tailnet**: the web route leaves it out, and the gateway (which
-  holds the keys) is the one way in. Replayed with agentgateway and this tree's config: no
+  admits a client by its ServiceAccount token since 2026-12-15, ADR-038) is the one way in. Replayed with agentgateway and this tree's config: no
   key 401, 19 tools through `/studio/mcp`.
 
 ### The nightly export
@@ -451,6 +464,9 @@ Remove the first when its repository holds a `manifest.yaml` and deploys through
 
 ### Clean up, after the last step
 
+Pending, the founder's (Status, above): 1 to 3 are cutover step 25, 4 is step 26, the
+export's skip list and 5 are in [TODO.md](TODO.md).
+
 1. `kubectl get all,pvc -n platform-planning` and `-n platform-agents` hold only the
    aliases; the `openknowledge` and `studio-intelligence` namespaces are empty: delete the
    latter two.
@@ -488,8 +504,8 @@ Waiting on something outside this tree's charts, and therefore **not** written a
 | infisical: an InfisicalSecret that stopped syncing       | a `customResourceState` entry in kube-state-metrics            |
 | disk used by each volume                                 | nothing offers it for a hostPath volume                        |
 
-**The prober is not deployed yet** (`jterrazz/studio-prober`). The checks are Records until
-it is; what alerts today is the rules of `telemetry/platform`.
+The prober (`jterrazz/studio-prober`) runs since 2026-12-15 and alerts on the checks the
+Records declare, beside the rules of `telemetry/platform`.
 
 ## What is not closed
 
@@ -533,7 +549,13 @@ Verified, on throwaway clusters and containers on a Mac (2026-12-14), never on t
 - The registry's access rules, on a throwaway zot with fake accounts.
 - The nightly export's script against stub and real engines (`make test-export`).
 
-Not verified:
+Since verified in production (2026-12-15, steps 00 to 24): every unit's step over its
+real old release, each volume created again on its directory with no row lost, the
+applications' deploys as their GitHub OIDC identity, `allowCrossNamespace: false` with every
+route answering, and cli-proxy-api as uid 1000 with the live login. The pairs table held
+but for one pair, signews-api -> cli-proxy-api, cut about 3 h between steps 21 and 23.
+
+Not verified before the cutover (the list as written then):
 
 - No object of this branch has been applied to the live cluster.
 - **A unit's step over its real old release**: the uninstall, the PersistentVolume created

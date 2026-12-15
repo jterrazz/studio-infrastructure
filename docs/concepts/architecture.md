@@ -208,8 +208,8 @@ skills/             the agent skills other repositories load
 
 ## What is still temporary
 
-The restructure of 2026-12 is built but not yet applied to the cluster.
-Four clauses carry it, each marked `hazard: temporary` where it lives, each
+The restructure of 2026-12 runs on the cluster since 2026-12-15; cutover
+steps 25 and 26 wait on the founder. Four clauses remain, each marked `hazard: temporary` where it lives, each
 with the step that removes it ([MIGRATION-NOTES.md](../../MIGRATION-NOTES.md)):
 
 - `src/kubernetes/cutover.yaml`: the units whose old releases still run, the

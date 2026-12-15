@@ -23,9 +23,11 @@ prober and the portal only list. Dashboards and rules are Grafana's files in
 through `ai/mcp-gateway` alone. `specs/` is the platform contract, a
 TypeScript suite on `@jterrazz/test` run against the live cluster.
 
-The restructure of 2026-12 is built but not yet applied to the cluster:
-[MIGRATION-NOTES.md](MIGRATION-NOTES.md) holds the cutover and every clause
-marked `hazard: temporary`.
+The restructure of 2026-12 runs on the cluster since 2026-12-15 (cutover
+steps 00 to 24). Two steps wait on the founder: 25 (delete `cutover.yaml`,
+the aliases and the four retired namespaces) and 26 (move the Infisical
+folders, empty `secrets-path-overrides.yaml`). Until then every clause marked
+`hazard: temporary` stays; [MIGRATION-NOTES.md](MIGRATION-NOTES.md) holds them.
 
 Two properties explain most of the tree. There is no provisioning state: the
 VM's existence is the state. And there is no second target: a `target`,
