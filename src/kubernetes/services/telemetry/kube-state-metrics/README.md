@@ -14,7 +14,7 @@ replica, a crash loop, a Job that failed
 - It lists objects through the API server and serves `/metrics` to VictoriaMetrics alone.
 - It holds no state.
 - Its absence silences rules that treat no data as healthy
-  (`platform-pod-crashloop`, `platform-deployment-unavailable`), which is why its own
+  (`host-pod-crashloop`, `host-deployment-unavailable`), which is why its own
   check is critical.
 
 ## Not in code

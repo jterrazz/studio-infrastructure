@@ -255,7 +255,7 @@ seal counts.tsv.age < "$work/counts.tsv"
 cp "$work/index.tsv" "$night/index.tsv"
 chmod 600 "$night/index.tsv"
 
-# invariant: node-exporter's textfile collector reads it; the platform-export-stale alert fires on
+# invariant: node-exporter's textfile collector reads it; the host-export-stale alert fires on
 # the age of the last run in which every export succeeded.
 now=$(date +%s)
 previous="$EXPORT_TEXTFILE/studio_export.prom"

@@ -23,7 +23,7 @@ chmod 600 "$archive"
 systemctl start k3s
 trap - EXIT
 
-# invariant: node-exporter's textfile collector reads it; the platform-backup-stale alert fires on its age.
+# invariant: node-exporter's textfile collector reads it; the host-snapshot-stale alert fires on its age.
 textfile=/var/lib/node-exporter/textfile
 echo "studio_backup_last_success_timestamp_seconds $(date +%s)" > "$textfile/studio_backup.prom.tmp"
 mv "$textfile/studio_backup.prom.tmp" "$textfile/studio_backup.prom"

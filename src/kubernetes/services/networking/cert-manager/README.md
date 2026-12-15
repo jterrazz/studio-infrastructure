@@ -19,7 +19,7 @@ One wildcard per zone means a new private host needs no certificate of its own
 - Public hosts are not its business: the Cloudflare edge terminates their TLS.
 - It serves nothing itself: Traefik's default TLSStore serves the wildcard
   (`charts/cluster/templates/traefik/tls-store.yaml`).
-- Expiry is the rule `platform-certificate-expiring` of `host/` (the unit `platform`), which names
+- Expiry is the rule `host-certificate-expiring` of `host/` (the unit `platform`), which names
   the certificate; its checks say whether certificates and the issuer are ready.
 
 ## Not in code

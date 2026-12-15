@@ -199,8 +199,8 @@ is the only copy of the telemetry stores and the restore of last resort.
 Freshness is two series node-exporter reads from
 `/var/lib/node-exporter/textfile/` and VictoriaMetrics scrapes:
 `studio_export_last_success_timestamp_seconds`, written only when every export
-of a night succeeded (the `platform-export-stale` rule, past 30 hours), and
-`studio_backup_last_success_timestamp_seconds` (`platform-backup-stale`, past
+of a night succeeded (the `host-export-stale` rule, past 30 hours), and
+`studio_backup_last_success_timestamp_seconds` (`host-snapshot-stale`, past
 36 days). When the export alert fires, `journalctl -u studio-export` on the
 node names the volume, and that night's `index.tsv` carries `failed` on its
 line; the other volumes were still exported.
