@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-05-11
-Revised 2026-12-15: the upstreams are `dns_upstreams` (1.1.1.1, 8.8.8.8); Quad9 refuses this network ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md), Proposed).
+Revised 2026-12-15: the upstreams are `dns_upstreams` (1.1.1.1, 8.8.8.8); Quad9 refuses this network ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)).
 
 Written 2026-10-24 from the comments in `src/ansible/` (inventories, `site.yml`,
 roles base, resolved and tailscale) that this record replaces. The Hetzner

@@ -1,7 +1,9 @@
 # ADR-031: Every volume is exported nightly, without stopping anything
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-14
+
+The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
 

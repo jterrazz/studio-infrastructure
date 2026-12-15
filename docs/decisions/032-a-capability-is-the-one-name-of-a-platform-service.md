@@ -1,7 +1,9 @@
 # ADR-032: A capability is the one name of a platform service
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-15
+
+The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
 

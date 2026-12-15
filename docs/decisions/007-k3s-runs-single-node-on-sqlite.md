@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-07-26
-Revised 2026-12-15: kubelet's `resolv-conf` is the role's own file ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md), Proposed).
+Revised 2026-12-15: kubelet's `resolv-conf` is the role's own file ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)).
 
 Written 2026-10-24 from the comments in `src/ansible/roles/k3s/` and
 `group_vars` (the single-target restructure, dfc3c78, and 1d3e207, which

@@ -1,7 +1,9 @@
 # ADR-036: The Infisical tree mirrors the repository
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-15
+
+The owner accepted it on 2026-12-15 ("accept them all").
 
 Revised 2026-12-15: the folders are moved and the old ones deleted; the table is `{}`, and removing the code that reads it is in [TODO.md](../../TODO.md).
 
