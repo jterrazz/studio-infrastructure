@@ -36,12 +36,15 @@ policy under test: a grant (`files/grants.yaml`, `applicationHosts`,
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `shellcheck` on `src/scripts/`, its `lib/` and `tests/`, and `roles/backup/files/` | the shell is not quietly wrong: quoting, unset variables, word splitting                |
 | `src/scripts/tests/studio-export.test.sh`                                 | the node's nightly export against a fake cluster: what is exported, skipped, sealed, counted, pruned, and what a failure leaves |
-| `src/scripts/tests/alert-relay-port.test.sh`                              | Grafana's contact point, the Service the chart renders for any shared Application and the old chart's port agree |
+| `src/scripts/tests/alert-relay-port.test.sh`                              | Grafana's contact point dials a port the chart serves for a shared relay      |
 | `src/scripts/tests/grafana-folders.test.sh`                               | the deploy authenticates with the variable names in the rendered alerts sidecar and removes orphaned rules and empty folders without losing dashboards |
+| `src/scripts/tests/mcp-gateway.test.sh`                                   | every MCP server a unit declares is held by the gateway or waits for its credential, and clients are ServiceAccounts |
 | `src/scripts/tests/helmfile-passes.test.sh`                               | each release lands in the right pass: an operator's own objects before the operator              |
 | `ansible-lint -c src/ansible/.ansible-lint src/ansible/`                  | the whole Ansible tree, roles, templates and inventories                                         |
 | `helm lint` of `cluster`, and of `manifest` against `ci/test-values.yaml` | the charts render, and render something                                                          |
 | `src/scripts/catalog.sh --check`                                          | the catalog the chart ships is the tree's                                                        |
+| `src/scripts/tests/record-schema.test.sh`                                 | the Record schema kubeconform reads is the CRD's                                                 |
+| `src/scripts/tests/chart-pin.test.sh`                                     | the packaged `manifest` chart is the digest recorded for its version                             |
 | `helm unittest --strict` on `manifest` and `cluster`                      | what the templates computed, every volume's directory included; `--strict` makes a typo'd assertion an error |
 | `actionlint`                                                              | the workflow files                                                                               |
 | `make check-docs`                                                         | the repository as content: the manual's shape, the Markdown, the comments, the names, no secret  |
