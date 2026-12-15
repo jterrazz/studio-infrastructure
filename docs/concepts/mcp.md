@@ -15,8 +15,9 @@ Claude Code, the founder's agent, Paperclip's agents (CLIs on agent-mac)
 mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`, rights per client
         │
         ├── servers units declare: `exposes` kind: mcp, to: [mcp-gateway]
-        │   (OpenKnowledge today; Plan, Grafana, signews-api next)
-        └── external servers the gateway holds a credential for (GitHub, Google)
+        │   (OpenKnowledge; Plan declared, waiting on its key; Grafana, signews-api next)
+        └── external servers the gateway will hold a credential for (GitHub, Google),
+            written in upstream/inactive.yaml until the founder creates it
 ```
 
 ## Who declares what
@@ -28,10 +29,14 @@ mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`,
   (`services/ai/mcp-gateway/upstream/config.yaml`): which servers form which
   group, which client reaches which group, which tools a client may call.
   One place answers "what can this agent reach", reviewed in a pull request.
-- **A client is an identity**, not a shared password. The decision is a
-  Kubernetes ServiceAccount per client, its token validated by the gateway
-  offline against the cluster's public key; today's tree still admits two
-  hashed API keys until that switch.
+- **A client is an identity**, not a shared password: a Kubernetes
+  ServiceAccount per client (`connections.clients` of the gateway), its token
+  validated by the gateway offline against the cluster's public key. The founder
+  reaches every tool; the agents a subset; the prober lists and calls nothing.
+- **A server waiting on its credential** is declared by its unit all the same,
+  and written whole in the gateway's `upstream/inactive.yaml`: the key, its
+  Infisical folder, its narrowest scope. `src/scripts/tests/mcp-gateway.test.sh`
+  holds the declarations, the config and that file together.
 
 ## The door is the only way in
 
@@ -52,7 +57,7 @@ has no setting for that, so its one listen entry is its Service name, which a
 - It hosts no stdio server: the one candidate, Paperclip's package, is not
   needed while Paperclip serves its own endpoint and API.
 - claude.ai's web connectors stay outside: every client runs on the tailnet.
-- Today one dead upstream fails its whole group; the decision is `failOpen`,
-  where it drops out without an error, so the per-server `mcp` check is what
-  notices.
-- The `home` group (mail, calendar, drive) is not configured yet.
+- One dead upstream drops out of its group without an error (`failOpen`), so
+  the per-server `mcp` check is what notices.
+- The `home` group (mail, calendar, drive) is written but not served: all of its
+  servers wait on one Google credential.

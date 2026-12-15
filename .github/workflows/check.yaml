@@ -267,6 +267,11 @@ jobs:
       - name: Application hosts
         run: ./src/scripts/tests/application-hosts.test.sh
 
+      # invariant: every MCP server a unit declares is held by the gateway, or waits for its
+      # credential, at its unit's address; a client is a ServiceAccount (ADR-038).
+      - name: MCP gateway
+        run: ./src/scripts/tests/mcp-gateway.test.sh
+
       - name: Install helmfile
         run: |
           set -euo pipefail

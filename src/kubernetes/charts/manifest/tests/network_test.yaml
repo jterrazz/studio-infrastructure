@@ -76,6 +76,23 @@ tests:
                 podSelector: { matchLabels: { studio.jterrazz.com/unit: studio-prober } }
             ports: [{ port: 9100 }]
 
+  # invariant: an mcp entry whose smoke is off has no check, so nothing admits the prober on it:
+  # its one caller is the unit its `to` names.
+  - it: "admits only its `to` on an unchecked `kind: mcp` entry, never the prober"
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    set:
+      health.checks: []
+      connections.exposes:
+        - { name: mcp, kind: mcp, port: 7000, path: /mcp, to: [ci-provider], smoke: false }
+    asserts:
+      - equal:
+          path: spec.ingress[1]
+          value:
+            from:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-analytics } }
+                podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-provider } }
+            ports: [{ port: 7000 }]
+
   - it: opens one egress rule per port a capability's unit exposes to it
     asserts:
       - contains:

@@ -1,0 +1,60 @@
+suite: a Service's callers from outside the cluster are ServiceAccounts of its namespace
+# invariant: connections.clients is the identity of a caller no pod carries (ADR-038): a
+# ServiceAccount minted a token by hand, which the unit judges itself. It holds no right and no pod
+# mounts it.
+values:
+  - ../ci/service-workloads.yaml
+templates:
+  - templates/workloads.yaml
+release:
+  name: ci-unit
+  namespace: platform-workspace
+tests:
+  - it: renders one ServiceAccount per client, in the unit's namespace, labelled the unit's and a client
+    set:
+      connections.clients: [ci-client-founder, ci-client-agents]
+    asserts:
+      - containsDocument: { kind: ServiceAccount, apiVersion: v1, name: ci-client-founder, any: true }
+      - containsDocument: { kind: ServiceAccount, apiVersion: v1, name: ci-client-agents, any: true }
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/unit"]
+          value: ci-unit
+        documentSelector: { path: metadata.name, value: ci-client-founder }
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/client"]
+          value: "true"
+        documentSelector: { path: metadata.name, value: ci-client-founder }
+
+  - it: never mounts a client's token anywhere, its own pod included
+    set:
+      connections.clients: [ci-client-founder]
+    asserts:
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+        documentSelector: { path: metadata.name, value: ci-client-founder }
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentSelector: { path: 'spec.template.spec.containers[0].name', value: ci-api }
+      - notExists:
+          path: spec.template.spec.serviceAccountName
+        documentSelector: { path: 'spec.template.spec.containers[0].name', value: ci-api }
+
+  - it: renders no ServiceAccount when the unit declares no client
+    asserts:
+      - containsDocument: { kind: ServiceAccount, apiVersion: v1, name: ci-client-founder, any: true }
+        not: true
+
+  - it: hard-fails a client named after the unit, the ServiceAccount its own pods may carry
+    set:
+      connections.clients: [ci-unit]
+    asserts:
+      - failedTemplate:
+          errorPattern: 'connections.clients: "ci-unit" is the unit''s own name'
+
+  - it: hard-fails a name that is no ServiceAccount name
+    set:
+      connections.clients: [Founder]
+    asserts:
+      - failedTemplate: {}

@@ -1,0 +1,17 @@
+suite: an Application has no clients
+# invariant: an Application's callers are units that consume it; a ServiceAccount minted a token by
+# hand is a Service's (ADR-038).
+values:
+  - ../ci/test-values.yaml
+templates:
+  - templates/workloads.yaml
+release:
+  name: ci-test-app-prod
+  namespace: ci-test-app-prod
+tests:
+  - it: hard-fails connections.clients on an Application
+    set:
+      connections.clients: [ci-client]
+    asserts:
+      - failedTemplate:
+          errorPattern: "connections.clients: a Service's callers from outside the cluster; ci-test-app is an Application"

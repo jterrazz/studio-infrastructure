@@ -64,5 +64,16 @@ The evidence, gathered on 2026-12-14 against throwaway k3s v1.37.1 clusters:
   that compares it with the live one is owed.
 - `failOpen` hides a dead upstream from clients: the MCP check per server is
   what sees it.
-- On 2026-12-15 the tree still admits clients by hashed API key; the switch is
-  one deploy that also issues the two tokens and updates both clients.
+- The switch from hashed API keys is one deploy that also mints the two tokens
+  and updates both clients (the gateway's README, Clients); between the deploy
+  and the mint, both clients get 401.
+- A client from outside the cluster is a manifest key, `connections.clients`
+  (chart 2.1.0): a ServiceAccount no pod mounts.
+- A server whose credential does not exist yet is declared by its unit and
+  written, whole, in the gateway's `upstream/inactive.yaml`; a test holds the
+  tree, the config and that file together.
+- A group with no server answers 500, so `home` is not served until one of its
+  servers is active.
+- A server that answers no one without a credential (Plan) has no `mcp` check
+  of its own (`smoke: false`): the prober holds no credential, and listing it
+  through the gateway waits on a projected token the chart cannot mount yet.

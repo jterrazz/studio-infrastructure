@@ -10,12 +10,16 @@ what follows it is here.
   (`jterrazz/studio-prober`, `jterrazz/studio-portal`), once this tree grants
   the portal its host (`applicationHosts`) and is deployed. Until the prober
   runs, no declared check alerts; what alerts is `telemetry/platform`.
-- **The MCP gateway admits ServiceAccount tokens** (ADR-038): one SA per client
-  in `platform-ai`, the cluster's JWKS in its config, `failOpen`, `stateless`,
-  then the two hashed keys go. The JWKS changes when the cluster is rebuilt, so
-  it needs a check that compares it with the API server's, and the station move
-  re-issues it. Then the `home` group, and Plan, Grafana and signews-api as
-  servers.
+- **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
+  the `home` group's three Google servers wait on a credential the founder
+  creates (`services/ai/mcp-gateway/upstream/inactive.yaml` says which, where
+  and with what scope); each is then one pull request. signews-api declares its
+  server from its own repository.
+- **The prober lists MCP servers through the gateway.** The gateway admits its
+  ServiceAccount for `tools/list` alone; the chart cannot mount a projected
+  token of audience `mcp-gateway` yet, and the prober does not send one. Then a
+  server behind a credential (Plan, `smoke: false`) is checked, and each
+  server's check counts its prefixed tools in its group.
 - **The Infisical folders move to the derived tree** (ADR-036), one unit at a
   time, then `secrets-path-overrides.yaml` is `{}`; cert-manager's DNS-01 token
   then sits in `/host`, which is the node's, beside the backups' key.
@@ -29,8 +33,8 @@ what follows it is here.
   one registry push account and one Infisical identity per repository; the
   Tailscale ACL and GitHub environment rules the security audit listed.
 - **Checks that wait on code elsewhere**: the list in MIGRATION-NOTES.md,
-  "Health"; and scraping cloudflared, external-dns, the Infisical operator and
-  the gateway, which several of them need.
+  "Health"; and scraping cloudflared, external-dns and the Infisical operator,
+  which several of them need.
 - **The Record CRD outlives its release.** It is a template of `cluster`, so
   an uninstall of that release deletes every Record; moving it to its own
   release or a `crds/` file is a chart change.
