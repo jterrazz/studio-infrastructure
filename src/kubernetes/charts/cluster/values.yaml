@@ -40,6 +40,9 @@ applicationHosts:
     - signews.staging.jterrazz.com
   signews-web: [sig.news]
   studio-console: [console.internal.jterrazz.com]
+  # hazard: tailnet-only, and the websecure entrypoint is the portal's only authentication: it has
+  # none of its own and shows the whole estate. Never a public host.
+  studio-portal: [portal.internal.jterrazz.com]
   spwn-web: [spwn.sh]
 
 # hazard: temporary: the applications that deploy through the published `app` chart, the one this

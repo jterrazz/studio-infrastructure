@@ -223,6 +223,16 @@ tests:
           path: spec.variables[?(@.name == "applicationHosts")].expression
           pattern: '"spwn-web":\["spwn\.sh"\]'
 
+  - it: grants the portal its tailnet host and nothing public, which its first deploy routes
+    # hazard: the portal has no authentication of its own; the tailnet-only websecure entrypoint is it.
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.variables[?(@.name == "applicationHosts")].expression
+          pattern: '"studio-portal":\["portal\.internal\.jterrazz\.com"\]'
+
   - it: holds a route to the two entrypoints a unit may listen on
     documentSelector:
       path: kind

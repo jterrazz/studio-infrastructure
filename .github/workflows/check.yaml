@@ -263,6 +263,10 @@ jobs:
       - name: Alert relay port
         run: ./src/scripts/tests/alert-relay-port.test.sh
 
+      # invariant: an Application's host is consented to here, or its first deploy fails at admission.
+      - name: Application hosts
+        run: ./src/scripts/tests/application-hosts.test.sh
+
       - name: Install helmfile
         run: |
           set -euo pipefail

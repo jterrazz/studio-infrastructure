@@ -1,54 +1,76 @@
 apiVersion: studio.jterrazz.com/v2
 kind: Application
 
-# invariant: a platform Application: files/grants.yaml grants it `records`.
+# hazard: the fleet-unique name: it names the namespace, every object, the image in the registry and
+# the ServiceAccount studio-infrastructure binds record-reader to (charts/cluster, from
+# charts/manifest/files/grants.yaml). Renaming it here alone leaves the portal with no right to read.
 identity:
-  name: studio-portal
-  title: Studio portal
-  description: One interface over the estate, every unit with its health and who it talks to. It owns no data.
-  owner: studio
-  links:
-    - name: Portal
-      url: https://portal.internal.jterrazz.com
-    - name: Repository
-      url: https://github.com/jterrazz/studio-portal
+    name: studio-portal
+    title: Studio portal
+    description: One interface over the estate, every unit with its health and who it talks to. It owns no data.
+    owner: studio
+    links:
+        - name: Portal
+          url: https://portal.internal.jterrazz.com
+        - name: Repository
+          url: https://github.com/jterrazz/studio-portal
 
+# invariant: one portal for every environment's units: one release in namespace studio-portal,
+# deployed on a push to main.
 scope: shared
 deploy: push
 
 runtime:
-  studio-portal:
-    port: 3000
-    resources:
-      cpu: 10m
-      memory: 64Mi
-      memoryLimit: 128Mi
-    env:
-      GRAFANA_URL: https://grafana.internal.jterrazz.com
-      METRICS_URL: http://victoria-metrics.platform-telemetry.svc.cluster.local:8428
+    studio-portal:
+        # invariant: the composition root's default (src/index.ts); the chart injects PORT with this value.
+        port: 3000
+        # value: one reader, a few requests a minute, no store: 32Mi resident after 400 pages on the fixture.
+        resources:
+            cpu: 10m
+            memory: 64Mi
+            memoryLimit: 128Mi
+        env:
+            # outside: where a dashboard link and an "open in Grafana" link point; the browser follows
+            # them, the portal never calls Grafana.
+            GRAFANA_URL: https://grafana.internal.jterrazz.com
+            # outside: the metrics store's read path (services/telemetry/victoria-metrics, `query`):
+            # vmauth on 8427 forwards the query API alone, the one port `victoria-metrics` below admits.
+            METRICS_URL: http://victoria-metrics.platform-telemetry.svc.cluster.local:8427
+
+# invariant: no storage and no secret: everything shown is re-read from the cluster.
 
 connections:
-  exposes:
-    # hazard: tailnet-only: the portal has no authentication of its own and shows the whole estate.
-    - name: web
-      kind: http
-      host: portal.internal.jterrazz.com
-      to: [tailnet]
-  consumes: [records, victoria-metrics]
+    exposes:
+        # hazard: tailnet-only. The portal has no authentication of its own and shows the whole estate,
+        # so the websecure entrypoint, which only the tailnet reaches, IS the auth.
+        - name: web
+          kind: http
+          host: portal.internal.jterrazz.com
+          to: [tailnet]
+    # invariant: two reads and nothing else. `records` is the LIST of every Record (the one right
+    # charts/cluster grants it, `list records`, and egress to the API server's port), granted by
+    # studio-infrastructure (charts/manifest/files/grants.yaml); `victoria-metrics` the store's
+    # query path. Never `internet`, never `apiserver` (443 and 6443 to 0.0.0.0/0):
+    # specs/api/api/units/egress.spec.ts refuses each of them.
+    # invariant: `victoria-metrics` admits the portal on the store's read path alone (port 8427,
+    # vmauth): an import or a deletion answers 4xx there, whatever the code does.
+    consumes: [records, victoria-metrics]
 
 health:
-  probes:
-    studio-portal:
-      ready: /health
-  checks:
-    - name: answers
-      level: service
-      severity: warning
-      http: { connection: web, path: /health }
-    - name: reads-the-estate
-      level: service
-      severity: warning
-      http:
-        connection: web
-        path: /api/status
-        match: { metrics.available: true }
+    probes:
+        studio-portal:
+            ready: /health
+    checks:
+        - name: answers
+          level: service
+          severity: warning
+          http: { connection: web, path: /health }
+        # invariant: the portal answering is not the portal reading: this one fails when the Records
+        # cannot be listed (503) or when the metrics store does not answer.
+        - name: reads-the-estate
+          level: service
+          severity: warning
+          http:
+              connection: web
+              path: /api/status
+              match: { metrics.available: true }
