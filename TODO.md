@@ -76,7 +76,7 @@ Work deliberately left for later. Each line says what unblocks it.
   under `/host`. Then `rclone copy` of each night's `exports/<stamp>/` after a
   good export (ADR-031, already age-encrypted, not the snapshots) and a metric
   `studio_export_offsite_last_success_timestamp_seconds` with its rule.
-  In the same step, the secrets leave Infisical too: each night, a read-only
+- **The secrets leave Infisical with the offsite step.** Each night, a read-only
   identity exports every folder (prod, staging and the `studio-ci` project),
   age-encrypted like the data exports, and the copy goes offsite with them.
   Today Infisical is the only copy of every secret, `BACKUP_AGE_IDENTITY`
