@@ -497,6 +497,11 @@ Verified, on throwaway clusters and containers on a Mac (2026-12-14), never on t
   readers' port 6443 (2026-12-15).
 - The `Record` CRD accepted by that API server, and every Record the tree renders (20
   Services, the fixtures, the prober) accepted by it in a server dry run.
+- The whole cutover, 00 to 25, replayed on the rehearsal cluster from a reset of the old
+  tree, each step dry-run first (run `infra-final-2`, 2026-12-15, 1823s, every baseline
+  compared): chart 2.0.0 pushed once, then judged identical on every later deploy; 26 Records
+  at the end (20 Services, 6 Applications), no release failed. The apps deployed through the
+  rehearsal's own shim, not studio-actions.
 - The OpenKnowledge image built and scanned; its Host check; the gateway reaching it.
 - The registry's access rules, on a throwaway zot with fake accounts.
 - The nightly export's script against stub and real engines (`make test-export`).
