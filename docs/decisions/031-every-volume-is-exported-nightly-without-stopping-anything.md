@@ -69,7 +69,7 @@ database, taken before each migration for want of a restorable export.
 - **Freshness is one metric**:
   `studio_export_last_success_timestamp_seconds`, written to node-exporter's
   textfile collector only when every export of the night succeeded. The
-  `platform-export-stale` rule alerts past 30 hours. A failed export keeps the
+  `host-export-stale` rule alerts past 30 hours. A failed export keeps the
   others, fails the unit, and prunes nothing.
 - **Seven nights are kept**, counted in nights that fully succeeded.
 - **The proof is a drill**, `make export-drill`, on the Mac with docker: each
@@ -100,5 +100,5 @@ database, taken before each migration for want of a restorable export.
   offsite copy stays the open half, and these files are what it ships.
 - The drill is run by hand, since it needs the private key; nothing alerts on
   a drill nobody ran.
-- The alert `platform-export-stale` fires on a missing metric: the host role
+- The alert `host-export-stale` fires on a missing metric: the host role
   and one export come before the release that carries the rule.

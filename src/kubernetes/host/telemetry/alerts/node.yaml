@@ -6,7 +6,7 @@ groups:
 - orgId: 1
   interval: 1m
   rules:
-  - uid: platform-node-disk
+  - uid: host-node-disk
     title: Node disk under 10% free
     condition: C
     for: 15m
@@ -16,7 +16,7 @@ groups:
     annotations:
       summary: 'The VM''s disk has under 10% free: images and the datastore stop writing first.'
       value: '{{ humanizePercentage $values.B.Value }} free (alert under 10%)'
-      __dashboardUid__: platform-node
+      __dashboardUid__: host-node
       __panelId__: '5'
     data:
     - refId: A
@@ -46,7 +46,7 @@ groups:
             type: lt
             params:
             - 0.1
-  - uid: platform-mac-disk
+  - uid: host-mac-disk
     title: Mac disk under 10% free
     condition: C
     for: 15m
@@ -56,7 +56,7 @@ groups:
     annotations:
       summary: The Mac's disk, which holds every volume and the backups, has under 10% free.
       value: '{{ humanizePercentage $values.B.Value }} free (alert under 10%)'
-      __dashboardUid__: platform-node
+      __dashboardUid__: host-node
       __panelId__: '6'
     data:
     - refId: A
@@ -86,7 +86,7 @@ groups:
             type: lt
             params:
             - 0.1
-  - uid: platform-node-memory
+  - uid: host-node-memory
     title: Node memory under 8% available
     condition: C
     for: 10m
@@ -96,7 +96,7 @@ groups:
     annotations:
       summary: 'The VM has under 8% of its memory available: the kernel is about to reclaim or kill.'
       value: '{{ humanizePercentage $values.B.Value }} available (alert under 8%)'
-      __dashboardUid__: platform-node
+      __dashboardUid__: host-node
       __panelId__: '3'
     data:
     - refId: A

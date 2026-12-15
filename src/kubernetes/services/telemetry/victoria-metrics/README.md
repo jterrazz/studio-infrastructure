@@ -15,7 +15,7 @@ One binary for scrape and storage, PromQL-compatible, light on one node
   admitted could delete series. A read-only door (vmauth) is open work.
 - It scrapes what is discovered at runtime, so its egress is `anywhere`; each namespace
   guards its own ingress.
-- A down target is the rule `platform-scrape-target-down`, not a check.
+- A down target is the rule `host-scrape-target-down`, not a check.
 
 ## Not in code
 

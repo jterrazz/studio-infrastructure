@@ -6,7 +6,7 @@ groups:
 - orgId: 1
   interval: 1m
   rules:
-  - uid: platform-backup-stale
+  - uid: host-snapshot-stale
     title: Snapshot older than 36 days
     condition: C
     for: 1h
@@ -16,7 +16,7 @@ groups:
     annotations:
       summary: 'The last successful monthly snapshot is over 36 days old: run make backup ARGS=--verify, and read the studio-backup unit''s journal.'
       value: '{{ humanize $values.B.Value }} days since the last snapshot (alert over 36)'
-      __dashboardUid__: platform-node
+      __dashboardUid__: host-node
       __panelId__: '7'
     data:
     - refId: A
@@ -46,7 +46,7 @@ groups:
             type: gt
             params:
             - 36
-  - uid: platform-export-stale
+  - uid: host-export-stale
     title: Export older than 30 hours
     condition: C
     for: 1h
@@ -56,7 +56,7 @@ groups:
     annotations:
       summary: 'No nightly export has succeeded for every volume in over 30 hours, so a loss now costs more than a day: read the studio-export unit''s journal, then run make backup ARGS=--export.'
       value: '{{ humanize $values.B.Value }} hours since the last complete export (alert over 30)'
-      __dashboardUid__: platform-node
+      __dashboardUid__: host-node
       __panelId__: '16'
     data:
     - refId: A

@@ -44,7 +44,7 @@ connections:
   consumes: [anywhere]
 
 health:
-  # invariant: a down scrape target stays the rule platform-scrape-target-down, which names it.
+  # invariant: a down scrape target stays the rule host-scrape-target-down, which names it.
   checks:
     # invariant: through the read path, so the prober is admitted on `query` alone; buildinfo is
     # answered by the store itself, vmauth's own /health would prove only vmauth.
