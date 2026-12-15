@@ -19,13 +19,17 @@ Work deliberately left for later. Each line says what unblocks it.
   Separate their read permissions when the operator can be limited to the
   pull pair. After one release, retire `DOCKER_REGISTRY_*` and both readers'
   fallbacks once the founder has verified the copies.
-- **The empty secrets table goes**, in one change with a `charts/manifest`
-  bump: both `secrets-path-overrides.yaml` files are `{}` since every folder
-  moved (ADR-036), but the chart (`_unit.tpl`, `context.secretsPathOverrides`
-  in the schema), the cluster chart's `secretsPathOverrides` and its admission
-  term, the helmfile, the `secrets` role's defaults, `src/scripts/lib/identity.sh` and
-  `chart-pin.test.sh` still read them. Deleting the chart's file is a new
-  version, so it waits for the next chart change.
+- **The secrets table's last remains go with the next `charts/manifest`
+  version**: every folder moved (ADR-036) and the tree no longer has the
+  table, but the published chart still reads its own empty copy. A packaged
+  file changes, so it rides with the next bump. In
+  `src/kubernetes/charts/manifest/`: delete
+  `files/secrets-path-overrides.yaml`; in `templates/_unit.tpl` the
+  `$overrides` lookup, `$overridden` and `secretsOverridden`; in
+  `templates/secrets.yaml` the `$unit.secretsOverridden` term; in
+  `values.yaml` and `values.schema.json` `context.secretsPathOverrides`; the
+  two table cases of `src/kubernetes/charts/manifest/tests/secrets_test.yaml`.
+  Then studio-actions' `written-context` fixture names another `context` key.
 - **jterrazz-web's server analytics**: its server reads
   `OPENPANEL_CLIENT_SECRET`, but its manifest declares no secret and its keys
   sit in the Infisical folder `/jterrazz-web`, outside the tree; they move to

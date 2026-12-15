@@ -134,7 +134,7 @@ matches the recorded render:
               (
                 (object.spec.authentication.universalAuth.secretsScope.projectSlug == 'studio-infrastructure' &&
                  variables.appIsTheRepository &&
-                 object.spec.authentication.universalAuth.secretsScope.secretsPath in variables.secretsPaths &&
+                 object.spec.authentication.universalAuth.secretsScope.secretsPath == '/applications/' + variables.app &&
                  variables.secretsEnv != '' &&
                  object.spec.authentication.universalAuth.secretsScope.envSlug == variables.secretsEnv) ||
                 (object.spec.authentication.universalAuth.secretsScope.projectSlug == variables.registryProject &&
@@ -188,12 +188,6 @@ matches the recorded render:
           name: secretsEnv
         - expression: '''studio-ci'''
           name: registryProject
-        - expression: '{}'
-          name: secretsPathOverrides
-        - expression: |-
-            ['/applications/' + variables.app] + (('/applications/' + variables.app) in variables.secretsPathOverrides
-              ? [variables.secretsPathOverrides['/applications/' + variables.app]] : [])
-          name: secretsPaths
         - expression: 'variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []'
           name: hosts
         - expression: '[variables.repo] + (variables.repo in variables.repositoryApps ? variables.repositoryApps[variables.repo] : [])'

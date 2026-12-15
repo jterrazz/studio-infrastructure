@@ -106,9 +106,6 @@ releases:
     labels:
       pass: cluster
     values:
-      # hazard: temporary, with the table itself: the ownership policy admits what the chart renders.
-      - secretsPathOverrides:
-          {{- readFile "secrets-path-overrides.yaml" | fromYaml | toYaml | nindent 10 }}
       # hazard: a grant, one home for both charts: who reads the Records, who dials checked units.
       - grants:
           {{- readFile "charts/manifest/files/grants.yaml" | fromYaml | toYaml | nindent 10 }}
@@ -155,11 +152,7 @@ releases:
 {{- end }}
 {{- end }}
 {{- end }}
-{{- /* hazard: temporary: the secrets table of the tree, not the chart's published copy, so deleting a
-       Service's line changes no packaged file. An empty table falls back to the
-       chart's copy, which names applications only. */}}
-{{- $overrides := readFile "secrets-path-overrides.yaml" | fromYaml | default dict }}
-{{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "telemetry" $telemetry "secretsPathOverrides" $overrides }}
+{{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "telemetry" $telemetry }}
 {{- /* invariant: the level is the tree's, always written here, so a unit's own values cannot set it. */}}
 {{- $_ := set $context "level" (dig "level" "" $unit) }}
 

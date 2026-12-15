@@ -260,5 +260,5 @@ Each clause below is marked `hazard: temporary` where it lives, and
   written against the `app` chart dials it there;
 - a rule group's `name: <its file's name>`, which `charts/manifest` 2.3.0
   still accepts, since 2.2.0 requires it;
-- `secrets-path-overrides.yaml`, in the tree and in the chart: empty, every
-  unit reads its derived folder; the code that reads it is still there.
+- `files/secrets-path-overrides.yaml` in `charts/manifest`: an empty table
+  the chart still reads, until its next version.
