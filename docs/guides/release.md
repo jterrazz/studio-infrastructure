@@ -70,5 +70,5 @@ They ship with the unit's next deploy, provisioned from its primary release
 alone (a Service, an application's `prod`, a shared application), and checked
 in every environment, so a bad file fails staging first. A rule removed stays
 in Grafana's database until a `deleteRules` file deletes it. How a dashboard is
-built is the `studio-observability` skill and
+built is the `studio-telemetry` skill and
 [ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md).
