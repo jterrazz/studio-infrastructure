@@ -797,7 +797,7 @@ matches the recorded render of the Application fixture, in prod:
               "targetBlank": false,
               "title": "workload",
               "type": "link",
-              "url": "/d/platform-workload?var-namespace=ci-test-app-prod"
+              "url": "/d/host-workload?var-namespace=ci-test-app-prod"
             }
           ],
           "panels": [],
@@ -2455,7 +2455,7 @@ matches the recorded render of the multi-workload Service fixture:
               "targetBlank": false,
               "title": "workload",
               "type": "link",
-              "url": "/d/platform-workload?var-namespace=platform-workspace"
+              "url": "/d/host-workload?var-namespace=platform-workspace"
             }
           ],
           "panels": [],
@@ -3218,7 +3218,7 @@ matches the recorded render of the shared Application fixture:
               "targetBlank": false,
               "title": "workload",
               "type": "link",
-              "url": "/d/platform-workload?var-namespace=ci-shared\u0026var-container=ci-shared"
+              "url": "/d/host-workload?var-namespace=ci-shared\u0026var-container=ci-shared"
             }
           ],
           "panels": [],
