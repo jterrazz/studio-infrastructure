@@ -5,7 +5,7 @@
 
 Revised 2026-12-14: the snapshot is monthly with three kept, and the nightly
 exports of [ADR-031](031-every-volume-is-exported-nightly-without-stopping-anything.md)
-(Proposed) carry the day-to-day; the title and file name keep the old cadence.
+carry the day-to-day; the title and file name keep the old cadence.
 
 ## Context
 

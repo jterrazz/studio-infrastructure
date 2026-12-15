@@ -1,7 +1,9 @@
 # ADR-041: Grafana's folders mirror the tree and are derived
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-15
+
+The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
 

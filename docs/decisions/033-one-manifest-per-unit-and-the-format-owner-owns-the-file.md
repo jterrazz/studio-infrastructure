@@ -1,7 +1,9 @@
 # ADR-033: One manifest per unit, and whoever owns a format owns its file
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-15
+
+The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
 
