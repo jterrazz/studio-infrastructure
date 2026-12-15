@@ -28,4 +28,5 @@ type: application
 # value: 2.6.0 grants studio-os the Records (files/grants.yaml) and admits it on victoria-metrics'
 # query path (the catalog): os, the one app that replaces studio-console and studio-portal. An
 # application on 2.5.0 renders as before; studio-portal keeps its grant until its release is gone.
-version: 2.6.0
+# value: 2.9.0 drops studio-portal's grant and its place on the victoria-metrics query path.
+version: 2.9.0

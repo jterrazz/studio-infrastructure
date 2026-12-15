@@ -37,25 +37,16 @@ applicationHosts:
     - signews.internal.jterrazz.com
     - signews.staging.jterrazz.com
   signews-web: [sig.news]
-  # hazard: temporary, the two below: studio-console and studio-portal serve their hosts until their
-  # releases are uninstalled, and studio-os then answers both with a redirect for one release; the
-  # removal pull request drops them, and the two hosts from studio-os's line.
-  studio-console: [console.internal.jterrazz.com]
-  studio-portal: [portal.internal.jterrazz.com]
   # hazard: tailnet-only, and the websecure entrypoint is os's only authentication: it has none of
   # its own and shows the whole estate. Never a public host.
-  studio-os:
-    - os.internal.jterrazz.com
-    - console.internal.jterrazz.com
-    - portal.internal.jterrazz.com
+  studio-os: [os.internal.jterrazz.com]
   spwn-web: [spwn.sh]
 
 # hazard: an entry is a grant: an app is named after its repository, and a repository listed here
 # may also deploy the apps it names, which no other repository may (the ownership policy refuses a
 # namespace, a volume or a secrets folder of one). An app named after its own repository needs no
 # entry.
-repositoryApplications:
-  studio-os: [studio-console]
+repositoryApplications: {}
 
 # hazard: a grant: the Applications that may consume `records` and `checked-units`; the helmfile
 # fills it from charts/manifest/files/grants.yaml, the one home of both lists.

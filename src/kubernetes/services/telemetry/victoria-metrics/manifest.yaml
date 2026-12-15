@@ -38,7 +38,7 @@ connections:
     - name: query
       kind: http
       port: 8427
-      to: [studio-prober, studio-os, studio-portal]
+      to: [studio-prober, studio-os]
   # invariant: scrape targets are discovered at runtime, the kubelet and the API server among them;
   # each namespace guards its own ingress.
   consumes: [anywhere]

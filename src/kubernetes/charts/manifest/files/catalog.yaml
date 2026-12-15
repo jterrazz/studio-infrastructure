@@ -312,7 +312,6 @@ units:
         to:
           - studio-prober
           - studio-os
-          - studio-portal
     namespace: platform-telemetry
     selector:
       app.kubernetes.io/instance: victoria-metrics
