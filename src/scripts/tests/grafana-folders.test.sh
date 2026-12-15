@@ -8,7 +8,9 @@
 #   - after the units render into their derived paths (charts/manifest 2.2.0): flat folders empty;
 #   - an empty-state rebuild whose race made twins that hold dashboards (`Applications` twice,
 #     `Applications/signews-api` twice: dashboards in one, the rule in the other);
-#   - a twin holding a dashboard made by hand (not provisioned): never deleted with its folder.
+#   - a twin holding a dashboard made by hand (not provisioned): never deleted with its folder;
+#   - the platform unit's move to the host level (charts/manifest 2.3.0): `Services/telemetry/platform`
+#     to `Host`, its rules moved before its dashboards, then both, then a rebuild racing `Host` twins.
 # Each run exits 0, deletes nothing that holds content, and a second run deletes nothing.
 #
 #   ./src/scripts/tests/grafana-folders.test.sh
@@ -194,6 +196,56 @@ check "no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashb
 check "the empty hand twin is deleted" has "$work/rebuilt.out" "^deleted empty folder hand (h1)"
 run rebuilt2
 check "second run: exits 0, deletes nothing" equals "$(cat "$work/rebuilt2.code") $(grep -c '^deleted ' "$work/rebuilt2.out" || true)" "0 0"
+
+# outside: 4. the platform unit moves to the host level (charts/manifest 2.3.0), from production's tree
+# of 2026-12-15 evening. The rules reload first; the dashboards follow at the sidecar's next write.
+PLATFORM_RULES="platform-node-disk platform-mac-disk platform-node-memory platform-pod-crashloop platform-deployment-unavailable platform-scrape-target-down platform-certificate-expiring platform-backup-stale platform-export-stale"
+prod_evening() { # $1: the folder of the platform's rules, $2: the folder of its dashboards
+    python3 -c '
+import json, sys
+rules, boards = sys.argv[1], sys.argv[2]
+s = {"folders": [
+  {"uid": "sv", "title": "Services", "parent": None}, {"uid": "te", "title": "telemetry", "parent": "sv"},
+  {"uid": "pl", "title": "platform", "parent": "te"}, {"uid": "ai", "title": "ai", "parent": "sv"},
+  {"uid": "cp", "title": "cli-proxy-api", "parent": "ai"}, {"uid": "ap", "title": "Applications", "parent": None},
+  {"uid": "apsp", "title": "studio-prober", "parent": "ap"}, {"uid": "sw", "title": "spwn-web", "parent": None}],
+ "dashboards": [{"uid": "platform-" + k, "title": "platform / " + k.title(), "folder": boards, "provisioned": True}
+                for k in ("cluster", "ingress", "node", "workload")]
+  + [{"uid": "cli-proxy-api-service", "title": "cli-proxy-api / Service", "folder": "cp", "provisioned": True},
+     {"uid": "studio-prober-studio", "title": "studio-prober / Studio", "folder": "apsp", "provisioned": True},
+     {"uid": "spwn-web", "title": "spwn-web", "folder": "sw", "provisioned": True}],
+ "rules": [{"uid": u, "folder": rules} for u in sys.argv[3].split()]
+  + [{"uid": "cli-proxy-api-refresh-failing", "folder": "cp"}, {"uid": "studio-check-failing", "folder": "apsp"}]}
+if "ho" in (rules, boards): s["folders"].append({"uid": "ho", "title": "Host", "parent": None})
+print(json.dumps(s))' "$1" "$2" "$PLATFORM_RULES"
+}
+# shellcheck disable=SC2086
+provide $PLATFORM_RULES cli-proxy-api-refresh-failing studio-check-failing
+state "$(prod_evening ho pl)"
+run host-mid
+check "host move, rules first: exits 0, nothing on stderr" equals "$(cat "$work/host-mid.code") $(cat "$work/host-mid.err")" "0 "
+check "host move, rules first: Services/telemetry/platform still holds the dashboards and stays" equals "$(tree)" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai platform@telemetry spwn-web@ studio-prober@Applications telemetry@Services"
+check "host move, rules first: no rule deleted (the uids are kept)" equals "$(q 'len(s["rules"])')" 11
+state "$(prod_evening ho ho)"
+run host
+check "host move: exits 0" equals "$(cat "$work/host.code")" 0
+check "host move: platform, then telemetry, deleted; Services kept for ai" equals "$(grep '^deleted ' "$work/host.out" | tr '\n' ' ')" "deleted empty folder platform (pl) deleted empty folder telemetry (te) "
+check "host move: the tree" equals "$(tree)" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai spwn-web@ studio-prober@Applications"
+check "host move: the 4 dashboards and 9 rules are in Host" equals "$(q 'len([d for d in s["dashboards"] if d["folder"] == "ho"]), len([r for r in s["rules"] if r["folder"] == "ho"])')" "4 9"
+check "host move: no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
+run host2
+check "host move, second run: prints nothing" equals "$(cat "$work/host2.out")" ""
+# outside: an empty-state rebuild whose race made two `Host`: the dashboards in one, the rules in the other
+state "$(prod_evening ho ho | python3 -c '
+import json, sys
+s = json.load(sys.stdin)
+s["folders"] = [f for f in s["folders"] if f["uid"] not in ("te", "pl")] + [{"uid": "ho2", "title": "Host", "parent": None}]
+for d in s["dashboards"]:
+    if d["uid"].startswith("platform-"): d["folder"] = "ho2"
+print(json.dumps(s))')"
+run host-twins
+check "Host twins: exits 0, the dashboards twin left and named" has "$work/host-twins.out" "^left twin folder Host (ho2) beside ho: it holds dashboards"
+check "Host twins: no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
 
 echo "$checks checks, $failures failed"
 [ "$failures" = 0 ]

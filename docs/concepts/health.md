@@ -53,7 +53,7 @@ an MCP server alike.
 What a unit gets without writing anything: a route gets an `http` check from
 its smoke contract, and a `kind: mcp` entry an `mcp` check. A fact that
 already has a rule naming its culprit (a certificate, a scrape target, a crash
-loop) stays a rule of `telemetry/platform`, never also a check.
+loop) stays a rule of `host/` (the unit `platform`), never also a check.
 
 ## The boundaries
 

@@ -14,4 +14,7 @@ type: application
 # value: 2.2.0 derives the Grafana folder from the unit, nested as the tree is (Services/<capability>/
 # <service>, Applications/<app>), for dashboards and rule groups alike; a group's `folder` is
 # replaced, and one that is not the unit's own flat name fails (ADR-041).
-version: 2.2.0
+# value: 2.3.0 adds `context.level: host`, the host level of the tree (src/kubernetes/host/), whose
+# Grafana folder is `Host`, as Infisical's /host; the catalog loses the host unit, which exposes
+# nothing. An application on 2.2.0 renders as before: its deployer sets no level (ADR-041).
+version: 2.3.0

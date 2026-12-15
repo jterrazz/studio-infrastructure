@@ -1,6 +1,7 @@
 suite: a Service's dashboards and rules sit in Services/<capability>/<service>, derived, never written
 # invariant: the Grafana folder tree mirrors the repository's: Services > <capability> > <service>,
-# Applications > <app> (ADR-041). The capability is the deployer's, the name the manifest's identity.
+# Applications > <app>, and Host for the host level (ADR-041). The capability and the level are the
+# deployer's, read from the unit's place in the tree; the name is the manifest's identity.
 values:
   - ../ci/service-workloads.yaml
 templates:
@@ -64,10 +65,50 @@ tests:
 
   - it: has no value through which a manifest or a deployer could name a folder
     # invariant: the schema closes both the manifest and the context, so the folder has no input
-    # but kind, capability and name.
+    # but kind, capability, level and name.
     set:
       grafanaFolder: elsewhere
       context.grafanaFolder: elsewhere
     asserts:
       - failedTemplate:
           errorPattern: "additional properties 'grafanaFolder' not allowed"
+
+  - it: files the host level's dashboards in the top-level folder Host, as Infisical's /host
+    set:
+      context.level: host
+    documentSelector: { path: metadata.name, value: ci-unit-dashboard-service }
+    asserts:
+      - equal:
+          path: metadata.annotations.grafana_folder
+          value: Host
+
+  - it: files the host level's rule groups in Host too, the rules themselves kept
+    set:
+      context.level: host
+    documentSelector: { path: metadata.name, value: ci-unit-alerts }
+    asserts:
+      - matchRegex:
+          path: data["ci-unit.yaml"]
+          pattern: "(?m)^- folder: Host$"
+      - matchRegex:
+          path: data["ci-unit.yaml"]
+          pattern: "(?m)^  - uid: ci-unit-down$"
+
+  - it: refuses a host-level group that writes its folder, Host, by hand
+    set:
+      context.level: host
+      context.telemetry.alerts:
+        ci-unit: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, name: ci-unit, folder: Host, rules: [{ uid: ci-unit-down }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'writes `folder: Host`; the folder is derived from the unit, "Host", never written'
+
+  - it: knows no level but host
+    set:
+      context.level: Services
+    asserts:
+      - failedTemplate:
+          errorPattern: "context.level"

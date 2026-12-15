@@ -29,8 +29,13 @@ therefore land in the same nested folders, by title, with no folder uid written.
   Application (`charts/manifest`, `templates/telemetry.yaml`). The dashboards'
   `grafana_folder` annotation and every rule group's `folder` are set by the
   chart; a group that writes another folder fails the render.
-- **The platform's dashboards and rules are a Service like any other**:
-  `Services/telemetry/platform`. The prober is an Application:
+- **The platform's dashboards and rules are the host level**: `Host`, top level,
+  as Infisical's `/host` and the tree's `src/kubernetes/host/` (revised
+  2026-12-15, chart 2.3.0; it was `Services/telemetry/platform`). The helmfile
+  passes `context.level: host` for that folder alone, the chart derives `Host`
+  from it, and an Application refuses a level. The unit keeps its name, release
+  and namespace (`platform` in `platform-telemetry`), so its dashboard uids, rule
+  uids and Record do not change. The prober is an Application:
   `Applications/studio-prober`, its `Studio` dashboard included.
 - **The tree is rebuilt from files**: no folder uid, no API call creates it, so
   an empty database rebuilds the same tree. After each deploy,
@@ -50,7 +55,9 @@ therefore land in the same nested folders, by title, with no folder uid written.
   A rule that changes folder starts new alert instances: one that fires during
   the move resolves and fires again, once. studio-alerts titles a message with
   the path's last segment, the unit's name, as before.
-- A silence or a policy matching `grafana_folder` must name the path.
+- A silence or a policy matching `grafana_folder` must name the path. The
+  platform's alerts carry `grafana_folder: Host`, and studio-alerts titles them
+  `Host · <problem>`.
 - Until no application writes `folder:`, the chart accepts the unit's own flat name
   and replaces it (`hazard: temporary`); then any `folder` fails.
 - spwn-web renders through the frozen `app` chart: its dashboard stays in the

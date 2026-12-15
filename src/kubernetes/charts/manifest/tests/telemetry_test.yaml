@@ -300,3 +300,10 @@ tests:
       - matchRegex:
           path: data["ci-test-app.yaml"]
           pattern: "for: 15m"
+
+  - it: refuses a level for an Application, which only a Service of the platform's tree has
+    set:
+      context.level: host
+    asserts:
+      - failedTemplate:
+          errorPattern: 'context.level "host": a level is where a Service of the platform.s tree sits'

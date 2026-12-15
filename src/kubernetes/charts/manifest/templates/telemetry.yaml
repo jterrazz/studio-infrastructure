@@ -8,7 +8,8 @@ investigation keeps returning to) and its identity is derived from it, never wri
 `<unit>-<kind>`, title `<unit> / <Kind>`, tags, a link to every dashboard of the unit.
 hazard: a catch-all kind names no audience, which is how one dashboard turns into everything.
 invariant: the Grafana folder is derived from the unit's identity, never written, and mirrors the
-tree: `Services/<capability>/<service>` for a Service, `Applications/<app>` for an Application.
+tree: `Services/<capability>/<service>` for a Service, `Applications/<app>` for an Application,
+`Host` for the unit at the host level (src/kubernetes/host/, as Infisical's /host).
 Dashboards and rule groups of a unit land in it alike; Grafana creates the path title by title, a
 folder inside its parent (ADR-041).
 hazard: Grafana reloads every unit's rule files as one set: one file it refuses stops alerting for
@@ -18,6 +19,7 @@ broken query green forever. */ -}}
 {{- $labels := include "manifest.labels" (dict "root" . "unit" $unit) -}}
 {{- $owner := $unit.name -}}
 {{- $folder := ternary (printf "Applications/%s" $owner) (printf "Services/%s/%s" (toString $unit.capability) $owner) $unit.isApp -}}
+{{- if eq $unit.level "host" }}{{ $folder = "Host" }}{{ end -}}
 {{- range $kind, $json := .Values.context.telemetry.dashboards | default dict }}
 {{- $field := printf "telemetry/dashboards/%s.json" $kind }}
 {{- if not (regexMatch "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" $kind) }}
@@ -41,7 +43,7 @@ broken query green forever. */ -}}
 {{- $_ := set $doc "tags" (list $owner $kind) }}
 {{- $links := list (dict "type" "dashboards" "tags" (list $owner) "asDropdown" false "includeVars" true "keepTime" true "title" $owner) }}
 {{- /* invariant: the generic workload dashboard, so a unit's own never copies its CPU, memory and log panels.
-       outside: services/telemetry/platform/telemetry/dashboards/workload.json, by its derived uid. */}}
+       outside: host/telemetry/dashboards/workload.json, by its derived uid. */}}
 {{- if and $unit.workloads (ne $uid "platform-workload") }}
 {{- $links = append $links (dict "type" "link" "title" "workload" "icon" "dashboard" "keepTime" true "targetBlank" false
       "url" (printf "/d/platform-workload?var-namespace=%s%s" $.Release.Namespace (ternary (printf "&var-container=%s" (keys $unit.workloads | first)) "" (eq (len $unit.workloads) 1)))) }}

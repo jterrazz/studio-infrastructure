@@ -252,13 +252,6 @@ units:
       - /var/lib/k8s-data/plan/backups
       - /var/lib/k8s-data/plan/objects
       - /var/lib/k8s-data/plan/postgres
-  platform:
-    capability: telemetry
-    exposes: []
-    namespace: platform-telemetry
-    selector:
-      studio.jterrazz.com/unit: platform
-    volumes: []
   traefik:
     capability: networking
     exposes:

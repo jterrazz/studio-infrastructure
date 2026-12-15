@@ -16,7 +16,7 @@ the backups is a fact only the host knows
   ([ADR-018](../../../../../docs/decisions/018-pod-security-baseline-is-enforced-by-default.md)).
 - No NetworkPolicy selects a host-network pod: the scrape dials the node's address, and
   it listens on that address only, never on every interface.
-- Alerts about the node are rules of `telemetry/platform`, not checks here.
+- Alerts about the node are rules of `host/` (the unit `platform`), not checks here.
 
 ## Not in code
 

@@ -183,7 +183,8 @@ A unit ships Grafana's own formats beside its manifest: `telemetry/dashboards/<k
 and `telemetry/alerts/<name>.yaml`. The deployer passes their content; the chart
 derives each dashboard's uid, title and folder, and every rule group's folder. The
 folder mirrors the tree: `Services/<capability>/<service>` or `Applications/<app>`,
-nested in Grafana; a group that writes another fails the render
+nested in Grafana, or `Host` for the host level (`context.level: host`, set by the helmfile
+for `src/kubernetes/host/` alone, 2.3.0); a group that writes another fails the render
 ([ADR-041](../../../../docs/decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 They are provisioned from the primary
 release alone (`prod`, or a shared unit), so a staging release never doubles an alert, and

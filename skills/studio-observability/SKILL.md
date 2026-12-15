@@ -51,7 +51,7 @@ spans, metrics) is the `studio-telemetry` skill's, not this one's.
 | What an app repo owes                                | `docs/reference/deploy-contract.md`                                                  |
 | What the chart does with the files                   | `src/kubernetes/charts/manifest/README.md`                                           |
 | The derivation itself                                | `src/kubernetes/charts/manifest/templates/telemetry.yaml`                            |
-| The platform's own dashboards and rules, as examples | `src/kubernetes/services/telemetry/platform/telemetry/`                              |
+| The platform's own dashboards and rules, as examples | `src/kubernetes/host/telemetry/`                                                     |
 | What each store holds                                | `docs/reference/services.md`, then the store's README                                |
 | A check instead of a rule                            | `docs/guides/add-a-check.md`                                                         |
 
