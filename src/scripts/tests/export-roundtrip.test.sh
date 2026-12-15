@@ -12,7 +12,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXPORT="$SCRIPT_DIR/../../ansible/roles/backup/files/studio-export.sh"
 DRILL="$SCRIPT_DIR/../export-drill.sh"
-# invariant: the images of op-postgres and op-clickhouse (src/kubernetes/services/analytics/openpanel/manifest.yaml).
+# invariant: the images of openpanel-postgres and openpanel-clickhouse (src/kubernetes/services/analytics/openpanel/manifest.yaml).
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:17-alpine}"
 CLICKHOUSE_IMAGE="${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.3.77.6}"
 

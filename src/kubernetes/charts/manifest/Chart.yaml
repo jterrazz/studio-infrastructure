@@ -25,4 +25,7 @@ type: application
 # Its ConfigMap keys each rules document `<unit>.<file>.yaml` (was `<file>.yaml`): the sidecar
 # writes every unit's into one directory, where two units' file names met.
 # value: 2.3.1 adds the health relay to the catalog so a verdict listener can admit its pods alone.
-version: 2.3.1
+# value: 2.7.1 is the catalog alone: OpenPanel's workloads are openpanel-* (were op-*), so its
+# entries select app.kubernetes.io/name: openpanel-api and openpanel-dashboard. No application
+# consumes OpenPanel: an application on 2.7.0 renders as before and needs no redeploy.
+version: 2.7.1

@@ -13,12 +13,12 @@ identity:
       url: https://openpanel.dev
 
 runtime:
-  op-api:
+  openpanel-api:
     image: lindesvard/openpanel-api:2.3.0@sha256:cee4855cd715a7248c5c49090fe93a28ffc505541de20cb238d8884a6bcb9223
     port: 3000
     # invariant: never two migrators against one database.
     strategy: Recreate
-    # invariant: op-api migrates the schema before it starts.
+    # invariant: openpanel-api migrates the schema before it starts.
     command:
       - sh
       - -c
@@ -27,18 +27,18 @@ runtime:
         CI=true pnpm -r run migrate:deploy
         pnpm start
     env:
-      # invariant: what op-api, op-worker and op-dashboard share; each merges it under its own.
+      # invariant: what openpanel-api, openpanel-worker and openpanel-dashboard share; each merges it under its own.
       <<: &openpanel-env
         NODE_ENV: "production"
         SELF_HOSTED: "true"
-        REDIS_URL: "redis://op-redis:6379"
+        REDIS_URL: "redis://openpanel-redis:6379"
         # invariant: upstream/clickhouse-init-db.sh creates the `openpanel` database.
-        CLICKHOUSE_URL: "http://op-clickhouse:8123/openpanel"
+        CLICKHOUSE_URL: "http://openpanel-clickhouse:8123/openpanel"
         DASHBOARD_URL: "https://openpanel.internal.jterrazz.com"
         API_URL: "https://openpanel.internal.jterrazz.com/api"
         # invariant: the dashboard's server-side fetches; dropping it brings back three workarounds
         # together (ADR-010).
-        API_URL_SSR: "http://op-api:3000"
+        API_URL_SSR: "http://openpanel-api:3000"
         # hazard: a sending site missing here is refused at the CORS preflight, silently.
         API_CORS_ORIGINS: "https://openpanel.internal.jterrazz.com,https://jterrazz.com,https://www.jterrazz.com,https://spwn.sh,https://sig.news"
       ALLOW_REGISTRATION: "false"
@@ -50,7 +50,7 @@ runtime:
       memory: 576Mi
       memoryLimit: 1Gi
 
-  op-worker:
+  openpanel-worker:
     image: lindesvard/openpanel-worker:2.3.0@sha256:b22e247fb6980b820c1a954d0e3d2fe88b3edf40a58aa53329467af239538e80
     port: 3000
     env:
@@ -62,7 +62,7 @@ runtime:
       memory: 416Mi
       memoryLimit: 768Mi
 
-  op-dashboard:
+  openpanel-dashboard:
     image: lindesvard/openpanel-dashboard:2.3.0@sha256:b773cf864454a0ec89b2a133b48bf06202880ed650a75cc2f1f5c87aaed1cffa
     port: 3000
     env:
@@ -75,7 +75,7 @@ runtime:
       memoryLimit: 384Mi
 
   # hazard: a major is a dump and restore (README.md), never an image swap (ADR-019).
-  op-postgres:
+  openpanel-postgres:
     # invariant: by digest, the one the cluster runs (2026-12-14): a tag that moves is an engine
     # that changes under a data directory on a restart nobody chose.
     image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
@@ -98,7 +98,7 @@ runtime:
       memoryLimit: 384Mi
 
   # hazard: the BullMQ queue, unauthenticated: reachable from this unit's pods alone (ADR-019).
-  op-redis:
+  openpanel-redis:
     # hazard: 7.x, not 8; 7.4's AOF is unreadable by 7.2, so forward only (ADR-019).
     # outside: the digest the cluster ran (2026-12-15); upstream has since rebuilt the tag.
     image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
@@ -125,7 +125,7 @@ runtime:
       memoryLimit: 256Mi
 
   # hazard: ClickHouse's no-auth default user: reachable from this unit's pods alone (ADR-019).
-  op-clickhouse:
+  openpanel-clickhouse:
     # hazard: the 26.3 LTS line; a minor bump re-runs the boot test on a copy of the data (ADR-019).
     image: clickhouse/clickhouse-server:26.3.77.6@sha256:87196df3ffd59b4dc2652951cca8f7e4ba11440e5a261964603bac49d6ddccdf
     port: 8123
@@ -138,8 +138,8 @@ runtime:
     mounts:
       clickhouse: /var/lib/clickhouse
     files:
-      /etc/clickhouse-server/config.d/op-config.xml: upstream/clickhouse-op-config.xml
-      /etc/clickhouse-server/users.d/op-user-config.xml: upstream/clickhouse-op-user-config.xml
+      /etc/clickhouse-server/config.d/openpanel.xml: upstream/clickhouse-config.xml
+      /etc/clickhouse-server/users.d/openpanel.xml: upstream/clickhouse-user-config.xml
       # invariant: run once, on an empty data directory.
       /docker-entrypoint-initdb.d/init-db.sh: upstream/clickhouse-init-db.sh
     resources:
@@ -165,13 +165,13 @@ connections:
     # invariant: /api of the private host, and the public ingest alone.
     - name: api
       kind: http
-      workload: op-api
+      workload: openpanel-api
       host: openpanel.internal.jterrazz.com
       path: /api
       to: [tailnet]
     - name: ingest
       kind: http
-      workload: op-api
+      workload: openpanel-api
       host: analytics.jterrazz.com
       path: /api/track
       # invariant: routed on /api/track, served on /track.
@@ -180,12 +180,12 @@ connections:
       smoke:
         method: POST
         path: /api/track
-        # invariant: 2.3.0 refuses the empty body with 400, which proves the route reaches op-api.
+        # invariant: 2.3.0 refuses the empty body with 400, which proves the route reaches openpanel-api.
         expect: "400"
     # invariant: the private host's catch-all; the /api route is more specific.
     - name: dashboard
       kind: http
-      workload: op-dashboard
+      workload: openpanel-dashboard
       host: openpanel.internal.jterrazz.com
       to: [tailnet]
       # invariant: the derived path would be the static file the probe reads.
@@ -196,28 +196,28 @@ connections:
     # outside: enrichment and avatars from hosts nobody has enumerated; the datastores dial nothing.
     - name: internet
       ports: [443]
-      workloads: [op-api, op-worker, op-dashboard]
+      workloads: [openpanel-api, openpanel-worker, openpanel-dashboard]
 
 health:
   probes:
     # hazard: /healthcheck is Redis, Postgres and ClickHouse in one answer. As the liveness probe
     # it restarted the api and the worker whenever a datastore was down, which repaired nothing and
     # hid the cause behind a crash loop: life is the process, readiness is the dependencies.
-    op-api:
+    openpanel-api:
       ready: /healthz/ready
       alive: /healthz/live
-    op-worker:
+    openpanel-worker:
       ready: /healthz/ready
       alive: /healthz/live
     # hazard: every server-rendered response prints the whole environment, secrets included;
     # probed on /api/healthcheck that was 86% of all logs, kept 90 days. A static file renders nothing.
-    op-dashboard:
+    openpanel-dashboard:
       ready: /favicon.ico
-    op-postgres:
+    openpanel-postgres:
       exec: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
-    op-redis:
+    openpanel-redis:
       exec: ["redis-cli", "ping"]
-    op-clickhouse:
+    openpanel-clickhouse:
       ready: /ping
   checks:
     # invariant: a check's path is the workload's own, past the prefix its route strips.
@@ -230,7 +230,7 @@ health:
         match:
           ready: true
     # invariant: no check on the public ingest: proving it takes a POST, and a check never writes.
-    # Its workload is op-api, which ingest-ready judges; the route itself is the smoke contract's,
+    # Its workload is openpanel-api, which ingest-ready judges; the route itself is the smoke contract's,
     # asserted from outside (specs/specs/api).
     - name: dashboard-answers
       level: service
@@ -243,7 +243,7 @@ health:
       level: detail
       severity: critical
       http:
-        workload: op-clickhouse
+        workload: openpanel-clickhouse
         path: /ping
     # invariant: a datastore with no HTTP is judged on what is already collected: a tcp check would
     # open a flow to each to learn what its exec probe already says.
@@ -251,11 +251,11 @@ health:
       level: detail
       severity: critical
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="op-postgres"})
+        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="openpanel-postgres"})
         below: 1
     - name: redis
       level: detail
       severity: critical
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="op-redis"})
+        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="openpanel-redis"})
         below: 1
