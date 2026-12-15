@@ -1,9 +1,11 @@
 suite: every volume keeps the directory its data is in
-# hazard: THE data-safety invariant. Each case renders a real manifest, a Service of services/ or
-# one of the five applications (ci/applications), and pins, by hand, the directory of the node its
-# volume has always been: the 18 PersistentVolumes of 2026-12-14. A path that moves is a datastore
-# that starts empty beside its data. A new volume adds its line here; a line here never changes
-# without a migration of the data it names.
+# hazard: THE data-safety invariant. Each Service case renders a real manifest of services/ and
+# pins, by hand, the directory of the node its volume has always been. A path that moves is a
+# datastore that starts empty beside its data. A new volume adds its line here; a line here never
+# changes without a migration of the data it names.
+# invariant: an Application's directory is the chart's rule, /var/lib/k8s-data/<instance>, pinned
+# here on the synthetic ci/*-values.yaml scenarios; the platform keeps no copy of an application's
+# manifest (docs/concepts/architecture.md, the boundary).
 # invariant: every volume is kept when its claim is released, none shrinks, and a Service's
 # directory must already exist.
 templates:
@@ -329,128 +331,128 @@ tests:
           value: Directory
         documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
 
-  - it: "signews-api-prod: data"
+  - it: "example-api-prod: data"
     values:
-      - ../ci/applications/signews-api.yaml
+      - ../ci/api-with-storage-values.yaml
     set:
       context.environment: prod
-      context.image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release:
-      name: signews-api-prod
-      namespace: signews-api-prod
+      name: example-api-prod
+      namespace: example-api-prod
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
-          value: signews-api-prod-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/signews-api-prod }
+          value: example-api-prod-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/example-api-prod }
       - equal:
           path: metadata.name
-          value: signews-api-data
-        documentSelector: { path: spec.volumeName, value: signews-api-prod-data }
+          value: example-api-data
+        documentSelector: { path: spec.volumeName, value: example-api-prod-data }
       - equal:
           path: spec.resources.requests.storage
           value: 1Gi
-        documentSelector: { path: spec.volumeName, value: signews-api-prod-data }
+        documentSelector: { path: spec.volumeName, value: example-api-prod-data }
       - equal:
           path: spec.persistentVolumeReclaimPolicy
           value: Retain
         documentSelector: { path: kind, value: PersistentVolume }
 
-  - it: "signews-api-staging: data"
+  - it: "example-api-staging: data"
     values:
-      - ../ci/applications/signews-api.yaml
+      - ../ci/api-with-storage-values.yaml
     set:
       context.environment: staging
-      context.image: registry.internal.jterrazz.com/signews-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release:
-      name: signews-api-staging
-      namespace: signews-api-staging
+      name: example-api-staging
+      namespace: example-api-staging
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
-          value: signews-api-staging-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/signews-api-staging }
+          value: example-api-staging-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/example-api-staging }
       - equal:
           path: metadata.name
-          value: signews-api-data
-        documentSelector: { path: spec.volumeName, value: signews-api-staging-data }
+          value: example-api-data
+        documentSelector: { path: spec.volumeName, value: example-api-staging-data }
       - equal:
           path: spec.resources.requests.storage
           value: 1Gi
-        documentSelector: { path: spec.volumeName, value: signews-api-staging-data }
+        documentSelector: { path: spec.volumeName, value: example-api-staging-data }
       - equal:
           path: spec.persistentVolumeReclaimPolicy
           value: Retain
         documentSelector: { path: kind, value: PersistentVolume }
 
-  - it: "studio-console-prod: data"
+  - it: "example-console-prod: data"
     values:
-      - ../ci/applications/studio-console.yaml
+      - ../ci/web-tailnet-with-storage-values.yaml
     set:
       context.environment: prod
-      context.image: registry.internal.jterrazz.com/studio-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.image: registry.internal.jterrazz.com/example-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release:
-      name: studio-console-prod
-      namespace: studio-console-prod
+      name: example-console-prod
+      namespace: example-console-prod
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
-          value: studio-console-prod-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/studio-console-prod }
+          value: example-console-prod-data
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/example-console-prod }
       - equal:
           path: metadata.name
-          value: studio-console-data
-        documentSelector: { path: spec.volumeName, value: studio-console-prod-data }
+          value: example-console-data
+        documentSelector: { path: spec.volumeName, value: example-console-prod-data }
       - equal:
           path: spec.resources.requests.storage
           value: 1Gi
-        documentSelector: { path: spec.volumeName, value: studio-console-prod-data }
+        documentSelector: { path: spec.volumeName, value: example-console-prod-data }
       - equal:
           path: spec.persistentVolumeReclaimPolicy
           value: Retain
         documentSelector: { path: kind, value: PersistentVolume }
 
-  - it: "signews-web-prod: no volume"
+  - it: "example-web-prod: no volume"
     values:
-      - ../ci/applications/signews-web.yaml
+      - ../ci/web-public-values.yaml
     set:
       context.environment: prod
-      context.image: registry.internal.jterrazz.com/signews-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.image: registry.internal.jterrazz.com/example-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release:
-      name: signews-web-prod
-      namespace: signews-web-prod
+      name: example-web-prod
+      namespace: example-web-prod
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: "jterrazz-web-prod: no volume"
+  - it: "example-relay: no volume"
     values:
-      - ../ci/applications/jterrazz-web.yaml
-    set:
-      context.environment: prod
-      context.image: registry.internal.jterrazz.com/jterrazz-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
-    release:
-      name: jterrazz-web-prod
-      namespace: jterrazz-web-prod
-    asserts:
-      - hasDocuments:
-          count: 0
-
-  - it: "studio-alerts: no volume"
-    values:
-      - ../ci/applications/studio-alerts.yaml
+      - ../ci/shared-relay-values.yaml
     set:
       context.environment: shared
-      context.image: registry.internal.jterrazz.com/studio-alerts@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.image: registry.internal.jterrazz.com/example-relay@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release:
-      name: studio-alerts
-      namespace: studio-alerts
+      name: example-relay
+      namespace: example-relay
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "example-reader: no volume"
+    values:
+      - ../ci/shared-reader-values.yaml
+    set:
+      context.environment: shared
+      context.image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release:
+      name: example-reader
+      namespace: example-reader
     asserts:
       - hasDocuments:
           count: 0

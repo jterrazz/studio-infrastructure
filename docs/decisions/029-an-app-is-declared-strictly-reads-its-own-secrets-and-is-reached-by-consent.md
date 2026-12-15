@@ -6,6 +6,10 @@
 Revised 2026-10-27: `branch` (`main`, `next`, or an image tag a dispatch pins) is
 `deploy`, `push` or `release`; no app pinned an image tag, so that form went.
 
+Revised 2026-12-15: the allowlist moved out of the policy's CEL into
+`repositoryApplications`, `charts/cluster/values.yaml`, beside the host grants
+([ADR-042](042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
+
 ## Context
 
 App chart 5.x accepted any key an `application.yaml` wrote and ignored the
@@ -58,8 +62,8 @@ the namespace's name.
    environment. The policy reads the app off the namespace's `app` label, and
    admits an app namespace only when its name is what its labels state and
    its app is the deploying repository's: the repository's own name, or an
-   app the policy pairs with it in one explicit allowlist (today
-   `studio-os → studio-console`). No repository can label a namespace as
+   app the policy pairs with it in one explicit allowlist
+   (`repositoryApplications`, `charts/cluster/values.yaml`). No repository can label a namespace as
    another's app and so read `/<that app>`.
 7. **Each template resolves its spec once** and hands it to the helpers.
 8. **The dead re-checks behind the catalog accessor go.**

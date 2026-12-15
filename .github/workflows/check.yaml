@@ -203,7 +203,9 @@ jobs:
 
       # invariant: default values render nothing; each fixture is one branch of the chart: an
       # Application in every environment, a shared one, a Service of workloads, one beside an
-      # upstream chart, one k3s bundles, and the five applications as they will deploy.
+      # upstream chart, one k3s bundles, and each synthetic scenario (a ci/*-values.yaml with no
+      # `context`) in every environment it declares. No fixture is an application's manifest: each
+      # application renders its own in its own CI (studio-actions, scripts/manifest.sh).
       - name: Validate the manifest chart against its fixtures
         run: |
           set -euo pipefail
@@ -218,12 +220,13 @@ jobs:
           }
           render -f "$chart/ci/test-values.yaml"
           render -f "$chart/ci/test-values.yaml" --set context.environment=staging
-          render -f "$chart/ci/application-shared.yaml"
+          render -f "$chart/ci/application-shared-values.yaml"
           for fixture in service-workloads service-chart service-bundled; do
-            render -f "$chart/ci/$fixture.yaml"
+            render -f "$chart/ci/$fixture-values.yaml"
           done
-          for application in "$chart"/ci/applications/*.yaml; do
-            name="$(basename "$application" .yaml)"
+          for application in "$chart"/ci/*-values.yaml; do
+            [ "$(yq 'has("context")' "$application")" = false ] || continue
+            name="$(yq '.identity.name' "$application")"
             if [ "$(yq '.scope // ""' "$application")" = shared ]; then
               render -f "$application" --set context.environment=shared \
                 --set "context.image=registry.internal.jterrazz.com/$name@$digest"
@@ -258,10 +261,6 @@ jobs:
       # hazard: temporary, with `v1-http`: Grafana's contact point is served on either chart.
       - name: Alert relay port
         run: ./src/scripts/tests/alert-relay-port.test.sh
-
-      # invariant: an Application's host is consented to here, or its first deploy fails at admission.
-      - name: Application hosts
-        run: ./src/scripts/tests/application-hosts.test.sh
 
       # invariant: every MCP server a unit declares is held by the gateway, or waits for its
       # credential, at its unit's address; a client is a ServiceAccount (ADR-038).

@@ -24,8 +24,7 @@ The OCI labels, the SBOM and the provenance are the build action's
 ## The template
 
 A Bun app on a single `package.json`; a workspace member copies the workspace
-manifests and installs with `--filter <member>`, as studio-os's console
-does.
+manifests and installs with `--filter <member>`.
 
 ```dockerfile
 # syntax=docker/dockerfile:1
@@ -62,13 +61,13 @@ ENTRYPOINT ["/usr/local/bin/bun", "dist/index.js"]
 ```yaml
 # .infrastructure/manifest.yaml: the migration, as an argv
 runtime:
-  signews-api:
+  example-api:
     migrate: ["/usr/local/bin/bun", "node_modules/prisma/build/index.js", "migrate", "deploy"]
 ```
 
 On Node, the runtime is `gcr.io/distroless/nodejs24-debian13:nonroot`, the
 build stages `node:24-trixie-slim`, and the entrypoint starts with
-`/nodejs/bin/node` (signews-api).
+`/nodejs/bin/node`.
 
 ## Traps
 

@@ -3,7 +3,7 @@ suite: a Service's callers from outside the cluster are ServiceAccounts of its n
 # ServiceAccount minted a token by hand, which the unit judges itself. It holds no right and no pod
 # mounts it.
 values:
-  - ../ci/service-workloads.yaml
+  - ../ci/service-workloads-values.yaml
 templates:
   - templates/workloads.yaml
 release:

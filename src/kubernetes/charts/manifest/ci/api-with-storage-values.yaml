@@ -1,0 +1,105 @@
+# invariant: a synthetic Application, never a copy of one: an API with a database on its volume, in
+# two environments that differ (staging deploys on push, prod on release, each with its own env
+# and hosts). It reaches the startup task, secrets, `path: .` storage, the NODE_OPTIONS heap cap,
+# `alive` beside `ready`, an `mcp` entry kept at its prefix, a sub-path on two public hosts and a
+# tailnet host. Rendered by tests/scenarios_test.yaml and storage_paths_test.yaml, and by
+# kubeconform in check.yaml.
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: example-api
+  title: Example API
+  description: A synthetic API with a database on its volume.
+  owner: studio
+  links:
+    - name: Repository
+      url: https://github.com/jterrazz/example-api
+
+runtime:
+  example-api:
+    port: 3000
+    # invariant: exec form, no shell: the chart's init container, same image, env and volume.
+    migrate: ["/nodejs/bin/node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+    # value: above the chart's 512Mi threshold, so NODE_OPTIONS caps the heap.
+    resources:
+      cpu: 100m
+      memory: 768Mi
+      memoryLimit: 1536Mi
+    env:
+      DATABASE_URL: file:/data/database/main.sqlite
+    secrets: [EXAMPLE_PROVIDER_KEY, EXAMPLE_MAP_TOKEN]
+    mounts:
+      data: /data
+
+# hazard: `.` is /var/lib/k8s-data/example-api-<environment>, one directory per environment.
+storage:
+  data:
+    size: 1Gi
+    path: .
+
+connections:
+  consumes: [telemetry, internet]
+
+health:
+  probes:
+    example-api:
+      ready: /ready
+      alive: /
+  checks:
+    # invariant: /ready is the workload's own path: the route strips /api.
+    - name: api-ready
+      level: service
+      severity: critical
+      http:
+        connection: api
+        path: /ready
+        match:
+          status: ready
+
+environments:
+  staging:
+    deploy: push
+    runtime:
+      example-api:
+        env:
+          INTERNAL_HOSTS: '["example-api.staging.jterrazz.com"]'
+          REFRESH_INTERVAL_MINUTES: "360"
+    connections:
+      exposes:
+        - name: api
+          kind: http
+          host: example-api.staging.jterrazz.com
+          path: /api
+          to: [tailnet]
+
+  prod:
+    deploy: release
+    runtime:
+      example-api:
+        env:
+          INTERNAL_HOSTS: '["example-api.internal.jterrazz.com"]'
+    connections:
+      exposes:
+        - name: api
+          kind: http
+          host: example-api.jterrazz.com
+          path: /api
+          to: [internet]
+        # invariant: a second public host on the same sub-path.
+        - name: api-legacy
+          kind: http
+          host: example-api-legacy.jterrazz.com
+          path: /api
+          to: [internet]
+        # invariant: an MCP endpoint at its literal prefix; the chart derives its check.
+        - name: mcp
+          kind: mcp
+          host: example-api.jterrazz.com
+          path: /mcp
+          stripPrefix: false
+          to: [internet]
+        - name: internal
+          kind: http
+          host: example-api.internal.jterrazz.com
+          to: [tailnet]

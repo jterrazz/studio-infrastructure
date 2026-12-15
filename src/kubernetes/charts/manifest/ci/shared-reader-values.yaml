@@ -1,0 +1,40 @@
+# invariant: a synthetic Application, never a copy of one: the shape of a platform reader, shared,
+# scraped by VictoriaMetrics, probed but checking nothing of its own. It consumes nothing granted by
+# name: tests/grants_test.yaml renders it under the names files/grants.yaml grants (the policy under
+# test) and adds what they consume.
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: example-reader
+  title: Example reader
+  description: A synthetic shared reader of the estate.
+  owner: studio
+  links:
+    - name: Repository
+      url: https://github.com/jterrazz/example-reader
+
+scope: shared
+deploy: push
+
+runtime:
+  example-reader:
+    port: 8080
+    resources:
+      cpu: 10m
+      memory: 64Mi
+      memoryLimit: 128Mi
+    env:
+      METRICS_URL: http://victoria-metrics.platform-telemetry.svc.cluster.local:8427
+
+connections:
+  exposes:
+    - name: metrics
+      kind: http
+      scrape: /metrics
+      to: [victoria-metrics]
+
+health:
+  probes:
+    example-reader:
+      ready: /health

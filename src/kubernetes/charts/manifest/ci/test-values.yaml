@@ -1,6 +1,6 @@
 # invariant: the chart's validation contract: an Application whose `prod` reaches one arm of every
 # switch and whose `staging` reaches the other; kubeconform renders prod, the unit tests both.
-# The Service shapes (chart, bundled, a multi-workload unit) are ci/service-*.yaml.
+# The Service shapes (chart, bundled, a multi-workload unit) are ci/service-*-values.yaml.
 apiVersion: studio.jterrazz.com/v2
 kind: Application
 

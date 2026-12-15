@@ -51,7 +51,7 @@ kubeconfig: ## Regenerate ./kubeconfig.yaml from the VM (server = MagicDNS name)
 diff: ## Preview what a platform deploy would change (helmfile diff, read-only)
 	./src/scripts/helmfile.sh diff
 
-render-diff: ## What the tree changes against a git ref, without a cluster (REF=pre-restructure ARGS="--applications DIR")
+render-diff: ## What the tree changes against a git ref, without a cluster (REF=pre-restructure ARGS="--keep DIR")
 	@./src/scripts/render-diff.sh $(or $(REF),pre-restructure) $(ARGS)
 
 catalog: ## Regenerate the catalog the manifest chart ships (charts/manifest/files/catalog.yaml)
@@ -97,7 +97,6 @@ check: ## Run the checks CI runs on the tree
 	shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
 	./src/scripts/tests/studio-export.test.sh
 	./src/scripts/tests/alert-relay-port.test.sh
-	./src/scripts/tests/application-hosts.test.sh
 	./src/scripts/tests/mcp-gateway.test.sh
 	./src/scripts/tests/grafana-folders.test.sh
 	./src/scripts/tests/helmfile-passes.test.sh

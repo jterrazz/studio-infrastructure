@@ -156,7 +156,7 @@ delete either from the dashboard.
 
 ```bash
 dig +short grafana.internal.jterrazz.com    # the tailnet name
-dig +short signews.staging.jterrazz.com     # the tailnet name
+dig +short example-api.staging.jterrazz.com # the tailnet name
 dig +short analytics.jterrazz.com           # Cloudflare addresses
 ```
 

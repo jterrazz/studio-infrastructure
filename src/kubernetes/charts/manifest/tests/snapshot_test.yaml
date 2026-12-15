@@ -20,28 +20,28 @@ tests:
 
   - it: matches the recorded render of the shared Application fixture
     values:
-      - ../ci/application-shared.yaml
+      - ../ci/application-shared-values.yaml
     release: { name: ci-shared, namespace: ci-shared }
     asserts:
       - matchSnapshot: {}
 
   - it: matches the recorded render of the multi-workload Service fixture
     values:
-      - ../ci/service-workloads.yaml
+      - ../ci/service-workloads-values.yaml
     release: { name: ci-unit, namespace: platform-workspace }
     asserts:
       - matchSnapshot: {}
 
   - it: matches the recorded render of the upstream-chart Service fixture
     values:
-      - ../ci/service-chart.yaml
+      - ../ci/service-chart-values.yaml
     release: { name: ci-chart-manifest, namespace: platform-workspace }
     asserts:
       - matchSnapshot: {}
 
   - it: matches the recorded render of the bundled Service fixture
     values:
-      - ../ci/service-bundled.yaml
+      - ../ci/service-bundled-values.yaml
     release: { name: ci-door-manifest, namespace: kube-system }
     asserts:
       - matchSnapshot: {}

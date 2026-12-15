@@ -1,0 +1,76 @@
+# invariant: a synthetic Application, never a copy of one: a tailnet-only web app in prod alone,
+# with a startup task, a database on its volume, and resources under the heap-cap threshold.
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: example-console
+  title: Example console
+  description: A synthetic tailnet-only web app with a database.
+  owner: studio
+  links:
+    - name: Console
+      url: https://example-console.internal.jterrazz.com
+    - name: Repository
+      url: https://github.com/jterrazz/example-monorepo
+
+runtime:
+  example-console:
+    port: 3000
+    migrate:
+      - /usr/local/bin/bun
+      - node_modules/prisma/build/index.js
+      - --config
+      - apps/console/prisma.config.ts
+      - migrate
+      - deploy
+    # value: under the chart's 512Mi threshold: no NODE_OPTIONS.
+    resources:
+      cpu: 50m
+      memory: 256Mi
+      memoryLimit: 512Mi
+    env:
+      DATABASE_URL: file:/data/database/main.sqlite
+    mounts:
+      data: /data
+
+storage:
+  data:
+    size: 1Gi
+    path: .
+
+connections:
+  consumes: [internet]
+
+health:
+  probes:
+    example-console:
+      ready: /health
+  checks:
+    - name: console-healthy
+      level: service
+      severity: critical
+      http:
+        connection: web
+        path: /health
+        match:
+          status: ok
+    # invariant: a second check, at the warning level, judging a dotted path of the body.
+    - name: reads-its-store
+      level: service
+      severity: warning
+      http:
+        connection: web
+        path: /api/status
+        match: { store.available: true }
+
+environments:
+  prod:
+    deploy: push
+    connections:
+      exposes:
+        # invariant: tailnet-only: the websecure entrypoint alone.
+        - name: web
+          kind: http
+          host: example-console.internal.jterrazz.com
+          to: [tailnet]

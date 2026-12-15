@@ -1,0 +1,2720 @@
+api-with-storage in prod:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-api
+        - ports:
+            - port: 4318
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports:
+            - port: 4317
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-api
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
+          ports:
+            - port: 3000
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: example-api
+          studio.jterrazz.com/environment: prod
+      policyTypes:
+        - Ingress
+        - Egress
+  4: |
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api
+    spec:
+      capability: application
+      checks:
+        - connection: api
+          expect: "200"
+          for: 5m
+          host: example-api.jterrazz.com
+          internal: http://example-api.example-api-prod.svc.cluster.local:3000/ready
+          level: service
+          match:
+            status: ready
+          name: api-ready
+          severity: critical
+          type: http
+          url: https://example-api.jterrazz.com/api
+        - connection: api-legacy
+          expect: "200"
+          for: 5m
+          host: example-api-legacy.jterrazz.com
+          internal: http://example-api.example-api-prod.svc.cluster.local:3000/ready
+          level: service
+          name: api-legacy
+          severity: warning
+          type: http
+          url: https://example-api-legacy.jterrazz.com/api
+        - connection: mcp
+          for: 5m
+          host: example-api.jterrazz.com
+          internal: http://example-api.example-api-prod.svc.cluster.local:3000/mcp
+          level: service
+          name: mcp-mcp
+          severity: warning
+          type: mcp
+          url: https://example-api.jterrazz.com/mcp
+        - connection: internal
+          expect: "200"
+          for: 5m
+          host: example-api.internal.jterrazz.com
+          internal: http://example-api.example-api-prod.svc.cluster.local:3000/ready
+          level: service
+          name: internal
+          severity: warning
+          type: http
+          url: https://example-api.internal.jterrazz.com/
+      consumes:
+        - telemetry
+        - internet
+      dashboards: []
+      description: A synthetic API with a database on its volume.
+      environment: prod
+      exposes:
+        - address: example-api.example-api-prod.svc.cluster.local:3000
+          host: example-api.jterrazz.com
+          internal: http://example-api.example-api-prod.svc.cluster.local:3000/
+          kind: http
+          name: api
+          to:
+            - internet
+          url: https://example-api.jterrazz.com/api
+        - address: example-api.example-api-prod.svc.cluster.local:3000
+          host: example-api-legacy.jterrazz.com
+          internal: http://example-api.example-api-prod.svc.cluster.local:3000/
+          kind: http
+          name: api-legacy
+          to:
+            - internet
+          url: https://example-api-legacy.jterrazz.com/api
+        - address: example-api.example-api-prod.svc.cluster.local:3000
+          host: example-api.jterrazz.com
+          internal: http://example-api.example-api-prod.svc.cluster.local:3000/mcp
+          kind: mcp
+          name: mcp
+          to:
+            - internet
+          url: https://example-api.jterrazz.com/mcp
+        - address: example-api.example-api-prod.svc.cluster.local:3000
+          host: example-api.internal.jterrazz.com
+          internal: http://example-api.example-api-prod.svc.cluster.local:3000/
+          kind: http
+          name: internal
+          to:
+            - tailnet
+          url: https://example-api.internal.jterrazz.com/
+      kind: Application
+      links:
+        - name: Repository
+          url: https://github.com/jterrazz/example-api
+      namespace: example-api-prod
+      owner: studio
+      repository: jterrazz/example-api
+      title: Example API
+      volumes:
+        - data
+      workloads:
+        - image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: example-api
+  5: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api-api-strip-prefix
+    spec:
+      stripPrefix:
+        prefixes:
+          - /api
+  6: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /api/ready
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api-api
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`example-api.jterrazz.com`) && PathPrefix(`/api`)
+          middlewares:
+            - name: example-api-api-strip-prefix
+          services:
+            - name: example-api
+              port: 3000
+  7: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api-api-legacy-strip-prefix
+    spec:
+      stripPrefix:
+        prefixes:
+          - /api
+  8: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /api/ready
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api-api-legacy
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`example-api-legacy.jterrazz.com`) && PathPrefix(`/api`)
+          middlewares:
+            - name: example-api-api-legacy-strip-prefix
+          services:
+            - name: example-api
+              port: 3000
+  9: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-probe: "false"
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api-mcp
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`example-api.jterrazz.com`) && PathPrefix(`/mcp`)
+          services:
+            - name: example-api
+              port: 3000
+  10: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /ready
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api-internal
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`example-api.internal.jterrazz.com`)
+          services:
+            - name: example-api
+              port: 3000
+      tls: {}
+  11: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-infrastructure
+            secretsPath: /applications/example-api
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: example-api-secrets
+          secretNamespace: example-api-prod
+          secretType: Opaque
+      syncConfig:
+        resyncInterval: 5m
+  12: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: example-api-prod
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  13: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/repository: example-api
+        studio.jterrazz.com/unit: example-api
+      name: example-api-prod-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 1Gi
+      claimRef:
+        name: example-api-data
+        namespace: example-api-prod
+      hostPath:
+        path: /var/lib/k8s-data/example-api-prod
+        type: DirectoryOrCreate
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  14: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      storageClassName: manual
+      volumeName: example-api-prod-data
+  15: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
+        studio.jterrazz.com/repository: jterrazz/example-api
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: example-api
+          studio.jterrazz.com/environment: prod
+      strategy:
+        type: Recreate
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: example-api-prod
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: example-api
+            app.kubernetes.io/part-of: example-api
+            studio.jterrazz.com/environment: prod
+            studio.jterrazz.com/unit: example-api
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "3000"
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: INTERNAL_HOSTS
+                  value: '["example-api.internal.jterrazz.com"]'
+                - name: OTEL_SERVICE_NAME
+                  value: example-api
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=576
+                - name: EXAMPLE_PROVIDER_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_PROVIDER_KEY
+                      name: example-api-secrets
+                - name: EXAMPLE_MAP_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_MAP_TOKEN
+                      name: example-api-secrets
+              image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              name: example-api
+              ports:
+                - containerPort: 3000
+              readinessProbe:
+                httpGet:
+                  path: /ready
+                  port: 3000
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 1536Mi
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          imagePullSecrets:
+            - name: registry-credentials
+          initContainers:
+            - command:
+                - /nodejs/bin/node
+                - node_modules/prisma/build/index.js
+                - migrate
+                - deploy
+              env:
+                - name: PORT
+                  value: "3000"
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: INTERNAL_HOSTS
+                  value: '["example-api.internal.jterrazz.com"]'
+                - name: OTEL_SERVICE_NAME
+                  value: example-api
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=576
+                - name: EXAMPLE_PROVIDER_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_PROVIDER_KEY
+                      name: example-api-secrets
+                - name: EXAMPLE_MAP_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_MAP_TOKEN
+                      name: example-api-secrets
+              image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              name: migrate
+              resources:
+                limits:
+                  memory: 1536Mi
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: example-api-data
+  16: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-api
+      name: example-api
+    spec:
+      ports:
+        - name: port-3000
+          port: 3000
+          targetPort: 3000
+        - name: v1-http
+          port: 80
+          targetPort: 3000
+      selector:
+        app.kubernetes.io/name: example-api
+        studio.jterrazz.com/environment: prod
+api-with-storage in staging:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: example-api
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-api
+        - ports:
+            - port: 4318
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports:
+            - port: 4317
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-api
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
+          ports:
+            - port: 3000
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: example-api
+          studio.jterrazz.com/environment: staging
+      policyTypes:
+        - Ingress
+        - Egress
+  4: |
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: example-api
+    spec:
+      capability: application
+      checks:
+        - connection: api
+          expect: "200"
+          for: 5m
+          host: example-api.staging.jterrazz.com
+          internal: http://example-api.example-api-staging.svc.cluster.local:3000/ready
+          level: service
+          match:
+            status: ready
+          name: api-ready
+          severity: critical
+          type: http
+          url: https://example-api.staging.jterrazz.com/api
+      consumes:
+        - telemetry
+        - internet
+      dashboards: []
+      description: A synthetic API with a database on its volume.
+      environment: staging
+      exposes:
+        - address: example-api.example-api-staging.svc.cluster.local:3000
+          host: example-api.staging.jterrazz.com
+          internal: http://example-api.example-api-staging.svc.cluster.local:3000/
+          kind: http
+          name: api
+          to:
+            - tailnet
+          url: https://example-api.staging.jterrazz.com/api
+      kind: Application
+      links:
+        - name: Repository
+          url: https://github.com/jterrazz/example-api
+      namespace: example-api-staging
+      owner: studio
+      repository: jterrazz/example-api
+      title: Example API
+      volumes:
+        - data
+      workloads:
+        - image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: example-api
+  5: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: example-api-api-strip-prefix
+    spec:
+      stripPrefix:
+        prefixes:
+          - /api
+  6: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /api/ready
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: example-api-api
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`example-api.staging.jterrazz.com`) && PathPrefix(`/api`)
+          middlewares:
+            - name: example-api-api-strip-prefix
+          services:
+            - name: example-api
+              port: 3000
+      tls: {}
+  7: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: example-api-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: staging
+            projectSlug: studio-infrastructure
+            secretsPath: /applications/example-api
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: example-api-secrets
+          secretNamespace: example-api-staging
+          secretType: Opaque
+      syncConfig:
+        resyncInterval: 5m
+  8: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: example-api-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: example-api-staging
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  9: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/repository: example-api
+        studio.jterrazz.com/unit: example-api
+      name: example-api-staging-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 1Gi
+      claimRef:
+        name: example-api-data
+        namespace: example-api-staging
+      hostPath:
+        path: /var/lib/k8s-data/example-api-staging
+        type: DirectoryOrCreate
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  10: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: example-api-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      storageClassName: manual
+      volumeName: example-api-staging-data
+  11: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
+        studio.jterrazz.com/repository: jterrazz/example-api
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: example-api
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: example-api
+          studio.jterrazz.com/environment: staging
+      strategy:
+        type: Recreate
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: example-api-staging
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: example-api
+            app.kubernetes.io/part-of: example-api
+            studio.jterrazz.com/environment: staging
+            studio.jterrazz.com/unit: example-api
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "3000"
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: INTERNAL_HOSTS
+                  value: '["example-api.staging.jterrazz.com"]'
+                - name: REFRESH_INTERVAL_MINUTES
+                  value: "360"
+                - name: OTEL_SERVICE_NAME
+                  value: example-api
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=staging,deployment.environment.name=staging
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=576
+                - name: EXAMPLE_PROVIDER_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_PROVIDER_KEY
+                      name: example-api-secrets
+                - name: EXAMPLE_MAP_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_MAP_TOKEN
+                      name: example-api-secrets
+              image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              name: example-api
+              ports:
+                - containerPort: 3000
+              readinessProbe:
+                httpGet:
+                  path: /ready
+                  port: 3000
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 1536Mi
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          imagePullSecrets:
+            - name: registry-credentials
+          initContainers:
+            - command:
+                - /nodejs/bin/node
+                - node_modules/prisma/build/index.js
+                - migrate
+                - deploy
+              env:
+                - name: PORT
+                  value: "3000"
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: INTERNAL_HOSTS
+                  value: '["example-api.staging.jterrazz.com"]'
+                - name: REFRESH_INTERVAL_MINUTES
+                  value: "360"
+                - name: OTEL_SERVICE_NAME
+                  value: example-api
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=staging,deployment.environment.name=staging
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=576
+                - name: EXAMPLE_PROVIDER_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_PROVIDER_KEY
+                      name: example-api-secrets
+                - name: EXAMPLE_MAP_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_MAP_TOKEN
+                      name: example-api-secrets
+              image: registry.internal.jterrazz.com/example-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              name: migrate
+              resources:
+                limits:
+                  memory: 1536Mi
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: example-api-data
+  12: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-api-staging
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-api
+        app.kubernetes.io/part-of: example-api
+        studio.jterrazz.com/environment: staging
+        studio.jterrazz.com/unit: example-api
+      name: example-api
+    spec:
+      ports:
+        - name: port-3000
+          port: 3000
+          targetPort: 3000
+        - name: v1-http
+          port: 80
+          targetPort: 3000
+      selector:
+        app.kubernetes.io/name: example-api
+        studio.jterrazz.com/environment: staging
+shared-reader in shared:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-reader
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-reader
+        app.kubernetes.io/part-of: example-reader
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-reader
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-reader
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-reader
+        app.kubernetes.io/part-of: example-reader
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-reader
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-reader
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-reader
+        app.kubernetes.io/part-of: example-reader
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-reader
+      name: example-reader
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-reader
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-reader
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: victoria-metrics
+          ports:
+            - port: 8080
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: example-reader
+          studio.jterrazz.com/environment: shared
+      policyTypes:
+        - Ingress
+        - Egress
+  4: |
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-reader
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-reader
+        app.kubernetes.io/part-of: example-reader
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-reader
+      name: example-reader
+    spec:
+      capability: application
+      checks: []
+      consumes: []
+      dashboards: []
+      description: A synthetic shared reader of the estate.
+      environment: shared
+      exposes:
+        - address: example-reader.example-reader.svc.cluster.local:8080
+          internal: http://example-reader.example-reader.svc.cluster.local:8080/
+          kind: http
+          name: metrics
+          scrape: /metrics
+          to:
+            - victoria-metrics
+      kind: Application
+      links:
+        - name: Repository
+          url: https://github.com/jterrazz/example-reader
+      namespace: example-reader
+      owner: studio
+      repository: jterrazz/example-reader
+      title: Example reader
+      volumes: []
+      workloads:
+        - image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: example-reader
+  5: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-reader
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-reader
+        app.kubernetes.io/part-of: example-reader
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-reader
+      name: example-reader-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: example-reader
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  6: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        studio.jterrazz.com/repository: jterrazz/example-reader
+      labels:
+        app.kubernetes.io/instance: example-reader
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-reader
+        app.kubernetes.io/part-of: example-reader
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-reader
+      name: example-reader
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: example-reader
+          studio.jterrazz.com/environment: shared
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+            prometheus.io/path: /metrics
+            prometheus.io/port: "8080"
+            prometheus.io/scrape: "true"
+          labels:
+            app.kubernetes.io/instance: example-reader
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: example-reader
+            app.kubernetes.io/part-of: example-reader
+            studio.jterrazz.com/environment: shared
+            studio.jterrazz.com/unit: example-reader
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "8080"
+                - name: METRICS_URL
+                  value: http://victoria-metrics.platform-telemetry.svc.cluster.local:8427
+                - name: OTEL_SERVICE_NAME
+                  value: example-reader
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=shared,deployment.environment.name=shared
+              image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /health
+                  port: 8080
+                timeoutSeconds: 5
+              name: example-reader
+              ports:
+                - containerPort: 8080
+              readinessProbe:
+                httpGet:
+                  path: /health
+                  port: 8080
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 128Mi
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /health
+                  port: 8080
+                timeoutSeconds: 5
+          imagePullSecrets:
+            - name: registry-credentials
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+  7: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-reader
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-reader
+        app.kubernetes.io/part-of: example-reader
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-reader
+      name: example-reader
+    spec:
+      ports:
+        - name: port-8080
+          port: 8080
+          targetPort: 8080
+        - name: v1-http
+          port: 80
+          targetPort: 8080
+      selector:
+        app.kubernetes.io/name: example-reader
+        studio.jterrazz.com/environment: shared
+shared-relay in shared:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-relay
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-relay
+        app.kubernetes.io/part-of: example-relay
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-relay
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-relay
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-relay
+        app.kubernetes.io/part-of: example-relay
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-relay
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-relay
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-relay
+        app.kubernetes.io/part-of: example-relay
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-relay
+      name: example-relay
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-relay
+        - ports:
+            - port: 4318
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports:
+            - port: 4317
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: otel-collector
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-relay
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: platform-telemetry
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: grafana
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
+          ports:
+            - port: 8080
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: example-relay
+          studio.jterrazz.com/environment: shared
+      policyTypes:
+        - Ingress
+        - Egress
+  4: |
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-relay
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-relay
+        app.kubernetes.io/part-of: example-relay
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-relay
+      name: example-relay
+    spec:
+      capability: application
+      checks:
+        - connection: relay
+          expect: "200"
+          for: 5m
+          internal: http://example-relay.example-relay.svc.cluster.local:8080/health
+          level: service
+          name: relay-answers
+          severity: critical
+          type: http
+        - connection: status
+          expect: "200"
+          for: 5m
+          host: example-relay.internal.jterrazz.com
+          internal: http://example-relay.example-relay.svc.cluster.local:8080/health
+          level: service
+          name: status
+          severity: warning
+          type: http
+          url: https://example-relay.internal.jterrazz.com/
+      consumes:
+        - telemetry
+        - internet
+      dashboards: []
+      description: A synthetic shared relay only Grafana calls.
+      environment: shared
+      exposes:
+        - address: example-relay.example-relay.svc.cluster.local:8080
+          internal: http://example-relay.example-relay.svc.cluster.local:8080/
+          kind: http
+          name: relay
+          to:
+            - grafana
+        - address: example-relay.example-relay.svc.cluster.local:8080
+          host: example-relay.internal.jterrazz.com
+          internal: http://example-relay.example-relay.svc.cluster.local:8080/
+          kind: http
+          name: status
+          to:
+            - tailnet
+          url: https://example-relay.internal.jterrazz.com/
+      kind: Application
+      links:
+        - name: Repository
+          url: https://github.com/jterrazz/example-relay
+      namespace: example-relay
+      owner: studio
+      repository: jterrazz/example-relay
+      title: Example relay
+      volumes: []
+      workloads:
+        - image: registry.internal.jterrazz.com/example-relay@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: example-relay
+  5: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /health
+      labels:
+        app.kubernetes.io/instance: example-relay
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-relay
+        app.kubernetes.io/part-of: example-relay
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-relay
+      name: example-relay-status
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`example-relay.internal.jterrazz.com`)
+          services:
+            - name: example-relay
+              port: 8080
+      tls: {}
+  6: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-relay
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-relay
+        app.kubernetes.io/part-of: example-relay
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-relay
+      name: example-relay-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-infrastructure
+            secretsPath: /applications/example-relay
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: example-relay-secrets
+          secretNamespace: example-relay
+          secretType: Opaque
+      syncConfig:
+        resyncInterval: 5m
+  7: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-relay
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-relay
+        app.kubernetes.io/part-of: example-relay
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-relay
+      name: example-relay-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: example-relay
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  8: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
+        studio.jterrazz.com/repository: jterrazz/example-relay
+      labels:
+        app.kubernetes.io/instance: example-relay
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-relay
+        app.kubernetes.io/part-of: example-relay
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-relay
+      name: example-relay
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: example-relay
+          studio.jterrazz.com/environment: shared
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: example-relay
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: example-relay
+            app.kubernetes.io/part-of: example-relay
+            studio.jterrazz.com/environment: shared
+            studio.jterrazz.com/unit: example-relay
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "8080"
+                - name: OTEL_SERVICE_NAME
+                  value: example-relay
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=shared,deployment.environment.name=shared
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector.platform-telemetry:4318
+                - name: EXAMPLE_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_TOKEN
+                      name: example-relay-secrets
+                - name: EXAMPLE_CHANNEL
+                  valueFrom:
+                    secretKeyRef:
+                      key: EXAMPLE_CHANNEL
+                      name: example-relay-secrets
+              image: registry.internal.jterrazz.com/example-relay@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /health
+                  port: 8080
+                timeoutSeconds: 5
+              name: example-relay
+              ports:
+                - containerPort: 8080
+              readinessProbe:
+                httpGet:
+                  path: /health
+                  port: 8080
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 128Mi
+                requests:
+                  cpu: 10m
+                  memory: 48Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /health
+                  port: 8080
+                timeoutSeconds: 5
+          imagePullSecrets:
+            - name: registry-credentials
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+  9: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-relay
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-relay
+        app.kubernetes.io/part-of: example-relay
+        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/unit: example-relay
+      name: example-relay
+    spec:
+      ports:
+        - name: port-8080
+          port: 8080
+          targetPort: 8080
+        - name: v1-http
+          port: 80
+          targetPort: 8080
+      selector:
+        app.kubernetes.io/name: example-relay
+        studio.jterrazz.com/environment: shared
+web-public in prod:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-web
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-web
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
+          ports:
+            - port: 3000
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: example-web
+          studio.jterrazz.com/environment: prod
+      policyTypes:
+        - Ingress
+        - Egress
+  4: |
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web
+    spec:
+      capability: application
+      checks:
+        - connection: www
+          contentType: text/html
+          expect: "200"
+          for: 5m
+          host: www.example-web.jterrazz.com
+          internal: http://example-web.example-web-prod.svc.cluster.local:3000/
+          level: service
+          name: home-renders
+          severity: critical
+          type: http
+          url: https://www.example-web.jterrazz.com/
+      consumes:
+        - internet
+      dashboards: []
+      description: A synthetic public site.
+      environment: prod
+      exposes:
+        - address: example-web.example-web-prod.svc.cluster.local:3000
+          host: www.example-web.jterrazz.com
+          internal: http://example-web.example-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: www
+          to:
+            - internet
+          url: https://www.example-web.jterrazz.com/
+        - address: example-web.example-web-prod.svc.cluster.local:3000
+          internal: http://example-web.example-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: apex
+          redirectTo: https://www.example-web.jterrazz.com
+          to:
+            - internet
+        - address: example-web.example-web-prod.svc.cluster.local:3000
+          internal: http://example-web.example-web-prod.svc.cluster.local:3000/
+          kind: http
+          name: blog
+          redirectTo: https://www.example-web.jterrazz.com/articles
+          to:
+            - internet
+      kind: Application
+      links:
+        - name: Site
+          url: https://www.example-web.jterrazz.com
+        - name: Repository
+          url: https://github.com/jterrazz/example-web
+      namespace: example-web-prod
+      owner: studio
+      repository: jterrazz/example-web
+      title: Example web
+      volumes: []
+      workloads:
+        - image: registry.internal.jterrazz.com/example-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: example-web
+  5: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web-www
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`www.example-web.jterrazz.com`)
+          services:
+            - name: example-web
+              port: 3000
+  6: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web-apex-redirect
+    spec:
+      redirectRegex:
+        permanent: true
+        regex: ^https?://example-web\.jterrazz\.com/(.*)
+        replacement: https://www.example-web.jterrazz.com/${1}
+  7: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "301"
+        studio.jterrazz.com/smoke-location: https://www.example-web.jterrazz.com/
+        studio.jterrazz.com/smoke-path: /
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web-apex
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`example-web.jterrazz.com`)
+          middlewares:
+            - name: example-web-apex-redirect
+          services:
+            - name: example-web
+              port: 3000
+  8: |
+    apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web-blog-redirect
+    spec:
+      redirectRegex:
+        permanent: true
+        regex: ^https?://blog\.example-web\.jterrazz\.com/(.*)
+        replacement: https://www.example-web.jterrazz.com/articles
+  9: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com
+        studio.jterrazz.com/smoke-expect: "301"
+        studio.jterrazz.com/smoke-location: https://www.example-web.jterrazz.com/articles
+        studio.jterrazz.com/smoke-path: /
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web-blog
+    spec:
+      entryPoints:
+        - tunnel
+      routes:
+        - kind: Rule
+          match: Host(`blog.example-web.jterrazz.com`)
+          middlewares:
+            - name: example-web-blog-redirect
+          services:
+            - name: example-web
+              port: 3000
+  10: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: example-web-prod
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  11: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        studio.jterrazz.com/repository: jterrazz/example-web
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: example-web
+          studio.jterrazz.com/environment: prod
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: example-web-prod
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: example-web
+            app.kubernetes.io/part-of: example-web
+            studio.jterrazz.com/environment: prod
+            studio.jterrazz.com/unit: example-web
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "3000"
+                - name: VIPS_CONCURRENCY
+                  value: "1"
+                - name: OTEL_SERVICE_NAME
+                  value: example-web
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=384
+              image: registry.internal.jterrazz.com/example-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              name: example-web
+              ports:
+                - containerPort: 3000
+              readinessProbe:
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 1Gi
+                requests:
+                  cpu: 50m
+                  memory: 512Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /
+                  port: 3000
+                timeoutSeconds: 5
+          imagePullSecrets:
+            - name: registry-credentials
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+  12: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-web-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-web
+        app.kubernetes.io/part-of: example-web
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-web
+      name: example-web
+    spec:
+      ports:
+        - name: port-3000
+          port: 3000
+          targetPort: 3000
+        - name: v1-http
+          port: 80
+          targetPort: 3000
+      selector:
+        app.kubernetes.io/name: example-web
+        studio.jterrazz.com/environment: prod
+web-tailnet-with-storage in prod:
+  1: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-console
+      name: default-deny
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+        - Egress
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-console
+      name: allow-dns
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+      podSelector: {}
+      policyTypes:
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-console
+      name: example-console
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+          to:
+            - namespaceSelector: {}
+        - to:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-console
+        - ports: []
+          to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 198.19.0.0/16
+                  - 169.254.0.0/16
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: example-console
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: studio-prober
+              podSelector:
+                matchLabels:
+                  studio.jterrazz.com/unit: studio-prober
+          ports:
+            - port: 3000
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: example-console
+          studio.jterrazz.com/environment: prod
+      policyTypes:
+        - Ingress
+        - Egress
+  4: |
+    apiVersion: studio.jterrazz.com/v1
+    kind: Record
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-console
+      name: example-console
+    spec:
+      capability: application
+      checks:
+        - connection: web
+          expect: "200"
+          for: 5m
+          host: example-console.internal.jterrazz.com
+          internal: http://example-console.example-console-prod.svc.cluster.local:3000/health
+          level: service
+          match:
+            status: ok
+          name: console-healthy
+          severity: critical
+          type: http
+          url: https://example-console.internal.jterrazz.com/
+        - connection: web
+          expect: "200"
+          for: 5m
+          host: example-console.internal.jterrazz.com
+          internal: http://example-console.example-console-prod.svc.cluster.local:3000/api/status
+          level: service
+          match:
+            store.available: true
+          name: reads-its-store
+          severity: warning
+          type: http
+          url: https://example-console.internal.jterrazz.com/
+      consumes:
+        - internet
+      dashboards: []
+      description: A synthetic tailnet-only web app with a database.
+      environment: prod
+      exposes:
+        - address: example-console.example-console-prod.svc.cluster.local:3000
+          host: example-console.internal.jterrazz.com
+          internal: http://example-console.example-console-prod.svc.cluster.local:3000/
+          kind: http
+          name: web
+          to:
+            - tailnet
+          url: https://example-console.internal.jterrazz.com/
+      kind: Application
+      links:
+        - name: Console
+          url: https://example-console.internal.jterrazz.com
+        - name: Repository
+          url: https://github.com/jterrazz/example-monorepo
+      namespace: example-console-prod
+      owner: studio
+      repository: jterrazz/example-console
+      title: Example console
+      volumes:
+        - data
+      workloads:
+        - image: registry.internal.jterrazz.com/example-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          kind: Deployment
+          name: example-console
+  5: |
+    apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        studio.jterrazz.com/smoke-expect: "200"
+        studio.jterrazz.com/smoke-path: /health
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-console
+      name: example-console-web
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`example-console.internal.jterrazz.com`)
+          services:
+            - name: example-console
+              port: 3000
+      tls: {}
+  6: |
+    apiVersion: secrets.infisical.com/v1alpha1
+    kind: InfisicalSecret
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-console
+      name: example-console-registry-infisical
+    spec:
+      authentication:
+        universalAuth:
+          credentialsRef:
+            secretName: infisical-credentials
+            secretNamespace: platform-secrets
+          secretsScope:
+            envSlug: prod
+            projectSlug: studio-ci
+            secretsPath: /
+      hostAPI: https://eu.infisical.com
+      managedKubeSecretReferences:
+        - secretName: registry-credentials
+          secretNamespace: example-console-prod
+          secretType: kubernetes.io/dockerconfigjson
+          template:
+            data:
+              .dockerconfigjson: '{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'
+      syncConfig:
+        resyncInterval: 5m
+  7: |
+    apiVersion: v1
+    kind: PersistentVolume
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/repository: example-console
+        studio.jterrazz.com/unit: example-console
+      name: example-console-prod-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      capacity:
+        storage: 1Gi
+      claimRef:
+        name: example-console-data
+        namespace: example-console-prod
+      hostPath:
+        path: /var/lib/k8s-data/example-console-prod
+        type: DirectoryOrCreate
+      persistentVolumeReclaimPolicy: Retain
+      storageClassName: manual
+  8: |
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-console
+      name: example-console-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      storageClassName: manual
+      volumeName: example-console-prod-data
+  9: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      annotations:
+        studio.jterrazz.com/repository: jterrazz/example-console
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-console
+      name: example-console
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: example-console
+          studio.jterrazz.com/environment: prod
+      strategy:
+        type: Recreate
+      template:
+        metadata:
+          annotations:
+            checksum/files: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+          labels:
+            app.kubernetes.io/instance: example-console-prod
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: example-console
+            app.kubernetes.io/part-of: example-console
+            studio.jterrazz.com/environment: prod
+            studio.jterrazz.com/unit: example-console
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - env:
+                - name: PORT
+                  value: "3000"
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: OTEL_SERVICE_NAME
+                  value: example-console
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+              image: registry.internal.jterrazz.com/example-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 5
+              livenessProbe:
+                httpGet:
+                  path: /health
+                  port: 3000
+                timeoutSeconds: 5
+              name: example-console
+              ports:
+                - containerPort: 3000
+              readinessProbe:
+                httpGet:
+                  path: /health
+                  port: 3000
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  memory: 512Mi
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /health
+                  port: 3000
+                timeoutSeconds: 5
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          imagePullSecrets:
+            - name: registry-credentials
+          initContainers:
+            - command:
+                - /usr/local/bin/bun
+                - node_modules/prisma/build/index.js
+                - --config
+                - apps/console/prisma.config.ts
+                - migrate
+                - deploy
+              env:
+                - name: PORT
+                  value: "3000"
+                - name: DATABASE_URL
+                  value: file:/data/database/main.sqlite
+                - name: OTEL_SERVICE_NAME
+                  value: example-console
+                - name: OTEL_RESOURCE_ATTRIBUTES
+                  value: deployment.environment=prod,deployment.environment.name=prod
+              image: registry.internal.jterrazz.com/example-console@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              name: migrate
+              resources:
+                limits:
+                  memory: 512Mi
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              volumeMounts:
+                - mountPath: /data
+                  name: data
+          securityContext:
+            fsGroup: 1000
+            runAsGroup: 1000
+            runAsUser: 1000
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: example-console-data
+  10: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app.kubernetes.io/instance: example-console-prod
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: example-console
+        app.kubernetes.io/part-of: example-console
+        studio.jterrazz.com/environment: prod
+        studio.jterrazz.com/unit: example-console
+      name: example-console
+    spec:
+      ports:
+        - name: port-3000
+          port: 3000
+          targetPort: 3000
+        - name: v1-http
+          port: 80
+          targetPort: 3000
+      selector:
+        app.kubernetes.io/name: example-console
+        studio.jterrazz.com/environment: prod

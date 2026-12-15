@@ -1,0 +1,50 @@
+# invariant: a synthetic Application, never a copy of one: a shared relay that one platform
+# service alone may call, a status page on the tailnet, holding secrets, reaching the internet.
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: example-relay
+  title: Example relay
+  description: A synthetic shared relay only Grafana calls.
+  owner: studio
+  links:
+    - name: Repository
+      url: https://github.com/jterrazz/example-relay
+
+scope: shared
+deploy: push
+
+runtime:
+  example-relay:
+    port: 8080
+    resources:
+      cpu: 10m
+      memory: 48Mi
+      memoryLimit: 128Mi
+    secrets: [EXAMPLE_TOKEN, EXAMPLE_CHANNEL]
+
+connections:
+  exposes:
+    # invariant: no host, so no route: the NetworkPolicy admits Grafana alone.
+    - name: relay
+      kind: http
+      to: [grafana]
+    # invariant: a shared Application's host, declared once for its one release: tailnet-only.
+    - name: status
+      kind: http
+      host: example-relay.internal.jterrazz.com
+      to: [tailnet]
+  consumes: [telemetry, internet]
+
+health:
+  probes:
+    example-relay:
+      ready: /health
+  checks:
+    - name: relay-answers
+      level: service
+      severity: critical
+      http:
+        connection: relay
+        path: /health

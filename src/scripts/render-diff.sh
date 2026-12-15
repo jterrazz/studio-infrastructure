@@ -8,19 +8,14 @@
 #
 #   ./src/scripts/render-diff.sh                              # against the tag pre-restructure
 #   ./src/scripts/render-diff.sh v1.2.0                       # against another ref
-#   ./src/scripts/render-diff.sh REF --applications DIR       # also the applications, see below
 #   ./src/scripts/render-diff.sh REF --keep DIR               # keep both reduced forms in DIR
-#
-# --applications DIR: DIR holds v1 `application.yaml` files, one per application, named
-# <app>.yaml, as each repository had it at REF. One that has a manifest under
-# charts/manifest/ci/applications is compared with it, environment by environment, REF's app chart
-# against the working tree's manifest chart. One that has none became a Service of the tree
-# (RENAMES), and joins REF's side of the tree.
 #
 # invariant: the first section is the one that addresses live data: every PersistentVolume, its
 # host path, size and reclaim policy. A line that differs there is a volume that starts empty.
 # hazard: an object is matched by namespace and name; NAMESPACES and RENAMES below are the whole
 # list of what moved, applied to REF's side so only real differences show.
+# invariant: the platform's releases alone: an application's render is its own CI's (studio-actions),
+# against its own manifest, which this tree keeps no copy of.
 
 set -euo pipefail
 
@@ -30,13 +25,11 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 
 REF="pre-restructure"
-APPLICATIONS=""
 KEEP=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        --applications) APPLICATIONS="${2:?--applications needs a directory}"; shift 2 ;;
         --keep) KEEP="${2:?--keep needs a directory}"; shift 2 ;;
-        -*) error "Usage: $0 [REF] [--applications DIR] [--keep DIR]"; exit 1 ;;
+        -*) error "Usage: $0 [REF] [--keep DIR]"; exit 1 ;;
         *) REF="$1"; shift ;;
     esac
 done
@@ -44,7 +37,6 @@ done
 # value: old workload or Service name -> new, and old namespace -> new.
 RENAMES='{"registry": "zot", "agentgateway": "mcp-gateway", "studio-intelligence": "cli-proxy-api"}'
 NAMESPACES='{"platform-planning": "platform-workspace", "platform-agents": "platform-ai", "openknowledge": "platform-workspace", "studio-intelligence": "platform-ai"}'
-FIXTURES="$PROJECT_DIR/src/kubernetes/charts/manifest/ci/applications"
 
 for tool in helmfile helm yq jq; do
     command -v "$tool" >/dev/null 2>&1 || { error "$tool is not installed"; exit 1; }
@@ -80,48 +72,6 @@ objects() {
     find "$dir" -name '*.yaml' -print0 | LC_ALL=C sort -z \
         | NAMESPACE="$namespace" xargs -0 yq ea -o=json -I=0 \
             'select(. != null and has("kind")) | .metadata.namespace = (.metadata.namespace // strenv(NAMESPACE))'
-}
-
-# invariant: the environments an application file declares: its `environments` keys, or `shared`.
-environments() {
-    if [ "$(yq '.scope // ""' "$1")" = shared ]; then
-        echo shared
-    else
-        yq '.environments | keys | .[]' "$1"
-    fi
-}
-
-# invariant: one v1 application.yaml, every environment, with REF's app chart.
-render_old_application() {
-    local application="$1" out="$2" name environment instance
-    name="$(yq '.metadata.name' "$application")"
-    helm dependency build "$WORK/old-tree/src/kubernetes/charts/app" >/dev/null 2>&1 || true
-    for environment in $(environments "$application"); do
-        instance="$name-$environment"
-        [ "$environment" = shared ] && instance="$name"
-        mkdir -p "$out/$instance"
-        helm template "$instance" "$WORK/old-tree/src/kubernetes/charts/app" --namespace "$instance" -f "$application" \
-            --set "environment=$environment" --set "meta.repository=jterrazz/$name" \
-            --set "spec.image=registry.internal.jterrazz.com/$name@sha256:built-by-its-own-ci" \
-            > "$out/$instance/all.yaml"
-        objects "$instance" "$out/$instance"
-    done
-}
-
-# invariant: one v2 manifest.yaml, every environment, with the working tree's manifest chart.
-render_new_application() {
-    local manifest="$1" out="$2" name environment instance
-    name="$(yq '.identity.name' "$manifest")"
-    for environment in $(environments "$manifest"); do
-        instance="$name-$environment"
-        [ "$environment" = shared ] && instance="$name"
-        mkdir -p "$out/$instance"
-        helm template "$instance" "$PROJECT_DIR/src/kubernetes/charts/manifest" --namespace "$instance" -f "$manifest" \
-            --set "context.environment=$environment" --set "context.repository=jterrazz/$name" \
-            --set "context.image=registry.internal.jterrazz.com/$name@sha256:built-by-its-own-ci" \
-            > "$out/$instance/all.yaml"
-        objects "$instance" "$out/$instance"
-    done
 }
 
 # shellcheck disable=SC2016 # jq's variables, not the shell's
@@ -253,16 +203,8 @@ compare() {
 section "Rendering $REF"
 git -C "$PROJECT_DIR" worktree add --detach "$WORK/old-tree" "$REF" >/dev/null 2>&1 \
     || { error "cannot check out $REF"; exit 1; }
-paired=()
-{
-    render_tree "$WORK/old-tree" "$WORK/old"
-    if [ -n "$APPLICATIONS" ]; then
-        for application in "$APPLICATIONS"/*.yaml; do
-            # invariant: an application with no fixture became a Service of the tree.
-            [ -f "$FIXTURES/$(basename "$application")" ] || render_old_application "$application" "$WORK/old-became-services"
-        done
-    fi
-} | summarize "$RENAMES" "$NAMESPACES" > "$WORK/old.txt"
+render_tree "$WORK/old-tree" "$WORK/old" \
+    | summarize "$RENAMES" "$NAMESPACES" > "$WORK/old.txt"
 
 section "Rendering the working tree"
 render_tree "$PROJECT_DIR" "$WORK/new" | summarize '{}' '{}' > "$WORK/new.txt"
@@ -270,19 +212,6 @@ render_tree "$PROJECT_DIR" "$WORK/new" | summarize '{}' '{}' > "$WORK/new.txt"
 status=0
 section "The platform ($REF -> working tree; namespaces and names that moved are rewritten on $REF's side)"
 compare "$WORK/old.txt" "$WORK/new.txt" || status=1
-
-if [ -n "$APPLICATIONS" ]; then
-    for application in "$APPLICATIONS"/*.yaml; do
-        fixture="$FIXTURES/$(basename "$application")"
-        [ -f "$fixture" ] || continue
-        name="$(basename "$application" .yaml)"
-        paired+=("$name")
-        render_old_application "$application" "$WORK/old-app-$name" | summarize '{}' '{}' > "$WORK/old-$name.txt"
-        render_new_application "$fixture" "$WORK/new-app-$name" | summarize '{}' '{}' > "$WORK/new-$name.txt"
-        section "Application $name (its application.yaml with $REF's app chart -> ci/applications/$name.yaml with the manifest chart)"
-        compare "$WORK/old-$name.txt" "$WORK/new-$name.txt" || status=1
-    done
-fi
 
 if [ -n "$KEEP" ]; then
     mkdir -p "$KEEP"

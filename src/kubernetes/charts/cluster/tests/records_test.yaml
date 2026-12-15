@@ -4,7 +4,7 @@ templates:
   - templates/rbac/record-reader.yaml
   - templates/admission/record-identity.yaml
 set:
-  grants.records: [studio-portal, studio-prober]
+  grants.records: [example-reader, example-prober]
 tests:
   - it: is a namespaced kind, so a Record's identity is its namespace and its name
     template: templates/crds/record.yaml
@@ -45,8 +45,8 @@ tests:
       - equal:
           path: subjects
           value:
-            - { kind: ServiceAccount, name: studio-portal, namespace: studio-portal }
-            - { kind: ServiceAccount, name: studio-prober, namespace: studio-prober }
+            - { kind: ServiceAccount, name: example-reader, namespace: example-reader }
+            - { kind: ServiceAccount, name: example-prober, namespace: example-prober }
         documentSelector: { path: kind, value: ClusterRoleBinding }
 
   - it: binds no one while nobody is granted

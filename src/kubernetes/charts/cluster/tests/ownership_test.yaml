@@ -50,7 +50,7 @@ tests:
     # could claim by naming itself after it.
     set:
       secretsPathOverrides:
-        /applications/signews-api: /signews-api
+        /applications/example-api: /example-api
         /services/workspace/plan: /studio-infrastructure/plan
         /host: /studio-infrastructure
     documentSelector:
@@ -61,7 +61,7 @@ tests:
           path: spec.variables
           content:
             name: secretsPathOverrides
-            expression: '{"/applications/signews-api":"/signews-api"}'
+            expression: '{"/applications/example-api":"/example-api"}'
 
   - it: keeps a volume inside its own instance's directory
     documentSelector:
@@ -191,24 +191,49 @@ tests:
             name: hosts
             expression: "variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []"
 
-  - it: grants spwn-web its host
+  - it: hands the policy the hosts values.yaml grants, as they are written
+    set:
+      applicationHosts: { example-web: [example.jterrazz.com, www.example.jterrazz.com] }
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy
     asserts:
       - matchRegex:
           path: spec.variables[?(@.name == "applicationHosts")].expression
-          pattern: '"spwn-web":\["spwn\.sh"\]'
+          pattern: '"example-web":\["example\.jterrazz\.com","www\.example\.jterrazz\.com"\]'
 
-  - it: grants the portal its tailnet host and nothing public, which its first deploy routes
-    # hazard: the portal has no authentication of its own; the tailnet-only websecure entrypoint is it.
+  - it: grants a reader of the Records tailnet hosts alone
+    set:
+      applicationHosts: { example-reader: [reader.internal.jterrazz.com] }
+      grants.records: [example-reader]
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy
     asserts:
       - matchRegex:
           path: spec.variables[?(@.name == "applicationHosts")].expression
-          pattern: '"studio-portal":\["portal\.internal\.jterrazz\.com"\]'
+          pattern: '"example-reader":\["reader\.internal\.jterrazz\.com"\]'
+
+  - it: refuses a public host to a reader of the Records, which has no authentication of its own
+    # hazard: such an Application shows the whole estate; the tailnet-only websecure entrypoint is its gate.
+    set:
+      applicationHosts: { example-reader: [reader.internal.jterrazz.com, reader.jterrazz.com] }
+      grants.records: [example-reader]
+    template: templates/admission/app-deployer-ownership.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "applicationHosts.example-reader: reader.jterrazz.com is public, and example-reader is granted `records`: a reader of the estate is granted tailnet hosts (*.internal.jterrazz.com) alone"
+
+  - it: hands the policy the repositories values.yaml pairs with an app named apart from them
+    set:
+      repositoryApplications: { example-monorepo: [example-console] }
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - matchRegex:
+          path: spec.variables[?(@.name == "repositoryApps")].expression
+          pattern: '"example-monorepo":\["example-console"\]'
 
   - it: holds a route to the two entrypoints a unit may listen on
     documentSelector:
@@ -257,7 +282,7 @@ tests:
     # hazard: kube-router judges egress after DNAT: the API server is reached at the node's
     # address, which is a private one, so only the port can be named.
     set:
-      grants.records: [studio-portal, studio-prober]
+      grants.records: [example-reader, example-prober]
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy
@@ -272,7 +297,7 @@ tests:
           path: spec.variables
           content:
             name: recordReaders
-            expression: '["studio-portal","studio-prober"]'
+            expression: '["example-reader","example-prober"]'
 
   - it: holds an InfisicalSecret to the keys the charts write, at every level
     # hazard: the audit's F19: the operator overwrites a ConfigMap of any namespace when a CR's

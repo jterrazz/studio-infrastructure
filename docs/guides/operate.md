@@ -181,8 +181,8 @@ exports/20261215T023000Z/
 ├── counts.tsv.age                                the row counts read at the source, per export
 ├── plan-postgres.pgdumpall.sql.gz.age            postgres
 ├── openpanel-clickhouse.clickhouse.tar.age       clickhouse
-├── signews-api-prod-data.database_main.sqlite.sqlite.gz.age    sqlite, one per database
-└── signews-api-prod-data.files.tar.gz.age        files: the volume without its live databases
+├── example-api-prod-data.database_main.sqlite.sqlite.gz.age    sqlite, one per database
+└── example-api-prod-data.files.tar.gz.age        files: the volume without its live databases
 ```
 
 The snapshot
@@ -269,9 +269,9 @@ rm /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
 the old database's `-wal` and `-shm`, which belong to the file being replaced:
 
 ```bash
-age -d -i <identity file> signews-api-prod-data.database_main.sqlite.sqlite.gz.age | gunzip \
-  > /var/lib/k8s-data/signews-api-prod/database/main.sqlite
-rm -f /var/lib/k8s-data/signews-api-prod/database/main.sqlite-{wal,shm}
+age -d -i <identity file> example-api-prod-data.database_main.sqlite.sqlite.gz.age | gunzip \
+  > /var/lib/k8s-data/example-api-prod/database/main.sqlite
+rm -f /var/lib/k8s-data/example-api-prod/database/main.sqlite-{wal,shm}
 ```
 
 Grafana's is `grafana-data.grafana.db.sqlite.gz.age`, restored to

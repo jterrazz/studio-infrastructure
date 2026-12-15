@@ -1,6 +1,6 @@
 suite: a unit k3s runs gets its certificates and its one way in
 values:
-  - ../ci/service-bundled.yaml
+  - ../ci/service-bundled-values.yaml
 release:
   name: ci-door-manifest
   namespace: kube-system
