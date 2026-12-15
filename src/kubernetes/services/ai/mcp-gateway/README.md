@@ -83,9 +83,6 @@ that works. Nothing mounts it. What the founder creates:
 | grafana  | `GRAFANA_SERVICE_ACCOUNT_TOKEN` | `/services/telemetry/grafana-mcp` | a service account `mcp-grafana`, role Viewer; the server runs `--disable-write`           |
 | gmail, calendar, drive | `GOOGLE_ADC_JSON` | `/services/ai/mcp-gateway`        | an `authorized_user` file: `gmail.readonly`, `calendar.events.readonly`, `calendar.calendarlist.readonly`, `drive.readonly` |
 
-Until the secrets table is gone, `/services/ai/mcp-gateway` is wherever
-`src/kubernetes/secrets-path-overrides.yaml` says.
-
 ### Activate a server
 
 One pull request, after the key exists in Infisical:

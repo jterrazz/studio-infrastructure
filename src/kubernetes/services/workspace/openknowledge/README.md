@@ -35,8 +35,7 @@ Upstream ships an npm package and no image, so `upstream/Dockerfile` builds one
 ## Not in code
 
 - `GH_TOKEN` is the founder's own gh token, full scope, by his decision of 2026-12-13;
-  it pushes to `jterrazz/studio-knowledge`. In `/services/workspace/openknowledge`
-  (today `/openknowledge`).
+  it pushes to `jterrazz/studio-knowledge`. In `/services/workspace/openknowledge`.
 - `WEB_HTPASSWD` is the editor's htpasswd line (`htpasswd -nB founder`, bcrypt), in the
   same folder; the password stays with the founder. Without the key the front door does
   not start and the editor answers 503: the route stays closed, never open. A new line

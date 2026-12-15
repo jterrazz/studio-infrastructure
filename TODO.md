@@ -2,12 +2,8 @@
 
 Work deliberately left for later. Each line says what unblocks it.
 
-## After the restructure
+## Open
 
-- **The prober and the portal deploy** from their own repositories
-  (`jterrazz/studio-prober`, `jterrazz/studio-portal`), once this tree grants
-  the portal its host (`applicationHosts`) and is deployed. Until the prober
-  runs, no declared check alerts; what alerts is `telemetry/platform`.
 - **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
   creates (`services/ai/mcp-gateway/upstream/inactive.yaml` says which, where
@@ -18,9 +14,21 @@ Work deliberately left for later. Each line says what unblocks it.
   token of audience `mcp-gateway` yet, and the prober does not send one. Then a
   server behind a credential (Plan, `smoke: false`) is checked, and each
   server's check counts its prefixed tools in its group.
-- **The Infisical folders move to the derived tree** (ADR-036), one unit at a
-  time, then `secrets-path-overrides.yaml` is `{}`; cert-manager's DNS-01 token
-  then sits in `/host`, which is the node's, beside the backups' key.
+- **The empty secrets table goes**, in one change with a `charts/manifest`
+  bump: both `secrets-path-overrides.yaml` files are `{}` since every folder
+  moved (ADR-036), but the chart (`_unit.tpl`, `context.secretsPathOverrides`
+  in the schema), the cluster chart's `secretsPathOverrides` and its admission
+  term, the helmfile, the `secrets` role's defaults, `src/scripts/lib/identity.sh` and
+  `chart-pin.test.sh` still read them. Deleting the chart's file is a new
+  version, so it waits for the next chart change.
+- **cli-proxy-api's runbook** (`log-in-to-claude.md`) still lives in the
+  retired `jterrazz/studio-intelligence` repository, where its two alert
+  rules' `runbook_url` point; it moves into the unit's README, then that
+  repository is archived.
+- **jterrazz-web's server analytics**: its server reads
+  `OPENPANEL_CLIENT_SECRET`, but its manifest declares no secret and its keys
+  sit in the Infisical folder `/jterrazz-web`, outside the tree; they move to
+  `/applications/jterrazz-web` with the manifest line, in that repository.
 - **`v1-http`** (charts/manifest, next major) once Grafana's contact point
   dials studio-alerts on its pod port and no application is named on port 80.
 - **`charts/manifest` refuses every rule group's `folder`** (ADR-041), once
@@ -30,8 +38,7 @@ Work deliberately left for later. Each line says what unblocks it.
 - **spwn-web moves to `charts/manifest`**, by its own repository; then
   `legacyChartApps` is empty, its two admission clauses and the frozen
   `app` chart go, and its dashboard link to `/d/platform-workload` is fixed.
-- **The founder's configuration**: `chmod 600` on the cluster Mac's `.env`;
-  one registry push account and one Infisical identity per repository; the
+- **The founder's configuration**: one registry push account and one Infisical identity per repository; the
   Tailscale ACL and GitHub environment rules the security audit listed.
 - **Checks that wait on code elsewhere**, not written as checks until then:
   signews-web and jterrazz-web `alive: /healthz` (a route in each app);
@@ -90,7 +97,7 @@ Work deliberately left for later. Each line says what unblocks it.
     station's `base-debian`, 16 CPU and 30 GB (the new Mac mini M5 Pro), a
     data disk at `/srv/data` with k3s's local-path at `/srv/data/k3s`, and
     the settings with this repository's values (the sysctls of
-    `security/defaults`, upstreams 1.1.1.1 and 9.9.9.9, the CI key). Proof:
+    `security/defaults`, upstreams 1.1.1.1 and 8.8.8.8, the CI key). Proof:
     a new host spec beside `specs/specs/host/sshd/` reading it and the
     node.
   - I1, the roles cut: `site.yml` loses `resolved` and `tailscale` (keeping

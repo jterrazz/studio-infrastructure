@@ -23,16 +23,6 @@ capability and name, and the ownership policy refuses an application's
 `InfisicalSecret` for any other folder or environment. Moving a unit moves its
 folder.
 
-### Where they are today
-
-The founder has not yet moved the secrets into this tree.
-`src/kubernetes/secrets-path-overrides.yaml` maps each
-derived folder to the one its keys are in today; the chart, the ownership
-policy, the `secrets` role and `src/scripts/lib/identity.sh` all read that one
-table (`hazard: temporary`). A folder it does not list is read where derived.
-Moving a folder is: copy its keys to the derived folder, delete its line, bump
-the chart's version, deploy. The table is empty when the move is done.
-
 ## Read by the deploy
 
 `src/ansible/roles/secrets`, the first role of both playbooks, fetches the list

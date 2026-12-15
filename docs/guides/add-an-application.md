@@ -22,7 +22,7 @@ chart published here; what it owes and gets is
    `business.json`) and alert rules, if any.
 5. **A deploy workflow** that calls studio-actions' shared one, with
    `permissions: { contents: read, id-token: write }` and no secret. The
-   chart version it renders is pinned in studio-actions (2.0.0 today).
+   chart version it renders is pinned in studio-actions (`scripts/chart.sh`).
 
 ```yaml
 apiVersion: studio.jterrazz.com/v2

@@ -80,10 +80,10 @@ storage:
   waited for (the upgrade test). An Application's volume is `DirectoryOrCreate`, since its
   first deploy has no directory and its repository cannot create one.
 - **`hostPath.type` cannot be changed on a PersistentVolume that exists** (the API server
-  refuses any change to a volume's source). The volumes the pre-restructure releases
-  created are `DirectoryOrCreate`: a Service's PersistentVolume object is deleted and
-  created again when its unit moved to this chart (`Retain` and a hostPath: the directory and what it holds
-  are untouched), never patched and never re-annotated to a new release.
+  refuses any change to a volume's source). To change it, the
+  PersistentVolume object is deleted and created again (`Retain` and a hostPath: the
+  directory and what it holds are untouched), never patched and never re-annotated to a
+  new release.
 - `backup: none` says the nightly export leaves the volume out (a cache, a queue, a
   registry, what its owner already exports). The chart writes it on the PersistentVolume
   (`studio.jterrazz.com/backup: none`), which is what the export on the node reads; a
@@ -102,11 +102,9 @@ KEY }`, as files). The chart syncs exactly those keys from the unit's Infisical 
 into one Secret, `<unit>-secrets`. The folder is derived, never written: see the table
 above. `secretFiles: { <path>: <secret>/<key> }` mounts a Secret the deploy itself writes.
 
-`src/kubernetes/secrets-path-overrides.yaml` is the one **temporary** table from a derived
-folder to the folder the secrets are in today. The helmfile hands it to every Service
-(`context.secretsPathOverrides`) and to the ownership policy; Ansible reads it too; it ends
-as `{}`. `files/secrets-path-overrides.yaml` is its published part, the `/applications/*`
-lines an Application reads from the chart it pins: deleting one is a new chart version.
+`context.secretsPathOverrides` and `files/secrets-path-overrides.yaml` are what is left of
+the table that pointed a derived folder elsewhere while the secrets moved: both are `{}`,
+and their removal is in [TODO.md](../../../../TODO.md).
 
 ## Connections
 

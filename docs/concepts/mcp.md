@@ -31,8 +31,10 @@ mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`,
   One place answers "what can this agent reach", reviewed in a pull request.
 - **A client is an identity**, not a shared password: a Kubernetes
   ServiceAccount per client (`connections.clients` of the gateway), its token
-  validated by the gateway offline against the cluster's public key. The founder
-  reaches every tool; the agents a subset; the prober lists and calls nothing.
+  validated by the gateway offline against the cluster's public key:
+  `mcp-client-founder` reaches every tool, `mcp-client-agents` a subset (both
+  in `platform-ai`, one-year tokens minted on agent-mac), and the prober's own
+  lists and calls nothing.
 - **A server waiting on its credential** is declared by its unit all the same,
   and written whole in the gateway's `upstream/inactive.yaml`: the key, its
   Infisical folder, its narrowest scope. `src/scripts/tests/mcp-gateway.test.sh`
@@ -43,8 +45,8 @@ mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`,
 The gateway is worth something only if nothing goes around it. An upstream's
 MCP path is left off every Traefik route (`except: [/mcp]`), and its
 NetworkPolicy admits the gateway's pod alone. OpenKnowledge's `/mcp`, which
-has no authentication and whose tools write, delete and import, answered
-anyone on the tailnet until this rule.
+has no authentication and whose tools write, delete and import, is reached
+this way alone.
 
 A server that answers only to its own name (OpenKnowledge, Paperclip,
 mcp-grafana) is reached by its fully qualified Service name, which it is

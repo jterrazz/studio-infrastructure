@@ -15,7 +15,7 @@ the specs project's own check (`make check-specs`). What each proves, and what
 CI adds, is [Test](test.md).
 
 A change to `charts/manifest` (templates, schema, `values.yaml`, anything under
-`files/`: the catalog, the grants, the secrets table) bumps `version:` in its
+`files/`: the catalog, the grants) bumps `version:` in its
 `Chart.yaml`. The registry never takes a version twice and the publisher fails
 a deploy whose chart differs from the one published at its version, so a
 forgotten bump fails the next deploy, loudly; an application gets the change

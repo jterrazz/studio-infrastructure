@@ -7,9 +7,8 @@ for the founder, and in the cluster for the applications that consume it.
 ## Why it is here
 
 One login, many callers: applications write `consumes: [intelligence]` and get
-`STUDIO_INTELLIGENCE_BASE_URL`, never a provider key. It runs upstream's own image; it
-was an application (`studio-intelligence`) before the restructure, and is a Service now
-that nothing of its code is the founder's
+`STUDIO_INTELLIGENCE_BASE_URL`, never a provider key. It runs upstream's own image,
+so it is a Service: nothing of its code is the founder's
 ([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
 
 ## Boundaries
@@ -23,8 +22,6 @@ that nothing of its code is the founder's
 ## Not in code
 
 - The login lives in its volume (`auth-dir`), made through the management panel, whose
-  password `MANAGEMENT_PASSWORD` is in `/services/ai/cli-proxy-api` (today
-  `/studio-intelligence`).
+  password `MANAGEMENT_PASSWORD` is in `/services/ai/cli-proxy-api`.
 - The data directory keeps the old name, `/var/lib/k8s-data/studio-intelligence`.
-- Upstream's image declares no user; it runs as the chart's uid 1000, which has not been
-  proved against the live login yet.
+- Upstream's image declares no user; it runs as the chart's uid 1000.

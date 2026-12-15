@@ -8,7 +8,7 @@ Adding one, step by step, is [Add an application](../guides/add-an-application.m
 ## What an application's repository owes
 
 - **One manifest**, `.infrastructure/manifest.yaml`, `kind: Application`,
-  rendered by `charts/manifest` at the version studio-actions pins (2.0.0).
+  rendered by `charts/manifest` at the version studio-actions pins.
   Every key is [the manifest reference](manifest.md).
 - **`deploy:` on every environment**, or at the root of a shared app:
   `push` deploys it on every push to main and on the weekly rebuild,
@@ -25,13 +25,12 @@ Adding one, step by step, is [Add an application](../guides/add-an-application.m
   a subsystem's name; never `overview`), and `alerts/<name>.yaml`. The chart
   derives the uid (`<app>-<kind>`), title, tags, folder (`Applications/<app>`,
   rule groups included, ADR-041) and links: a dashboard holds panels only, and the CPU, memory and log panels every
-  workload shares are `studio-infrastructure / Workload`'s, linked rather than
+  workload shares are `platform / Workload`'s, linked rather than
   copied ([ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
   An alert rule carries `__dashboardUid__` and `__panelId__` for the panel
   that explains it. The folder is `telemetry/` and nothing else
   ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)),
-  with one temporary exception: spwn-web's `dashboards/`, read by the frozen
-  `app` chart.
+  but for spwn-web, still on the frozen `app` chart.
 - **No secret at all.** The calling job grants
   `permissions: { contents: read, id-token: write }`; Infisical, Tailscale and
   the cluster each accept the job's GitHub OIDC token.
@@ -88,14 +87,6 @@ and deploys the image by digest.
   listed here ([Health](../concepts/health.md)).
 - **Its data kept**: every volume exported nightly unless it says
   `backup: none`, restorable by [Operate](../guides/operate.md#restoring-from-backup).
-
-## Not aligned yet
-
-studio-actions still renders the chart at 1.0.0, which was never published,
-and hands it `context.observability`, the folder's old name. Until its
-`chart.sh` pins 2.0.0 and its deploy passes `context.telemetry`, no
-application deploys through this contract; and each application's
-`.infrastructure/observability/` must become `telemetry/` in the same move.
 
 ## Consequences worth knowing
 
