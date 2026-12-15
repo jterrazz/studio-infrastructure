@@ -17,8 +17,7 @@ Work deliberately left for later. Each line says what unblocks it.
 - **The operator can read the push account.** Its access to `studio-ci`
   covers `REGISTRY_PUSH_*` alongside the `REGISTRY_PULL_*` pair it needs.
   Separate their read permissions when the operator can be limited to the
-  pull pair. After one release, retire `DOCKER_REGISTRY_*` and both readers'
-  fallbacks once the founder has verified the copies.
+  pull pair.
 - **The empty secrets table goes**, in one change with a `charts/manifest`
   bump: both `secrets-path-overrides.yaml` files are `{}` since every folder
   moved (ADR-036), but the chart (`_unit.tpl`, `context.secretsPathOverrides`

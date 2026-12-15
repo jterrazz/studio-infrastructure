@@ -35,10 +35,6 @@ upstream chart takes as a value, and the registry's accounts, from which the
 deploy writes `registry-auth`. The operator syncs the pull account into
 `registry-credentials`.
 
-For one release, each missing or empty push key falls back to its old name,
-`DOCKER_REGISTRY_USERNAME` or `DOCKER_REGISTRY_PASSWORD`. The pull account
-keeps its own keys.
-
 | Folder                              | Keys                                                                            | Read by                      |
 | ----------------------------------- | ------------------------------------------------------------------------------- | ---------------------------- |
 | `/host`                             | `CLOUDFLARE_DNS01_TOKEN`                                                        | both playbooks               |
