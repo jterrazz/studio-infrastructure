@@ -14,10 +14,10 @@ set:
     dashboards:
       service: '{ "panels": [] }'
     alerts:
-      ci-unit: |
+      availability: |
         apiVersion: 1
         groups:
-          - { orgId: 1, name: ci-unit, interval: 1m, rules: [{ uid: ci-unit-down }] }
+          - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }
 tests:
   - it: files the dashboard under the capability the deployer names
     documentSelector: { path: metadata.name, value: ci-unit-dashboard-service }
@@ -30,7 +30,7 @@ tests:
     documentSelector: { path: metadata.name, value: ci-unit-alerts }
     asserts:
       - matchRegex:
-          path: data["ci-unit.yaml"]
+          path: data["ci-unit.availability.yaml"]
           pattern: "(?m)^- folder: Services/workspace/ci-unit$"
 
   - it: follows the capability, so a service that moves capability moves folder with it
@@ -42,13 +42,13 @@ tests:
           path: metadata.annotations.grafana_folder
           value: Services/telemetry/ci-unit
 
-  - it: refuses a Service's group that names a folder, even its own flat name's neighbour
+  - it: refuses a Service's group that names a folder
     set:
       context.telemetry.alerts:
-        ci-unit: |
+        availability: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: ci-unit, folder: platform, rules: [{ uid: ci-unit-down }] }
+            - { orgId: 1, folder: platform, rules: [{ uid: ci-unit-down }] }
     asserts:
       - failedTemplate:
           errorPattern: 'writes `folder: platform`; the folder is derived from the unit, "Services/workspace/ci-unit", never written'
@@ -88,20 +88,20 @@ tests:
     documentSelector: { path: metadata.name, value: ci-unit-alerts }
     asserts:
       - matchRegex:
-          path: data["ci-unit.yaml"]
+          path: data["ci-unit.availability.yaml"]
           pattern: "(?m)^- folder: Host$"
       - matchRegex:
-          path: data["ci-unit.yaml"]
-          pattern: "(?m)^  - uid: ci-unit-down$"
+          path: data["ci-unit.availability.yaml"]
+          pattern: "(?m)^    uid: ci-unit-down$"
 
   - it: refuses a host-level group that writes its folder, Host, by hand
     set:
       context.level: host
       context.telemetry.alerts:
-        ci-unit: |
+        availability: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: ci-unit, folder: Host, rules: [{ uid: ci-unit-down }] }
+            - { orgId: 1, folder: Host, rules: [{ uid: ci-unit-down }] }
     asserts:
       - failedTemplate:
           errorPattern: 'writes `folder: Host`; the folder is derived from the unit, "Host", never written'
@@ -112,3 +112,19 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "context.level"
+
+  - it: titles a host-level dashboard by its kind alone, the folder Host naming where it sits
+    set:
+      context.level: host
+    documentSelector: { path: metadata.name, value: ci-unit-dashboard-service }
+    asserts:
+      - matchRegex:
+          path: data["ci-unit-service.json"]
+          pattern: '"title": "Service"'
+
+  - it: names a Service's group by its file, never by the unit
+    documentSelector: { path: metadata.name, value: ci-unit-alerts }
+    asserts:
+      - matchRegex:
+          path: data["ci-unit.availability.yaml"]
+          pattern: "(?m)^  name: availability$"

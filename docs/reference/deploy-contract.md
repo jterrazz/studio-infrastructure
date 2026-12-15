@@ -23,14 +23,18 @@ Adding one, step by step, is [Add an application](../guides/add-an-application.m
 - **Its telemetry files in Grafana's format**, under `.infrastructure/telemetry/`:
   `dashboards/<kind>.json`, named by audience (`service.json`, `business.json`,
   a subsystem's name; never `overview`), and `alerts/<name>.yaml`. The chart
-  derives the uid (`<app>-<kind>`), title, tags, folder (`Applications/<app>`,
-  rule groups included, ADR-041) and links: a dashboard holds panels only, and the CPU, memory and log panels every
-  workload shares are `platform / Workload`'s, linked rather than
-  copied ([ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
-  An alert rule carries `__dashboardUid__` and `__panelId__` for the panel
-  that explains it. The folder is `telemetry/` and nothing else
+  derives the uid (`<app>-<kind>`), title (`<Kind>`), tags, folder
+  (`Applications/<app>`, rule groups included, ADR-041) and links: a dashboard
+  holds panels only, and the CPU, memory and log panels every workload shares
+  are `Host > Workload`'s, linked rather than copied
+  ([ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
+  The folder is `telemetry/` and nothing else
   ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)),
   but for spwn-web, still on the frozen `app` chart.
+- **No name twice under the app's folder**: a rules file is one rule group,
+  named by the file (`alerts/runtime.yaml` is `runtime`), and a rule's title
+  says the problem (`Event-loop lag high`), never the app's name. An alert rule
+  carries `__dashboardUid__` and `__panelId__` for the panel that explains it.
 - **No secret at all.** The calling job grants
   `permissions: { contents: read, id-token: write }`; Infisical, Tailscale and
   the cluster each accept the job's GitHub OIDC token.

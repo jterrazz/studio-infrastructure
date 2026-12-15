@@ -36,11 +36,10 @@ context:
       service: |
         { "panels": [] }
     alerts:
-      ci-shared: |
+      runtime: |
         apiVersion: 1
         groups:
           - orgId: 1
-            name: ci-shared
             interval: 1m
             rules: []
   catalog:

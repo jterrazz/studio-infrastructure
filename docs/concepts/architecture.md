@@ -53,7 +53,7 @@ written in another tool's format keeps that tool's file.
 <unit>/                     services/<capability>/<service>/, or .infrastructure/ of an app
   manifest.yaml             ours: identity, runtime, storage, connections, health, environments
   telemetry/dashboards/     Grafana's: one <kind>.json per dashboard
-  telemetry/alerts/         Grafana's: one <name>.yaml per rule group
+  telemetry/alerts/         Grafana's: one <name>.yaml per rule group, named by the file
   upstream/                 the tool's: its chart's values.yaml, its config, its Dockerfile
   README.md                 what the code cannot say (a service's)
 ```
@@ -233,7 +233,7 @@ Each clause below is marked `hazard: temporary` where it lives, and
   still deploys through the frozen `app` chart;
 - `v1-http`: an Application's Service also answers on port 80 while anything
   written against the `app` chart dials it there;
-- a rule group's flat `folder: <unit>`, which `charts/manifest` 2.2.0 still
-  accepts and replaces;
+- a rule group's `name: <its file's name>`, which `charts/manifest` 2.3.0
+  still accepts, since 2.2.0 requires it;
 - `secrets-path-overrides.yaml`, in the tree and in the chart: empty, every
   unit reads its derived folder; the code that reads it is still there.

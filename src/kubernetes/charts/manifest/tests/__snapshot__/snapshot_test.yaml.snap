@@ -805,7 +805,7 @@ matches the recorded render of the Application fixture, in prod:
             "ci-test-app",
             "service"
           ],
-          "title": "ci-test-app / Service",
+          "title": "Service",
           "uid": "ci-test-app-service"
         }
     kind: ConfigMap
@@ -824,20 +824,20 @@ matches the recorded render of the Application fixture, in prod:
   22: |
     apiVersion: v1
     data:
-      ci-test-app-extra.yaml: |
+      ci-test-app.queues.yaml: |
         apiVersion: 1
         groups:
         - folder: Applications/ci-test-app
           interval: 5m
-          name: ci-test-app-extra
+          name: queues
           orgId: 1
           rules: []
-      ci-test-app.yaml: |
+      ci-test-app.runtime.yaml: |
         apiVersion: 1
         groups:
         - folder: Applications/ci-test-app
           interval: 1m
-          name: ci-test-app
+          name: runtime
           orgId: 1
           rules: []
     kind: ConfigMap
@@ -2459,7 +2459,7 @@ matches the recorded render of the multi-workload Service fixture:
             "ci-unit",
             "service"
           ],
-          "title": "ci-unit / Service",
+          "title": "Service",
           "uid": "ci-unit-service"
         }
     kind: ConfigMap
@@ -3222,7 +3222,7 @@ matches the recorded render of the shared Application fixture:
             "ci-shared",
             "service"
           ],
-          "title": "ci-shared / Service",
+          "title": "Service",
           "uid": "ci-shared-service"
         }
     kind: ConfigMap
@@ -3241,12 +3241,12 @@ matches the recorded render of the shared Application fixture:
   9: |
     apiVersion: v1
     data:
-      ci-shared.yaml: |
+      ci-shared.runtime.yaml: |
         apiVersion: 1
         groups:
         - folder: Applications/ci-shared
           interval: 1m
-          name: ci-shared
+          name: runtime
           orgId: 1
           rules: []
     kind: ConfigMap

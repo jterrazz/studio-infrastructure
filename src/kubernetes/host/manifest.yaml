@@ -15,7 +15,7 @@ identity:
 
 health:
   # invariant: facts of the cluster that belong to no one unit. The node's disk and memory, a
-  # crash loop, a stale backup or export stay rules (telemetry/alerts/platform.yaml).
+  # crash loop, a stale backup or export stay rules (telemetry/alerts/).
   checks:
     # invariant: the real consequence of a broken registry, or of an upstream one: the reason has
     # no image label, so it is filed here and not under zot.
