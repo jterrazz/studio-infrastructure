@@ -440,6 +440,10 @@ jobs:
           [ -n "$base" ] && [ -n "$head" ] || { echo "helmfile listed no release"; exit 1; }
           old=$(comm -23 <(echo "$base") <(echo "$head"))
           echo "the base tree's releases this tree no longer names: $(echo "$old" | wc -w)"
+          # invariant: the workloads before the `-platform` releases that hold their claims, as the
+          # steps stopped a unit before uninstalling it: a claim still mounted stays Terminating,
+          # and its volume's name is the one the new release creates.
+          old="$(grep -v -- '-platform$' <<< "$old" || true) $(grep -- '-platform$' <<< "$old" || true)"
           # outside: helm as the runner's user, kubeconfig named: `sudo -E` drops KUBECONFIG here.
           for release in $old; do
             if helm --kubeconfig "$KUBECONFIG" status -n "${release%%/*}" "${release##*/}" > /dev/null 2>&1; then
