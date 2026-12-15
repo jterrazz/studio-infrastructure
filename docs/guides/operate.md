@@ -200,7 +200,7 @@ Freshness is two series node-exporter reads from
 `/var/lib/node-exporter/textfile/` and VictoriaMetrics scrapes:
 `studio_export_last_success_timestamp_seconds`, written only when every export
 of a night succeeded (the `platform-export-stale` rule, past 30 hours), and
-`studio_backup_last_success_timestamp_seconds` (`platform-backup-stale`, past
+`studio_snapshot_last_success_timestamp_seconds` (`platform-backup-stale`, past
 36 days). When the export alert fires, `journalctl -u studio-export` on the
 node names the volume, and that night's `index.tsv` carries `failed` on its
 line; the other volumes were still exported.
@@ -298,7 +298,7 @@ From a snapshot. All persistent state is
 on the Mac:
 
 ```bash
-age -d -i <identity file> k8s-data-<stamp>.tar.gz.age | tar -xzf - -C <target>
+age -d -i <identity file> snapshot-<stamp>.tar.gz.age | tar -xzf - -C <target>
 ```
 
 The registry is in neither copy: after restoring onto a new node,

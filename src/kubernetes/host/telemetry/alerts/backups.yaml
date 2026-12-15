@@ -14,7 +14,7 @@ groups:
     labels:
       severity: warning
     annotations:
-      summary: 'The last successful monthly snapshot is over 36 days old: run make backup ARGS=--verify, and read the studio-backup unit''s journal.'
+      summary: 'The last successful monthly snapshot is over 36 days old: run make backup ARGS=--verify, and read the studio-snapshot unit''s journal.'
       value: '{{ humanize $values.B.Value }} days since the last snapshot (alert over 36)'
       __dashboardUid__: platform-node
       __panelId__: '7'
@@ -26,7 +26,9 @@ groups:
       datasourceUid: victoria-metrics
       model:
         refId: A
-        expr: (time() - max(studio_backup_last_success_timestamp_seconds)) / 86400
+        # hazard: temporary: `or` the series' old name until the host layer has run with the
+        # studio-snapshot units (roles/backup); the follow-up PR keeps the new name alone.
+        expr: (time() - max(studio_snapshot_last_success_timestamp_seconds or studio_backup_last_success_timestamp_seconds)) / 86400
         instant: true
     - refId: B
       datasourceUid: __expr__
