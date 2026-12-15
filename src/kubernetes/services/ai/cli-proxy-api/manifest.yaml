@@ -17,7 +17,7 @@ runtime:
     # outside: upstream's own image, run as it ships; it declares no user, the chart gives it 1000.
     # invariant: by digest, the one the cluster ran (2026-12-15): this pod holds the model login,
     # so a re-pushed tag must not reach it unreviewed.
-    image: eceasy/cli-proxy-api:v8.0.44@sha256:be365a6b3ca2b54947e9248c7bb7e1cdb974f66c922d2354b85daec2ad5cc201
+    image: eceasy/cli-proxy-api:v8.1.27@sha256:e3f99bc030c78a8300dfa2ec0e408a3c7afd8e4d94ab8c0ee7f0012802089663
     port: 8317
     command: ["/CLIProxyAPI/CLIProxyAPI", "-config", "/CLIProxyAPI/config.yaml"]
     # hazard: no client key exists on purpose (`api-keys` is empty), so `exposes ... to:` and the
