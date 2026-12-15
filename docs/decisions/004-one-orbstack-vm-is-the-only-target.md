@@ -53,7 +53,7 @@ no provisioning state and no `target` branch anywhere.
   `nameserver 100.100.100.100` itself and the deploy dies at
   `helm registry login`. Diagnosis on a live VM is
   [Operate](../guides/operate.md#dns-on-the-vm).
-- **Three inventories, one group.** `laptop.yml` reaches the VM through
+- **Three inventories, one group.** `orbstack.yml` reaches the VM through
   OrbStack's SSH proxy (`root@<vm>@orb`; `orb` is an ssh-config alias no
   client can present, so anything needing an address uses the tailnet name);
   `ci.yml` reaches it over Tailscale by MagicDNS with the CI deploy key;

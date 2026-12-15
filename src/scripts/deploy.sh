@@ -18,7 +18,7 @@ source "$SCRIPT_DIR/lib/common.sh"
 # Tailscale hostname the private wildcards resolve to.
 VM_NAME="studio-infrastructure"
 VM_DATA_DIR="$HOME/.studio-infrastructure/data"
-INVENTORY="$PROJECT_DIR/src/ansible/inventories/laptop.yml"
+INVENTORY="$PROJECT_DIR/src/ansible/inventories/orbstack.yml"
 
 if [ ! -f "$PROJECT_DIR/.env" ]; then
     error "Missing $PROJECT_DIR/.env: it must define INFISICAL_CLIENT_ID and INFISICAL_CLIENT_SECRET."

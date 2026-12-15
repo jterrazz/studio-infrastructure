@@ -129,7 +129,7 @@ Work deliberately left for later. Each line says what unblocks it.
     (2026-11-20): k3d's hostPath enforces ownership as ext4 did.
   - I4, Deploy runs `site.yml`; the hazard at `deploy.yaml:4-5` goes (the
     rehearsal saw an sshd restart mid-play kept by ControlPersist), with
-    `make deploy`, `src/scripts/deploy.sh` and `inventories/laptop.yml`.
+    `make deploy`, `src/scripts/deploy.sh` and `inventories/orbstack.yml`.
   - I5, the guard re-pointed: the interface and gateway come from
     `ansible_default_ipv4`, accepting `tailscale0` on 22, 80, 443 and 6443
     and the Mac mini's NAT gateway on 22 and 6443 alone; the guard spec

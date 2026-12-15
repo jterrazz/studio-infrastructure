@@ -146,7 +146,7 @@ jobs:
         working-directory: src/ansible
         run: |
           set -euo pipefail
-          ansible-playbook playbooks/site.yml -i inventories/laptop.yml --syntax-check
+          ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
           ansible-playbook playbooks/platform.yml -i inventories/ci.yml --syntax-check
 
   kubernetes:

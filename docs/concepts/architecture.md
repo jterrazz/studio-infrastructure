@@ -213,7 +213,7 @@ Two words carry more than one meaning:
 src/
 ├── ansible/        playbooks/site.yml      base → security → resolved → tailscale → k3s → backup → platform
 │                   playbooks/platform.yml  cluster → cloudflare → helm → releases → publish, what CI runs
-│                   inventories/            laptop.yml · ci.yml · k3d.yml, and group_vars/all/
+│                   inventories/            orbstack.yml · ci.yml · k3d.yml, and group_vars/all/
 ├── kubernetes/     helmfile.yaml.gotmpl    every release, derived from services/ and host/ (ADR-009)
 │                   charts/                 manifest · cluster
 │                   services/<capability>/<service>/   one unit each
