@@ -1,7 +1,11 @@
 # MCP gateway
 
 agentgateway ([agentgateway.dev](https://agentgateway.dev), Apache-2.0, a Linux
-Foundation project), private on the tailnet at `agentgateway.internal.jterrazz.com`.
+Foundation project), private on the tailnet at `gateway-mcp.internal.jterrazz.com`, the MCP gateway: the host
+names the contract a client configures, never the software.
+`agentgateway.internal.jterrazz.com` is its former host, served beside it for one release
+(no redirect: an MCP client POSTs with its token) and removed once its route counts no
+request for 7 days ([TODO](../../../../../TODO.md), Retired names).
 Every MCP server the founder and his agents use sits behind it, in groups; a client is
 a Kubernetes ServiceAccount, admitted to the groups its rules open and the tools they
 allow, nothing else. The concept is [MCP](../../../../../docs/concepts/mcp.md); the
@@ -10,10 +14,10 @@ decision, and why not ToolHive, Obot or ContextForge, is
 
 ```text
 founder's Claude Code ─┐ token of mcp-client-founder           ┌─► openknowledge
-Paperclip's agents ────┼─► agentgateway.internal…/studio/mcp ──┤   (inactive: plan, github, grafana)
+Paperclip's agents ────┼─► gateway-mcp.internal…/studio/mcp ───┤   (inactive: plan, github, grafana)
 mcporter, CLIs ────────┘ token of mcp-client-agents            └
 the prober (in cluster) ── its projected token, tools/list only
-                          agentgateway.internal…/home/mcp ───►  (inactive: gmail, calendar, drive)
+                          gateway-mcp.internal…/home/mcp ────►  (inactive: gmail, calendar, drive)
 ```
 
 One workload, `mcp-gateway`: one Rust binary, whose whole catalogue is
@@ -42,8 +46,8 @@ One workload, `mcp-gateway`: one Rust binary, whose whole catalogue is
   `home` group waits, whole, in `upstream/inactive.yaml`.
 - **A client** is a ServiceAccount: `mcp-client-founder` and `mcp-client-agents`, rendered
   in `platform-ai` from `connections.clients`, and the prober's own (`studio-prober` in
-  its namespace). Its token has audience `gateway-mcp` (`mcp-gateway`, the audience of the tokens minted
-  on 2026-12-15, is accepted beside it until they are re-minted) and is checked offline against
+  its namespace). Its token has audience `gateway-mcp` (the host's word; `mcp-gateway`, the audience of
+  the tokens minted on 2026-12-15, is accepted beside it until they are re-minted) and is checked offline against
   the cluster's public key, written in the file (`jwtAuth.jwks`).
 - **Who enters a group** is its `authorization` rules (namespace and ServiceAccount):
   anyone else gets 403, a missing, forged, expired or wrongly addressed token 401.
@@ -117,7 +121,7 @@ mint mcp-client-agents MCP_TOKEN_AGENTS
 
 ```sh
 claude mcp remove --scope user studio
-claude mcp add --scope user --transport http studio https://agentgateway.internal.jterrazz.com/studio/mcp \
+claude mcp add --scope user --transport http studio https://gateway-mcp.internal.jterrazz.com/studio/mcp \
   --header 'Authorization: Bearer ${MCP_TOKEN_FOUNDER}'
 ```
 
@@ -125,7 +129,7 @@ claude mcp add --scope user --transport http studio https://agentgateway.interna
 run time, so a generated CLI holds none.
 
 ```sh
-npx mcporter config add studio https://agentgateway.internal.jterrazz.com/studio/mcp \
+npx mcporter config add studio https://gateway-mcp.internal.jterrazz.com/studio/mcp \
   --header 'Authorization=Bearer ${MCP_TOKEN_FOUNDER}' --scope home
 npx mcporter list studio --status --json --exit-code   # counts.ok, and an exit code
 npx mcporter list studio                                # the tools, with their signatures
@@ -139,7 +143,7 @@ injects servers of its own, which drops the user scope: the file is what survive
 
 ```sh
 cat > ~/.config/studio-mcp/agents.mcp.json <<'EOF'
-{"mcpServers":{"studio":{"type":"http","url":"https://agentgateway.internal.jterrazz.com/studio/mcp","headers":{"Authorization":"Bearer ${MCP_TOKEN_AGENTS}"}}}}
+{"mcpServers":{"studio":{"type":"http","url":"https://gateway-mcp.internal.jterrazz.com/studio/mcp","headers":{"Authorization":"Bearer ${MCP_TOKEN_AGENTS}"}}}}
 EOF
 chmod 600 ~/.config/studio-mcp/agents.mcp.json
 ```
@@ -159,7 +163,7 @@ the chart can mount one; until then its `mcp` checks dial each server directly.
 
 ## The UI
 
-`https://agentgateway.internal.jterrazz.com/ui`, user `admin@jterrazz.com`, the password
+`https://gateway-mcp.internal.jterrazz.com/ui`, user `admin@jterrazz.com`, the password
 `UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on agent-mac. Its htpasswd line lives
 in Infisical, `/services/ai/mcp-gateway` `UI_HTPASSWD`, mounted as a file. The UI shows
 the groups, their servers and policies, the raw config, and a playground. It edits

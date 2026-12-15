@@ -1,16 +1,21 @@
 # cli-proxy-api
 
-The `gateway-ai` capability, the AI gateway: the model gateway every application calls, holding the
-estate's one Claude subscription login. Private at `intelligence.internal.jterrazz.com`
-for the founder, and in the cluster for the applications that consume it.
+The `gateway-ai` capability, the AI gateway: the model gateway every application calls,
+holding the estate's one Claude subscription login. Private at
+`https://gateway-ai.internal.jterrazz.com` for the founder, and in the cluster for the
+applications that consume it. The host and the capability name the contract a client
+configures, never the software: another gateway would keep both.
+
+`intelligence.internal.jterrazz.com`, the capability `intelligence` and
+`STUDIO_INTELLIGENCE_BASE_URL` are the former names, still served for one release beside
+the new ones (no redirect: a client POSTs). They go once the route counts no request for
+7 days and no application consumes `intelligence` ([TODO](../../../../../TODO.md),
+Retired names).
 
 ## Why it is here
 
 One login, many callers: applications write `consumes: [gateway-ai]` and get
-`GATEWAY_AI_BASE_URL`, never a provider key. `intelligence` and
-`STUDIO_INTELLIGENCE_BASE_URL`, the former names, still resolve and are injected beside the
-new ones until no application consumes `intelligence` ([TODO](../../../../../TODO.md),
-Retired names). It runs upstream's own image,
+`GATEWAY_AI_BASE_URL`, never a provider key. It runs upstream's own image,
 so it is a Service: nothing of its code is the founder's
 ([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
 
@@ -57,7 +62,7 @@ Two ways land the same token in `/data`; the running proxy picks the file up by 
 with no restart, and it survives every deploy because the volume does.
 
 1. **The management panel**, from a browser on the tailnet: open
-   `https://intelligence.internal.jterrazz.com/management.html`, sign in with
+   `https://gateway-ai.internal.jterrazz.com/management.html`, sign in with
    `MANAGEMENT_PASSWORD`, start the Claude login on the OAuth page and approve it. Claude
    then redirects to `http://localhost:54545/callback?code=...&state=...`, which fails to
    load: that listener is in the pod. Paste the whole failed URL into the panel's

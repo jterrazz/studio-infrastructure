@@ -8,7 +8,7 @@ identity:
   owner: studio
   links:
     - name: Gateway
-      url: https://agentgateway.internal.jterrazz.com/ui
+      url: https://gateway-mcp.internal.jterrazz.com/ui
     - name: Upstream
       url: https://agentgateway.dev
 
@@ -33,12 +33,11 @@ runtime:
 
 connections:
   exposes:
-    # hazard: this host moves to gateway-mcp.internal.jterrazz.com in the next change, never in the one
-    # that adds its retired twin below: a route whose host changes while its twin is created leaves
-    # the host unrouted for about 2 s (rehearsal, 2026-12-15).
+    # invariant: the host names the contract a client configures (gateway-mcp), never the
+    # software: every client's configuration holds this URL.
     - name: web
       kind: http
-      host: agentgateway.internal.jterrazz.com
+      host: gateway-mcp.internal.jterrazz.com
       to: [tailnet]
     # invariant: a retired host is an entry named `retired-<its first label>`, so its route is
     # `<unit>-retired-<label>` and Host > Ingress, Retired hosts, counts it without a list.
