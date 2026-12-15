@@ -375,7 +375,7 @@ jobs:
       # invariant: the play's k8s modules run here, on the node's python3-kubernetes version.
       - name: Install Ansible, its collections and the node's k8s client library
         run: |
-          pip install -r src/ansible/requirements.txt kubernetes==37.0.3
+          pip install -r src/ansible/requirements.txt kubernetes==30.1.0
           ansible-galaxy collection install -r src/ansible/requirements.yml
 
       - name: Create the k3d cluster at the production k3s version
