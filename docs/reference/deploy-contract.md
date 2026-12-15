@@ -82,7 +82,7 @@ and deploys the image by digest.
 
 - **A first deploy that needs no change here**, once its hosts are granted:
   namespace and RoleBinding are created by the deploy itself.
-- **Flows by name**: `consumes: [telemetry]` and `[intelligence]` inject the
+- **Flows by name**: `consumes: [telemetry]` and `[gateway-ai]` inject the
   endpoint and open the egress; a Service it names must name it back
   ([Connections](../concepts/connections.md)).
 - **Health by declaration**: its routes are probed from their smoke contract,

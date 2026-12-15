@@ -4,6 +4,17 @@ Work deliberately left for later. Each line says what unblocks it.
 
 ## Open
 
+- **Retired names** (the gateways' rename, 2026-12-15), each removed in one
+  pull request once its condition holds, never on a date alone:
+  - the routes `cli-proxy-api-retired-intelligence` (`intelligence.internal`) and
+    `mcp-gateway-retired-agentgateway` (`agentgateway.internal`), once Host >
+    Ingress, Retired hosts, counts no request on them for 7 days in a row, counted
+    from the deploy that moved `web` to the new hosts;
+  - the capability `intelligence` and `STUDIO_INTELLIGENCE_BASE_URL` (a
+    `charts/manifest` bump), once every application consumes `gateway-ai`,
+    reads `GATEWAY_AI_BASE_URL` and is deployed with the chart that injects it;
+  - the token audience `mcp-gateway` in `upstream/config.yaml`, once every
+    client token is minted for `gateway-mcp` (the namespace move re-mints them).
 - **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
   creates (`services/ai/mcp-gateway/upstream/inactive.yaml` says which, where

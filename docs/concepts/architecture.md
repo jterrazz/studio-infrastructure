@@ -230,8 +230,8 @@ Two words carry more than one meaning:
   holds the dashboards and rules of the node, the cluster and the ingress,
   which no single service owns.
 - **capability** is a folder under `services/`, and also an `exposes` entry
-  that injects env into its consumers (`telemetry`, `intelligence`): the
-  second is consumed by name, and `intelligence` is provided by a service of
+  that injects env into its consumers (`telemetry`, `gateway-ai`): the
+  second is consumed by name, and `gateway-ai` is provided by a service of
   the `ai` capability.
 
 ## The tree

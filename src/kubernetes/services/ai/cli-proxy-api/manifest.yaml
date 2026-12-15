@@ -3,7 +3,7 @@ kind: Service
 
 identity:
   name: cli-proxy-api
-  title: Intelligence gateway
+  title: AI gateway
   description: The model gateway every application calls; it holds the estate's one Claude login.
   owner: studio
   links:
@@ -50,17 +50,44 @@ storage:
 
 connections:
   exposes:
-    # invariant: the `intelligence` capability: a consumer gets the endpoint its client reads.
+    # invariant: the `gateway-ai` capability: a consumer gets the endpoint its client reads.
+    # hazard: temporary, one release: STUDIO_INTELLIGENCE_BASE_URL is injected beside
+    # GATEWAY_AI_BASE_URL until every consumer reads the new name (TODO.md, Retired names).
+    - name: gateway-ai
+      kind: http
+      to: [signews-api]
+      capability:
+        env:
+          GATEWAY_AI_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
+          STUDIO_INTELLIGENCE_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
+    # hazard: retired, kept until no application consumes it: the capability's former name. An
+    # application deploys with the published chart on its own schedule, so the old name resolves
+    # until the last one writes `consumes: [gateway-ai]` (TODO.md, Retired names).
     - name: intelligence
       kind: http
       to: [signews-api]
       capability:
         env:
+          GATEWAY_AI_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
           STUDIO_INTELLIGENCE_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
+    # hazard: this host moves to gateway-ai.internal.jterrazz.com in the next change, never in the one
+    # that adds its retired twin below: a route whose host changes while its twin is created leaves
+    # the host unrouted for about 2 s (rehearsal, 2026-12-15).
     - name: web
       kind: http
       host: intelligence.internal.jterrazz.com
       to: [tailnet]
+    # invariant: a retired host is an entry named `retired-<its first label>`, so its route is
+    # `<unit>-retired-<label>` and Host > Ingress, Retired hosts, counts it without a list.
+    # hazard: retired, served beside the new host and never redirected (a client POSTs, and does
+    # not follow a redirect with its body): removed once its route has counted no request for 7
+    # days (Host > Ingress, Retired hosts; TODO.md, Retired names).
+    - name: retired-intelligence
+      kind: http
+      host: intelligence.internal.jterrazz.com
+      to: [tailnet]
+      # invariant: no probe of ours calls it, so its count is its real clients alone.
+      smoke: false
   # outside: the model providers.
   consumes: [internet]
 
@@ -76,7 +103,7 @@ health:
       level: service
       severity: critical
       http:
-        connection: intelligence
+        connection: gateway-ai
         path: /v1/models
         match:
           data[0].object: model

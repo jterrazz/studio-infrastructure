@@ -198,6 +198,9 @@ block but the public internet (charts/cluster): what it would refuse at admissio
 {{- $rules = append $rules (dict "to" (list (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $offer.namespace)) "podSelector" (dict "matchLabels" $entry.selector))) "ports" (list (dict "port" (int $entry.port)))) -}}
 {{- end -}}
 {{- end -}}
+{{- /* invariant: one rule per port: two entries of one port open it once (a capability and its
+       former name, during a rename). */ -}}
+{{- $rules = $rules | uniq -}}
 {{- if not $rules -}}
 {{- fail (printf "connections.consumes: %s consumes %q, but %s exposes nothing to it; a flow takes both sides (add %s to an `exposes ... to:` of %s)" $unit.name $name $provider $unit.name $provider) -}}
 {{- end -}}

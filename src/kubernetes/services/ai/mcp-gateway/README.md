@@ -42,7 +42,8 @@ One workload, `mcp-gateway`: one Rust binary, whose whole catalogue is
   `home` group waits, whole, in `upstream/inactive.yaml`.
 - **A client** is a ServiceAccount: `mcp-client-founder` and `mcp-client-agents`, rendered
   in `platform-ai` from `connections.clients`, and the prober's own (`studio-prober` in
-  its namespace). Its token has audience `mcp-gateway` and is checked offline against
+  its namespace). Its token has audience `gateway-mcp` (`mcp-gateway`, the audience of the tokens minted
+  on 2026-12-15, is accepted beside it until they are re-minted) and is checked offline against
   the cluster's public key, written in the file (`jwtAuth.jwks`).
 - **Who enters a group** is its `authorization` rules (namespace and ServiceAccount):
   anyone else gets 403, a missing, forged, expired or wrongly addressed token 401.
@@ -105,7 +106,7 @@ printed. One year; an expired token is a plain 401.
 # value: one line per client; a failed mint writes nothing (the line is appended only when T is set).
 mint() { T=$(ssh jterrazz.agent@100.122.88.89 "export PATH=\$HOME/.orbstack/bin:\$PATH; \
   orb -m studio-infrastructure sudo k3s kubectl -n platform-ai create token $1 \
-  --audience mcp-gateway --duration 8760h </dev/null") && [ -n "$T" ] \
+  --audience gateway-mcp --duration 8760h </dev/null") && [ -n "$T" ] \
   && sed -i '' "/^$2=/d" ~/.config/studio-mcp/keys.env \
   && printf '%s=%s\n' "$2" "$T" >> ~/.config/studio-mcp/keys.env; unset T; }
 mint mcp-client-founder MCP_TOKEN_FOUNDER
@@ -153,7 +154,7 @@ token is a new one minted and the rule's name changed. Every client runs on agen
 `jterrazz.ops`, so one Unix user can read both tokens: the split names who called what,
 it is not isolation.
 
-**The prober** carries a projected token (`audience: mcp-gateway`) once its manifest and
+**The prober** carries a projected token (`audience: gateway-mcp`) once its manifest and
 the chart can mount one; until then its `mcp` checks dial each server directly.
 
 ## The UI

@@ -25,4 +25,8 @@ type: application
 # Its ConfigMap keys each rules document `<unit>.<file>.yaml` (was `<file>.yaml`): the sidecar
 # writes every unit's into one directory, where two units' file names met.
 # value: 2.3.1 adds the health relay to the catalog so a verdict listener can admit its pods alone.
-version: 2.3.1
+# value: 2.5.0 adds the capability `gateway-ai` (cli-proxy-api), which injects GATEWAY_AI_BASE_URL; during the
+# transition `gateway-ai` and `intelligence`, its former name, each inject both GATEWAY_AI_BASE_URL and
+# STUDIO_INTELLIGENCE_BASE_URL, so an application moves to the new names on its own schedule. An
+# application on 2.4.0 renders as before.
+version: 2.5.0
