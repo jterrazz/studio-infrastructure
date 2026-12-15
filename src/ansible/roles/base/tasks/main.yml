@@ -106,3 +106,33 @@
     dest: /var/lib/k8s-data
     state: link
     force: true
+
+# invariant: the data root on the Mac is its user's alone (0700): it holds every volume, the
+# snapshots and the dumps. Through /mnt/mac a chmod from the node is the Mac's own, and OrbStack
+# shows every file as owned by whoever reads it, so root and every pod's user still read and
+# write beneath it (proven 2026-12-15, uids 0, 472, 999, 65532, before it was applied).
+- name: Keep the Mac data root to its owner
+  ansible.builtin.file:
+    path: "/mnt/mac/Users/{{ lookup('env', 'USER') }}/.studio-infrastructure"
+    state: directory
+    mode: "0700"
+
+# invariant: the files at the top of cli-proxy-api's volume, its OAuth logins, are 0600: they are
+# the estate's one Claude login (specs/specs/host/storage). The directory is read off the unit's manifest, so it follows
+# a path that moves.
+# hazard: cli-proxy-api writes a new login with its own mode; this puts it back on the next run.
+- name: Find the model login's files
+  ansible.builtin.find:
+    paths: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/services/ai/cli-proxy-api/manifest.yaml') | from_yaml).storage.data.path }}"
+    file_type: file
+  register: model_login_files
+
+- name: Keep the model login's files to their owner
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    mode: "0600"
+  loop: "{{ model_login_files.files }}"
+  # invariant: a file's name holds its account's address: the log names it by its place alone.
+  loop_control:
+    index_var: login_index
+    label: "login file {{ login_index }}"
