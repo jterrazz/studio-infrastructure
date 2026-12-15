@@ -107,6 +107,25 @@ curl -s localhost:9153/metrics | grep 'coredns_proxy_request_duration_seconds_co
   cannot be adopted at all: delete it right before the deploy, an outage for
   that workload. Never do this to `zot`: the deploy workflow logs in to it
   first, so recreate it with `make deploy-platform` from the Mac.
+- **Renaming a stateless unit** changes its release. Before merging, copy
+  its Infisical folder to the derived path. Transfer any object that keeps
+  its name to the new release. For agentgateway, record both ServiceAccount
+  UIDs and run these two commands in order (L7).
+
+  ```bash
+  kubectl -n platform-ai annotate sa mcp-client-founder mcp-client-agents meta.helm.sh/release-name=agentgateway --overwrite
+  kubectl -n platform-ai annotate sa mcp-client-founder mcp-client-agents helm.sh/resource-policy=keep --overwrite
+  ```
+
+  Set `priority: 1000` on both old IngressRoutes so requests stay on the
+  old pod until the new one is ready. Add a temporary NetworkPolicy on each
+  destination that still needs to admit the old unit label. The destination
+  can receive its new policy before the gateway switches.
+
+  After Deploy succeeds, verify the new owner and the `keep` annotation
+  on both accounts before running `helm -n platform-ai uninstall mcp-gateway --wait`.
+  Check both UIDs against the ones recorded before the move. Remove the
+  temporary policies, check both clients and retire the old Infisical folder.
 
 ### Test the tailnet path from a peer
 
