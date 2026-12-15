@@ -379,7 +379,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "noValue": "0",
+          "noValue": "never",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -443,7 +443,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "noValue": "0",
+          "noValue": "never",
           "thresholds": {
             "mode": "absolute",
             "steps": [
