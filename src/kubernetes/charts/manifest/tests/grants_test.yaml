@@ -64,7 +64,7 @@ tests:
           content:
             to:
               - namespaceSelector:
-                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, platform] }]
+                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, application, platform, service] }]
               - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
                 podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
 
@@ -112,7 +112,7 @@ tests:
           content:
             to:
               - namespaceSelector:
-                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, platform] }]
+                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, application, platform, service] }]
 
   - it: refuses the portal `checked-units`, which files/grants.yaml grants the prober alone
     values: [../ci/applications/studio-portal.yaml]

@@ -189,7 +189,9 @@ data directory and Infisical folder, with a namespace `<app>-<env>` per
 environment, created by its own deploy, or one `<app>` when `scope: shared`.
 
 Every namespace but Kubernetes' own carries `studio.jterrazz.com/tier:
-platform | app`, and an app namespace also `studio.jterrazz.com/repository`,
+service | application` (`platform | app` until each is relabelled: the
+cluster chart and an app's next deploy move them, and the selectors admit
+both until then), and an app namespace also `studio.jterrazz.com/repository`,
 `studio.jterrazz.com/app` and `studio.jterrazz.com/environment` (or
 `studio.jterrazz.com/scope: shared`), which the ownership policy and the
 platform contract select on. Every key the estate invents is under

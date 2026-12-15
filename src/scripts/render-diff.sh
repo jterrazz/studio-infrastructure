@@ -132,10 +132,15 @@ def matches($selector; $labels):
   (($selector.matchLabels // {}) | to_entries | all(.[]; $labels[.key] == .value))
   and (($selector.matchExpressions // []) | all(.[]; .operator == "In" and (.values | index($labels[.key] // "") != null)));
 def labels: to_entries | map(.key + "=" + (if .key == "kubernetes.io/metadata.name" then (.value | moved) else .value end)) | join(",");
+# invariant: a selector prints its expressions too: one of matchExpressions alone is not "any".
+def expressions: map(.key + " " + (.operator | ascii_downcase) + " (" + ((.values // []) | join(",")) + ")") | join(",");
+def selector($any; $prefix):
+  if ((.matchLabels // {}) == {}) and ((.matchExpressions // []) == []) then $any
+  else $prefix + ([(.matchLabels // {} | select(. != {}) | labels), (.matchExpressions // [] | select(. != []) | expressions)] | join(",")) end;
 def peer:
   if has("ipBlock") then "ip " + .ipBlock.cidr + (if .ipBlock.except then " except " + (.ipBlock.except | join(",")) else "" end)
-  else ([(.namespaceSelector // null | if . == null then "same namespace" elif (.matchLabels // {}) == {} then "any namespace" else "ns " + (.matchLabels | labels) end),
-         (.podSelector // null | if . == null then empty elif (.matchLabels // {}) == {} then "any pod" else "pod " + (.matchLabels | labels) end)] | join(" / "))
+  else ([(.namespaceSelector // null | if . == null then "same namespace" else selector("any namespace"; "ns ") end),
+         (.podSelector // null | if . == null then empty else selector("any pod"; "pod ") end)] | join(" / "))
   end;
 def ports: if (.ports // []) == [] then "all ports" else (.ports | map((.port | tostring) + (if (.protocol // "TCP") != "TCP" then "/" + .protocol else "" end)) | sort | join(",")) end;
 def probe: if . == null then "none" elif .httpGet then "http " + (.httpGet.path // "/") + " :" + (.httpGet.port | tostring) elif .tcpSocket then "tcp :" + (.tcpSocket.port | tostring) elif .exec then "exec " + (.exec.command | join(" ")) else "other" end;

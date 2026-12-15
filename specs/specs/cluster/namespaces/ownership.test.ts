@@ -30,16 +30,17 @@ describe('ownership', () => {
         // When - each is read for what its labels claim
         const violations = namespaces.flatMap(({ metadata: { labels = {}, name } }) => {
             const tier = labels[TIER];
-            if (tier === 'platform') {
+            // hazard: temporary: platform and app until every namespace carries service or application.
+            if (tier === 'service' || tier === 'platform') {
                 return name.startsWith('platform-') && labels[REPOSITORY] === undefined
                     ? []
-                    : [`${name}: a platform namespace is platform-* and owned by no repository`];
+                    : [`${name}: a service namespace is platform-* and owned by no repository`];
             }
-            if (tier === 'app') {
+            if (tier === 'application' || tier === 'app') {
                 return (labels[REPOSITORY] ?? '') !== '' && isNamedByItsLabels(name, labels)
                     ? []
                     : [
-                          `${name}: an app namespace carries its repository, and is <app>-<environment>, or <app> when shared`,
+                          `${name}: an application namespace carries its repository, and is <app>-<environment>, or <app> when shared`,
                       ];
             }
             return [`${name}: no ${TIER} label`];
