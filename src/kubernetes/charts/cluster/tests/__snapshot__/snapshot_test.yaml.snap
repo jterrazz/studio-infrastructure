@@ -632,7 +632,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-ai
   9: |
     apiVersion: networking.k8s.io/v1
@@ -673,7 +673,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-analytics
   12: |
     apiVersion: networking.k8s.io/v1
@@ -714,7 +714,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-networking
   15: |
     apiVersion: networking.k8s.io/v1
@@ -755,7 +755,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-registry
   18: |
     apiVersion: networking.k8s.io/v1
@@ -796,7 +796,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-secrets
   21: |
     apiVersion: networking.k8s.io/v1
@@ -837,7 +837,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: privileged
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-telemetry
   24: |
     apiVersion: networking.k8s.io/v1
@@ -878,7 +878,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-workspace
   27: |
     apiVersion: networking.k8s.io/v1
