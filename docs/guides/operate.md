@@ -124,6 +124,39 @@ If peers time out, `tcpdump -i any 'tcp port 443 and net 100.64.0.0/10'` on the
 node shows the SYNs arriving on `tailscale0`, and `iptables -t nat -L
 ts-postrouting` must list no MASQUERADE (`--snat-subnet-routes=false`, ADR-006).
 
+## Rolling back a k3s upgrade
+
+Before changing the binary, the k3s role saves a consistent SQLite backup
+under `/var/lib/rancher/k3s-upgrade-backups/`. Pick the directory for the
+upgrade being undone. Restoring it discards cluster changes since the backup.
+Keep deploys paused and revert the version pin before the next host run.
+
+Run as root on the node. Set `backup` to that absolute directory first.
+The installer must leave k3s stopped. SQLite can replay the newer database's
+journal over the restored file, so discard both sidecars while k3s is down.
+
+```bash
+set -euo pipefail
+: "${backup:?select the pre-upgrade backup directory}"
+old=${backup##*-from-}
+test -s "$backup/state.db"
+test "$(sqlite3 -readonly "$backup/state.db" 'PRAGMA integrity_check')" = ok
+curl -fsSL https://get.k3s.io -o /tmp/k3s-install.sh
+systemctl stop k3s
+INSTALL_K3S_VERSION="$old" INSTALL_K3S_SKIP_START=true sh /tmp/k3s-install.sh
+test "$(systemctl show k3s -p ActiveState --value)" = inactive
+cd /var/lib/rancher/k3s/server/db
+rm -f state.db-wal state.db-shm
+install -m 0600 "$backup/state.db" state.db
+systemctl start k3s
+k3s kubectl get nodes
+helm list -n kube-system
+```
+
+Check that the node is Ready at the previous version and that
+`gateway-api-crd`, `traefik-crd` and `traefik` are deployed. Run `make smoke`
+from the Mac before reopening deploys.
+
 ## Repaving the cluster
 
 ```bash

@@ -111,6 +111,32 @@
     mode: "0640"
   notify: Restart k3s
 
+# invariant: an upgrade (k3s present, another version pinned) first copies what a rollback needs:
+# the datastore (sqlite's online .backup, consistent while k3s writes), the token, and the
+# secrets-encryption config, without which every Secret in state.db is unreadable. Kept on the
+# node, root only, the last three; the nightly export is the copy off the node.
+# hazard: stop k3s and remove state.db-wal and state.db-shm before restoring state.db
+# (docs/guides/operate.md, Rolling back a k3s upgrade).
+- name: Back up the k3s datastore, token and encryption config before an upgrade
+  ansible.builtin.shell: |
+    set -euo pipefail
+    dest="{{ k3s_data_dir }}-upgrade-backups/$(date -u +%Y%m%dT%H%M%SZ)-from-$(k3s --version | awk 'NR==1{print $3}')"
+    install -d -m 0700 "{{ k3s_data_dir }}-upgrade-backups" "$dest"
+    sqlite3 -cmd '.timeout 30000' "{{ k3s_data_dir }}/server/db/state.db" ".backup '$dest/state.db'"
+    sqlite3 "$dest/state.db" "PRAGMA integrity_check;" | grep -qx ok
+    cp -p "{{ k3s_data_dir }}/server/token" "$dest/server-token"
+    cp -p /etc/rancher/k3s/token "$dest/etc-token"
+    cp -p "{{ k3s_data_dir }}/server/cred/encryption-config.json" "$dest/encryption-config.json"
+    cp -p /etc/rancher/k3s/config.yaml "$dest/config.yaml"
+    chmod -R go-rwx "$dest"
+    ls -1dt "{{ k3s_data_dir }}"-upgrade-backups/*/ | tail -n +4 | xargs -r rm -rf
+    echo "$dest"
+  args:
+    executable: /bin/bash
+  register: k3s_upgrade_backup
+  changed_when: true
+  when: k3s_needs_install and k3s_binary.stat.exists
+
 - name: Download the k3s install script
   ansible.builtin.get_url:
     url: https://get.k3s.io
