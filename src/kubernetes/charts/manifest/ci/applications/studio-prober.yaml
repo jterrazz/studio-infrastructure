@@ -1,44 +1,51 @@
 apiVersion: studio.jterrazz.com/v2
 kind: Application
 
-# invariant: a platform Application: its repository builds and deploys it, and files/grants.yaml
-# grants it `records` and `checked-units`, the two words no other Application may consume.
 identity:
-  name: studio-prober
-  title: Studio prober
-  description: The single executor of every unit's health checks, and the one writer of studio_check_success.
-  owner: studio
-  links:
-    - name: Repository
-      url: https://github.com/jterrazz/studio-prober
+    name: studio-prober
+    title: Studio prober
+    description: The single executor of every unit's health checks, and the one writer of studio_check_success.
+    owner: studio
+    links:
+        - name: Repository
+          url: https://github.com/jterrazz/studio-prober
+        - name: State of the studio
+          url: https://grafana.internal.jterrazz.com/d/studio-prober-studio
 
-# invariant: one prober for every environment's checks: one release in namespace studio-prober.
+# invariant: one prober for every environment's checks: one release in namespace studio-prober,
+# deployed on a push to main.
 scope: shared
 deploy: push
 
 runtime:
-  studio-prober:
-    port: 8080
-    resources:
-      cpu: 10m
-      memory: 64Mi
-      memoryLimit: 128Mi
-    # invariant: no `secrets`: the prober holds no credential, its own or any unit's.
-    env:
-      METRICS_STORE_URL: http://victoria-metrics.platform-telemetry.svc.cluster.local:8428
+    studio-prober:
+        port: 8080
+        resources:
+            cpu: 10m
+            memory: 64Mi
+            memoryLimit: 128Mi
+        # invariant: no `secrets`: the prober holds no credential, its own or any unit's.
+        env:
+            # outside: the metrics store's read path (services/telemetry/victoria-metrics, `query`):
+            # vmauth on 8427 forwards the query API alone, so the prober cannot write or delete a
+            # series; it refuses anything but http://<service>.<namespace>.svc.cluster.local:<port>.
+            METRICS_STORE_URL: http://victoria-metrics.platform-telemetry.svc.cluster.local:8427
 
 connections:
-  exposes:
-    # invariant: VictoriaMetrics alone reads it, and scrapes it.
-    - name: metrics
-      kind: http
-      scrape: /metrics
-      to: [victoria-metrics]
-  # invariant: `records` is the LIST of every Record, `checked-units` every unit that declares a
-  # check, on the ports it checks, `victoria-metrics` the metric checks. Nothing else.
-  consumes: [records, checked-units, victoria-metrics]
+    exposes:
+        # invariant: VictoriaMetrics alone scrapes it; nothing else enters.
+        - name: metrics
+          kind: http
+          scrape: /metrics
+          to: [victoria-metrics]
+    # invariant: `records` is the LIST of every Record (the one right charts/cluster grants it,
+    # `list records`, and egress to the API server's port), `checked-units` every unit that declares
+    # a check, on the ports it checks, `victoria-metrics` the metric checks. Both grants are
+    # studio-infrastructure's (charts/manifest/files/grants.yaml). No `internet`, no `telemetry`:
+    # the logs leave by stdout, the metrics by the scrape.
+    consumes: [records, checked-units, victoria-metrics]
 
 health:
-  probes:
-    studio-prober:
-      ready: /health
+    probes:
+        studio-prober:
+            ready: /health

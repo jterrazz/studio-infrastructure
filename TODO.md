@@ -6,19 +6,10 @@ what follows it is here.
 
 ## After the restructure
 
-- **studio-actions renders 2.0.0 and passes `context.telemetry`.** Its
-  `chart.sh` pins 1.0.0, never published, and its deploy reads
-  `.infrastructure/observability/`. No application deploys through the new
-  chart until it moves; each application's folder becomes `telemetry/` in the
-  same change (signews-api, signews-web, jterrazz-web, studio-console,
-  studio-alerts).
-- **The prober and the portal read Records.** Both branches list ConfigMaps;
-  the portal's manifest consumes `metrics-query`, which no Service exposes
-  (VictoriaMetrics' entry is `victoria-metrics`). Unblocked by their own
-  repositories; until the prober runs, no declared check alerts.
-- **A read-only door on VictoriaMetrics.** Its port takes deletions without a
-  key, and four readers are admitted. A vmauth admitting them on the query
-  path alone; unblocked by nothing but the work.
+- **The prober and the portal deploy** from their own repositories
+  (`jterrazz/studio-prober`, `jterrazz/studio-portal`), once this tree grants
+  the portal its host (`applicationHosts`) and is deployed. Until the prober
+  runs, no declared check alerts; what alerts is `telemetry/platform`.
 - **The MCP gateway admits ServiceAccount tokens** (ADR-038): one SA per client
   in `platform-ai`, the cluster's JWKS in its config, `failOpen`, `stateless`,
   then the two hashed keys go. The JWKS changes when the cluster is rebuilt, so
