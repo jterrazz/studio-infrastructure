@@ -78,7 +78,7 @@ runtime:
   op-postgres:
     # invariant: by digest, the one the cluster runs (2026-12-14): a tag that moves is an engine
     # that changes under a data directory on a restart nobody chose.
-    image: postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     port: 5432
     # outside: the alpine image's `postgres` user.
     securityContext:
@@ -101,7 +101,7 @@ runtime:
   op-redis:
     # hazard: 7.x, not 8; 7.4's AOF is unreadable by 7.2, so forward only (ADR-019).
     # outside: the digest the cluster ran (2026-12-15); upstream has since rebuilt the tag.
-    image: redis:7.4.11-alpine@sha256:57e4255cc971b1c8d6f8a6ca283ac01bc3ecdd914273ef6bfaede87aaecd6541
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     port: 6379
     # outside: the image's `redis` user.
     securityContext:
@@ -127,7 +127,7 @@ runtime:
   # hazard: ClickHouse's no-auth default user: reachable from this unit's pods alone (ADR-019).
   op-clickhouse:
     # hazard: the 26.3 LTS line; a minor bump re-runs the boot test on a copy of the data (ADR-019).
-    image: clickhouse/clickhouse-server:26.3.60.2@sha256:3cbe484d8571988bae07dfe98bb0f62778a5ad8225745be9366acf5f1debd9e8
+    image: clickhouse/clickhouse-server:26.3.77.6@sha256:87196df3ffd59b4dc2652951cca8f7e4ba11440e5a261964603bac49d6ddccdf
     port: 8123
     # outside: the image's `clickhouse` user.
     securityContext:

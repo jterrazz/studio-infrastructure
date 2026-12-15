@@ -16,7 +16,7 @@ runtime:
   # without one.
   paperclip:
     # hazard: 3.4 GB, the agent CLIs included; a bump is a long first pull.
-    image: ghcr.io/paperclipai/paperclip:2026.1207.0@sha256:587d4519df5ddeb56b1f23f69692211f959b6ce7ed64dab8c91e8bec89d114f2
+    image: ghcr.io/paperclipai/paperclip:2026.1214.0@sha256:c02c4afdcd7557abb4c710fad5c0a8dd0c2d03fe5780e6444ba08775b93c13fc
     port: 3100
     env:
       PAPERCLIP_PUBLIC_URL: "https://paperclip.internal.jterrazz.com"
@@ -50,7 +50,7 @@ runtime:
   paperclip-postgres:
     # invariant: by digest, the one the cluster runs (2026-12-14): a tag that moves is an engine
     # that changes under a data directory on a restart nobody chose.
-    image: postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     port: 5432
     # outside: the alpine image's `postgres` user.
     securityContext:
