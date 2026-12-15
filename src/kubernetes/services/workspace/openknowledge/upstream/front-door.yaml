@@ -1,0 +1,40 @@
+# invariant: the front door of the unit (manifest.yaml): every request to the server passes here.
+# The editor and its HTTP API answer only behind the founder's password; `/mcp` passes without one,
+# since the tailnet's route leaves it out and its NetworkPolicy admits the gateway and the prober
+# alone, the gateway holding the keys (mcp-gateway's config.yaml).
+# hazard: agentgateway expands environment variables across this file: a literal dollar is doubled.
+
+gateways:
+  main: {port: 8080}
+
+routes:
+- name: health
+  gateways: main
+  matches: [{path: {exact: /health}}]
+  policies:
+    directResponse: {body: "ok", status: 200}
+
+# invariant: the gateway dials the front door's Service; the server answers only its own name
+# (manifest.yaml, OK_BIND), so the Host is rewritten to it.
+- name: mcp
+  gateways: main
+  matches: [{path: {pathPrefix: /mcp}}]
+  policies:
+    urlRewrite: {authority: {full: openknowledge-server.platform-workspace.svc.cluster.local}}
+  backends:
+  - host: openknowledge-server.platform-workspace.svc.cluster.local:8080
+
+# invariant: everything else, the editor and its API (writes, deletes, renames, restores): 401
+# without the password. The Host stays Traefik's, the external URL the server consents to.
+# invariant: no file, no listener: agentgateway refuses to start without the htpasswd, so a
+# missing secret closes the route instead of opening it.
+- name: editor
+  gateways: main
+  policies:
+    basicAuth:
+      mode: strict
+      realm: openknowledge
+      htpasswd: {file: /secrets/WEB_HTPASSWD}
+    urlRewrite: {authority: none}
+  backends:
+  - host: openknowledge-server.platform-workspace.svc.cluster.local:8080

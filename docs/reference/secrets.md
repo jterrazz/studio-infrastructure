@@ -81,7 +81,7 @@ unit's folder into `<unit>-secrets`, the only Secret the unit's workloads read.
 | otel-collector   | `LANGFUSE_BASIC_AUTH`                                                                       |
 | openpanel        | `DATABASE_URL`, `DATABASE_URL_DIRECT`, `COOKIE_SECRET`, `POSTGRES_PASSWORD`                 |
 | plan             | `DATABASE_URL`, `APP_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (the object store's as files), `POSTGRES_PASSWORD` |
-| openknowledge    | `GH_TOKEN`                                                                                  |
+| openknowledge    | `GH_TOKEN`; `WEB_HTPASSWD`, as a file (the editor's front door)                            |
 | paperclip        | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `PAPERCLIP_AGENT_JWT_SECRET`, `PAPERCLIP_TOOL_ACTION_SIGNING_SECRET`, `POSTGRES_PASSWORD` |
 | cli-proxy-api    | `MANAGEMENT_PASSWORD`                                                                       |
 | mcp-gateway      | `UI_HTPASSWD`, as a file; each server's credential once it is active (`upstream/inactive.yaml`: `PLAN_API_KEY`, `GITHUB_MCP_TOKEN`, `GOOGLE_ADC_JSON`) |

@@ -13,7 +13,29 @@ identity:
       url: https://github.com/jterrazz/studio-knowledge
 
 runtime:
+  # invariant: the front door, and the one workload either route reaches: the editor answers only
+  # behind the founder's password, `/mcp` only to the gateway (README.md, Boundaries). It keeps the
+  # unit's name, so its Service is the one the gateway already dials and the catalog is unchanged.
+  # hazard: the server below has no authentication of its own, and its HTTP API writes, deletes,
+  # renames and restores: nothing but this workload may be routed to it.
   openknowledge:
+    image: ghcr.io/agentgateway/agentgateway:v1.8.1
+    port: 8080
+    args: ["-f", "/app/config.yaml"]
+    files:
+      /app/config.yaml: upstream/front-door.yaml
+    # invariant: the editor's htpasswd, read as a file by the config. Fail-closed: while the key is
+    # absent from the unit's Infisical folder the pod does not start, and the route answers 503.
+    secretFiles:
+      /secrets/WEB_HTPASSWD: WEB_HTPASSWD
+    # value: the Deployment was the server's, with a volume, and is patched in place: a change of
+    # strategy on a live Deployment is refused, so it keeps the server's.
+    strategy: Recreate
+    resources:
+      cpu: 10m
+      memory: 32Mi
+      memoryLimit: 128Mi
+  openknowledge-server:
     # invariant: built here from upstream/Dockerfile (.github/workflows/images.yaml), which publishes
     # the tag this names: the npm package's version, then the image's own revision.
     image: registry.internal.jterrazz.com/openknowledge:0.89.22-1
@@ -31,9 +53,10 @@ runtime:
       # the external URL's, or an entry of OK_BIND, and it has no other setting for that. So its
       # one bind entry is its own Service name, exact and fully qualified (the short name and a
       # trailing dot are refused), which `hostAliases` below resolves to every interface: the
-      # gateway then reaches it by that name, with no adapter and no address. A second entry
-      # would be a second listener on the same port, which fails. Overrides the image's 0.0.0.0.
-      OK_BIND: "openknowledge.platform-workspace.svc.cluster.local"
+      # front door (its `/mcp` rewrites the Host to it) and the prober's checks then reach it by
+      # that name, with no address. A second entry would be a second listener on the same port,
+      # which fails. Overrides the image's 0.0.0.0.
+      OK_BIND: "openknowledge-server.platform-workspace.svc.cluster.local"
       # value: remote MCP sessions are invisible to the idle timer; off, they are never cut.
       OK_IDLE_SHUTDOWN: "off"
       TZ: "Europe/Paris"
@@ -50,7 +73,7 @@ runtime:
     # scope, by his decision of 2026-12-13.
     secrets: [GH_TOKEN]
     hostAliases:
-      "0.0.0.0": [openknowledge.platform-workspace.svc.cluster.local]
+      "0.0.0.0": [openknowledge-server.platform-workspace.svc.cluster.local]
     # invariant: one writer per volume, which the mount's Recreate strategy guarantees.
     mounts:
       data: /data
@@ -66,34 +89,45 @@ storage:
 
 connections:
   exposes:
-    # invariant: the editor, on the tailnet.
+    # invariant: the editor, on the tailnet, behind the front door's basic auth.
     # hazard: the MCP server has no authentication of its own and its tools write, delete and
     # import: `/mcp` is left out of the tailnet's route, where it answered anyone on the tailnet,
     # and is reached through the gateway alone (below), which holds the keys.
+    # invariant: the smoke contract is the lock itself: `/` without a password answers 401, from
+    # outside (specs/specs/api) and from inside (the derived `web` check).
     - name: web
       kind: http
       host: openknowledge.internal.jterrazz.com
       except: [/mcp]
       to: [tailnet]
+      smoke: {path: /, expect: "401"}
     # invariant: the MCP server, for the gateway alone: agents reach it through mcp-gateway.
     - name: mcp
       kind: mcp
       path: /mcp
       to: [mcp-gateway]
-  # outside: github.com, for the clone and the sync.
-  consumes: [internet]
+  # outside: github.com, for the clone and the sync; the front door reaches nothing outside.
+  consumes:
+    - name: internet
+      workloads: [openknowledge-server]
 
 health:
   probes:
+    # invariant: a direct response of the front door's own config: the listener is up and the
+    # config, htpasswd included, loaded.
     openknowledge:
+      ready: /health
+    openknowledge-server:
       ready: /readyz
       alive: /healthz
   checks:
+    # invariant: the server's own state is read on its own Service, past the front door, which
+    # would answer 401 to the prober.
     - name: editor-ready
       level: service
       severity: critical
       http:
-        connection: web
+        workload: openknowledge-server
         path: /readyz
         match:
           ready: true
@@ -105,7 +139,7 @@ health:
       severity: critical
       for: 15m
       http:
-        connection: web
+        workload: openknowledge-server
         path: /api/sync/status
         match:
           syncEnabled: true
