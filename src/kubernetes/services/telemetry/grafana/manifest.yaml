@@ -76,7 +76,9 @@ health:
       for: 0m
       metric:
         query: sum(increase(grafana_alerting_notifications_failed_total[15m]))
-        above: 0
+        # invariant: the counter is born at the first failure: absent means none failed.
+        below: 1
+        absent: ok
     - name: rules-evaluate
       level: detail
       severity: warning
