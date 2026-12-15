@@ -77,7 +77,9 @@ health:
       metric:
         query: sum(increase(grafana_alerting_notifications_failed_total[15m]))
         # invariant: the counter is born at the first failure: absent means none failed.
-        below: 1
+        # invariant: the prober fails a sample past a threshold (`below`: under it, `above`: over it),
+        # so a failure counter takes `above: 0`; `below: 1` would fail while nothing fails.
+        above: 0
         absent: ok
     - name: rules-evaluate
       level: detail
