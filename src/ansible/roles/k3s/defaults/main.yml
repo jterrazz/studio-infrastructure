@@ -1,3 +1,4 @@
 ---
 k3s_data_dir: /var/lib/rancher/k3s
 k3s_node_ip: "{{ ansible_default_ipv4.address }}"
+k3s_resolv_conf: /etc/rancher/k3s/resolv.conf

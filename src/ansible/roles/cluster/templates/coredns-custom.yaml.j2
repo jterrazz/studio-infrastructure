@@ -18,5 +18,5 @@ data:
         rcode NOERROR
         fallthrough
       }
-      forward . 1.1.1.1 9.9.9.9
+      forward . {{ dns_upstreams | join(' ') }}
     }

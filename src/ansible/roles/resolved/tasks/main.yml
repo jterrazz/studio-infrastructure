@@ -23,7 +23,7 @@
     mode: "0644"
     content: |
       [Resolve]
-      DNS=1.1.1.1 9.9.9.9
+      DNS={{ dns_upstreams | join(' ') }}
       FallbackDNS=1.0.0.1 8.8.8.8
       # Both default to yes and both open a listener on 5355 (LLMNR) and
       # 5353 (mDNS) bound to every interface, answerable by any peer on the
