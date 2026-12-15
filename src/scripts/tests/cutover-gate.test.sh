@@ -25,12 +25,24 @@ without() { awk -v u="$2" '!($0 ~ "^    - " u "[[:space:]]*$")' "$1/src/kubernet
 echo "cutover gate"
 if [ -f "$ROOT/src/kubernetes/cutover.yaml" ]; then
     full="$work/full"; mkdir -p "$full/src/kubernetes"; cp "$ROOT/src/kubernetes/cutover.yaml" "$full/src/kubernetes/"
-    check "the tree as committed (every unit pending) is refused" refuses "$full"
-    for u in $(yq -r '.cutover.pending[]' "$full/src/kubernetes/cutover.yaml"); do last=$u; without "$full" "$u"; done
+    if [ -n "$(yq -r '.cutover.pending // [] | .[]' "$full/src/kubernetes/cutover.yaml")" ]; then
+        check "the tree as committed (every unit pending) is refused" refuses "$full"
+    fi
+    for u in $(yq -r '.cutover.pending // [] | .[]' "$full/src/kubernetes/cutover.yaml"); do last=$u; without "$full" "$u"; done
     check "every unit deleted (after the last unit step) is accepted" passes "$full"
     one="$work/one"; mkdir -p "$one/src/kubernetes"; cp "$ROOT/src/kubernetes/cutover.yaml" "$one/src/kubernetes/"
-    for u in $(yq -r '.cutover.pending[]' "$one/src/kubernetes/cutover.yaml"); do [ "$u" = "${last:-}" ] || without "$one" "$u"; done
-    check "one unit left pending (${last:-none}) is refused" refuses "$one"
+    for u in $(yq -r '.cutover.pending // [] | .[]' "$one/src/kubernetes/cutover.yaml"); do [ "$u" = "${last:-}" ] || without "$one" "$u"; done
+    if [ -n "${last:-}" ]; then
+        check "one unit left pending ($last) is refused" refuses "$one"
+    else
+        # invariant: the committed list is empty once the last unit step has run: the file as the
+        # steps left it is accepted, and the same file with one unit put back under its comments is
+        # refused, so the gate still reads the real file's shape.
+        check "the tree as committed (no unit pending) is accepted" passes "$ROOT"
+        awk '/^  pending:/ { on = 1; print; next } on && !/^    / { print "    - zot"; on = 0 } { print }' \
+            "$ROOT/src/kubernetes/cutover.yaml" > "$one/src/kubernetes/cutover.yaml"
+        check "the committed file with one unit put back (zot) is refused" refuses "$one"
+    fi
 fi
 check "a commented item is not a pending unit" passes "$(tree comment $'cutover:\n  pending:\n    # invariant: x\n  tunnel: true\n')"
 check "the flow form [] is accepted" passes "$(tree flow $'cutover:\n  pending: []\n')"

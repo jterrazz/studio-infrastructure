@@ -63,6 +63,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # hazard: version and sha256 pinned: the image's apt shellcheck (0.10) reads a single-quoted
+      # `sh -c` script handed through a wrapper function (studio-export.sh's in_pod) as SC2016,
+      # which 0.12, the version `make check` runs on the Mac, does not.
+      - name: Install ShellCheck
+        run: |
+          set -euo pipefail
+          SHELLCHECK_VERSION=0.12.0
+          SHELLCHECK_SHA256=ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491
+          curl -sSL -o /tmp/shellcheck.tar.xz \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.aarch64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  /tmp/shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/shellcheck.tar.xz -C /tmp "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          sudo mv "/tmp/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck
+          shellcheck --version
+
       - name: ShellCheck
         run: shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
 
@@ -398,6 +413,30 @@ jobs:
         run: >-
           ansible-playbook playbooks/platform.yml -i inventories/k3d.yml
           -e "@$RUNNER_TEMP/k3d-vars.yml" --skip-tags cloudflare,publish
+
+      # hazard: temporary (src/kubernetes/cutover.yaml): goes with that file. Each cutover step
+      # uninstalled its unit's old releases before the deploy that renders the unit (the cutover's
+      # aliases take the old Services' names, plan-postgres in platform-planning among them), so a
+      # base from before the restructure is upgraded the same way: every release the base tree
+      # deploys and this tree no longer names is uninstalled first. A base that already holds this
+      # tree's releases leaves nothing to uninstall.
+      - name: Uninstall what the cutover uninstalled
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+          NODE_NAME: ci-render
+          GRAFANA_ADMIN_PASSWORD: ci-render
+          PLATFORM_CUTOVER_PENDING: none
+        run: |
+          set -euo pipefail
+          if [ ! -f src/kubernetes/cutover.yaml ]; then echo "no cutover.yaml: nothing to uninstall"; exit 0; fi
+          releases() { (cd "$1/src/kubernetes" && helmfile --file helmfile.yaml.gotmpl list --output json) | jq -r '.[] | "\(.namespace)/\(.name)"' | sort -u; }
+          old=$(comm -23 <(releases "$RUNNER_TEMP/base") <(releases "$GITHUB_WORKSPACE"))
+          for release in $old; do
+            if sudo -E helm status -n "${release%%/*}" "${release##*/}" > /dev/null 2>&1; then
+              echo "uninstall $release"
+              sudo -E helm uninstall -n "${release%%/*}" "${release##*/}" --wait --timeout 180s
+            fi
+          done
 
       - name: Upgrade to this tree
         working-directory: src/ansible

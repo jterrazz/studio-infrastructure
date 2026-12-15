@@ -119,6 +119,10 @@ tests:
 
   - it: gives no alias to a unit still pending, whose old release holds the Service of that name
     template: templates/cutover-aliases.yaml
+    # invariant: the two units the aliases name, pending as they were before their steps; the
+    # file's own list is empty once the cutover is through, so it cannot show this.
+    set:
+      cutover.pending: [plan, paperclip]
     asserts:
       - hasDocuments:
           count: 0
