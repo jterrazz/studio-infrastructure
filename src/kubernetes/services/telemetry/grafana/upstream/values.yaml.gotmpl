@@ -10,6 +10,8 @@ service:
 
 # invariant: scraped by annotation like every pod (ADR-005).
 podAnnotations:
+  # hazard: the subPath mount keeps its old file until the pod restarts.
+  checksum/contact-point: {{ readFile "contact-point-slack.yaml" | sha256sum | quote }}
   prometheus.io/scrape: "true"
   prometheus.io/port: "3000"
 
@@ -88,7 +90,7 @@ extraObjects:
         resources: ["configmaps"]
         verbs: ["get", "watch", "list"]
 
-# invariant: a subPath mount does not follow updates: a new webhook lands at the next restart.
+# invariant: only the contact point is mounted alongside the sidecar's rules.
 extraSecretMounts:
   - name: grafana-alerting
     secretName: grafana-secrets

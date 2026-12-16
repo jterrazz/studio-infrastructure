@@ -16,7 +16,7 @@ runtime:
     name: grafana
     # hazard: grafana.db migrates on first boot, irreversibly; rollback is a data restore.
     version: 15.1.0
-    values: upstream/values.yaml
+    values: upstream/values.yaml.gotmpl
     # invariant: the admin login and the contact point share the Secret the operator owns.
     secretTemplates:
       admin-user: upstream/admin-user.txt
