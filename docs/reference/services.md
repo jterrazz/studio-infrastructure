@@ -37,6 +37,7 @@ the only list, and a folder missing here is a page to fix.
 | [otel-collector](../../src/kubernetes/services/telemetry/otel-collector/README.md)      | the `telemetry` capability: OTLP in, every pod's log file, out to the three stores and Langfuse |
 | [kube-state-metrics](../../src/kubernetes/services/telemetry/kube-state-metrics/README.md) | the state of the cluster's objects as metrics                                   |
 | [node-exporter](../../src/kubernetes/services/telemetry/node-exporter/README.md)        | the node's metrics, and the host's freshness files (backup, export)                |
+| [health](../../src/kubernetes/services/telemetry/health/README.md) | The public GET /healthz relay, isolated from the Record reader ([ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md)) |
 | [grafana](../../src/kubernetes/services/telemetry/grafana/README.md)                    | `grafana.internal.jterrazz.com`: every unit's dashboards and rules, alerts to Slack ([ADR-013](../decisions/013-grafana-gets-768mi-and-configmap-only-reach.md)) |
 | [platform](../../src/kubernetes/host/README.md)                                     | runs nothing: the dashboards and rules of the node, the cluster and the ingress    |
 

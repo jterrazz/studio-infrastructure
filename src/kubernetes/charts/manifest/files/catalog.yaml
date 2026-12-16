@@ -79,6 +79,20 @@ units:
       app.kubernetes.io/instance: grafana
     volumes:
       - /var/lib/grafana-node-local
+  health:
+    capability: telemetry
+    exposes:
+      - name: verdict
+        port: 8080
+        selector:
+          app.kubernetes.io/name: health
+          studio.jterrazz.com/unit: health
+        to:
+          - internet
+    namespace: platform-telemetry
+    selector:
+      studio.jterrazz.com/unit: health
+    volumes: []
   infisical:
     capability: secrets
     exposes: []
