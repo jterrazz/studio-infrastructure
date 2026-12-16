@@ -86,16 +86,17 @@ jobs:
       - name: Join the tailnet
         uses: jterrazz/studio-actions/actions/connect-infra@b47b5a503bbcf3c755d626624d188189db491fbb # main, 2026-11-01
 
+      - run: src/scripts/tools.sh runtimes >> "$GITHUB_ENV"
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install Ansible + collections
         working-directory: src/ansible
         run: |
-          pip install -r requirements.txt
-          ansible-galaxy collection install -r requirements.yml
+          pip install -r generated/requirements.txt
+          ansible-galaxy collection install -r generated/requirements.yml
 
       - name: Write the SSH deploy key
         env:
@@ -122,7 +123,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Install the specs project
         working-directory: specs

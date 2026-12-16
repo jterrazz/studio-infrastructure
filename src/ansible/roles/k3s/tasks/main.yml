@@ -1,6 +1,6 @@
 ---
 # hazard: k3s_version stays out of defaults/: a role default would silently win wherever
-# group_vars is not loaded (ADR-007).
+# the play omits versions.yaml (ADR-007).
 
 - name: Create the k3s directories
   ansible.builtin.file:

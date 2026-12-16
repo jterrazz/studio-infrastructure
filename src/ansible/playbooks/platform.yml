@@ -5,6 +5,7 @@
   hosts: cluster
   become: true
   gather_facts: true
+  vars_files: [../../../versions.yaml]
   vars:
     kubeconfig: /etc/rancher/k3s/k3s.yaml
     # invariant: the archive below holds one directory, so its root is that directory's name.
@@ -70,6 +71,10 @@
     - role: cloudflare
       tags: [cloudflare]
     - role: helm
+      vars:
+        helm_version: "{{ tools.helm.version }}"
+        helm_diff_version: "{{ tools['helm-diff'].version }}"
+        helmfile_version: "{{ tools.helmfile.version }}"
       tags: [helm]
     - role: releases
       tags: [releases]

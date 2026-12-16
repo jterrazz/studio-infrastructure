@@ -61,10 +61,16 @@ fires its handler, a k3s restart for the k3s templates.
   folder's name; the helmfile finds it and nothing else lists it
   ([Add a service](add-a-service.md)).
 - **`src/ansible/inventories/group_vars/all/` is the config surface**, one
-  file per concern (`versions`, `k3s`, `dns`, `secrets`, `backup`), and it must
+  file per concern (`k3s`, `dns`, `secrets`, `backup`), and it must
   stay beside the inventories, the only place Ansible loads it from. Role
   `defaults/` hold what nobody should touch (`k3s_data_dir`, `infisical_api`);
-  a knob, such as `k3s_version`, lives in group_vars alone.
+  the plays read tool versions separately.
+- **Edit tool pins in `versions.yaml`**. Update each Linux archive digest
+  from the same release. The plays use `vars_files`, CI installs binaries
+  with `src/scripts/tools.sh` and the upgrade test derives its k3s image.
+  Run `make tools` to refresh pip and Galaxy inputs, then `make check-versions`.
+  Unit images and upstream charts stay in manifests. The docs checker
+  uses the specs project's exact npm dependency.
 - **A role is one responsibility against one system.** The host play is
   `base`, `security`, `resolved`, `tailscale`, `k3s`, `backup`; the platform
   play is `cluster` (the objects of no release, and CoreDNS), `cloudflare` (the

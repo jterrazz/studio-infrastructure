@@ -49,7 +49,7 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only "$base" HEAD)
-          if grep -qE '^(src/ansible/|src/kubernetes/|specs/|\.github/workflows/check\.yaml$)' <<< "$changed"; then
+          if grep -qE '^(versions\.yaml$|src/ansible/|src/kubernetes/|specs/|\.github/workflows/check\.yaml$)' <<< "$changed"; then
             echo "platform=true" >> "$GITHUB_OUTPUT"
           else
             echo "platform=false" >> "$GITHUB_OUTPUT"
@@ -62,26 +62,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # hazard: version and sha256 pinned: the image's apt shellcheck (0.10) reads a single-quoted
-      # `sh -c` script handed through a wrapper function (studio-export.sh's in_pod) as SC2016,
-      # which 0.12, the version `make check` runs on the Mac, does not.
-      - name: Install ShellCheck
-        run: |
-          set -euo pipefail
-          SHELLCHECK_VERSION=0.12.0
-          SHELLCHECK_SHA256=ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491
-          curl -sSL -o /tmp/shellcheck.tar.xz \
-            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.aarch64.tar.xz"
-          echo "${SHELLCHECK_SHA256}  /tmp/shellcheck.tar.xz" | sha256sum -c -
-          tar -xJf /tmp/shellcheck.tar.xz -C /tmp "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
-          sudo mv "/tmp/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck
-          shellcheck --version
-
-      - name: Install actionlint
-        run: |
-          curl -fsSL -o /tmp/actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz
-          echo "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6  /tmp/actionlint.tar.gz" | sha256sum -c -
-          sudo tar -xzf /tmp/actionlint.tar.gz -C /usr/local/bin actionlint
+      - run: make check-versions
+      - run: src/scripts/tools.sh shellcheck actionlint
 
       - name: Install export test dependencies
         run: |
@@ -97,9 +79,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # hazard: the image's own npm crashed inside `npm exec`.
+      - run: src/scripts/tools.sh runtimes >> "$GITHUB_ENV"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Content check
         run: make check-docs
@@ -110,9 +93,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - run: src/scripts/tools.sh runtimes >> "$GITHUB_ENV"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
 
       - run: make check-specs
 
@@ -122,17 +106,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - run: src/scripts/tools.sh runtimes >> "$GITHUB_ENV"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          # value: ansible-core 2.21 needs 3.12-3.14; 3.13 has the widest wheels (ADR-020).
-          python-version: "3.13"
+          python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install Ansible
-        run: pip install -r src/ansible/requirements.txt
+        run: pip install -r src/ansible/generated/requirements.txt
 
       - name: Install Ansible collections
         working-directory: src/ansible
-        run: ansible-galaxy collection install -r requirements.yml
+        run: ansible-galaxy collection install -r generated/requirements.yml
 
       - run: make check-ansible
 
@@ -142,49 +126,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Read the pinned tool versions
-        id: versions
-        run: |
-          {
-            echo "helm=$(yq '.helm_version' src/ansible/inventories/group_vars/all/versions.yml)"
-            echo "helmfile=$(yq '.helmfile_version' src/ansible/inventories/group_vars/all/versions.yml)"
-            echo "helm_unittest=$(make -s print-helm-unittest-version)"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Setup Helm
-        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
-        with:
-          version: ${{ steps.versions.outputs.helm }}
-
-      - name: Install kubeconform
-        run: |
-          set -euo pipefail
-          KUBECONFORM_VERSION=0.8.0
-          KUBECONFORM_SHA256=1f53fc8e81258197a35e8603054162a5af1de8c5af13746c71ab680d9534ed87
-          curl -sSL -o /tmp/kubeconform.tar.gz \
-            "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-arm64.tar.gz"
-          echo "${KUBECONFORM_SHA256}  /tmp/kubeconform.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/kubeconform.tar.gz -C /tmp kubeconform
-          sudo mv /tmp/kubeconform /usr/local/bin/kubeconform
-          kubeconform -v
-
-      # invariant: pinned by tag (a plugin has no digest) and unsigned, which Helm 4 refuses
-      # without --verify=false; it embeds its own renderer, so the snapshots reproduce.
-      - name: Install helm-unittest
-        env:
-          HELM_UNITTEST_VERSION: ${{ steps.versions.outputs.helm_unittest }}
-        run: helm plugin install https://github.com/helm-unittest/helm-unittest --version "$HELM_UNITTEST_VERSION" --verify=false
-
-      - name: Install helmfile
-        run: |
-          set -euo pipefail
-          HELMFILE_VERSION=${{ steps.versions.outputs.helmfile }}
-          curl -sSL -o /tmp/helmfile.tar.gz \
-            "https://github.com/helmfile/helmfile/releases/download/${HELMFILE_VERSION}/helmfile_${HELMFILE_VERSION#v}_linux_arm64.tar.gz"
-          tar -xzf /tmp/helmfile.tar.gz -C /tmp helmfile
-          sudo mv /tmp/helmfile /usr/local/bin/helmfile
-          helmfile --version
-
+      - run: src/scripts/tools.sh helm helmfile helm-unittest kubeconform
       - run: make check-charts
 
   secrets:
@@ -193,19 +135,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # hazard: version and sha256 pinned, so a re-tagged release cannot run here.
-      - name: Install gitleaks
-        run: |
-          set -euo pipefail
-          GITLEAKS_VERSION=8.30.1
-          GITLEAKS_SHA256=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
-          curl -sSL -o /tmp/gitleaks.tar.gz \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_arm64.tar.gz"
-          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
-          sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
-          gitleaks version
-
+      - run: src/scripts/tools.sh gitleaks
       - run: make check-secrets
 
   # invariant: the real platform.yml on a throwaway k3d cluster, base tree then this one: it proves
@@ -240,22 +170,22 @@ jobs:
           # invariant: the base may predate the k3d inventory; group_vars stay each tree's own.
           cp src/ansible/inventories/k3d.yml "$ansible_dir/inventories/k3d.yml"
 
+      - run: src/scripts/tools.sh runtimes >> "$GITHUB_ENV"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          python-version: ${{ env.PYTHON_VERSION }}
 
       # invariant: the play's k8s modules run here, on the node's python3-kubernetes version.
       - name: Install Ansible, its collections and the node's k8s client library
         run: |
-          pip install -r src/ansible/requirements.txt kubernetes==30.1.0
-          ansible-galaxy collection install -r src/ansible/requirements.yml
+          pip install -r src/ansible/generated/requirements.txt "kubernetes==$(yq -er .tools.kubernetes.version versions.yaml)"
+          ansible-galaxy collection install -r src/ansible/generated/requirements.yml
 
       - name: Create the k3d cluster at the production k3s version
         run: |
           set -euo pipefail
-          K3D_VERSION=v5.9.0
-          curl -sSfL "https://raw.githubusercontent.com/k3d-io/k3d/${K3D_VERSION}/install.sh" | TAG="${K3D_VERSION}" bash
-          k3s=$(yq '.k3s_version' src/ansible/inventories/group_vars/all/versions.yml | tr '+' '-')
+          src/scripts/tools.sh k3d
+          k3s=$(yq -er '.tools.k3s.version' versions.yaml | tr '+' '-')
           k3d cluster create ci --image "rancher/k3s:$k3s" \
             --k3s-arg "--disable=local-storage@server:0" --wait
           k3d kubeconfig get ci > "$RUNNER_TEMP/kubeconfig"
@@ -310,7 +240,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Cluster and admission contract
         env:

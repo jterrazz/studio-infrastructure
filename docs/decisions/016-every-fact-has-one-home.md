@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-24
+Revised 2026-12-16: the tool pins now live in `versions.yaml`.
 
 Revised 2026-10-27: the smoke annotations are `studio.jterrazz.com/smoke-*` and the
 repository stamp `studio.jterrazz.com/repository` ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
@@ -27,10 +28,9 @@ A checker for a pair is a second fact about the first two.
 Give every fact one home and make every other reader read it there, or
 derive it from the cluster.
 
-- **Versions are read where the applier reads them.** helm and helmfile from
-  `group_vars` (CI's `yq`), helm-unittest from
-  `make print-helm-unittest-version`, the k3s image of the upgrade test from
-  `k3s_version`, the node's MagicDNS name from the CI inventory.
+- **Versions are read where the applier reads them.** The plays, CI and
+  scripts read `versions.yaml`. The upgrade test derives the k3s image tag
+  from the node pin. The node's MagicDNS name comes from the CI inventory.
 - **Smoke reads its checks off the routes.** Each IngressRoute carries
   `smoke.jterrazz.com/{path,expect,method,location,probe}` annotations, which
   the charts stamp from facts the service already declares (the contract is

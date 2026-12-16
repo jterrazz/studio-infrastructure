@@ -11,7 +11,7 @@ checks inside them prove is [Test](../guides/test.md).
 | `watch.yaml`  | daily at 07:17 UTC, manual, or called by Deploy as its Verify         | the platform contract against the live cluster, from the tailnet and from the internet                                                                                                                                    |
 
 The Check's Plan decides whether a change can move the platform: it can when
-it touches `src/ansible/`, `src/kubernetes/` (every manifest, dashboard and
+it touches `versions.yaml`, `src/ansible/`, `src/kubernetes/` (every manifest, dashboard and
 rule included), `specs/` or `check.yaml`, and a manual run always can. A change
 elsewhere (the manual, the scripts, another workflow) passes its checks,
 merges and deploys nothing. CI never runs the host layer: that is
