@@ -1024,7 +1024,7 @@
         type: metric
     consumes:
       - internet
-      - agent-mac
+      - agent-ssh
     dashboards: []
     description: The control plane the founder runs his AI agents from.
     environment: prod

@@ -1,10 +1,11 @@
+{% set names = lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/charts/manifest/files/names.yaml') | from_yaml -%}
 # Managed by Ansible (roles/k3s).
 #
 # invariant: GitHub Actions' OIDC token is a Kubernetes identity. A workflow of
-# `jterrazz/<repo>` running on `main` or on a `v*` tag (release-docker deploys
+# `{{ names.github.owner }}/<repo>` running on `main` or on a `v*` tag (release-docker deploys
 # the `deploy: release` environments from one), asking for audience
-# `{{ k3s_oidc_audience }}`, authenticates as user `github:jterrazz/<repo>` in
-# group `github-actions:jterrazz`, with no stored credential anywhere: the
+# `{{ names.cluster.oidcAudience }}`, authenticates as user `github:{{ names.github.owner }}/<repo>` in
+# group `github-actions:{{ names.github.owner }}`, with no stored credential anywhere: the
 # token is minted per job and expires with it. What that identity may do is
 # RBAC + the ownership ValidatingAdmissionPolicy in
 # kubernetes/charts/cluster/templates/rbac/app-deployers.yaml, not this file.
@@ -19,21 +20,21 @@ jwt:
   - issuer:
       url: https://token.actions.githubusercontent.com
       audiences:
-        - {{ k3s_oidc_audience }}
+        - {{ names.cluster.oidcAudience }}
     claimValidationRules:
-      - expression: "claims.repository_owner == 'jterrazz'"
-        message: only repositories of the jterrazz account
+      - expression: "claims.repository_owner == '{{ names.github.owner }}'"
+        message: only repositories of the {{ names.github.owner }} account
       # hazard: a name can be given up and taken by someone else; the account's id cannot. Both
-      # are held, so a renamed or re-registered `jterrazz` mints nothing this API server accepts.
-      # value: 18480834, as `gh api users/jterrazz --jq .id` answers (2026-12-14).
-      - expression: "claims.repository_owner_id == '18480834'"
-        message: only repositories of the account whose id is 18480834
+      # are held, so a renamed or re-registered `{{ names.github.owner }}` mints nothing this API server accepts.
+      # value: {{ names.github.id }}, as `gh api users/{{ names.github.owner }} --jq .id` answers (2026-12-14).
+      - expression: "claims.repository_owner_id == '{{ names.github.id }}'"
+        message: only repositories of the account whose id is {{ names.github.id }}
       - expression: "claims.ref == 'refs/heads/main' || claims.ref.startsWith('refs/tags/v')"
         message: only workflows running on main or on a v* tag
     claimMappings:
       username:
         expression: "'github:' + claims.repository"
       groups:
-        expression: "['github-actions:jterrazz']"
+        expression: "['github-actions:{{ names.github.owner }}']"
       uid:
         expression: "claims.repository_id"

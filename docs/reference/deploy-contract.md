@@ -55,9 +55,8 @@ which list no application. The rule is
 an application writes only what its own manifest renders. A repository:
 
 1. creates one namespace per environment on its first deploy, `<app>-<env>`
-   (`<app>` for a shared app), labelled `studio.jterrazz.com/tier: app`,
-   `studio.jterrazz.com/app`, `studio.jterrazz.com/environment` (or
-   `studio.jterrazz.com/scope: shared`) and `studio.jterrazz.com/repository`,
+   labelled `studio.jterrazz.com/tier: application`,
+   `studio.jterrazz.com/app`, `studio.jterrazz.com/environment` and `studio.jterrazz.com/repository`,
    and from then on owns them and nothing else; the app is the repository's
    own name, or one the policy pairs with it;
 2. grants itself `app-namespace-admin` inside each of them with a RoleBinding,

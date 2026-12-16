@@ -1,8 +1,8 @@
 #!/bin/bash
 # invariant: every Grafana notification travels to the relay its contact point names; if that URL
 # names a port the relay's Service does not serve, every alert is lost and nothing says so (the
-# relay logs nothing it never received). The relay is an Application, `scope: shared`, so its
-# Service is <app>.<app>.svc.cluster.local.
+# relay logs nothing it never received). The relay runs in production, so its
+# Service is <app>.<app>-prod.svc.cluster.local.
 # invariant: render ci/shared-relay-values.yaml under the name the contact point dials. Its URL
 # defaults to port 80. Move it to the pod's port before removing `v1-http` (TODO.md).
 #

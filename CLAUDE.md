@@ -60,7 +60,7 @@ rejected; a list that names one is stale, never a cue to bring it back.
 | I am deploying or configuring an application                 | [docs/reference/deploy-contract.md](docs/reference/deploy-contract.md) |
 | What does a Record hold, who reads it?                       | [docs/reference/records.md](docs/reference/records.md)                 |
 | What does CI run, and what does a merge trigger?             | [docs/reference/ci.md](docs/reference/ci.md)                           |
-| I am changing a version, a digest or a shared value          | [docs/reference/hand-synced-pairs.md](docs/reference/hand-synced-pairs.md) |
+| I am changing a version, a digest or a shared value          | [docs/reference/external-pairs.md](docs/reference/external-pairs.md) |
 | I am building a dashboard or an alert rule                   | the `studio-telemetry` skill, [ADR-027](docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md) |
 | How do I bring a rented target back?                         | [docs/guides/resurrect-hetzner.md](docs/guides/resurrect-hetzner.md)   |
 | Why was a choice made?                                       | [docs/decisions/](docs/decisions/)                                     |

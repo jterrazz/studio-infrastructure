@@ -9,7 +9,7 @@ adding a server is [Expose an MCP](../guides/expose-an-mcp.md).
 ## The shape
 
 ```text
-Claude Code, the founder's agent, Paperclip's agents (CLIs on agent-mac)
+Claude Code, the founder's agent, Paperclip's agents (CLIs on the agent workstation)
         │ one identity per client
         ▼
 agentgateway (services-ai)              one door: groups `studio` and `home`, rights per client
@@ -26,14 +26,14 @@ agentgateway (services-ai)              one door: groups `studio` and `home`, ri
   entry `kind: mcp` with `to: [agentgateway]`. That is all it knows. The entry
   is in its Record, and gets an `mcp` check that lists its tools.
 - **The gateway declares the catalogue**, in one file
-  (`services/ai/agentgateway/upstream/config.yaml`): which servers form which
+  (`services/ai/agentgateway/generated/config.yaml`): which servers form which
   group, which client reaches which group, which tools a client may call.
   One place answers "what can this agent reach", reviewed in a pull request.
 - **A client is an identity**, not a shared password: a Kubernetes
   ServiceAccount per client (`connections.clients` of the gateway), its token
   validated by the gateway offline against the cluster's public key:
   `mcp-client-founder` reaches every tool, `mcp-client-agents` a subset (both
-  in `services-ai`, one-year tokens minted on agent-mac), and the prober's own
+  in `services-ai`, one-year tokens minted on the agent workstation), and the prober's own
   lists and calls nothing.
 - **A server waiting on its credential** is declared by its unit all the same,
   and written whole in the gateway's `upstream/inactive.yaml`: the key, its

@@ -194,4 +194,4 @@ instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset.
   and offer host-touching pods, so they run on k3d against the same manifests.
 - **A template branch no fixture reaches** ([above](#the-fixtures-are-the-validation-contract)).
 - **A stale vendored InfisicalSecret schema** still validates
-  ([Hand-synced pairs](../reference/hand-synced-pairs.md)).
+  ([External pairs](../reference/external-pairs.md)).

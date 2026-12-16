@@ -106,6 +106,7 @@
   loop:
     - /srv/studio
     - /var/lib/studio
+    - /var/lib/studio/otelcol
 
 # hazard: each persistent Mac volume names /srv/studio/volumes; it must stay a symlink into the Mac share that
 # src/scripts/deploy.sh creates, so the data survives `make destroy`.

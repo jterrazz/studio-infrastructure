@@ -58,7 +58,7 @@ the only list, and a folder missing here is a page to fix.
 
 | Unit                                                                   | What it is                                                                              |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [paperclip](../../src/kubernetes/services/ai/paperclip/README.md)        | the agents' control plane; the agents run on agent-mac                                  |
+| [paperclip](../../src/kubernetes/services/ai/paperclip/README.md)        | the agents' control plane; the agents run on the agent workstation                                  |
 | [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md) | the `gateway-ai` capability, the AI gateway applications call                         |
 | [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md)    | agentgateway, the one door to every MCP server ([ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)) |
 

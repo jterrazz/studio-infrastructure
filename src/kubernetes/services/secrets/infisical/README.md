@@ -29,7 +29,7 @@ every secret and its reader is [Secrets](../../../../../docs/reference/secrets.m
 - A managed Secret deleted by hand does not come back by itself:
   [Operate](../../../../../docs/guides/operate.md#a-deleted-managed-secret-does-not-come-back).
 - Its InfisicalSecret schema is vendored for CI
-  ([Hand-synced pairs](../../../../../docs/reference/hand-synced-pairs.md)).
+  ([External pairs](../../../../../docs/reference/external-pairs.md)).
 
 ## Alerts
 

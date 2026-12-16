@@ -190,7 +190,7 @@ jobs:
           k3d cluster create ci --image "rancher/k3s:$k3s" \
             --k3s-arg "--disable=local-storage@server:0" --wait
           k3d kubeconfig get ci > "$RUNNER_TEMP/kubeconfig"
-          chmod 644 "$RUNNER_TEMP/kubeconfig"
+          chmod 600 "$RUNNER_TEMP/kubeconfig"
           kubectl --kubeconfig "$RUNNER_TEMP/kubeconfig" get nodes
 
       - name: Write the dummy deploy variables

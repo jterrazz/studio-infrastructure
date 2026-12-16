@@ -16,8 +16,7 @@ chart published here; what it owes and gets is
    standard](../reference/dockerfile.md).
 3. **`.infrastructure/manifest.yaml`**, `kind: Application`: the workload
    named like the app (its CI injects the image), its `environments`, each with
-   `deploy: push` (every push to main) or `release` (a `v*` tag), or
-   `scope: shared` and a root `deploy` for one release every environment calls.
+   `deploy: push` (every push to main) or `release` (a `v*` tag).
 4. **`.infrastructure/telemetry/`**: its dashboards (`service.json`,
    `business.json`) and alert rules, if any.
 5. **A deploy workflow** that calls studio-actions' shared one, with

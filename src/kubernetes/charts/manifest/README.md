@@ -16,7 +16,7 @@ This page says what the chart **renders** from a manifest and why. What each key
 | Application | `<app>-<environment>`, or `<app>` when shared     | the namespace's name  | `/applications/<app>`          |
 
 An Application's `environments.<name>` is one release each, its block merged into the base
-(maps key by key, a list replaces); `scope: shared` makes one release for every environment.
+(maps key by key, a list replaces).
 The deployer hands the chart what a manifest cannot know, under `context`: the environment
 and image digest (an Application), the capability and node (a Service), and the content of
 every file the manifest names by path. A manifest never writes `context`.
@@ -208,8 +208,7 @@ bumps `version:` and appends a line; an application gets it by moving its pin.**
 An application pins the pair, version and digest (studio-actions, `scripts/chart.sh`): its
 CI pulls the version, digests the archive the same way and refuses it on any difference.
 Nothing else is pinned, so a commit of this repository that changes no packaged file never
-breaks an application's build. `charts/app`, the chart applications deployed through
-before, stays in the registry as last published.
+breaks an application's build.
 
 ## Fixtures and tests
 

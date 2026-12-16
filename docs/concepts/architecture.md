@@ -129,7 +129,7 @@ policy, each kind in one place:
 | who reads the Records, who dials every checked unit | `charts/manifest/files/generated/grants.yaml`                                       |
 | a Service consenting to an application as client   | that Service's `manifest.yaml` (`exposes ... to:`), and the generated catalog |
 | where Grafana sends a notification                 | `services/telemetry/grafana/upstream/contact-point-slack.yaml`            |
-| who the MCP gateway admits                         | `services/ai/mcp-gateway/upstream/config.yaml`                            |
+| who the MCP gateway admits                         | `services/ai/agentgateway/generated/config.yaml`                            |
 
 Everything else the platform knows of an application it reads from the
 application's Records, live
@@ -208,17 +208,15 @@ night; how, and how it comes back, is [Operate](../guides/operate.md#backups).
 
 Every name says who owns the thing
 ([ADR-023](../decisions/023-names-follow-the-owner-and-one-name-runs-through-everything.md)).
-A platform namespace is `services-<capability>`, declared in
-`charts/cluster/values.yaml`; which service runs in which is
+A service namespace is `services-<capability>`, derived from its directory; which service runs in which is
 [Services](../reference/services.md). An application is `<brand>-<role>`
 (`studio-os`, `signews-api`): that one name is its release, image, volume,
 data directory and Infisical folder, with a namespace `<app>-<env>` per
-environment, created by its own deploy, or one `<app>` when `scope: shared`.
+environment, created by its own deploy, with the environment as its suffix.
 
 Every namespace but Kubernetes' own carries `studio.jterrazz.com/tier:
 service | application`, and an app namespace also `studio.jterrazz.com/repository`,
-`studio.jterrazz.com/app` and `studio.jterrazz.com/environment` (or
-`studio.jterrazz.com/scope: shared`), which the ownership policy and the
+`studio.jterrazz.com/app` and `studio.jterrazz.com/environment`, which the ownership policy and the
 platform contract select on. Every key the estate invents is under
 `studio.jterrazz.com/`.
 

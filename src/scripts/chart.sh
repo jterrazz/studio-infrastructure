@@ -49,6 +49,10 @@ publish() (
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
     archive="$work/manifest-$version.tgz"
+    # hazard: the runner's registry login is temporary. Keep it inside this job.
+    export HELM_REGISTRY_CONFIG="$work/registry.json"
+    printf '%s' "$REGISTRY_PUSH_PASSWORD" | helm registry login "$registry" \
+        --username "$REGISTRY_PUSH_USERNAME" --password-stdin
     if ! helm pull "$repo/manifest" --version "$version" --destination "$work" 2>"$work/error"; then
         grep -Eqi 'not found|manifest unknown|404' "$work/error" || exit 1
         helm package "$chart" --destination "$work" >/dev/null

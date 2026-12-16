@@ -107,25 +107,10 @@ curl -s localhost:9153/metrics | grep 'coredns_proxy_request_duration_seconds_co
   cannot be adopted at all: delete it right before the deploy, an outage for
   that workload. Never do this to `zot`: the deploy workflow logs in to it
   first, so recreate it with `make deploy-platform` from the Mac.
-- **Renaming a stateless unit** changes its release. Before merging, copy
-  its Infisical folder to the derived path. Transfer any object that keeps
-  its name to the new release. For agentgateway, record both ServiceAccount
-  UIDs and run these two commands in order (L7).
-
-  ```bash
-  kubectl -n services-ai annotate sa mcp-client-founder mcp-client-agents meta.helm.sh/release-name=agentgateway --overwrite
-  kubectl -n services-ai annotate sa mcp-client-founder mcp-client-agents helm.sh/resource-policy=keep --overwrite
-  ```
-
-  Set `priority: 1000` on both old IngressRoutes so requests stay on the
-  old pod until the new one is ready. Add a temporary NetworkPolicy on each
-  destination that still needs to admit the old unit label. The destination
-  can receive its new policy before the gateway switches.
-
-  After Deploy succeeds, verify the new owner and the `keep` annotation
-  on both accounts before running `helm -n services-ai uninstall mcp-gateway --wait`.
-  Check both UIDs against the ones recorded before the move. Remove the
-  temporary policies, check both clients and retire the old Infisical folder.
+- **Renaming a stateless unit** changes its release. Rename the Infisical
+  folder to the derived path. Transfer ownership of any object that keeps
+  its name. For a service account, verify its UID before removing the old
+  release. Check both MCP clients after a change to the gateway.
 
 ### Test the tailnet path from a peer
 
@@ -152,8 +137,8 @@ make -s redeploy-apps ARGS=--dry-run > ~/fleet-$(date +%F).txt
 # 1. Stop the workloads: `systemctl stop k3s` leaves the containers writing.
 orb -m studio-infrastructure -u root /usr/local/bin/k3s-killall.sh
 
-# 2. Back up the data directory (or `make backup`).
-tar -czf ~/k8s-data-$(date +%F).tar.gz -C ~/.studio-infrastructure data
+# 2. Verify the encrypted volume snapshot before proceeding.
+make backup ARGS=--verify
 
 # 3. Repave: the VM goes, the data directory on the Mac stays.
 make destroy && make deploy
@@ -355,14 +340,14 @@ The registry is in neither copy: after restoring onto a new node,
 `make redeploy-apps` rebuilds every image.
 
 ```text
-data/
-├── victoria-metrics/ · victoria-logs/ · victoria-traces/
-├── registry/zot/        Zot's OCI store
-├── openpanel/           postgres/ · clickhouse/ · redis/
-├── plan/                postgres/ · objects/ · backups/
-├── paperclip/           postgres/ · home/
-├── openknowledge/ · studio-intelligence/ (cli-proxy-api's, its former name)
-└── <app>-<env>/         one per application instance (<app>/ when shared)
+studio/volumes/
+├── services/
+│   ├── ai/         cli-proxy-api/data, paperclip/{home,postgres}
+│   ├── analytics/  openpanel/{postgres,clickhouse,redis}
+│   ├── registry/   zot/data
+│   ├── telemetry/  victoria-{logs,metrics,traces}/data
+│   └── workspace/  openknowledge/data, plan/{postgres,objects,backups}
+└── applications/<app>/<environment>/<volume>/
 ```
 
 Grafana's volume lives in the VM (`/var/lib/studio/volumes/services/telemetry/grafana/data`), and a repave

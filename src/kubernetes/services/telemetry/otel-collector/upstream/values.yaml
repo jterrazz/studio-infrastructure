@@ -32,8 +32,8 @@ extraVolumes:
   # invariant: read offsets survive a pod replacement, off virtiofs (ADR-008).
   - name: filestorage
     hostPath:
-      path: /var/lib/otelcol-file-storage
-      type: DirectoryOrCreate
+      path: /var/lib/studio/otelcol
+      type: Directory
 extraVolumeMounts:
   - name: varlog
     mountPath: /var/log
