@@ -205,9 +205,6 @@ jobs:
           cloudflare_tunnel_token: ci-dummy
           registry_push_username: ci
           registry_push_password: ci-dummy
-          # hazard: the base tree reads the old variable names until the push rename lands.
-          registry_username: ci
-          registry_password: ci-dummy
           registry_pull_username: kubelet
           registry_pull_password: ci-dummy
           grafana_admin_password: ci-dummy

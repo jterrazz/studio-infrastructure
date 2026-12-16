@@ -67,7 +67,7 @@ tests:
           content:
             to:
               - namespaceSelector:
-                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, application, platform, service] }]
+                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [application, service] }]
               - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
                 podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
 
@@ -129,7 +129,7 @@ tests:
           content:
             to:
               - namespaceSelector:
-                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, application, platform, service] }]
+                  matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [application, service] }]
 
   - it: refuses os `checked-units`, which files/grants.yaml grants the prober alone
     values: [../ci/shared-reader-values.yaml]

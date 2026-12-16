@@ -45,9 +45,7 @@ mcp:
       mode: strict
       issuer: https://kubernetes.default.svc.cluster.local
       # invariant: a token is minted for the audience gateway-mcp, the host's word.
-      # hazard: temporary: mcp-gateway, the audience of the tokens minted on 2026-12-15, is
-      # accepted beside it until the clients hold tokens of the new audience (TODO.md, Retired names).
-      audiences: [gateway-mcp, mcp-gateway]
+      audiences: [gateway-mcp]
       # value: production's, read on 2026-12-15 (`kubectl get --raw /openid/v1/jwks`).
       jwks: |-
         {"keys":[{"use":"sig","kty":"RSA","kid":"_tMQthV2eWGGfaJLk5YQiSw7hxN191Pf5492DR_fN8w","alg":"RS256","n":"pzdeHWDF5z-hm3Ys-1zfuAHUobfIfEBFW98XfUcIdHdAWk9beGJ9RZpGtIccHeTd_Wp8J_xrIort9WPbhgCLHdi046tg_0V4kR87lHqzX53KkfW5NABwMFVqV0zyWCuChcICbgiyahtVfiRY03tbRWL_3NvEQtYz0K-mJas7rKIbEBsSQMmVRFhCt91bUiIV8_Z7rMdBUAAugWT1Vn6YEX6Z0qWWsZO6t7xIr-H-s1bqvYCcCD42DXPCQYKa_hWD4oE6ydyRYgZ1knhXTIGeou1WY4Ef53583bht0H9vsiBIcOYHVMSkxkHhX6Y4e8-eEaQJ4W8f1pAKyRC9K1kO5w","e":"AQAB"}]}

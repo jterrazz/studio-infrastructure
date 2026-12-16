@@ -4,17 +4,6 @@ Work deliberately left for later. Each line says what unblocks it.
 
 ## Open
 
-- **Retired names** (the gateways' rename, 2026-12-15), each removed in one
-  pull request once its condition holds, never on a date alone:
-  - the routes `cli-proxy-api-retired-intelligence` (`intelligence.internal`) and
-    `agentgateway-retired-agentgateway` (`agentgateway.internal`), once Host >
-    Ingress, Retired hosts, counts no request on them for 7 days in a row, counted
-    from the deploy that moved `web` to the new hosts;
-  - the capability `intelligence` and `STUDIO_INTELLIGENCE_BASE_URL` (a
-    `charts/manifest` bump), once every application consumes `gateway-ai`,
-    reads `GATEWAY_AI_BASE_URL` and is deployed with the chart that injects it;
-  - the token audience `mcp-gateway` in `upstream/config.yaml`, once every
-    client token is minted for `gateway-mcp` (the namespace move re-mints them).
 - **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
   creates (`services/ai/agentgateway/upstream/inactive.yaml` says which, where
@@ -28,8 +17,7 @@ Work deliberately left for later. Each line says what unblocks it.
 - **The operator can read the push account.** Its access to `studio-ci`
   covers `REGISTRY_PUSH_*` alongside the `REGISTRY_PULL_*` pair it needs.
   Separate their read permissions when the operator can be limited to the
-  pull pair. After one release, retire `DOCKER_REGISTRY_*` and both readers'
-  fallbacks once the founder has verified the copies.
+  pull pair.
 - **The secrets table's last remains go with the next `charts/manifest`
   version**: every folder moved (ADR-036) and the tree no longer has the
   table, but the published chart still reads its own empty copy. A packaged

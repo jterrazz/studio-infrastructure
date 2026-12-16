@@ -132,7 +132,7 @@ tests:
             from:
               - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-telemetry } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: ci-scraper } }
-              - namespaceSelector: { matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, application] }] }
+              - namespaceSelector: { matchLabels: { studio.jterrazz.com/tier: application } }
             ports: [{ port: 9000 }]
 
   - it: renders an address as that one host, /32, on its ports, for the workloads that name it

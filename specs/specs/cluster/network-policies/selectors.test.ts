@@ -75,12 +75,10 @@ function namesAnAbsentApp({ namespaceSelector }: Peer, hasApps: boolean): boolea
     return (
         (name !== undefined && !PLATFORM_NAMESPACE.test(name)) ||
         matchLabels[APP] !== undefined ||
-        matchLabels[TIER] === 'app' ||
         matchLabels[TIER] === 'application' ||
         matchExpressions.some(
             ({ key, values = [] }) =>
-                key === APP ||
-                (key === TIER && (values.includes('app') || values.includes('application'))),
+                key === APP || (key === TIER && values.includes('application')),
         )
     );
 }
@@ -96,9 +94,7 @@ describe('selectors', () => {
         const labelsOf = new Map(
             namespaces.items.map(({ metadata }) => [metadata.name, metadata.labels ?? {}]),
         );
-        const hasApps = [...labelsOf.values()].some(
-            (labels) => labels[TIER] === 'app' || labels[TIER] === 'application',
-        );
+        const hasApps = [...labelsOf.values()].some((labels) => labels[TIER] === 'application');
 
         // When - each selector is resolved against them; an ipBlock names no pod and is not read
         const violations = policies.items.flatMap(({ metadata, spec }) => {

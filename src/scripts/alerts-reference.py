@@ -24,9 +24,6 @@ def records():
 def owner(unit):
     if "## Alerts\n" not in (unit / "README.md").read_text():
         raise ValueError(f"{unit} needs an Alerts section")
-    if unit.name == "mcp-gateway":
-        # hazard: the runbook follows the gateway rename across the cutover.
-        unit = unit.with_name("agentgateway")
     return f"[{unit.name}](https://github.com/jterrazz/studio-infrastructure/blob/main/{unit}/README.md#alerts)"
 
 
