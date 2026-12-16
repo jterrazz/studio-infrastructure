@@ -1,0 +1,36 @@
+host-node-disk:
+  series:
+    node_filesystem_avail_bytes{mountpoint="/"}: 10x2 9x19 20x3
+    node_filesystem_size_bytes{mountpoint="/"}: 100x30
+  expect:
+    17m: []
+    18m:
+    - {}
+    23m: []
+host-mac-disk:
+  series:
+    node_filesystem_avail_bytes{mountpoint="/mnt/mac"}: 10x2 9x19 20x3
+    node_filesystem_size_bytes{mountpoint="/mnt/mac"}: 100x30
+  expect:
+    17m: []
+    18m:
+    - {}
+    23m: []
+host-node-memory:
+  series:
+    node_memory_MemAvailable_bytes: 8x2 7x14 20x3
+    node_memory_MemTotal_bytes: 100x20
+  expect:
+    12m: []
+    13m:
+    - {}
+    18m: []
+host-disk-filling:
+  series:
+    node_filesystem_avail_bytes{mountpoint="/"}: 250-1x70 800x10
+    node_filesystem_size_bytes{mountpoint="/"}: 1000x82
+  expect:
+    60m: []
+    62m:
+    - mountpoint: /
+    71m: []

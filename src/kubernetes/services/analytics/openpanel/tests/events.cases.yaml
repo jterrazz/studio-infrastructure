@@ -1,0 +1,12 @@
+openpanel-events-missing:
+  series:
+    studio_check_success{unit="openpanel",check="site-events"}: 0x25 1x10
+    ? traefik_service_requests_total{service="jterrazz-web-prod-jterrazz-web-www-0123456789abcdef0123@kubernetescrd",method="GET",code="200"}
+    : 0+10x20 200x15
+    ? traefik_service_requests_total{service="jterrazz-web-prod-jterrazz-web-www-0123456789abcdef0123@kubernetescrd",method="POST",code="200"}
+    : 0+100x35
+  expect:
+    18m: []
+    21m:
+    - {}
+    27m: []

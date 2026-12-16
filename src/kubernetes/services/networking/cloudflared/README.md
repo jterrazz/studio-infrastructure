@@ -42,3 +42,10 @@ kubectl logs -n platform-networking deploy/cloudflared --tail=30 | grep -E 'Regi
 
 Rotating the token is [Operate](../../../../../docs/guides/operate.md#rotating-credentials). Its
 `/metrics` are not scraped yet, so tunnel connections are not checked.
+
+## Alerts
+
+A disconnected tunnel affects every public journey. Check edge connections,
+outbound network reachability and Traefik readiness. Compare the six public
+results before acting on individual workloads. Verify a connected tunnel and green
+external monitors.

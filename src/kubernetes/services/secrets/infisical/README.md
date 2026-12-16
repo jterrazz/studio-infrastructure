@@ -30,3 +30,11 @@ every secret and its reader is [Secrets](../../../../../docs/reference/secrets.m
   [Operate](../../../../../docs/guides/operate.md#a-deleted-managed-secret-does-not-come-back).
 - Its InfisicalSecret schema is vendored for CI
   ([Hand-synced pairs](../../../../../docs/reference/hand-synced-pairs.md)).
+
+## Alerts
+
+For the named object, inspect the operator condition and permissions by name
+alone. False, unknown or missing readiness for thirty minutes warns. Compare
+object counts with the declared synchronizations. A deleted object or a stale True
+can escape the rule. Confirm readiness and the presence of the target key names
+without reading values.

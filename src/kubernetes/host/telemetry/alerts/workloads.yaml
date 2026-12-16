@@ -1,7 +1,3 @@
-# invariant: the host level's rules on the cluster's workloads: a container restarting, a deployment
-# short of replicas, a target that stopped answering its scrape. One rule group, named by this file
-# (ADR-041); noDataState is OK only where no series is the healthy state, and no rule sets
-# execErrState: OK.
 apiVersion: 1
 groups:
 - orgId: 1
@@ -11,14 +7,16 @@ groups:
     title: Container restarting
     condition: C
     for: 0s
-    noDataState: OK
+    noDataState: NoData
     labels:
       severity: warning
     annotations:
-      summary: '{{ $labels.namespace }}/{{ $labels.pod }} restarted more than 3 times in 30 minutes.'
+      summary: '{{ $labels.namespace }}/{{ $labels.pod }} {{ $labels.container }} restarted more than three times in thirty minutes.'
       value: '{{ humanize $values.B.Value }} restarts in 30 min (alert over 3)'
       __dashboardUid__: host-cluster
       __panelId__: '4'
+      action: Read the previous container log and its termination reason.
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
     data:
     - refId: A
       relativeTimeRange:
@@ -27,7 +25,7 @@ groups:
       datasourceUid: victoria-metrics
       model:
         refId: A
-        expr: max by (namespace, pod) (increase(kube_pod_container_status_restarts_total[30m]))
+        expr: max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[30m]))
         instant: true
     - refId: B
       datasourceUid: __expr__
@@ -47,18 +45,21 @@ groups:
             type: gt
             params:
             - 3
+    execErrState: Error
   - uid: host-deployment-unavailable
-    title: Deployment short of ready replicas
+    title: Workload unavailable
     condition: C
-    for: 15m
-    noDataState: OK
+    for: 10m
+    noDataState: NoData
     labels:
-      severity: critical
+      severity: warning
     annotations:
-      summary: '{{ $labels.namespace }}/{{ $labels.deployment }} has had unavailable replicas for 15 minutes.'
-      value: '{{ humanize $values.B.Value }} replica(s) unavailable'
+      summary: '{{ $labels.namespace }} has no ready replica for {{ $labels.deployment }}{{ $labels.statefulset }}{{ $labels.daemonset }}.'
+      value: '{{ $values.B.Value }} unavailable (1 means no ready replica)'
       __dashboardUid__: host-cluster
       __panelId__: '3'
+      action: Inspect scheduling events, readiness and image pulls.
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
     data:
     - refId: A
       relativeTimeRange:
@@ -67,7 +68,9 @@ groups:
       datasourceUid: victoria-metrics
       model:
         refId: A
-        expr: max by (namespace, deployment) (kube_deployment_status_replicas_unavailable)
+        expr: max by (namespace, deployment) ((kube_deployment_spec_replicas > bool 0) * (kube_deployment_status_replicas_available == bool 0)) or max by (namespace, statefulset) ((kube_statefulset_replicas
+          > bool 0) * (kube_statefulset_status_replicas_ready == bool 0)) or max by (namespace, daemonset) ((kube_daemonset_status_desired_number_scheduled > bool 0) * (kube_daemonset_status_number_available
+          == bool 0))
         instant: true
     - refId: B
       datasourceUid: __expr__
@@ -87,15 +90,21 @@ groups:
             type: gt
             params:
             - 0
+    execErrState: Error
   - uid: host-scrape-target-down
     title: Scrape target down
     condition: C
     for: 10m
-    noDataState: Alerting
+    noDataState: NoData
     labels:
       severity: warning
     annotations:
       summary: '{{ $labels.job }} {{ $labels.namespace }}/{{ $labels.pod }} has not answered its scrape for 10 minutes.'
+      action: Inspect the target endpoint and collector network path.
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      value: '{{ $values.B.Value }} (expected 1)'
+      __dashboardUid__: host-cluster
+      __panelId__: '32'
     data:
     - refId: A
       relativeTimeRange:
@@ -104,7 +113,7 @@ groups:
       datasourceUid: victoria-metrics
       model:
         refId: A
-        expr: min by (job, namespace, pod) (up)
+        expr: min by (job, namespace, pod, instance) (up)
         instant: true
     - refId: B
       datasourceUid: __expr__
@@ -124,3 +133,91 @@ groups:
             type: lt
             params:
             - 1
+    execErrState: Error
+  - uid: host-container-oom-killed
+    title: Container killed for memory
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+    annotations:
+      summary: '{{ $labels.namespace }}/{{ $labels.pod }} lost {{ $labels.container }} to an OOM kill.'
+      action: Compare peak memory with the limit and inspect the previous logs.
+      value: '{{ humanize $values.B.Value }} (alert over zero)'
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      __dashboardUid__: host-cluster
+      __panelId__: '5'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: max by (namespace, pod, container, uid) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} * on (namespace, pod, container, uid) (time() - kube_pod_container_status_last_terminated_timestamp
+          < bool 3600))
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: host-job-failing
+    title: Job failed or stalled
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+    annotations:
+      summary: '{{ $labels.namespace }}/{{ $labels.job_name }} failed or stayed active over an hour.'
+      action: Inspect the terminal condition, owner and pod events before retrying.
+      value: '{{ humanize $values.B.Value }} (alert over zero)'
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      __dashboardUid__: host-cluster
+      __panelId__: '33'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: max by (namespace, job_name) (kube_job_failed{condition="true"} or ((kube_job_status_active > bool 0) * (time() - kube_job_status_start_time > bool 3600)))
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0

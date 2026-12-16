@@ -214,8 +214,8 @@
     },
     {
       "type": "stat",
-      "title": "503 answers",
-      "description": "Completions refused because no upstream credential worked; the callers-failing alert fires on any.",
+      "title": "Gateway POST requests failing",
+      "description": "More than five POST requests returned a 5xx in the last hour.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -226,7 +226,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"platform-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | filter status:=\"503\" | stats count()",
+          "expr": "{k8s.container.name=\"cli-proxy-api\"} \"gin_logger\" ~\"5[0-9][0-9] [|]\" \"POST\" | stats count() as failures",
           "queryType": "stats",
           "refId": "A"
         }
@@ -274,12 +274,13 @@
         "y": 1,
         "w": 4,
         "h": 4
-      }
+      },
+      "timeFrom": "1h"
     },
     {
       "type": "stat",
-      "title": "Login refused",
-      "description": "Claude refusing to refresh the OAuth token. Callers keep working about 4 hours after the first refusal, then every completion answers 503: log in again (the runbook is in the alert).",
+      "title": "Upstream credential refresh failing",
+      "description": "More than one refresh failure line in one hour. Completions may fail when the access token expires.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -290,7 +291,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"platform-ai\", k8s.container.name=\"cli-proxy-api\"} (\"credential refresh failed\" OR \"Refresh token expired\" OR \"invalid_grant\" OR (\"Token refresh attempt\" \"failed\")) | stats count()",
+          "expr": "{k8s.container.name=\"cli-proxy-api\"} (\"Token refresh attempt\" \"failed\" OR \"credential refresh failed\" OR \"Refresh token expired\" OR \"invalid_grant\") | stats count() as failures",
           "queryType": "stats",
           "refId": "A"
         }
@@ -338,7 +339,8 @@
         "y": 1,
         "w": 4,
         "h": 4
-      }
+      },
+      "timeFrom": "1h"
     },
     {
       "type": "stat",
@@ -849,7 +851,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"platform-ai\", k8s.container.name=\"cli-proxy-api\"} (\"[error]\" OR \"Refresh token expired\" OR \"invalid_grant\" OR \"credential refresh failed\") | extract \"[<_>] [<_>] [<level>] [<source>] <message>\" | replace_regexp (\"\\\\s+\", \"\") at level | format if (message:*) \"<message>  \u00b7  <source>\" as _msg",
+          "expr": "{k8s.namespace.name=\"platform-ai\", k8s.container.name=\"cli-proxy-api\"} (\"[error]\" OR \"Refresh token expired\" OR \"invalid_grant\" OR \"credential refresh failed\") | extract \"[<_>] [<_>] [<level>] [<source>] <message>\" | replace_regexp (\"\\\\s+\", \"\") at level | format if (message:*) \"<message>  ·  <source>\" as _msg",
           "queryType": "instant",
           "refId": "A"
         }
@@ -884,7 +886,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"platform-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | filter status:!=\"200\" | format \"<status>  completion  \u00b7  <dur>\" as _msg | format \"warn\" as level",
+          "expr": "{k8s.namespace.name=\"platform-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | filter status:!=\"200\" | format \"<status>  completion  ·  <dur>\" as _msg | format \"warn\" as level",
           "queryType": "instant",
           "refId": "A"
         }

@@ -35,7 +35,7 @@ health:
   checks:
     - name: answers
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: api
         path: /health
@@ -43,7 +43,7 @@ health:
     # is ingested they go quiet, and this check is what says so.
     - name: ingesting
       level: service
-      severity: critical
+      severity: warning
       metric:
         query: sum(rate(vl_rows_ingested_total[10m]))
         below: 0.01
@@ -56,7 +56,7 @@ health:
         absent: ok
     - name: storage-writable
       level: detail
-      severity: critical
+      severity: warning
       metric:
         query: max(vl_storage_is_read_only)
         above: 0

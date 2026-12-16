@@ -22,3 +22,9 @@ the backups is a fact only the host knows
 
 - The textfile collector reads `/var/lib/node-exporter/textfile`, written by
   `roles/backup`'s scripts.
+
+## Alerts
+
+Check endpoint discovery on port 9100, the exporter process and textfile errors.
+Confirm fresh node samples and both backup timestamps. A healthy exporter can
+still serve an old textfile.

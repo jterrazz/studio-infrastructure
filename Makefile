@@ -97,7 +97,7 @@ test-upgrade: specs/node_modules/.install
 	@test -n "$(KUBECONFIG)"
 	cd specs && CLUSTER_KUBECTL= npx vitest --run --no-file-parallelism specs/cluster specs/admission
 
-check: check-versions check-scripts check-ansible check-charts check-workflows check-secrets check-docs check-specs ## Run the checks CI runs on the tree
+check: check-versions check-alerts check-scripts check-ansible check-charts check-workflows check-secrets check-docs check-specs ## Run the checks CI runs on the tree
 
 tools: ## Refresh pip and Galaxy inputs after editing versions.yaml
 	./src/scripts/tools.sh generate
@@ -144,3 +144,16 @@ lint: check
 
 help:
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ { printf "  \033[33m%-16s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+.PHONY: check-alerts
+check-alerts: ## Replay Grafana thresholds and pending periods on synthetic time series
+	python3 src/scripts/check-alerts.py
+	python3 src/scripts/alerts-reference.py --check
+
+.PHONY: alerts-reference
+alerts-reference: ## Render the alert index from the owners and their Records
+	python3 src/scripts/alerts-reference.py
+
+.PHONY: test-alert-engine
+test-alert-engine: ## Exercise provisioning, evaluation and webhook delivery in isolated containers
+	python3 src/kubernetes/services/telemetry/grafana/tests/engine.py

@@ -20,7 +20,7 @@ health:
   checks:
     - name: host-metrics-fresh
       level: service
-      severity: critical
+      severity: warning
       metric:
         query: min(up{job="kubernetes-service-endpoints",instance=~".*:9100"})
         below: 1

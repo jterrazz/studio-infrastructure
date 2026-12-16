@@ -28,3 +28,9 @@ follows the route, so nobody keeps a list of public hostnames
   the deploy reads the same token for the records of no release.
 - A new public zone needs its zone in Cloudflare and in the token's scope first
   ([Develop](../../../../../docs/guides/develop.md#dns-has-exactly-three-owners)).
+
+## Alerts
+
+There is no dedicated service check. For a public name failure, inspect the
+authoritative answer, desired route and reconciliation errors. Confirm the
+expected record and a fresh public monitor result after propagation.

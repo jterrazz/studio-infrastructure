@@ -17,7 +17,7 @@ RUN apt-get update \
 
 # hazard: pin the version; an unpinned install reuses a cached layer and silently stays old.
 # invariant: the tag manifest.yaml pins; .github/workflows/images.yaml reads it here and refuses a mismatch.
-ARG OPEN_KNOWLEDGE_VERSION=0.89.22
+ARG OPEN_KNOWLEDGE_VERSION=0.89.23
 RUN npm install -g --omit=dev "@inkeep/open-knowledge@${OPEN_KNOWLEDGE_VERSION}" \
  && npm cache clean --force
 

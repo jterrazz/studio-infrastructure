@@ -1,0 +1,49 @@
+apiVersion: 1
+groups:
+- orgId: 1
+  interval: 1m
+  rules:
+  - uid: openpanel-events-missing
+    title: Site events missing under traffic
+    condition: C
+    for: 10m
+    noDataState: NoData
+    execErrState: Error
+    labels:
+      severity: warning
+    annotations:
+      summary: OpenPanel cannot confirm a site event in six hours despite at least 100 successful GETs.
+      action: Check the site-events failure reason, ingest responses and ClickHouse writes.
+      value: '{{ humanize $values.B.Value }} (alert over zero)'
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/analytics/openpanel/README.md#alerts
+      __dashboardUid__: openpanel-service
+      __panelId__: '1'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: (1 - max(studio_check_success{unit="openpanel",check="site-events"})) * (sum(increase(traefik_service_requests_total{service=~"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd",method="GET",code=~"2.."}[6h]))
+          >= bool 100)
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0

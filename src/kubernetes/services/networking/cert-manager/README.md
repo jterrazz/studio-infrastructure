@@ -30,3 +30,9 @@ One wildcard per zone means a new private host needs no certificate of its own
   [Operate](../../../../../docs/guides/operate.md#rotating-credentials).
 - `upstream/issuers.yaml` is applied by `roles/releases` once the webhook answers, not
   by Helm.
+
+## Alerts
+
+For an unready certificate, inspect its issuer, challenge and webhook. Check the
+named certificate expiry on Host and the actual served chain. Confirm readiness
+and the new expiry before closing.

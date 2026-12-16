@@ -41,7 +41,7 @@ health:
   checks:
     - name: process-up
       level: service
-      severity: critical
+      severity: warning
       metric:
         query: min(up{namespace="kube-system",pod=~"traefik-.*"})
         below: 1

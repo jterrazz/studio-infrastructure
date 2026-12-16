@@ -20,3 +20,9 @@ The VictoriaMetrics family's store for logs, light on one node
   the store empty.
 - `backup: none`: the monthly cold snapshot is the only copy.
 - Its pod mounts a ServiceAccount token it does not need.
+
+## Alerts
+
+Check readiness, ingest rate, dropped rows and writable space. Look for recent
+records from the affected producer. A global ingest rate can hide the loss of one
+source. Verify a fresh result for that producer.

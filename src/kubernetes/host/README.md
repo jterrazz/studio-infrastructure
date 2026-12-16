@@ -23,3 +23,26 @@ living at the repository's root
 - It sits at the host level, not under a capability: the helmfile installs it as the release `host`
   in `platform-telemetry`, Grafana's namespace, and runs nothing for it.
 - The prober's one generic rule alerts on declared checks; these rules on the rest.
+
+## Alerts
+
+- **Disk and memory**. Compare VM root and Mac free space separately. Under
+  ten percent free, protect the datastore first. Check growth and retention
+  before removing anything. A three-day extrapolation below a quarter free
+  is an early warning. Verify both mounts still report and usage stabilizes.
+- **Workloads**. Check the named pod and container, previous logs, limits and
+  events. A recent OOM can affect a sidecar alone. Confirm desired replicas
+  return and restarts stop. A later exit may overwrite an OOM between scrapes.
+  For Jobs check the terminal condition, owner and start time. A successful
+  retry clears the symptom. Recreation can reset the observed age.
+- **Scrapes and certificates**. Check the named endpoint or issuer challenge.
+  Verify fresh samples or a new served chain. A removed target can disappear
+  entirely, so compare the expected endpoints during Verify.
+- **Backups**. Inspect the export timer, journal and completed index. Compare
+  every eligible volume with exactly one primary archive plus its SQLite copies.
+  Confirm the last run has no failures and the last success advances. Verify
+  the monthly snapshot separately. Local success says nothing about offsite
+  recovery. Missing samples call for checking the textfile collector first.
+- **Public ingress**. Use the [journey objectives](../../../docs/reference/slo.md)
+  to distinguish a missing counter from excess 5xx. Check the external result
+  before attributing an outage to a release.

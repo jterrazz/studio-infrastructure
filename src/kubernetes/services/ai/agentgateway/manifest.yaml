@@ -71,7 +71,7 @@ health:
     # invariant: /health is a direct response of the gateway's own config: the listener is up and the config loaded.
     - name: gateway-answers
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: web
         path: /health

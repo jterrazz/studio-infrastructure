@@ -21,21 +21,26 @@ describe('modes', () => {
     });
 
     test("the model login's files are their owner's alone", async () => {
-        // Given - every file at the top of cli-proxy-api's volume a group or others may touch, one `x` each so no file name (an account's address) reaches a log
-        const open = await onHost([
+        // Given - modes alone, with no account names or contents in the output
+        const listing = await onHost([
             'find',
             MODEL_LOGIN,
             '-maxdepth',
             '1',
             '-type',
             'f',
-            '-perm',
-            '/077',
             '-printf',
-            'x',
+            '%m,',
         ]);
 
-        // Then - none: the OAuth files are 0600 (roles/base puts back a login written otherwise)
-        expect({ code: open.code, open: open.stdout.length }).toStrictEqual({ code: 0, open: 0 });
+        // When - count missing or unexpected permissions, including a mode too restrictive to refresh
+        const modes = listing.stdout.split(',').filter(Boolean);
+
+        // Then - there is a login and every file belongs to its owner alone
+        expect({
+            code: listing.code,
+            missing: modes.length === 0,
+            unexpected: modes.filter((mode) => mode !== '600').length,
+        }).toStrictEqual({ code: 0, missing: false, unexpected: 0 });
     });
 });

@@ -19,6 +19,7 @@ import base64
 import glob
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -46,13 +47,16 @@ def call(method, path, body=None):
 
 def provided_uids():
     """Every rule uid a file of the sidecar's folder names, read as text: a uid is one line."""
-    uids = set()
+    uids = []
     for path in glob.glob(os.path.join(RULES_DIR, "*.yaml")) + glob.glob(os.path.join(RULES_DIR, "*.yml")):
         with open(path, encoding="utf-8") as handle:
-            for line in handle:
+            lines = handle.readlines()
+            if not any(line.startswith("groups:") for line in lines):
+                continue
+            for line in lines:
                 key, _, value = line.strip().lstrip("- ").partition(":")
                 if key == "uid" and value.strip():
-                    uids.add(value.strip().strip("'\""))
+                    uids.append(value.strip().strip("'\""))
     return uids
 
 
@@ -60,8 +64,20 @@ def provided_uids():
 # would read as "no rule is provided" and delete them all.
 # invariant: only rules a FILE provisioned; a rule made in the UI or the API is never touched. A
 # file-provisioned rule refuses the API's DELETE, so a deleteRules document is reloaded once and removed.
+expected = json.loads(sys.argv[1])
 provided = provided_uids()
+if not expected or len(set(expected)) != len(expected) or sorted(provided) != sorted(expected):
+    raise SystemExit("Alert files differ from delivered ConfigMaps. Refusing cleanup.")
+
+
+def active(rules):
+    return {rule["uid"] for rule in rules if rule.get("provenance") == "file" and not rule.get("isPaused")}
+
+
+
 rules = call("GET", "/api/v1/provisioning/alert-rules")
+if set(expected) - active(rules):
+    raise SystemExit("Grafana has missing or paused rules. Refusing cleanup.")
 orphans = [r for r in rules if r.get("provenance") == "file" and r["uid"] not in provided]
 if provided and orphans:
     cleanup = os.path.join(RULES_DIR, "zz-grafana-folders-cleanup.yaml")
@@ -75,6 +91,10 @@ if provided and orphans:
     for rule in orphans:
         print(f"deleted rule {rule['uid']}: no file provides it")
     rules = call("GET", "/api/v1/provisioning/alert-rules")
+
+
+if active(rules) != set(expected) or any(r.get("provenance") == "file" and r.get("isPaused") for r in rules):
+    raise SystemExit("Grafana alert UIDs still differ from the delivered rules.")
 
 
 def children(parent):

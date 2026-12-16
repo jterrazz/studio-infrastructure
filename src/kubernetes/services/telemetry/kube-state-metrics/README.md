@@ -13,11 +13,13 @@ replica, a crash loop, a Job that failed
 
 - It lists objects through the API server and serves `/metrics` to VictoriaMetrics alone.
 - It holds no state.
-- Its absence silences rules that treat no data as healthy
-  (`host-pod-crashloop`, `host-deployment-unavailable`), which is why its own
-  check is critical.
+- The cluster-state warning covers a missing exporter. Sparse series such as crash
+  loops may disappear when it stops.
+- It lists and watches InfisicalSecret objects. The new series carry only the
+  object name, namespace and condition state. It has no access to Secret values.
 
-## Not in code
+## Alerts
 
-- An InfisicalSecret that stopped syncing is not visible yet: it needs a
-  `customResourceState` entry.
+Check scrape health and list permissions before investigating a wave of missing
+workload metrics. Compare pod and Infisical object counts with their sources.
+Confirm fresh series and inspect unbound volumes separately.

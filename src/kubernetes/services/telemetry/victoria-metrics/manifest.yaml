@@ -50,19 +50,19 @@ health:
     # answered by the store itself, vmauth's own /health would prove only vmauth.
     - name: answers
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: query
         path: /api/v1/status/buildinfo
     - name: ingesting
       level: service
-      severity: critical
+      severity: warning
       metric:
         query: sum(rate(vm_rows_inserted_total[5m]))
         below: 1
     - name: storage-writable
       level: detail
-      severity: critical
+      severity: warning
       metric:
         query: max(vm_storage_is_read_only)
         above: 0
