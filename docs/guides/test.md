@@ -37,6 +37,7 @@ policy under test: a grant (`files/grants.yaml`, `applicationHosts`,
 | `shellcheck` on `src/scripts/`, its `lib/` and `tests/`, and `roles/backup/files/` | the shell is not quietly wrong: quoting, unset variables, word splitting                |
 | `src/scripts/tests/studio-export.test.sh`                                 | the node's nightly export against a fake cluster: what is exported, skipped, sealed, counted, pruned, and what a failure leaves |
 | `src/scripts/tests/alert-relay-port.test.sh`                              | Grafana's contact point, the Service the chart renders for any shared Application and the old chart's port agree |
+| `src/scripts/tests/grafana-folders.test.sh`                               | the deploy authenticates with the variable names in the rendered alerts sidecar and removes orphaned rules and empty folders without losing dashboards |
 | `src/scripts/tests/helmfile-passes.test.sh`                               | each release lands in the right pass: an operator's own objects before the operator              |
 | `ansible-lint -c src/ansible/.ansible-lint src/ansible/`                  | the whole Ansible tree, roles, templates and inventories                                         |
 | `helm lint` of `cluster`, and of `manifest` against `ci/test-values.yaml` | the charts render, and render something                                                          |

@@ -18,7 +18,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SCRIPT="$ROOT/src/ansible/roles/releases/files/grafana-folders.py"
-command -v python3 > /dev/null || { echo "✗ python3 is required"; exit 1; }
+for tool in python3 helmfile yq jq; do
+    command -v "$tool" > /dev/null || { echo "✗ $tool is required"; exit 1; }
+done
 
 checks=0
 failures=0
@@ -34,10 +36,19 @@ work=$(mktemp -d)
 server=""
 trap '[ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$work"' EXIT
 
+# invariant: run with only the admin variable names the pinned chart gives the alerts sidecar.
+# Hard-coded names in the fixture would hide a rename until the first deploy.
+sidecar=$(NODE_NAME=test GRAFANA_ADMIN_PASSWORD=test \
+    helmfile --file "$ROOT/src/kubernetes/helmfile.yaml.gotmpl" --selector name=grafana template --skip-tests \
+    | yq -e -o=json -I=0 'select(.kind == "Deployment" and .metadata.name == "grafana")
+        | .spec.template.spec.containers[] | select(.name == "grafana-sc-alerts") | .env')
+username=$(jq -er '.[] | select(.valueFrom.secretKeyRef.key == "admin-user") | .name' <<< "$sidecar")
+password=$(jq -er '.[] | select(.valueFrom.secretKeyRef.key == "admin-password") | .name' <<< "$sidecar")
+
 # outside: the stand-in of Grafana: Grafana's state in $work/state.json (folders, dashboards, rules), served on a free
 # port, with Grafana's refusals. A reload applies every deleteRules of the rule files' folder.
 cat > "$work/grafana.py" << 'EOF'
-import glob, json, os, sys, urllib.parse
+import base64, glob, json, os, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 STATE, RULES_DIR = sys.argv[1], sys.argv[2]
 def load(): return json.load(open(STATE))
@@ -48,6 +59,12 @@ def subtree(s, uid):
         if f["parent"] == uid: out += subtree(s, f["uid"])
     return out
 class H(BaseHTTPRequestHandler):
+    def parse_request(self):
+        if not super().parse_request(): return False
+        if self.headers.get("Authorization") != "Basic " + base64.b64encode(b"operator:test").decode():
+            self.send_error(401)
+            return False
+        return True
     def log_message(self, *a): pass
     def reply(self, code, body):
         data = json.dumps(body).encode()
@@ -106,12 +123,13 @@ server=$!
 disown "$server"
 for _ in $(seq 50); do [ -s "$work/port" ] && break; sleep 0.1; done
 GRAFANA_FOLDERS_URL="http://127.0.0.1:$(cat "$work/port")"
-export GRAFANA_FOLDERS_URL FOLDER="$work/rules" REQ_USERNAME=admin REQ_PASSWORD=test
+sidecar_env=(env -i "PATH=$PATH" "GRAFANA_FOLDERS_URL=$GRAFANA_FOLDERS_URL" "FOLDER=$work/rules"
+    "$username=operator" "$password=test")
 
 # invariant: `state <json>` is all Grafana holds; `provide <uid...>` is every rule file the sidecar wrote.
 state() { python3 -c 'import json,sys; s=json.loads(sys.argv[1]); s.setdefault("log", []); json.dump(s, open(sys.argv[2], "w"))' "$1" "$work/state.json"; }
 provide() { rm -f "$work/rules"/*.yaml; printf 'groups:\n' > "$work/rules/units.yaml"; for uid in "$@"; do printf '  - uid: %s\n' "$uid" >> "$work/rules/units.yaml"; done; }
-run() { local code=0; python3 "$SCRIPT" > "$work/$1.out" 2> "$work/$1.err" || code=$?; echo "$code" > "$work/$1.code"; }
+run() { local code=0; "${sidecar_env[@]}" python3 "$SCRIPT" > "$work/$1.out" 2> "$work/$1.err" || code=$?; echo "$code" > "$work/$1.code"; }
 q() { python3 -c "import json,sys; s=json.load(open('$work/state.json')); print($1)"; }
 tree() { q '" ".join(sorted(f["title"] + "@" + str(next((p["title"] for p in s["folders"] if p["uid"] == f["parent"]), "")) for f in s["folders"]))'; }
 
@@ -144,7 +162,7 @@ state '{"folders": [
 # shellcheck disable=SC2086
 provide platform-node-disk cli-proxy-api-refresh-failing example-api-eventloop-lag $PROBER_RULES
 run prod
-check "production's state: exits 0" equals "$(cat "$work/prod.code")" 0
+check "authenticates with the rendered alerts sidecar environment" equals "$(cat "$work/prod.code")" 0
 check "production's state: nothing on stderr" equals "$(cat "$work/prod.err")" ""
 check "the example-prober twin with the provisioned dashboard is left, and says why" has "$work/prod.out" "^left twin folder example-prober (ag7crwuhnfx1cd) beside ag7crwuimehvkb: it holds dashboards"
 check "no DELETE reached a folder holding a provisioned dashboard" lacks "$work/prod.out" "kept folder"

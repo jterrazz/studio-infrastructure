@@ -1,5 +1,5 @@
-# invariant: run inside Grafana's alerts sidecar (python, the admin pair in REQ_USERNAME and
-# REQ_PASSWORD, Grafana on localhost, the rule files the sidecar wrote in FOLDER). Brings Grafana's
+# invariant: run inside Grafana's alerts sidecar (python, the chart's admin credentials,
+# Grafana on localhost, the rule files the sidecar wrote in FOLDER). Brings Grafana's
 # folders back to the tree the charts derive (Services/<capability>/<service>,
 # Applications/<app>, Host, ADR-041); prints one line per change, nothing when there is none:
 #   1. deletes every rule a file once provisioned and no file provides any more;
@@ -23,7 +23,11 @@ import time
 import urllib.error
 import urllib.request
 
-AUTH = base64.b64encode(f"{os.environ['REQ_USERNAME']}:{os.environ['REQ_PASSWORD']}".encode()).decode()
+username = os.environ.get("GRAFANA_API_USERNAME")
+password = os.environ.get("GRAFANA_API_PASSWORD")
+if not username or not password:
+    raise SystemExit("Grafana alerts sidecar needs GRAFANA_API_USERNAME and GRAFANA_API_PASSWORD")
+AUTH = base64.b64encode(f"{username}:{password}".encode()).decode()
 RULES_DIR = os.environ.get("FOLDER", "/etc/grafana/provisioning/alerting")
 # value: Grafana beside the sidecar; another only for src/scripts/tests/grafana-folders.test.sh.
 GRAFANA = os.environ.get("GRAFANA_FOLDERS_URL", "http://localhost:3000")

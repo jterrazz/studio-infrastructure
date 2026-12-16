@@ -35,4 +35,7 @@ chart, so a rebuilt Grafana loses logins and history only
 - A rule removed from a file stays in Grafana's database until a `deleteRules` file
   deletes it; `roles/releases` does that after each deploy, merges twin folders (a
   twin holding dashboards or rules is left and named) and removes every emptied folder.
+  The script runs in `grafana-sc-alerts` beside the rule files in `FOLDER`. It calls
+  Grafana on localhost with `GRAFANA_API_USERNAME` and `GRAFANA_API_PASSWORD`, which
+  the chart reads from the Grafana Secret.
 - Its contact point dials studio-alerts on port 80 until `v1-http` goes.
