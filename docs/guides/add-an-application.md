@@ -1,27 +1,60 @@
 # Adding an application
 
 How the founder's code joins the cluster. An application lives in its own
-repository and deploys itself, as its GitHub identity, through the `manifest`
-chart published here; what it owes and gets is
-[the deploy contract](../reference/deploy-contract.md), every key
-[the manifest reference](../reference/manifest.md).
+repository and deploys itself, as its GitHub identity, through the
+`manifest` chart published here. The platform holds no copy of its
+manifest: it knows an application only by the grants it gives it and the
+Records the application publishes.
 
-## In the application's repository
+> **For:** whoever ships a new application of the founder's onto the cluster.
+> **Before:** [Boundary](../concepts/boundary.md), [Units](../concepts/units.md), [the deploy contract](../reference/deploy-contract.md).
+> **Next:** [Add a check](add-a-check.md), [Release](release.md).
 
-1. **Name it after the repository**: the app's one name is its release, image,
-   namespace, volume, data directory and Infisical folder. A repository that
-   deploys an app of another name needs a pairing in the ownership policy, a
-   grant reviewed like RBAC.
-2. **An image that starts the app and nothing else**: [the Dockerfile
-   standard](../reference/dockerfile.md).
+## When to use this
+
+A repository of the founder's must run on the cluster. A third-party tool is
+a Service instead ([Add a service](add-a-service.md)).
+
+## Who does what
+
+```mermaid
+sequenceDiagram
+  participant A as Application repository
+  participant P as This repository (policy)
+  participant F as Founder
+  participant K as Cluster
+
+  P->>K: grant the application its hosts (deployed first)
+  F->>F: Infisical folder, GitHub environment
+  A->>A: CI renders the manifest against the pinned chart
+  A->>K: deploys as its GitHub OIDC identity
+  K->>K: admission refuses anything the manifest would not render
+```
+
+The split is the point
+([ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md),
+[ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md)):
+the application owns its manifest and proves it in its own CI; the platform
+owns what it grants; admission holds the line at deploy time.
+
+## 1. In the application's repository
+
+1. **Name it after the repository.** The application's one name is its
+   release, image, namespace prefix, volume, data directory and Infisical
+   folder. The form is `<brand>-<role>` (`signews-api`, `studio-os`).
+2. **An image that starts the application and nothing else**:
+   [the Dockerfile standard](../reference/dockerfile.md). A startup task
+   (a migration) is the chart's, declared as `migrate`
+   ([ADR-030](../decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md)).
 3. **`.infrastructure/manifest.yaml`**, `kind: Application`: the workload
-   named like the app (its CI injects the image), its `environments`, each with
-   `deploy: push` (every push to main) or `release` (a `v*` tag).
-4. **`.infrastructure/telemetry/`**: its dashboards (`service.json`,
-   `business.json`) and alert rules, if any.
+   named like the application (its CI injects the image), its
+   `environments`, each with `deploy: push` (every push to `main`) or
+   `release` (a `v*` tag).
+4. **`.infrastructure/telemetry/`**: its dashboards and alert rules, if any.
 5. **A deploy workflow** that calls studio-actions' shared one, with
    `permissions: { contents: read, id-token: write }` and no secret. The
    chart version it renders is pinned in studio-actions (`chart.lock`).
+6. **A README with an `## Alerts` section**, the runbook its checks link to.
 
 ```yaml
 apiVersion: studio.jterrazz.com/v2
@@ -38,41 +71,85 @@ environments:
       exposes: [{ name: web, kind: http, host: my-app.jterrazz.com, to: [internet] }]
 ```
 
-## In this repository
+## 2. In this repository
 
-Most applications need nothing here; what does:
+Everything the platform knows of an application is one entry of
+`src/kubernetes/policy/applications.yaml`. Every line there is a grant,
+reviewed like RBAC:
 
-- **A host.** The ownership policy admits a route only for a host granted to
-  the app: add it to `applicationHosts` in
-  `src/kubernetes/charts/cluster/values.yaml`, merged and deployed before the
-  application's first deploy.
-- **A Service it calls.** `consumes: [<service>]` renders only if that
-  Service's `to` names the application: add it there, regenerate the catalog
-  (`make generate`), bump the chart's version, deploy, then move the
-  application's pin. A capability (`telemetry`, `gateway-ai`) whose `to`
-  already says `applications`, or names it, needs nothing.
-- **A grant.** `records` and `checked-units` are given by name in
-  `charts/manifest/files/generated/grants.yaml`.
-- **A repository named apart from its app.** An app is named after its
-  repository; a repository that deploys an app of another name is paired with
-  it in `repositoryApplications`, `src/kubernetes/charts/cluster/values.yaml`.
+```yaml
+applications:
+  my-app:
+    hosts: [my-app.jterrazz.com]
+```
 
-Never a copy of the manifest: the application's own CI renders it against the
-pinned chart and checks its hosts against `applicationHosts`
-([ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
+- **`hosts`**: the ownership policy admits a route only for a host granted
+  to the application. Nothing else stops one application from answering for
+  another's name.
+- **`grants`**: `records` (list every Record) and `checked-units` (dial
+  every checked unit) are given by name, to os and the prober only.
+- **`repository`**: only when a repository deploys an application named
+  apart from it.
+- **A Service it calls**: `consumes: [<service>]` renders only if that
+  Service's `to` names the application. Add it in the Service's manifest,
+  `make generate`, bump the chart, deploy, then move the application's pin.
+  A contract whose `to` already says `applications` (`telemetry`) or names
+  it needs nothing.
 
-## For the founder
+Merge and deploy this before the application's first deploy. Never a copy of
+its manifest here: its own CI renders it against the pinned chart and checks
+its hosts against the grants.
+
+## 3. For the founder
 
 - **Secrets**: create `/applications/<app>` in Infisical's
-  `studio-infrastructure` project, in each environment the app deploys to
-  with the keys its workloads list.
-- **GitHub**: an environment that deploys from `main` or a `v*` tag only; an
-  environment with no branch policy lets any branch join the tailnet.
+  `studio-infrastructure` project, in each environment the application
+  deploys to, with the keys its workloads list.
+- **GitHub**: an environment that deploys from `main` or a `v*` tag only.
+  An environment with no branch policy lets any branch join the tailnet.
+- **External monitoring**: a public application is worth a monitor of its
+  own journey ([Connect alert monitors](connect-alert-monitors.md)).
 
-## The first deploy
+## 4. Its data, if any
 
-It creates the namespace (`<app>-<env>`, or `<app>`), labels it with its
-repository, binds the app's identity inside it, and installs the release. An
-application's volume is `DirectoryOrCreate`: its directory,
-`/srv/studio/volumes/<app>-<env>/<path>`, is created on the first deploy. Its
-Record appears in its namespace, and os shows it.
+An Application writes `storage.<volume>.path` relative to its own
+directory, `/srv/studio/volumes/applications/<app>/<environment>`, and
+admission refuses any other root. The volume is `hostPath.type: Directory`:
+since chart 3.0.0 it refuses a directory that does not exist, so the
+directory is created on the node before the first deploy of each
+environment:
+
+```bash
+orb -m studio-infrastructure -u root mkdir -p /srv/studio/volumes/applications/<app>/<environment>/<path>
+```
+
+A workload with a volume deploys with `Recreate`: SQLite on one node takes
+no second writer, so each deploy is a few seconds of 503 (measured at 15 to
+17 s on signews-api), an outage the founder accepts.
+
+## 5. The first deploy
+
+The application's pipeline builds, scans, renders and deploys. The first
+deploy creates the namespace `<app>-<env>`, labels it with its repository,
+application and environment, binds the application's identity inside it,
+and installs the release. Its Record appears in its namespace.
+
+## Prove it
+
+- The application's Deploy run is green, its manifest gate included.
+- `kubectl get records -n <app>-<env>` shows its Record, and os shows the
+  unit with its checks.
+- `make smoke` probes its routes; a public host resolves within seconds
+  (external-dns writes the record off the route).
+- Its dashboards sit in Grafana under `Applications/<app>`.
+
+## If it goes wrong
+
+| Symptom | Cause | Gesture |
+| --- | --- | --- |
+| The manifest gate refuses a host | the host is not granted | add it to `policy/applications.yaml`, deploy the platform first |
+| Admission denies the deploy | the release holds an object or a shape the manifest would not render | read the denial: it names the rule; never widen the policy to pass |
+| `consumes` fails to render | the provider does not admit the application, or the pinned chart predates the consent | add the consent, publish, move the pin |
+| The pod waits on its volume | the directory does not exist | create it on the node (step 4) |
+| `InfisicalSecret` not `Ready` | the folder is missing in that environment | the founder creates it; staging and prod are separate |
+| CI cannot join the tailnet | the GitHub environment or the Tailscale policy does not admit the ref | deploy from `main` or a `v*` tag |
