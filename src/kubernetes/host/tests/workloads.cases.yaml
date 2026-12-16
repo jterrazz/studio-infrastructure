@@ -1,0 +1,21 @@
+host-pod-crashloop:
+  series:
+    'kube_pod_container_status_restarts_total{pod="api"}': '0 3 4x40'
+  expect:
+    1m: []
+    2m: [{pod: api}]
+    35m: []
+host-deployment-unavailable:
+  series:
+    'kube_deployment_status_replicas_unavailable{deployment="api"}': '0 1x18 0'
+  expect:
+    15m: []
+    16m: [{deployment: api}]
+    20m: []
+host-scrape-target-down:
+  series:
+    'up{job="api"}': '1 0x13 1'
+  expect:
+    10m: []
+    11m: [{job: api}]
+    15m: []

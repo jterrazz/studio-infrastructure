@@ -1,0 +1,40 @@
+# ADR-044: Only actionable service failures notify
+
+**Status:** Proposed
+**Date:** 2026-12-16
+
+## Context
+
+A stopped Mac takes the probes, the rules and their delivery path down with
+it. A broken query can make dozens of healthy containers look down. Even
+when delivery works, a database failure and the service it stops can wake
+the same person twice.
+
+## Decision
+
+Amend ADR-028 and ADR-035. An external monitor checks each public journey
+and the public verdict. A separate heartbeat witnesses fresh probe data,
+Grafana, the relay and Slack access. Only successful scheduled Watch runs
+renew the daily heartbeat. Email remains independent of Slack.
+
+Only service checks notify. Critical means current public harm or imminent
+irreversible loss. Internal tools and staging warn. Diagnostics retain
+severity in Records for readers. They neither notify nor decide public
+health. Send at every hour. Only the first critical post mentions the channel.
+
+Keep incident identity stable across pod and copy changes. Separate missing
+data from evaluation errors and report the latter once per source per batch.
+Acknowledge after delivery. A rejected batch can return at the next group
+interval, including resolutions. There is no durable delivery guarantee.
+
+## Consequences
+
+- Exercise thresholds, persistence and recovery with synthetic series. Test
+  provisioning and notification on real engines with an isolated receiver.
+- A request budget misses machine outages. Report external availability
+  alongside the 99.5% rolling thirty-day share of non-server-error responses.
+- Keep the direct route until independent failure and recovery tests and
+  48 hours of continuous heartbeat evidence. Removal needs a separate review.
+- Keep existing rule identifiers where possible. One loss of state history
+  during migration is acceptable. Resolve active incidents before a change
+  in identity or channel.

@@ -1,0 +1,16 @@
+# outside: the first minute of vmalert-tool starts at 2000-01-01 UTC.
+host-export-stale:
+  series:
+    studio_export_last_success_timestamp_seconds: '946684800x1919 946800000x10'
+  expect:
+    30h: []
+    31h: []
+    31h1m: [{}]
+    32h: []
+host-snapshot-stale:
+  series:
+    studio_backup_last_success_timestamp_seconds: '943574400x89 946684800x10'
+  expect:
+    1h: []
+    61m: [{}]
+    90m: []
