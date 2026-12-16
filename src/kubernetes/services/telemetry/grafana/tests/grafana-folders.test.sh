@@ -17,7 +17,7 @@
 #   ./src/kubernetes/services/telemetry/grafana/tests/grafana-folders.test.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
-SCRIPT="$ROOT/src/ansible/roles/releases/files/grafana-folders.py"
+SCRIPT="$ROOT/src/kubernetes/services/telemetry/grafana/hooks/folders.py"
 for tool in python3 helmfile yq jq; do
     command -v "$tool" > /dev/null || { echo "✗ $tool is required"; exit 1; }
 done
@@ -38,12 +38,12 @@ trap '[ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$work"' EX
 
 # invariant: run with only the admin variable names the pinned chart gives the alerts sidecar.
 # Hard-coded names in the fixture would hide a rename until the first deploy.
-sidecar=$(NODE_NAME=test GRAFANA_ADMIN_PASSWORD=test \
+sidecar=$(NODE_NAME=test \
     helmfile --file "$ROOT/src/kubernetes/helmfile.yaml.gotmpl" --selector name=grafana template --skip-tests \
     | yq -e -o=json -I=0 'select(.kind == "Deployment" and .metadata.name == "grafana")
         | .spec.template.spec.containers[] | select(.name == "grafana-sc-alerts") | .env')
-username=$(jq -er '.[] | select(.valueFrom.secretKeyRef.key == "admin-user") | .name' <<< "$sidecar")
-password=$(jq -er '.[] | select(.valueFrom.secretKeyRef.key == "admin-password") | .name' <<< "$sidecar")
+username=$(jq -er '.[] | select(.valueFrom.secretKeyRef.name == "grafana-secrets" and .valueFrom.secretKeyRef.key == "admin-user") | .name' <<< "$sidecar")
+password=$(jq -er '.[] | select(.valueFrom.secretKeyRef.name == "grafana-secrets" and .valueFrom.secretKeyRef.key == "admin-password") | .name' <<< "$sidecar")
 
 # outside: the stand-in of Grafana: Grafana's state in $work/state.json (folders, dashboards, rules), served on a free
 # port, with Grafana's refusals. A reload applies every deleteRules of the rule files' folder.

@@ -10,92 +10,9 @@
   vars:
     helmfile_pass: cluster
 
-# hazard: Secrets go through the k8s module, never a shell, which mangles `$` and backticks.
-- name: Create the Cloudflare API token Secret
-  kubernetes.core.k8s:
-    kubeconfig: "{{ kubeconfig }}"
-    definition:
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: cloudflare-api-token
-        namespace: platform-networking
-      type: Opaque
-      stringData:
-        api-token: "{{ cloudflare_dns01_token }}"
-  no_log: true
-
-- name: Create the Infisical credentials Secret
-  kubernetes.core.k8s:
-    kubeconfig: "{{ kubeconfig }}"
-    definition:
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: infisical-credentials
-        namespace: platform-secrets
-      type: Opaque
-      stringData:
-        clientId: "{{ infisical_client_id }}"
-        clientSecret: "{{ infisical_client_secret }}"
-  no_log: true
-
-- name: Install htpasswd
-  ansible.builtin.apt:
-    name: apache2-utils
-    state: present
-    update_cache: true
-
-- name: Read the live registry htpasswd
-  kubernetes.core.k8s_info:
-    kubeconfig: "{{ kubeconfig }}"
-    kind: Secret
-    name: registry-auth
-    namespace: platform-registry
-  register: registry_auth_live
-  no_log: true
-
-# hazard: the password on stdin, never as an argument (`ps`); both names come from Infisical,
-# since a rotation overlaps two push accounts (ADR-014, ADR-015).
-# invariant: a live line that still verifies is kept, since bcrypt salts every hash anew and a
-# fresh one would rewrite the Secret on every deploy.
-- name: Hash the registry's push and pull accounts
-  ansible.builtin.shell:
-    cmd: |
-      set -o pipefail
-      live=$(mktemp)
-      trap 'rm -f "$live"' EXIT
-      printf '%s\n' "$LIVE_HTPASSWD" > "$live"
-      if printf '%s' "$REGISTRY_PASSWORD" | htpasswd -vi "$live" "$REGISTRY_USERNAME" >/dev/null 2>&1; then
-        grep "^$REGISTRY_USERNAME:" "$live"
-      else
-        printf '%s' "$REGISTRY_PASSWORD" | htpasswd -niB "$REGISTRY_USERNAME"
-      fi
-    executable: /bin/bash
-  environment:
-    REGISTRY_USERNAME: "{{ item.username }}"
-    REGISTRY_PASSWORD: "{{ item.password }}"
-    LIVE_HTPASSWD: "{{ (registry_auth_live.resources | first | default({})).get('data', {}).get('htpasswd', '') | b64decode }}"
-  loop:
-    - { username: "{{ registry_push_username }}", password: "{{ registry_push_password }}" }
-    - { username: "{{ registry_pull_username }}", password: "{{ registry_pull_password }}" }
-  register: htpasswd_result
-  changed_when: false
-  no_log: true
-
-- name: Create the registry htpasswd Secret
-  kubernetes.core.k8s:
-    kubeconfig: "{{ kubeconfig }}"
-    definition:
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: registry-auth
-        namespace: platform-registry
-      type: Opaque
-      stringData:
-        htpasswd: "{{ htpasswd_result.results | map(attribute='stdout') | map('trim') | reject('equalto', '') | join('\n') }}"
-  no_log: true
+- name: Provide credentials before the operators start
+  ansible.builtin.import_role:
+    name: bootstrap
 
 - name: Install cert-manager and the Infisical operator
   ansible.builtin.include_tasks: apply.yml
@@ -154,7 +71,7 @@
 - name: Bring Grafana's folders back to the tree
   ansible.builtin.command:
     argv: [kubectl, exec, -i, -n, platform-telemetry, deploy/grafana, -c, grafana-sc-alerts, --, python3, "-", "{{ grafana_rule_ids | to_json }}"]
-    stdin: "{{ lookup('ansible.builtin.file', 'grafana-folders.py') }}"
+    stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/services/telemetry/grafana/hooks/folders.py') }}"
   vars:
     grafana_rule_ids: >-
       {{ (grafana_alert_maps.stdout | from_json)['items']

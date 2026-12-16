@@ -21,7 +21,7 @@ check() {
 }
 empty() { [ -z "$1" ] || { echo "      $1"; return 1; }; }
 
-state=$(NODE_NAME=test GRAFANA_ADMIN_PASSWORD=test \
+state=$(NODE_NAME=test \
     helmfile --file "$ROOT/src/kubernetes/helmfile.yaml.gotmpl" build 2> /dev/null | yq -o=json '.releases')
 [ "$(jq length <<< "$state")" -gt 1 ] || { echo "✗ helmfile build gave no release"; exit 1; }
 

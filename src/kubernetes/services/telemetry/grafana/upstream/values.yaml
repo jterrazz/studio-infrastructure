@@ -1,6 +1,8 @@
-# hazard: rendered by helmfile before Helm reads it: no other template action may appear here.
-# hazard: inline, never `--set`, which `ps` would show.
-adminPassword: {{ requiredEnv "GRAFANA_ADMIN_PASSWORD" | quote }}
+# invariant: only the operator writes the credentials. No Helm release stores them.
+admin:
+  existingSecret: grafana-secrets
+  userKey: admin-user
+  passwordKey: admin-password
 
 # invariant: the Service listens on the pod's port, so the route and the policy name one number.
 service:

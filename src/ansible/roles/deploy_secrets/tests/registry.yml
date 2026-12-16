@@ -20,7 +20,7 @@
   tasks:
     - name: Load the registry declarations and let the role select its inputs
       ansible.builtin.include_vars:
-        file: ../../../inventories/group_vars/all/secrets.yml
+        file: ../../../inventories/group_vars/all/deploy-secrets.yml
         name: inventory_inputs
     - name: Check complete and incomplete push accounts
       ansible.builtin.include_tasks: resolve.yml

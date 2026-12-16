@@ -139,7 +139,7 @@ Work deliberately left for later. Each line says what unblocks it.
     `tailscale/tasks/facts.yml` where k3s, cluster and cloudflare read it),
     `base` shrinks to the CI's apt list plus nftables and the data link with
     a `mountpoint -q` check, `security` to the guard, and the site-scoped
-    OAuth pair leaves `group_vars/all/secrets.yml`. Proof: `make check`, the
+    OAuth pair leaves `group_vars/all/deploy-secrets.yml`. Proof: `make check`, the
     k3d upgrade test (ADR-021), the Host contract.
   - I2, k3s asserts the resolver file before its install (break 1 becomes a
     red play, not a 515 s hang) and gains `RequiresMountsFor=/srv/data`.

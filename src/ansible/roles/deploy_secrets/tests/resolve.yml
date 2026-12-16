@@ -3,7 +3,7 @@
   block:
     - name: Run the same assignment as the deploy
       ansible.builtin.include_role:
-        name: secrets
+        name: deploy_secrets
         tasks_from: assign
   rescue:
     - name: Only an incomplete account may fail

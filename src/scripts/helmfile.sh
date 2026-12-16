@@ -16,8 +16,6 @@ source "$SCRIPT_DIR/lib/log.sh"
 : "${KUBECONFIG:=$PROJECT_DIR/kubeconfig.yaml}"
 export KUBECONFIG
 export NODE_NAME="${NODE_NAME:-studio-infrastructure}"
-# invariant: helm-diff redacts Secrets, so a preview needs no real password.
-export GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-preview-placeholder}"
 
 if ! kubectl version >/dev/null 2>&1; then
     error "Cannot reach the cluster with KUBECONFIG=$KUBECONFIG: is the VM up (orb list), this Mac on the tailnet, and the file current (make kubeconfig)?"

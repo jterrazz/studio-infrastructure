@@ -5,7 +5,7 @@
 
 VM_NAME := studio-infrastructure
 KUBECONFIG_FILE := kubeconfig.yaml
-NODE_FQDN := $(shell awk '/ansible_host:/ {print $$2; exit}' src/ansible/inventories/ci.yml)
+NODE_FQDN := $(shell awk '/ansible_host:/ {print $$2; exit}' src/ansible/inventories/tailnet.yml)
 
 # outside: the suite reaches the cluster and the node through OrbStack, with no tailnet;
 # `CLUSTER_KUBECTL=` falls back to $$KUBECONFIG, then ./kubeconfig.yaml.
@@ -112,9 +112,9 @@ check-scripts: ## Lint shell scripts and run the offline script and role tests
 
 check-ansible: ## Lint roles, exercise the registry and check both playbooks
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
-	cd src/ansible && ansible-playbook -i localhost, roles/secrets/tests/registry.yml
+	cd src/ansible && ansible-playbook -i localhost, roles/deploy_secrets/tests/registry.yml
 	cd src/ansible && ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
-	cd src/ansible && ansible-playbook playbooks/platform.yml -i inventories/ci.yml --syntax-check
+	cd src/ansible && ansible-playbook playbooks/platform.yml -i inventories/tailnet.yml --syntax-check
 
 check-charts: check-generated chart ## Test both charts, their fixtures, services and the complete helmfile
 	helm lint src/kubernetes/charts/cluster

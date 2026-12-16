@@ -41,7 +41,7 @@ for application in "$chart"/ci/*-values.yaml; do
   done
 done
 
-NODE_NAME=ci-render GRAFANA_ADMIN_PASSWORD=ci-render \
+NODE_NAME=ci-render \
   helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
   | validate -skip CustomResourceDefinition -
 
