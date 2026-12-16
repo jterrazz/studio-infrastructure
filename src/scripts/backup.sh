@@ -9,9 +9,9 @@
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
-source "$SCRIPT_DIR/lib/common.sh"
+source "$SCRIPT_DIR/lib/log.sh"
 # shellcheck disable=SC1091
-source "$SCRIPT_DIR/lib/identity.sh"
+source "$SCRIPT_DIR/lib/backup-identity.sh"
 
 MACHINE="${ORB_MACHINE:-studio-infrastructure}"
 OUT_DIR="$HOME/.studio-infrastructure/backups"

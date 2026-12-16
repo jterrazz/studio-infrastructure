@@ -4,6 +4,9 @@
 # key, so the node holds no secret (ADR-031).
 set -euo pipefail
 
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/export-counts.sh"
+
 # shellcheck disable=SC1090
 . "${STUDIO_EXPORT_CONF:-/etc/studio-export.conf}"
 : "${EXPORT_RECIPIENT:?}" "${EXPORT_KEEP:?}"
@@ -131,16 +134,9 @@ plan() {
 export_postgres() {
     local volume=$1 namespace=$3 pod=$4 container=$5 image=$6 file="$1.pgdumpall.sql.gz.age" databases database
     in_pod() { kube exec -n "$namespace" "$pod" -c "$container" -- "$@"; }
-    databases=$(in_pod sh -c 'psql -X -U "${POSTGRES_USER:-postgres}" -d postgres -Atc \
-        "select datname from pg_database where datallowconn and not datistemplate order by 1"')
+    databases=$(in_pod sh -c 'psql -X -U "${POSTGRES_USER:-postgres}" -d postgres -Atc "$1"' sh "$(postgres_databases)")
     for database in $databases; do
-        in_pod sh -c 'psql -X -U "${POSTGRES_USER:-postgres}" -d "$1" -Atc "$2"' sh "$database" "
-            select format(E'%s/%s.%s\t%s', current_database(), table_schema, table_name,
-                (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I',
-                    table_schema, table_name), false, true, '')))[1]::text)
-            from information_schema.tables
-            where table_type = 'BASE TABLE' and table_schema not in ('pg_catalog', 'information_schema')
-            order by 1" | sed "s|^|$file	|" >> "$work/counts.tsv"
+        in_pod sh -c 'psql -X -U "${POSTGRES_USER:-postgres}" -d "$1" -Atc "$2"' sh "$database" "$(postgres_counts)" | sed "s|^|$file	|" >> "$work/counts.tsv"
     done
     in_pod sh -c 'exec pg_dumpall -U "${POSTGRES_USER:-postgres}"' > "$work/dump.sql"
     grep -q 'PostgreSQL database cluster dump complete' < <(tail -n 5 "$work/dump.sql")
@@ -157,16 +153,14 @@ export_clickhouse() {
     local databases database archive="studio-export-$stamp.tar" quoted="" targets=""
     query() { kube exec -n "$namespace" "$pod" -c "$container" -- clickhouse-client --query "$1"; }
     databases=$(query "SELECT name FROM system.databases
-        WHERE name NOT IN ('system', 'INFORMATION_SCHEMA', 'information_schema') ORDER BY name FORMAT TSV")
+        WHERE $(clickhouse_databases name) ORDER BY name FORMAT TSV")
     [ -n "$databases" ]
     for database in $databases; do
         [[ $database =~ ^[A-Za-z0-9_]+$ ]]
         quoted="$quoted${quoted:+, }'$database'"
         targets="$targets${targets:+, }DATABASE \`$database\`"
     done
-    # outside: RESTORE gives a materialized view's inner table a new name; the view itself reports its rows.
-    query "SELECT concat(database, '.', name), total_rows FROM system.tables
-        WHERE database IN ($quoted) AND total_rows IS NOT NULL AND name NOT LIKE '.inner%' ORDER BY 1 FORMAT TSV" \
+    query "$(clickhouse_counts "$quoted")" \
         | sed "s|^|$file	|" >> "$work/counts.tsv"
     rm -f "$path"/backups/studio-export-*.tar
     query "BACKUP $targets TO File('$archive')" > /dev/null
@@ -184,9 +178,7 @@ export_sqlite() {
     rm -f "$work/copy.sqlite"
     sqlite3 -readonly "$path/$relative" ".timeout 60000" "VACUUM INTO '$work/copy.sqlite'"
     [ "$(sqlite3 "$work/copy.sqlite" 'PRAGMA integrity_check')" = ok ]
-    sqlite3 "$work/copy.sqlite" "select 'select ' || quote(name) || ', count(*) from \"' || replace(name, '\"', '\"\"') || '\";'
-        from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name" \
-        | sqlite3 -separator '	' "$work/copy.sqlite" | sed "s|^|$file	|" >> "$work/counts.tsv"
+    sqlite_counts "$work/copy.sqlite" | sed "s|^|$file	|" >> "$work/counts.tsv"
     gzip < "$work/copy.sqlite" | seal "$file"
     rm -f "$work/copy.sqlite"
     record "$file" sqlite "$volume" "$namespace" "$image" "$(size "$file")" ok

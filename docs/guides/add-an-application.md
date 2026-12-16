@@ -49,7 +49,7 @@ Most applications need nothing here; what does:
   application's first deploy.
 - **A Service it calls.** `consumes: [<service>]` renders only if that
   Service's `to` names the application: add it there, regenerate the catalog
-  (`make catalog`), bump the chart's version, deploy, then move the
+  (`make generate`), bump the chart's version, deploy, then move the
   application's pin. A capability (`telemetry`, `intelligence`) whose `to`
   already says `applications`, or names it, needs nothing.
 - **A grant.** `records` and `checked-units` are given by name in

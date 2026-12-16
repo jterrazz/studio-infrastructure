@@ -20,6 +20,12 @@
     dest: /usr/local/bin/studio-backup
     mode: "0755"
 
+- name: Install the shared count queries beside the exporter
+  ansible.builtin.copy:
+    src: export-counts.sh
+    dest: /usr/local/bin/export-counts.sh
+    mode: "0644"
+
 - name: Install the export script
   ansible.builtin.copy:
     src: studio-export.sh

@@ -57,9 +57,9 @@ A Service whose folder holds `upstream/Dockerfile` (OpenKnowledge) has its
 image built, scanned with Trivy and pushed by `.github/workflows/images.yaml`,
 which Deploy calls before it applies the platform. The manifest names the tag,
 `<upstream version>-<revision>`; a published tag is never rebuilt, so a change
-to the Dockerfile ships by a new revision in the manifest. From the Mac,
-`make image UNIT=openknowledge` builds and scans under CI's gate, and
-`ARGS=--push` pushes, refusing a tag already published.
+to the Dockerfile ships by a new revision in the manifest. The Images
+workflow also accepts a manual run for a branch that needs an image before
+the merge.
 
 ## Dashboards and alert rules
 
