@@ -156,8 +156,9 @@ decision of 2026-12-16.
 | A failed workflow on `main`, a failed Watch | Warn posts directly to `#alerts-warning` | GitHub, Infisical and Slack |
 
 On 16 December 2026 the studio chose to keep CI warnings independent of
-the cluster. Warn uses GitHub OIDC to fetch `ALERTS_WARNING_WEBHOOK_URL`
-from `studio-ci` in Infisical. It sends a link to the failed run directly
+the cluster. The **Studio** Slack app provides the relay's bot token and
+the CI incoming webhook for `#alerts-warning`. Warn uses GitHub OIDC to fetch `ALERTS_WARNING_WEBHOOK_URL`
+from `studio-ci` in Infisical. It sends `CI · <repo> · <workflow>` and a link to the failed run
 to Slack, even when Grafana or the relay is down. All callers share one
 rotation point. A cancelled run or one that never starts sends nothing.
 
@@ -221,8 +222,8 @@ founder even when Slack is down.
 - **Infrastructure** expects a ping every 24 hours with two hours of grace.
   Only a successful scheduled run of the Watch workflow renews it.
 
-The founder created both heartbeats on 2026-12-16. Verify delivery before
-retiring the direct Slack route ([rollout status](../guides/connect-alert-monitors.md#rollout-status)).
+Check [rollout status](../guides/connect-alert-monitors.md#rollout-status)
+for the difference between configured deadlines and active senders.
 
 ## What was rejected
 
@@ -252,9 +253,8 @@ retiring the direct Slack route ([rollout status](../guides/connect-alert-monito
 - **A fast and a slow burn-rate pair.** Traffic is too uneven for two
   windows to mean anything; one threshold per journey, with a floor on
   volume ([Objectives](../reference/slo.md)).
-- **Keeping the direct Slack route for good.** It shares cluster DNS and
-  Slack with what it backs up: when DNS failed, both roads failed. It goes
-  after the heartbeat has held for 48 continuous hours (pull request #91).
+- **A second Grafana contact that posts to Slack.** The same DNS failure
+  interrupted both delivery paths. The external monitor can email the founder.
 
 ## What can go wrong
 

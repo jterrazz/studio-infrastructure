@@ -48,7 +48,7 @@ flowchart LR
 - **Datasources.** Three, named by the store's own name and uid (`victoria-metrics`,
   `victoria-logs`, `victoria-traces`), so nobody writes a query against a uid called
   `loki`. The VictoriaLogs plugin installs from grafana.com at every pod start.
-- **Notifications.** One contact point, the relay's webhook, grouped by folder and
+- **Notifications.** The relay receives incidents grouped by folder and
   alert name. The relay keeps one Slack message per incident and resolves it in place.
 - **The cleanup hook.** `hooks/folders.py` runs inside the alerts sidecar after each
   deploy (`roles/releases`). It deletes rules no file provides any more, merges twin
@@ -95,8 +95,8 @@ flowchart LR
 - **A chart major can rename the sidecar's credentials.** Chart 15 exposes them as
   `GRAFANA_API_USERNAME` and `GRAFANA_API_PASSWORD`; the hook failed the deploy until
   it read those names (2026-12-16).
-- **A new webhook lands at the next restart**: the contact point is a `subPath` mount,
-  which does not follow a Secret update.
+- **The policy is mounted by subPath.** A template checksum rolls the pod on
+  policy changes. Check the loaded contact points after the rollout.
 
 ## Not in code
 
@@ -107,11 +107,8 @@ flowchart LR
 - The admin login and the contact point are rendered by the Infisical operator into
   `grafana-secrets` from `/services/telemetry/grafana`, never by Helm, so no release
   stores a credential.
-- `SLACK_WEBHOOK_URL`, when present in that folder, adds a second contact point that
-  goes straight to Slack for alerts about the relay's own namespace. It is a fallback
-  that shares the cluster's DNS and Slack with what it backs up; retiring it waits on
-  48 continuous hours of heartbeat evidence. Verify the `studio-alerts-prod`
-  matcher after restart ([rollout status](../../../../../docs/guides/connect-alert-monitors.md#rollout-status)).
+- Both contact points use the relay. One handles incidents, the other only
+  the watchdog ([rollout status](../../../../../docs/guides/connect-alert-monitors.md#rollout-status)).
 - `tests/engine.py` (`make test-alert-engine`) provisions the real rule files into a
   real Grafana in a container and checks evaluation and webhook delivery against
   `tests/receiver.py`. `tests/grafana-folders.test.sh` proves the cleanup hook.

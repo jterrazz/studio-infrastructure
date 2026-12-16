@@ -1,6 +1,8 @@
 # TODO
 
-Work deliberately left for later. Each line says what unblocks it.
+The founder keeps k3s on the current GA release and defers machine
+renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
+`signews-next` in service until the App Store replaces the build that uses it.
 
 ## Open
 
@@ -38,8 +40,7 @@ Work deliberately left for later. Each line says what unblocks it.
   each Mac. On each Mac, use `scutil --set` for `ComputerName`, `LocalHostName`
   and `HostName`. Replace `agent-mac` with `studio-vm-linux` in the tailnet
   policy (four uses, three in tests), then rename the Paperclip environment
-  from `agent-mac` to `studio-vm-linux`. Merge [#66](https://github.com/jterrazz/studio-infrastructure/pull/66)
-  to update every mention in this repository, then update the agent memory files.
+  from `agent-mac` to `studio-vm-linux`. Update this repository and the agent memory files with the actual names.
 - **Paperclip's agents get their own macOS account** (security S1, deferred by
   the owner on 2026-12-15 until the Mac or the VM changes). They run as
   `jterrazz.ops` (key `paperclip-environment` in `authorized_keys`, with no
@@ -155,9 +156,9 @@ Work deliberately left for later. Each line says what unblocks it.
     - create the server, grant it the Tailscale key (one-off,
       pre-approved, `tag:cluster`, a day), run Deploy, then each app's
       deploy, and check Watch, `make test` and every PV Bound;
-    - rollback: stop the server, `orbctl start`. The OrbStack VM is
-      deleted after a week of green Watch;
-    - the old Mac mini is a test bench until then, its test server under
+    - rollback: stop the server, `orbctl start`. Verify the replacement and its backups
+      before retiring the OrbStack VM;
+    - the old Mac mini is a test bench, its test server under
       its own name, never on 80, 443 or 6443.
   - HYPOTHESIS (2026-11-20): every app release is rebuilt by re-running its
     repository's deploy; settled by that inventory before the window. Open:

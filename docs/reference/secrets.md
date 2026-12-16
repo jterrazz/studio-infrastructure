@@ -34,6 +34,13 @@ A separate project is the narrowest boundary for an identity federated from
 outside, and the push account must not sit in the folder the registry itself
 reads.
 
+## The Studio Slack app
+
+The relay reads `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and
+`SLACK_CHANNEL_WARNING` in `/applications/studio-alerts` under `prod`.
+The **Studio** Slack app also owns the incoming webhook used by CI for
+`#alerts-warning`. Grafana needs no Slack credential.
+
 ## Read by Warn
 
 The warning job reads `ALERTS_WARNING_WEBHOOK_URL` in `studio-ci`, environment
@@ -109,7 +116,6 @@ Infisical fails the pod loudly instead of arriving empty.
 | [cloudflared](../../src/kubernetes/services/networking/cloudflared/README.md) | `/services/networking/cloudflared` | `CLOUDFLARE_TUNNEL_TOKEN` | file `/etc/cloudflared/CLOUDFLARE_TUNNEL_TOKEN` in `cloudflared` |
 | [external-dns](../../src/kubernetes/services/networking/external-dns/README.md) | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN` | the upstream chart's values, by name |
 | [grafana](../../src/kubernetes/services/telemetry/grafana/README.md) | `/services/telemetry/grafana` | `ADMIN_PASSWORD` | the file `admin-password`, rendered by the operator |
-| [grafana](../../src/kubernetes/services/telemetry/grafana/README.md) | `/services/telemetry/grafana` | `SLACK_WEBHOOK_URL` | the file `contact-point-slack.yaml`, rendered by the operator |
 | [otel-collector](../../src/kubernetes/services/telemetry/otel-collector/README.md) | `/services/telemetry/otel-collector` | `LANGFUSE_BASIC_AUTH` | the upstream chart's values, by name |
 | [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | `/services/workspace/openknowledge` | `GH_TOKEN` | env of `openknowledge-server` |
 | [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | `/services/workspace/openknowledge` | `WEB_HTPASSWD` | file `/secrets/WEB_HTPASSWD` in `openknowledge` |
@@ -124,9 +130,8 @@ Infisical fails the pod loudly instead of arriving empty.
 
 What the table cannot say:
 
-- **grafana** reads `SLACK_WEBHOOK_URL` only if it exists: the contact point
-  template renders the direct Slack route when the key is set, and none
-  otherwise. Its admin user is the literal `admin`.
+- **grafana** uses the literal admin user `admin`. Both contact points
+  send requests to the relay.
 - **agentgateway** uses `UI_HTPASSWD`. Its clear UI password stays on the
   [agent workstation](../../src/kubernetes/services/ai/agentgateway/README.md#the-ui). Each
   waiting server is written whole in its `upstream/inactive.yaml`: the key,
