@@ -26,7 +26,7 @@ chart, so a rebuilt Grafana loses logins and history only
 ## Not in code
 
 - The database migrates on first boot of a new version, irreversibly: a rollback is a
-  data restore. It lives in the VM (`/var/lib/grafana-node-local`), off virtiofs.
+  data restore. It lives in the VM (`/var/lib/studio/volumes/services/telemetry/grafana/data`), off virtiofs.
 - The admin password is read by the deploy from `/services/telemetry/grafana`; the Slack
   webhook, optional, is rendered into the contact point by the Infisical operator.
 - Folders are nested and mirror the tree: `Services/<capability>/<service>`,

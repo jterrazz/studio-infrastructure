@@ -26,7 +26,7 @@ It collects its own garbage
 - `registry-auth` (the htpasswd) is written by `roles/releases` from the two accounts in
   Infisical `studio-ci`. Rotating them is
   [Operate](../../../../../docs/guides/operate.md#rotating-the-registry-password).
-- The data directory keeps the unit's old name, `/var/lib/k8s-data/registry/zot`.
+- The data directory keeps the unit's old name, `/srv/studio/volumes/services/registry/zot/data`.
 
 ## Alerts
 

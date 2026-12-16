@@ -1,12 +1,7 @@
 {{- if not .Values.context.emit }}
 {{- /* hazard: a hostPath directory addresses live data: PV <instance>-<volume> at the directory its
 manifest writes (tests/storage_paths_test.yaml pins every one of the tree). `Retain`, always.
-invariant: a Service's directory must already exist (`Directory`), always: a path that is wrong
-holds the pod in ContainerCreating with the kubelet's own message, where `DirectoryOrCreate` would
-start the datastore on a new, empty directory beside its data. On a node that holds no data yet the
-deploy creates the directories itself (src/ansible/roles/releases, platform_create_volumes); the
-type never varies, since it cannot be changed on a volume that exists. An Application's deployer
-cannot reach the node, so its directory is created, inside the one the ownership policy admits it.
+invariant: services and applications use pre-existing directories. A missing path stops the pod.
 invariant: claimRef reserves the volume for its own claim: released, it is bound again from this
 namespace alone.
 invariant: no two units share a directory: the catalog holds every Service's, and a unit whose
@@ -57,7 +52,7 @@ spec:
   storageClassName: manual
   hostPath:
     path: {{ $spec.path }}
-    type: {{ ternary "DirectoryOrCreate" "Directory" $unit.isApp }}
+    type: Directory
   claimRef:
     namespace: {{ $.Release.Namespace }}
     name: {{ $spec.claim }}

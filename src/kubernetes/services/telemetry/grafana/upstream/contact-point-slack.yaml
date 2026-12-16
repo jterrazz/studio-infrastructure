@@ -14,7 +14,7 @@ contactPoints:
       - uid: studio-alerts
         type: webhook
         settings:
-          url: http://studio-alerts.studio-alerts.svc.cluster.local/grafana
+          url: http://studio-alerts.studio-alerts-prod.svc.cluster.local/grafana
           httpMethod: POST
 {{- with .SLACK_WEBHOOK_URL.Value }}
   - orgId: 1

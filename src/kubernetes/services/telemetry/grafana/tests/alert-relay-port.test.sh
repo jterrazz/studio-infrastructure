@@ -31,14 +31,14 @@ pod_port=$(yq -r '.runtime[].port' "$FIXTURE")
 # invariant: the synthetic relay, renamed to the app the contact point dials, workload included.
 service=$(APP="$app" yq '.identity.name = strenv(APP) | .runtime = {strenv(APP): .runtime[]} | .health.probes = {strenv(APP): .health.probes[]}' "$FIXTURE" \
     | helm template "$app" "$CHART" -n "$app" -f - \
-    --set context.environment=shared \
+    --set context.environment=prod \
     --set "context.image=registry.internal.jterrazz.com/$app@sha256:0000000000000000000000000000000000000000000000000000000000000000" \
     | APP="$app" yq -r 'select(.kind == "Service" and .metadata.name == strenv(APP)) | .spec.ports[] | "\(.port)->\(.targetPort)"')
 
 served() { case " $(echo "$service" | tr '\n' ' ') " in *" $port->$pod_port "*) return 0;; esac; echo "      the manifest chart serves: $(echo "$service" | tr '\n' ' '); the contact point dials $port"; return 1; }
 
 echo "alert relay port"
-check "the contact point dials a shared Application by its Service's full name ($host)" test "$host" = "$app.$app.svc.cluster.local"
+check "the contact point dials a production Application by its Service's full name ($host)" test "$host" = "$app.$app-prod.svc.cluster.local"
 check "the Service the manifest chart renders for $app serves port $port, to the pod's $pod_port" served
 
 echo

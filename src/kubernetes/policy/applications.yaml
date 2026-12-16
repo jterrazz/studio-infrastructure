@@ -1,0 +1,16 @@
+# hazard: each host and capability grants access to the named application.
+applications:
+  jterrazz-web:
+    hosts: [www.jterrazz.com, jterrazz.com, blog.jterrazz.com]
+  signews-api:
+    hosts: [signews.jterrazz.com, signews-next.jterrazz.com, signews.internal.jterrazz.com, signews.staging.jterrazz.com]
+  signews-web:
+    hosts: [sig.news]
+  spwn-web:
+    hosts: [spwn.sh]
+  studio-alerts: {}
+  studio-os:
+    hosts: [os.internal.jterrazz.com]
+    grants: [records]
+  studio-prober:
+    grants: [records, checked-units]

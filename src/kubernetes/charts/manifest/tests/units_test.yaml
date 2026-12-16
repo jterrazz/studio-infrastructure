@@ -3,7 +3,7 @@ values:
   - ../ci/service-chart-values.yaml
 release:
   name: ci-chart-manifest
-  namespace: platform-workspace
+  namespace: services-workspace
 tests:
   - it: renders no workload, no Service, no file
     template: templates/workloads.yaml
@@ -93,7 +93,7 @@ tests:
       - failedTemplate:
           errorPattern: "runtime.chart.secretTemplates.other.yaml: the deployer supplied no content for upstream/other.yaml"
 
-  - it: owns the volume the upstream chart mounts by name, outside /var/lib/k8s-data when pinned there
+  - it: owns the volume the upstream chart mounts by name, outside /srv/studio/volumes when pinned there
     template: templates/storage.yaml
     asserts:
       - equal:

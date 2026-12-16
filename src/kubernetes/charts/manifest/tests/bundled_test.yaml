@@ -35,7 +35,7 @@ tests:
             policyTypes: [Ingress]
             ingress:
               - from:
-                  - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-networking } }
+                  - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-networking } }
                     podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-tunnel } }
                 ports: [{ port: 8090 }]
 

@@ -12,8 +12,9 @@ identity:
     - name: Repository
       url: https://github.com/jterrazz/example-relay
 
-scope: shared
-deploy: push
+environments:
+  prod:
+    deploy: push
 
 runtime:
   example-relay:

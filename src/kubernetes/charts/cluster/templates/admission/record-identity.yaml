@@ -1,7 +1,7 @@
 # invariant: a Record (crds/record.yaml) speaks for the namespace it is in and for nothing else,
 # whoever writes it, the platform's deploy included: its `namespace` is that namespace; in an
 # application's namespace it is named after the namespace's app, is an Application and states the
-# namespace's environment; in platform-<capability> it is a Service of that capability. A reader
+# namespace's environment; in services-<capability> it is a Service of that capability. A reader
 # keys a Record by (namespace, name), and these rules make that pair impossible to borrow.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -22,7 +22,6 @@ spec:
       expression: "'studio.jterrazz.com/app' in variables.labels ? variables.labels['studio.jterrazz.com/app'] : ''"
     - name: environment
       expression: >-
-        'studio.jterrazz.com/scope' in variables.labels && variables.labels['studio.jterrazz.com/scope'] == 'shared' ? 'shared' :
         'studio.jterrazz.com/environment' in variables.labels ? variables.labels['studio.jterrazz.com/environment'] : ''
   validations:
     - expression: "object.spec.namespace == request.namespace"
@@ -42,10 +41,11 @@ spec:
           object.spec.environment == variables.environment)
       messageExpression: "'a Record in ' + request.namespace + ' is the Application ' + variables.app + ', environment ' + variables.environment"
     - expression: >-
-        variables.app != '' || (
+        variables.app != '' || (request.namespace == 'host' ?
+          object.metadata.name == 'host' && object.spec.kind == 'Host' && object.spec.capability == 'host' :
           object.spec.kind == 'Service' &&
-          (!request.namespace.startsWith('platform-') || object.spec.capability == request.namespace.substring(9)))
-      messageExpression: "'a Record in ' + request.namespace + ' is a Service' + (request.namespace.startsWith('platform-') ? ' of capability ' + request.namespace.substring(9) : '')"
+          (!request.namespace.startsWith('services-') || object.spec.capability == request.namespace.substring(9)))
+      messageExpression: "'the Record kind and capability must belong to ' + request.namespace"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

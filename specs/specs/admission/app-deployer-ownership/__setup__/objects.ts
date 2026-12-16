@@ -13,7 +13,7 @@ export const KEY = 'studio.jterrazz.com/repository';
 // environment of the policy's closed list (charts/cluster, environments).
 export const NS_A = `${A}-staging`;
 export const NS_B = `${B}-staging`;
-// invariant: the one host the upgrade test grants `a` (charts/cluster/ci/admission-values.yaml).
+// invariant: the one host the upgrade test grants `a` (charts/cluster/tests/fixtures/policy/applications.yaml).
 export const HOST = 'contract-probe.internal.jterrazz.com';
 export const appLabels = (app: string, environment: string): Record<string, string> => ({
     'studio.jterrazz.com/app': app,
@@ -31,7 +31,7 @@ export const identity = (repository: string): string[] => [
     '--as-group=system:authenticated',
 ];
 // invariant: a repository the upgrade test pairs with an app named apart from it
-// (charts/cluster/ci/admission-values.yaml, repositoryApplications); neither exists anywhere else.
+// (charts/cluster/tests/fixtures/policy/applications.yaml, repositoryApplications); neither exists anywhere else.
 export const PAIRED = { app: 'contract-probe-console', repository: 'contract-probe-monorepo' };
 
 export const namespace = (name: string, labels: Record<string, string>): object => ({
@@ -227,7 +227,7 @@ export const infisicalSecret = (
             universalAuth: {
                 credentialsRef: {
                     secretName: 'infisical-credentials',
-                    secretNamespace: 'platform-secrets',
+                    secretNamespace: 'services-secrets',
                 },
                 secretsScope: { envSlug: env, projectSlug: project, secretsPath: path },
             },

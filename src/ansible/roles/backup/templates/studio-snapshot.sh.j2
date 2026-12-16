@@ -5,7 +5,7 @@
 # (ADR-024). Monthly: studio-export carries the nights (ADR-031).
 set -euo pipefail
 
-data=$(readlink -f /var/lib/k8s-data)
+data=$(readlink -f /srv/studio/volumes)
 out="$(dirname "$data")/backups"
 archive="$out/snapshot-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"
 mkdir -p "$out"

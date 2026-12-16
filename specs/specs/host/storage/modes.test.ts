@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest';
 
 import { onHost } from '../__setup__/shell.ts';
 
-// invariant: /var/lib/k8s-data is the link into the Mac's data root (roles/base); its parent is
+// invariant: /srv/studio/volumes is the link into the Mac's data root (roles/base); its parent is
 // that root, which holds every volume, the snapshots and the dumps.
-const DATA_ROOT = '/var/lib/k8s-data/..';
+const DATA_ROOT = '/srv/studio/volumes/..';
 // hazard: hand-synced with services/ai/cli-proxy-api/manifest.yaml, storage.data.path.
-const MODEL_LOGIN = '/var/lib/k8s-data/studio-intelligence';
+const MODEL_LOGIN = '/srv/studio/volumes/services/ai/cli-proxy-api/data';
 
 describe('modes', () => {
     test("the Mac data root is its owner's alone", async () => {

@@ -150,15 +150,15 @@ runtime:
 storage:
   postgres:
     size: 3Gi
-    path: /var/lib/k8s-data/openpanel/postgres
+    path: /srv/studio/volumes/services/analytics/openpanel/postgres
   redis:
     size: 1Gi
-    path: /var/lib/k8s-data/openpanel/redis
+    path: /srv/studio/volumes/services/analytics/openpanel/redis
     # invariant: queues and buffers of minutes; the events are in ClickHouse.
     backup: none
   clickhouse:
     size: 10Gi
-    path: /var/lib/k8s-data/openpanel/clickhouse
+    path: /srv/studio/volumes/services/analytics/openpanel/clickhouse
 
 connections:
   exposes:
@@ -261,11 +261,11 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="openpanel-postgres"})
+        query: min(kube_deployment_status_replicas_available{namespace="services-analytics",deployment="openpanel-postgres"})
         below: 1
     - name: redis
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="openpanel-redis"})
+        query: min(kube_deployment_status_replicas_available{namespace="services-analytics",deployment="openpanel-redis"})
         below: 1

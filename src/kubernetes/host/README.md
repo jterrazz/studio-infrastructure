@@ -21,7 +21,7 @@ living at the repository's root
   uids `host-<problem>` (all `platform*` until 2026-12-15); its folder `Host`, derived from its place in the tree like every unit's (ADR-041);
   its rule groups are its rules files: `node`, `workloads`, `certificates`, `backups`.
 - It sits at the host level, not under a capability: the helmfile installs it as the release `host`
-  in `platform-telemetry`, Grafana's namespace, and runs nothing for it.
+  in `services-telemetry`, Grafana's namespace, and runs nothing for it.
 - The prober's one generic rule alerts on declared checks; these rules on the rest.
 
 ## Alerts

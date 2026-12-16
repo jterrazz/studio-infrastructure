@@ -8,7 +8,7 @@ templates:
   - templates/telemetry.yaml
 release:
   name: ci-unit
-  namespace: platform-workspace
+  namespace: services-workspace
 set:
   context.telemetry:
     dashboards:
@@ -75,8 +75,11 @@ tests:
 
   - it: files the host level's dashboards in the top-level folder Host, as Infisical's /host
     set:
-      context.level: host
-    documentSelector: { path: metadata.name, value: ci-unit-dashboard-service }
+      kind: Host
+      identity.name: host
+      runtime: null
+      storage: null
+    documentSelector: { path: metadata.name, value: host-dashboard-service }
     asserts:
       - equal:
           path: metadata.annotations.grafana_folder
@@ -84,19 +87,25 @@ tests:
 
   - it: files the host level's rule groups in Host too, the rules themselves kept
     set:
-      context.level: host
-    documentSelector: { path: metadata.name, value: ci-unit-alerts }
+      kind: Host
+      identity.name: host
+      runtime: null
+      storage: null
+    documentSelector: { path: metadata.name, value: host-alerts }
     asserts:
       - matchRegex:
-          path: data["ci-unit.availability.yaml"]
+          path: data["host.availability.yaml"]
           pattern: "(?m)^- folder: Host$"
       - matchRegex:
-          path: data["ci-unit.availability.yaml"]
+          path: data["host.availability.yaml"]
           pattern: "(?m)^    uid: ci-unit-down$"
 
   - it: refuses a host-level group that writes its folder, Host, by hand
     set:
-      context.level: host
+      kind: Host
+      identity.name: host
+      runtime: null
+      storage: null
       context.telemetry.alerts:
         availability: |
           apiVersion: 1
@@ -111,15 +120,18 @@ tests:
       context.level: Services
     asserts:
       - failedTemplate:
-          errorPattern: "context.level"
+          errorPattern: "level"
 
   - it: titles a host-level dashboard by its kind alone, the folder Host naming where it sits
     set:
-      context.level: host
-    documentSelector: { path: metadata.name, value: ci-unit-dashboard-service }
+      kind: Host
+      identity.name: host
+      runtime: null
+      storage: null
+    documentSelector: { path: metadata.name, value: host-dashboard-service }
     asserts:
       - matchRegex:
-          path: data["ci-unit-service.json"]
+          path: data["host-service.json"]
           pattern: '"title": "Service"'
 
   - it: names a Service's group by its file, never by the unit

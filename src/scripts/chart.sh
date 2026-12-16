@@ -37,7 +37,38 @@ digest() (
     unpacked "$(find "$work/x" -mindepth 1 -maxdepth 1)"
 )
 
+# invariant: verify the immutable OCI artifact before marking its source commit.
+publish() (
+    local chart version expected registry repo tag work archive
+    chart="$(cd "$(dirname "${BASH_SOURCE[0]}")/../kubernetes/charts/manifest" && pwd)"
+    version=$(yq -er '.version' "$chart/Chart.yaml")
+    expected=$("$0" check "$chart" "$version")
+    registry=$(yq -er '.registry.host' "$chart/files/names.yaml")
+    repo="oci://$registry/$(yq -er '.registry.charts' "$chart/files/names.yaml")"
+    tag="manifest-v$version"
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    archive="$work/manifest-$version.tgz"
+    if ! helm pull "$repo/manifest" --version "$version" --destination "$work" 2>"$work/error"; then
+        grep -Eqi 'not found|manifest unknown|404' "$work/error" || exit 1
+        helm package "$chart" --destination "$work" >/dev/null
+        helm push "$archive" "$repo"
+        rm "$archive"
+        helm pull "$repo/manifest" --version "$version" --destination "$work"
+    fi
+    [ "$(digest "$archive")" = "$expected" ] || { echo "Published content differs for $version" >&2; exit 1; }
+    if git ls-remote --exit-code origin "refs/tags/$tag" >/dev/null; then
+        git fetch --quiet origin "refs/tags/$tag:refs/tags/$tag"
+        mkdir "$work/tag"
+        git archive "$tag" src/kubernetes/charts/manifest | tar -xf - -C "$work/tag"
+        [ "$(digest "$work/tag/src/kubernetes/charts/manifest")" = "$expected" ] || exit 1
+    else
+        git push origin "HEAD:refs/tags/$tag"
+    fi
+)
+
 case "${1:-}" in
+    publish) publish; exit ;;
     digest) shift; digest "$@"; exit ;;
     check) ;;
     *) echo "usage: chart.sh digest <chart> | check [staged chart directory version]" >&2; exit 2 ;;

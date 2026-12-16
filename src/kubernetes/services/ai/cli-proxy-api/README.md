@@ -39,7 +39,7 @@ that names an alias follows the family, and the alias moves only by a commit the
 
 - The login lives in its volume (`auth-dir`), made through the management panel, whose
   password `MANAGEMENT_PASSWORD` is in `/services/ai/cli-proxy-api`.
-- The data directory keeps the old name, `/var/lib/k8s-data/studio-intelligence`.
+- The data directory keeps the old name, `/srv/studio/volumes/services/ai/cli-proxy-api/data`.
 - Upstream's image declares no user; it runs as the chart's uid 1000.
 
 ## Log in to Claude
@@ -70,8 +70,8 @@ with no restart, and it survives every deploy because the volume does.
    lands in its `auth-dir`; open the URL it prints and approve:
 
    ```bash
-   kubectl -n platform-ai port-forward deploy/cli-proxy-api 54545:54545
-   kubectl -n platform-ai exec -it deploy/cli-proxy-api -c cli-proxy-api -- \
+   kubectl -n services-ai port-forward deploy/cli-proxy-api 54545:54545
+   kubectl -n services-ai exec -it deploy/cli-proxy-api -c cli-proxy-api -- \
      /CLIProxyAPI/CLIProxyAPI -config /CLIProxyAPI/config.yaml -claude-login -no-browser
    ```
 

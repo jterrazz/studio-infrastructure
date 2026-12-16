@@ -1,4 +1,3 @@
-{{- if not .Values.context.emit }}
 {{- /* invariant: what the estate's readers discover instead of holding a list: one Record per unit
 (charts/cluster, crds/record.yaml), named after the unit, in its own namespace, so its identity is
 (namespace, unit); the portal reads all of it, the prober its checks. README.md, Records.
@@ -7,6 +6,7 @@ its namespace's: no namespace speaks for another's unit. */ -}}
 {{- $unit := fromYaml (include "manifest.unit" .) -}}
 {{- $labels := include "manifest.labels" (dict "root" . "unit" $unit) -}}
 {{- $namespace := .Release.Namespace -}}
+{{- $external := or $unit.chart $unit.bundled -}}
 {{- $connections := list -}}
 {{- $byName := dict -}}
 {{- range $entry := $unit.exposes }}
@@ -16,6 +16,13 @@ its namespace's: no namespace speaks for another's unit. */ -}}
 {{- else }}
 {{- $service := include "manifest.exposedWorkload" (dict "unit" $unit "entry" $entry) }}
 {{- $port := include "manifest.exposedPort" (dict "unit" $unit "entry" $entry) | int }}
+{{- $selector := $unit.selector }}
+{{- if not $external }}
+{{- $selector = dict "app.kubernetes.io/name" $service "studio.jterrazz.com/unit" $unit.name }}
+{{- end }}
+{{- $_ := set $record "selector" $selector }}
+{{- $_ := set $record "port" $port }}
+{{- with $entry.capability }}{{ $_ := set $record "env" .env }}{{ end }}
 {{- $path := $entry.path | default "/" }}
 {{- $_ := set $record "address" (printf "%s.%s.svc.cluster.local:%d" $service $namespace $port) }}
 {{- if ne $entry.kind "tcp" }}
@@ -62,7 +69,11 @@ its namespace's: no namespace speaks for another's unit. */ -}}
 {{- end }}
 {{- end }}
 {{- $health := fromYaml (include "manifest.checks" (dict "root" . "unit" $unit "connections" $byName)) }}
+{{- $paths := list }}
+{{- range $volume := keys $unit.storage | sortAlpha }}{{ $paths = append $paths (index $unit.storage $volume).path }}{{ end }}
 {{- $spec := dict
+      "selector" $unit.selector
+      "volumePaths" $paths
       "namespace" $namespace
       "kind" $unit.kind
       "capability" ($unit.capability | default "application")
@@ -84,8 +95,8 @@ apiVersion: studio.jterrazz.com/v1
 kind: Record
 metadata:
   name: {{ $unit.name }}
+  namespace: {{ $namespace }}
   labels:
     {{- $labels | nindent 4 }}
 spec:
   {{- toYaml $spec | nindent 2 }}
-{{- end }}

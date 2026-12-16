@@ -21,7 +21,7 @@ runtime:
     # holds no secret: a client is a ServiceAccount (`clients` below) judged against the cluster's
     # public key, written in the file (README.md, Clients).
     files:
-      /app/config.yaml: upstream/config.yaml
+      /app/config.yaml: generated/config.yaml
     # invariant: the UI's htpasswd, read as a file by the config; a server's credential joins it
     # here when the server is activated (upstream/inactive.yaml).
     secretFiles:
@@ -69,5 +69,5 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(agentgateway_config_synchronized{namespace="platform-ai"})
+        query: min(agentgateway_config_synchronized{namespace="services-ai"})
         below: 1

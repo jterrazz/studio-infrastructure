@@ -27,7 +27,7 @@ storage:
   data:
     size: 1Gi
     # value: in the VM, off virtiofs; a repave resets logins and history only (ADR-008).
-    path: /var/lib/grafana-node-local
+    path: /var/lib/studio/volumes/services/telemetry/grafana/data
 
 connections:
   exposes:

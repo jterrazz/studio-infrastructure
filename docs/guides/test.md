@@ -25,7 +25,7 @@ application's use of it in the application's own CI.
 | an application's behaviour             | the application's repository                               | its own `make test`                     | the application           |
 
 The names of real applications appear in a test only where they are the
-policy under test: a grant (`files/grants.yaml`, `applicationHosts`,
+policy under test: a grant (`files/generated/grants.yaml`, `applicationHosts`,
 `repositoryApplications`), or a service's consent to its client.
 
 ## The tree-side checks

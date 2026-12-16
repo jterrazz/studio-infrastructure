@@ -8,7 +8,7 @@ templates:
   - templates/workloads.yaml
 release:
   name: ci-unit
-  namespace: platform-workspace
+  namespace: services-workspace
 tests:
   - it: renders one ServiceAccount per client, in the unit's namespace, labelled the unit's and a client
     set:

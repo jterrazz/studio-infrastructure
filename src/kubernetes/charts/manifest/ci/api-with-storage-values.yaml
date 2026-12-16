@@ -32,7 +32,7 @@ runtime:
     mounts:
       data: /data
 
-# hazard: `.` is /var/lib/k8s-data/example-api-<environment>, one directory per environment.
+# hazard: `.` is /srv/studio/volumes/example-api-<environment>, one directory per environment.
 storage:
   data:
     size: 1Gi

@@ -11,7 +11,7 @@ Every key below is [the manifest reference](../reference/manifest.md).
 The capability is what the tool brings, and its folder under
 `src/kubernetes/services/` ([ADR-032](../decisions/032-a-capability-is-the-one-name-of-a-platform-service.md)).
 Prefer an existing one. A new capability is a new namespace: add
-`platform-<capability>` with its Pod Security level to
+`services-<capability>` with its Pod Security level to
 `src/kubernetes/charts/cluster/values.yaml` (a change to `charts/cluster`,
 which deploys first).
 
@@ -53,14 +53,14 @@ comment that says why.
 
 ```yaml
 storage:
-  data: { size: 2Gi, path: /var/lib/k8s-data/<service> }
+  data: { size: 2Gi, path: /srv/studio/volumes/<service> }
 ```
 
 `path` is absolute and always written. Add the line to
 `charts/manifest/tests/storage_paths_test.yaml`. A Service's volume refuses a
 directory that does not exist, and no deploy creates one on a node that holds
 data, so create it on the node before the first deploy:
-`orb -m studio-infrastructure -u root mkdir -p /var/lib/k8s-data/<service>`.
+`orb -m studio-infrastructure -u root mkdir -p /srv/studio/volumes/<service>`.
 Every volume is exported nightly unless it says `backup: none` (a cache, a
 queue, what is rebuilt).
 

@@ -1,0 +1,5 @@
+records:
+  - studio-os
+  - studio-prober
+checked-units:
+  - studio-prober

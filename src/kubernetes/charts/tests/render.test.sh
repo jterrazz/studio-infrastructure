@@ -30,11 +30,6 @@ done
 for application in "$chart"/ci/*-values.yaml; do
   [ "$(yq 'has("context")' "$application")" = false ] || continue
   name="$(yq '.identity.name' "$application")"
-  if [ "$(yq '.scope // ""' "$application")" = shared ]; then
-    render -f "$application" --set context.environment=shared \
-      --set "context.image=registry.internal.jterrazz.com/$name@$digest"
-    continue
-  fi
   for environment in $(yq '.environments | keys | .[]' "$application"); do
     render -f "$application" --set "context.environment=$environment" \
       --set "context.image=registry.internal.jterrazz.com/$name@$digest"

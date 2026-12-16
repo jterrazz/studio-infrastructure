@@ -78,8 +78,6 @@
       tags: [helm]
     - role: releases
       tags: [releases]
-    - role: publish
-      tags: [publish]
 
   post_tasks:
     - name: Remove the staged manifests

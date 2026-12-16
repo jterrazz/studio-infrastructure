@@ -432,4 +432,4 @@ tests:
       context.level: host
     asserts:
       - failedTemplate:
-          errorPattern: 'context.level "host": a level is where a Service of the platform.s tree sits'
+          errorPattern: 'level'

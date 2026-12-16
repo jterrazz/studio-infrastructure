@@ -12,7 +12,7 @@ adding a server is [Expose an MCP](../guides/expose-an-mcp.md).
 Claude Code, the founder's agent, Paperclip's agents (CLIs on agent-mac)
         │ one identity per client
         ▼
-agentgateway (platform-ai)              one door: groups `studio` and `home`, rights per client
+agentgateway (services-ai)              one door: groups `studio` and `home`, rights per client
         │
         ├── servers units declare: `exposes` kind: mcp, to: [agentgateway]
         │   (OpenKnowledge; Plan declared, waiting on its key; Grafana, signews-api next)
@@ -33,7 +33,7 @@ agentgateway (platform-ai)              one door: groups `studio` and `home`, ri
   ServiceAccount per client (`connections.clients` of the gateway), its token
   validated by the gateway offline against the cluster's public key:
   `mcp-client-founder` reaches every tool, `mcp-client-agents` a subset (both
-  in `platform-ai`, one-year tokens minted on agent-mac), and the prober's own
+  in `services-ai`, one-year tokens minted on agent-mac), and the prober's own
   lists and calls nothing.
 - **A server waiting on its credential** is declared by its unit all the same,
   and written whole in the gateway's `upstream/inactive.yaml`: the key, its

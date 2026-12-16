@@ -14,7 +14,7 @@ interface Samples {
 }
 
 // invariant: the deployment already reaches the node. The daily reader never needs a Service proxy grant.
-const QUERY = `/api/v1/namespaces/platform-telemetry/services/victoria-metrics:8428/proxy/api/v1/query?query=${encodeURIComponent(
+const QUERY = `/api/v1/namespaces/services-telemetry/services/victoria-metrics:8428/proxy/api/v1/query?query=${encodeURIComponent(
     'count by (namespace,unit,check) (time() - timestamp(studio_check_success) < 180)',
 )
     .replaceAll('(', '%28')

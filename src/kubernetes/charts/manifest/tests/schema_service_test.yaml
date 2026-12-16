@@ -3,7 +3,7 @@ values:
   - ../ci/service-workloads-values.yaml
 release:
   name: ci-unit
-  namespace: platform-workspace
+  namespace: services-workspace
 tests:
   - it: refuses environments, since a Service runs once
     set:

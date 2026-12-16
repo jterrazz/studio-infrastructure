@@ -52,5 +52,5 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(up{namespace="platform-networking",pod=~"cert-manager-webhook-.*"})
+        query: min(up{namespace="services-networking",pod=~"cert-manager-webhook-.*"})
         below: 1

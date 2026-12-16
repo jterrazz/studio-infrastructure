@@ -173,8 +173,8 @@ const CASES: Case[] = [
     ],
     [
         'writes into a platform namespace',
-        create(binding('platform-telemetry', 'app-namespace-admin', `github:jterrazz/${A}`)),
-        `denied: namespace platform-telemetry is not owned by ${A}`,
+        create(binding('services-telemetry', 'app-namespace-admin', `github:jterrazz/${A}`)),
+        `denied: namespace services-telemetry is not owned by ${A}`,
     ],
     [
         'creates a namespace labelled as another repository',

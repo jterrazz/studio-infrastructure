@@ -8,7 +8,7 @@
       kind: Secret
       metadata:
         name: cloudflare-api-token
-        namespace: platform-networking
+        namespace: services-networking
       type: Opaque
       stringData:
         api-token: "{{ cloudflare_dns01_token }}"
@@ -22,7 +22,7 @@
       kind: Secret
       metadata:
         name: infisical-credentials
-        namespace: platform-secrets
+        namespace: services-secrets
       type: Opaque
       stringData:
         clientId: "{{ infisical_client_id }}"
@@ -40,7 +40,7 @@
     kubeconfig: "{{ kubeconfig }}"
     kind: Secret
     name: registry-auth
-    namespace: platform-registry
+    namespace: services-registry
   register: registry_auth_live
   no_log: true
 
@@ -80,7 +80,7 @@
       kind: Secret
       metadata:
         name: registry-auth
-        namespace: platform-registry
+        namespace: services-registry
       type: Opaque
       stringData:
         htpasswd: "{{ htpasswd_result.results | map(attribute='stdout') | map('trim') | reject('equalto', '') | join('\n') }}"

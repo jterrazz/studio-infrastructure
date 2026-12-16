@@ -12,10 +12,10 @@ tests:
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
-          content: { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://ci-collector.platform-telemetry:4318" }
+          content: { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://ci-collector.services-telemetry:4318" }
       - contains:
           path: spec.template.spec.initContainers[0].env
-          content: { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://ci-collector.platform-telemetry:4318" }
+          content: { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://ci-collector.services-telemetry:4318" }
 
   - it: lets a declared env of the same name win over the capability's
     set:

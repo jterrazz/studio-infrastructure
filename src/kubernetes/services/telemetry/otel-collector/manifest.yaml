@@ -25,7 +25,7 @@ connections:
       to: [applications]
       capability:
         env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.platform-telemetry:4318
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.services-telemetry:4318
     - name: otlp-grpc
       kind: tcp
       port: 4317

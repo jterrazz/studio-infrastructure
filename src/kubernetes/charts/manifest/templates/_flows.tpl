@@ -21,13 +21,13 @@ let any workload in the cluster claim the identity (ADR-029). */}}
 {{- /* invariant: Traefik's pod, never its namespace: every pod of kube-system would otherwise be admitted wherever a route is. */ -}}
 {{- $traefik := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" "traefik")) -}}
 {{- $everywhere := dict "ipBlock" (dict "cidr" "0.0.0.0/0") -}}
-{{- /* invariant: the Applications granted `checked-units` (files/grants.yaml) are admitted on
+{{- /* invariant: the Applications granted `checked-units` (files/generated/grants.yaml) are admitted on
 everything this unit checks: a routed entry, an mcp entry, what `health.checks` names. Each is
-`scope: shared`, so its namespace is its name, and its pods carry its unit label. */ -}}
-{{- $grants := .Files.Get "files/grants.yaml" | fromYaml | default dict -}}
+production, so its namespace ends in prod, and its pods carry its unit label. */ -}}
+{{- $grants := .Files.Get "files/generated/grants.yaml" | fromYaml | default dict -}}
 {{- $probers := list -}}
 {{- range $app := index $grants "checked-units" | default list -}}
-{{- $probers = append $probers (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $app)) "podSelector" (dict "matchLabels" (dict "studio.jterrazz.com/unit" $app))) -}}
+{{- $probers = append $probers (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" (printf (include "manifest.names" $ | fromYaml).application.namespace $app "prod"))) "podSelector" (dict "matchLabels" (dict "studio.jterrazz.com/unit" $app))) -}}
 {{- end -}}
 {{- $checked := list -}}
 {{- $listeners := list -}}
@@ -78,8 +78,8 @@ everything this unit checks: a routed entry, an mcp entry, what `health.checks` 
 {{- else if hasKey $units $to -}}
 {{- $peer := index $units $to -}}
 {{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $peer.namespace)) "podSelector" (dict "matchLabels" $peer.selector)) -}}
-{{- else if has (printf "platform-%s" $to) $namespaces -}}
-{{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" (printf "platform-%s" $to)))) -}}
+{{- else if has (printf (include "manifest.names" $ | fromYaml).service.namespace $to) $namespaces -}}
+{{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" (printf (include "manifest.names" $ | fromYaml).service.namespace $to)))) -}}
 {{- else -}}
 {{- /* invariant: a name the catalog does not hold is an Application: its namespaces state it. */ -}}
 {{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "studio.jterrazz.com/app" $to))) -}}
@@ -159,12 +159,12 @@ block but the public internet (charts/cluster): what it would refuse at admissio
 {{- $rules = list (dict "to" (list (dict "ipBlock" (dict "cidr" "0.0.0.0/0" "except" (list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "100.64.0.0/10" "198.19.0.0/16" "169.254.0.0/16")))) "ports" $ports) -}}
 {{- else if or (eq $name "records") (eq $name "checked-units") -}}
 {{- /* hazard: a grant, never a word any Application may write: the portal and the prober alone
-       (files/grants.yaml), each `scope: shared` so its ServiceAccount is <app>/<app>. */ -}}
+       (files/generated/grants.yaml), each production so its ServiceAccount is <app>/<app>. */ -}}
 {{- if not (has $unit.name (index $grants $name | default list)) -}}
-{{- fail (printf "connections.consumes.%s: granted to %s alone (files/grants.yaml); %s is not" $name (index $grants $name | default list | join ", ") $unit.name) -}}
+{{- fail (printf "connections.consumes.%s: granted to %s alone (files/generated/grants.yaml); %s is not" $name (index $grants $name | default list | join ", ") $unit.name) -}}
 {{- end -}}
-{{- if not (and $unit.isApp $unit.shared) -}}
-{{- fail (printf "connections.consumes.%s: granted to a `scope: shared` Application, whose namespace and ServiceAccount are its name" $name) -}}
+{{- if not (and $unit.isApp (eq $unit.environment "prod")) -}}
+{{- fail (printf "connections.consumes.%s: granted to a production Application, in its production namespace" $name) -}}
 {{- end -}}
 {{- if eq $name "records" -}}
 {{- /* invariant: the Records' one reader path: the API server, whose ClusterIP a pod's packet

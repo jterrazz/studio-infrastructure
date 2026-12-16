@@ -127,15 +127,15 @@ runtime:
 storage:
   postgres:
     size: 2Gi
-    path: /var/lib/k8s-data/plan/postgres
+    path: /srv/studio/volumes/services/workspace/plan/postgres
   objects:
     size: 5Gi
-    path: /var/lib/k8s-data/plan/objects
+    path: /srv/studio/volumes/services/workspace/plan/objects
   # invariant: plan-api's startup task dumps the database here before it applies a release's
   # migrations, kept 30 days, so a downgrade has something to restore.
   backups:
     size: 1Gi
-    path: /var/lib/k8s-data/plan/backups
+    path: /srv/studio/volumes/services/workspace/plan/backups
     # invariant: dumps of the database the export already takes.
     backup: none
 
@@ -215,11 +215,11 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="platform-workspace",deployment="plan-postgres"})
+        query: min(kube_deployment_status_replicas_available{namespace="services-workspace",deployment="plan-postgres"})
         below: 1
     - name: worker-running
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="platform-workspace",deployment="plan-worker"})
+        query: min(kube_deployment_status_replicas_available{namespace="services-workspace",deployment="plan-worker"})
         below: 1

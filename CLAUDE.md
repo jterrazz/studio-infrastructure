@@ -9,7 +9,7 @@ knowledge is in [docs/README.md](docs/README.md).
 (`src/ansible/`) configures it, and Helmfile deploys `src/kubernetes/` onto it.
 Everything that runs is a **unit**: one folder, one `manifest.yaml`. A
 third-party tool is a `Service`, in `src/kubernetes/services/<capability>/<service>/`,
-namespace `platform-<capability>`, secrets `/services/<capability>/<service>`;
+namespace `services-<capability>`, secrets `/services/<capability>/<service>`;
 the founder's code is an `Application`, in its own repository's
 `.infrastructure/`, deployed by its own CI as its GitHub OIDC identity. The
 capability is the one name. Two charts: `cluster` (namespaces, RBAC, admission,

@@ -72,12 +72,12 @@ runtime:
 storage:
   postgres:
     size: 2Gi
-    path: /var/lib/k8s-data/paperclip/postgres
+    path: /srv/studio/volumes/services/ai/paperclip/postgres
   # invariant: PAPERCLIP_HOME: the secrets master key, uploads, the hourly database dumps and the
   # agents' workspaces. Losing the master key loses every credential stored in the UI.
   home:
     size: 20Gi
-    path: /var/lib/k8s-data/paperclip/home
+    path: /srv/studio/volumes/services/ai/paperclip/home
 
 connections:
   exposes:
@@ -132,5 +132,5 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="platform-ai",deployment="paperclip-postgres"})
+        query: min(kube_deployment_status_replicas_available{namespace="services-ai",deployment="paperclip-postgres"})
         below: 1

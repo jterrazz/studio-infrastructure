@@ -54,6 +54,8 @@ tests:
             kind: http
             to: [internet]
             address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
+            port: 3000
+            selector: { app.kubernetes.io/name: ci-test-app, studio.jterrazz.com/unit: ci-test-app }
             internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
             host: ci-test-app.jterrazz.com
             url: https://ci-test-app.jterrazz.com/api
@@ -79,7 +81,7 @@ tests:
         - { name: metrics, kind: http, port: 9100, scrape: /metrics, to: [victoria-metrics] }
       health.checks: []
       context.catalog.units.victoria-metrics:
-        namespace: platform-telemetry
+        namespace: services-telemetry
         selector: { app.kubernetes.io/instance: victoria-metrics }
         exposes: []
     asserts:
@@ -90,6 +92,8 @@ tests:
             kind: http
             to: [victoria-metrics]
             address: ci-test-app.ci-test-app-prod.svc.cluster.local:9100
+            port: 9100
+            selector: { app.kubernetes.io/name: ci-test-app, studio.jterrazz.com/unit: ci-test-app }
             internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:9100/
             scrape: /metrics
 

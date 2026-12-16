@@ -38,7 +38,7 @@ trap '[ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$work"' EX
 
 # invariant: run with only the admin variable names the pinned chart gives the alerts sidecar.
 # Hard-coded names in the fixture would hide a rename until the first deploy.
-sidecar=$(NODE_NAME=test \
+sidecar=$(NODE_NAME="test" \
     helmfile --file "$ROOT/src/kubernetes/helmfile.yaml.gotmpl" --selector name=grafana template --skip-tests \
     | yq -e -o=json -I=0 'select(.kind == "Deployment" and .metadata.name == "grafana")
         | .spec.template.spec.containers[] | select(.name == "grafana-sc-alerts") | .env')

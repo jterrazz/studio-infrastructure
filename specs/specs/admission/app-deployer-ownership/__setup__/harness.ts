@@ -21,7 +21,7 @@ export const PULL_THROUGH_THE_CHART = pullReference(chartRegistryTemplate());
 export const PULL_OF_THE_PUSH_PASSWORD = pullReference('{{ .REGISTRY_PUSH_PASSWORD.Value }}');
 export const SECRET_DENIAL = `denied: an app InfisicalSecret reads /applications/${A} in env staging, or the registry pull pair, into its own namespace`;
 export const VOLUME_DENIAL =
-    'denied: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app';
+    'denied: an app volume is <instance>-<volume>, a hostPath under /srv/studio/volumes/<instance>, claimed from the namespace of an instance of its own app';
 export const ROUTE_DENIAL =
     'denied: an app route names Services and Middlewares of its own namespace only';
 export const ENTRYPOINT_DENIAL =
@@ -58,7 +58,7 @@ const FIXTURES = [
     namespace(SHARED, { ...SHARED_LABELS, [KEY]: A }),
     { ...DEPLOY_BINDING, metadata: { name: 'contract-probe-deploy', namespace: SHARED } },
     namespace(NS_B, { ...appLabels(B, 'staging'), [KEY]: B }),
-    volume(`${B}-data`, `/var/lib/k8s-data/${B}`, B),
+    volume(`${B}-data`, `/srv/studio/volumes/${B}`, B),
 ];
 
 // invariant: admitted, the policy's own sentence when it denies, or the first line of any other refusal (RBAC's).

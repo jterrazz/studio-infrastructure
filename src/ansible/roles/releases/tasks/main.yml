@@ -21,7 +21,7 @@
 
 - name: Wait for the cert-manager webhook
   ansible.builtin.command:
-    cmd: kubectl rollout status deployment/cert-manager-webhook -n platform-networking --timeout=120s
+    cmd: kubectl rollout status deployment/cert-manager-webhook -n services-networking --timeout=120s
   changed_when: false
 
 - name: Apply the cert-manager ClusterIssuers
@@ -38,7 +38,7 @@
     path: "{{ item }}"
     state: directory
     mode: "0755"
-  loop: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/charts/manifest/files/catalog.yaml') | from_yaml).units | dict2items | map(attribute='value.volumes', default=[]) | flatten | sort }}"
+  loop: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/charts/manifest/files/generated/catalog.yaml') | from_yaml) | map(attribute='spec.volumePaths', default=[]) | flatten | sort }}"
   when: platform_create_volumes | default(false) | bool
 
 - name: Install the platform releases
@@ -53,7 +53,7 @@
 # where the deploy does not wait for pods (the upgrade test, whose dummy secrets never start Grafana).
 - name: Wait for Grafana
   ansible.builtin.command:
-    cmd: kubectl rollout status deployment/grafana -n platform-telemetry --timeout=180s
+    cmd: kubectl rollout status deployment/grafana -n services-telemetry --timeout=180s
   changed_when: false
   when: platform_helm_wait | default(true) | bool
 
@@ -70,7 +70,7 @@
 # renamed owner) leaves its old one, and a removed rule file leaves its rules (ADR-041).
 - name: Bring Grafana's folders back to the tree
   ansible.builtin.command:
-    argv: [kubectl, exec, -i, -n, platform-telemetry, deploy/grafana, -c, grafana-sc-alerts, --, python3, "-", "{{ grafana_rule_ids | to_json }}"]
+    argv: [kubectl, exec, -i, -n, services-telemetry, deploy/grafana, -c, grafana-sc-alerts, --, python3, "-", "{{ grafana_rule_ids | to_json }}"]
     stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/services/telemetry/grafana/hooks/folders.py') }}"
   vars:
     grafana_rule_ids: >-

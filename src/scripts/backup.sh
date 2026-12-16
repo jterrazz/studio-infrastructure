@@ -14,7 +14,7 @@ source "$SCRIPT_DIR/lib/log.sh"
 source "$SCRIPT_DIR/lib/backup-identity.sh"
 
 MACHINE="${ORB_MACHINE:-studio-infrastructure}"
-OUT_DIR="$HOME/.studio-infrastructure/backups"
+OUT_DIR="$HOME/studio/backups"
 
 case "${1:-}" in
     "")

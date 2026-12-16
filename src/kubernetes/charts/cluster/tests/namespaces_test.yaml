@@ -2,12 +2,22 @@ suite: platform namespaces and their baselines
 templates:
   - templates/namespaces.yaml
 # invariant: each case renders one namespace, the others nulled, so a selector meets one object.
+set:
+  namespaces:
+    host: { podSecurity: baseline }
+    services-ai: { podSecurity: baseline }
+    services-secrets: { podSecurity: baseline }
+    services-networking: { podSecurity: baseline }
+    services-registry: { podSecurity: baseline }
+    services-workspace: { podSecurity: baseline }
+    services-analytics: { podSecurity: baseline }
+    services-telemetry: { podSecurity: privileged }
 tests:
   - it: never deletes a namespace with the release
     # hazard: a namespace holds the data its PVCs bind.
     documentSelector:
       path: metadata.name
-      value: platform-analytics
+      value: services-analytics
     asserts:
       - isKind:
           of: Namespace
@@ -20,7 +30,7 @@ tests:
     # lets an app write only where its repository label stands (ADR-029).
     documentSelector:
       path: metadata.name
-      value: platform-telemetry
+      value: services-telemetry
     asserts:
       - isKind:
           of: Namespace
@@ -33,16 +43,16 @@ tests:
   - it: renders the capability set, and nothing of the names it replaced
     asserts:
       - hasDocuments:
-          count: 21 # 7 x (Namespace, default-deny, allow-dns)
+          count: 24 # 7 x (Namespace, default-deny, allow-dns)
       - containsDocument:
           kind: Namespace
           apiVersion: v1
-          name: platform-workspace
+          name: services-workspace
           any: true
       - containsDocument:
           kind: Namespace
           apiVersion: v1
-          name: platform-ai
+          name: services-ai
           any: true
 
   - it: isolates every pod of a namespace in both directions
@@ -85,7 +95,7 @@ tests:
   - it: fails a namespace that names no Pod Security level
     set:
       namespaces:
-        platform-x: {}
+        services-x: {}
     asserts:
       - failedTemplate:
-          errorMessage: namespaces.platform-x.podSecurity is required
+          errorMessage: namespaces.services-x.podSecurity is required

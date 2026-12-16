@@ -98,12 +98,21 @@
   community.general.timezone:
     name: UTC
 
-# hazard: every PV names /var/lib/k8s-data; it must stay a symlink into the Mac share that
-# src/scripts/deploy.sh creates, so the data survives `make destroy`.
-- name: Link /var/lib/k8s-data to the Mac data directory
+- name: Prepare the node storage roots
   ansible.builtin.file:
-    src: "/mnt/mac/Users/{{ lookup('env', 'USER') }}/.studio-infrastructure/data"
-    dest: /var/lib/k8s-data
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /srv/studio
+    - /var/lib/studio
+
+# hazard: each persistent Mac volume names /srv/studio/volumes; it must stay a symlink into the Mac share that
+# src/scripts/deploy.sh creates, so the data survives `make destroy`.
+- name: Link /srv/studio/volumes to the Mac data directory
+  ansible.builtin.file:
+    src: "/mnt/mac/Users/{{ lookup('env', 'USER') }}/studio/volumes"
+    dest: /srv/studio/volumes
     state: link
     force: true
 
@@ -113,7 +122,7 @@
 # write beneath it (proven 2026-12-15, uids 0, 472, 999, 65532, before it was applied).
 - name: Keep the Mac data root to its owner
   ansible.builtin.file:
-    path: "/mnt/mac/Users/{{ lookup('env', 'USER') }}/.studio-infrastructure"
+    path: "/mnt/mac/Users/{{ lookup('env', 'USER') }}/studio"
     state: directory
     mode: "0700"
 

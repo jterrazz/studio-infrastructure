@@ -42,8 +42,8 @@ spec:
         # clients are few and authenticated (ADR-003). The public tunnel keeps it.
         http:
           middlewares:
-            - platform-networking-compress@kubernetescrd
-            - platform-networking-security-headers@kubernetescrd
+            - services-networking-compress@kubernetescrd
+            - services-networking-security-headers@kubernetescrd
         http3:
           enabled: true
           # value: not a default: unset, Alt-Svc advertises the in-container UDP/8443.
@@ -59,9 +59,9 @@ spec:
           tunnel: true
         http:
           middlewares:
-            - platform-networking-rate-limit@kubernetescrd
-            - platform-networking-compress@kubernetescrd
-            - platform-networking-security-headers@kubernetescrd
+            - services-networking-rate-limit@kubernetescrd
+            - services-networking-compress@kubernetescrd
+            - services-networking-security-headers@kubernetescrd
       web:
         http:
           redirections:

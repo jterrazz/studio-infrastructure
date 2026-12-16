@@ -1,0 +1,1571 @@
+# invariant: generated from the service manifests by make generate.
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: agentgateway
+    namespace: services-ai
+    labels:
+      app.kubernetes.io/name: agentgateway
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: agentgateway
+      studio.jterrazz.com/unit: agentgateway
+      studio.jterrazz.com/capability: ai
+  spec:
+    capability: ai
+    checks:
+      - connection: web
+        expect: "200"
+        for: 5m
+        host: gateway-mcp.internal.jterrazz.com
+        internal: http://agentgateway.services-ai.svc.cluster.local:8080/health
+        level: service
+        name: gateway-answers
+        severity: warning
+        type: http
+        url: https://gateway-mcp.internal.jterrazz.com/
+      - absent: fail
+        below: 1
+        for: 5m
+        level: detail
+        name: config-synchronized
+        query: min(agentgateway_config_synchronized{namespace="services-ai"})
+        severity: warning
+        type: metric
+    consumes:
+      - openknowledge
+      - plan
+    dashboards: []
+    description: The one door to every MCP server the founder and his agents use; a client is a ServiceAccount and sees the groups and tools its rules open.
+    environment: prod
+    exposes:
+      - address: agentgateway.services-ai.svc.cluster.local:8080
+        host: gateway-mcp.internal.jterrazz.com
+        internal: http://agentgateway.services-ai.svc.cluster.local:8080/
+        kind: http
+        name: web
+        port: 8080
+        selector:
+          app.kubernetes.io/name: agentgateway
+          studio.jterrazz.com/unit: agentgateway
+        to:
+          - tailnet
+        url: https://gateway-mcp.internal.jterrazz.com/
+      - address: agentgateway.services-ai.svc.cluster.local:15020
+        internal: http://agentgateway.services-ai.svc.cluster.local:15020/
+        kind: http
+        name: metrics
+        port: 15020
+        scrape: /metrics
+        selector:
+          app.kubernetes.io/name: agentgateway
+          studio.jterrazz.com/unit: agentgateway
+        to:
+          - victoria-metrics
+    kind: Service
+    links:
+      - name: Gateway
+        url: https://gateway-mcp.internal.jterrazz.com/ui
+      - name: Upstream
+        url: https://agentgateway.dev
+    namespace: services-ai
+    owner: studio
+    repository: ""
+    selector:
+      studio.jterrazz.com/unit: agentgateway
+    title: MCP gateway
+    volumePaths: []
+    volumes: []
+    workloads:
+      - image: ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
+        kind: Deployment
+        name: agentgateway
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: cert-manager
+    namespace: services-networking
+    labels:
+      app.kubernetes.io/name: cert-manager
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: cert-manager
+      studio.jterrazz.com/unit: cert-manager
+      studio.jterrazz.com/capability: networking
+  spec:
+    capability: networking
+    chart:
+      name: cert-manager
+      version: v1.21.3
+    checks:
+      - absent: fail
+        below: 1
+        for: 5m
+        level: service
+        name: certificates-ready
+        query: min(certmanager_certificate_ready_status{condition="True"})
+        severity: warning
+        type: metric
+      - absent: fail
+        below: 1
+        for: 5m
+        level: detail
+        name: issuer-ready
+        query: min(certmanager_clusterissuer_ready_status{condition="True"})
+        severity: warning
+        type: metric
+      - absent: fail
+        below: 1
+        for: 5m
+        level: detail
+        name: webhook-up
+        query: min(up{namespace="services-networking",pod=~"cert-manager-webhook-.*"})
+        severity: warning
+        type: metric
+    consumes:
+      - apiserver
+      - internet
+    dashboards: []
+    description: Issues the two private zones' wildcard certificates over DNS-01.
+    environment: prod
+    exposes:
+      - address: cert-manager.services-networking.svc.cluster.local:10250
+        kind: tcp
+        name: webhook
+        port: 10250
+        selector:
+          app.kubernetes.io/instance: cert-manager
+        to:
+          - apiserver
+      - address: cert-manager.services-networking.svc.cluster.local:9402
+        kind: tcp
+        name: metrics
+        port: 9402
+        selector:
+          app.kubernetes.io/instance: cert-manager
+        to:
+          - victoria-metrics
+    kind: Service
+    links: []
+    namespace: services-networking
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: cert-manager
+    title: cert-manager
+    volumePaths: []
+    volumes: []
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: cli-proxy-api
+    namespace: services-ai
+    labels:
+      app.kubernetes.io/name: cli-proxy-api
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: cli-proxy-api
+      studio.jterrazz.com/unit: cli-proxy-api
+      studio.jterrazz.com/capability: ai
+  spec:
+    capability: ai
+    checks:
+      - connection: gateway-ai
+        expect: "200"
+        for: 5m
+        internal: http://cli-proxy-api.services-ai.svc.cluster.local:8317/v1/models
+        level: service
+        match:
+          data[0].object: model
+        name: models-listed
+        severity: warning
+        type: http
+      - connection: web
+        expect: "200"
+        for: 5m
+        host: gateway-ai.internal.jterrazz.com
+        internal: http://cli-proxy-api.services-ai.svc.cluster.local:8317/v1/models
+        level: service
+        name: web
+        severity: warning
+        type: http
+        url: https://gateway-ai.internal.jterrazz.com/
+    consumes:
+      - internet
+    dashboards: []
+    description: The model gateway every application calls; it holds the estate's one Claude login.
+    environment: prod
+    exposes:
+      - address: cli-proxy-api.services-ai.svc.cluster.local:8317
+        env:
+          GATEWAY_AI_BASE_URL: http://cli-proxy-api.services-ai.svc.cluster.local:8317/v1
+        internal: http://cli-proxy-api.services-ai.svc.cluster.local:8317/
+        kind: http
+        name: gateway-ai
+        port: 8317
+        selector:
+          app.kubernetes.io/name: cli-proxy-api
+          studio.jterrazz.com/unit: cli-proxy-api
+        to:
+          - signews-api
+      - address: cli-proxy-api.services-ai.svc.cluster.local:8317
+        host: gateway-ai.internal.jterrazz.com
+        internal: http://cli-proxy-api.services-ai.svc.cluster.local:8317/
+        kind: http
+        name: web
+        port: 8317
+        selector:
+          app.kubernetes.io/name: cli-proxy-api
+          studio.jterrazz.com/unit: cli-proxy-api
+        to:
+          - tailnet
+        url: https://gateway-ai.internal.jterrazz.com/
+    kind: Service
+    links:
+      - name: Management
+        url: https://gateway-ai.internal.jterrazz.com/management.html
+      - name: Upstream
+        url: https://github.com/router-for-me/CLIProxyAPI
+    namespace: services-ai
+    owner: studio
+    repository: ""
+    selector:
+      studio.jterrazz.com/unit: cli-proxy-api
+    title: AI gateway
+    volumePaths:
+      - /srv/studio/volumes/services/ai/cli-proxy-api/data
+    volumes:
+      - data
+    workloads:
+      - image: eceasy/cli-proxy-api:v8.1.29@sha256:7cda7d890f8b72c0502779ebb51579940075baeec4de7aeae5d4458a6c6d2402
+        kind: Deployment
+        name: cli-proxy-api
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: cloudflared
+    namespace: services-networking
+    labels:
+      app.kubernetes.io/name: cloudflared
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: cloudflared
+      studio.jterrazz.com/unit: cloudflared
+      studio.jterrazz.com/capability: networking
+  spec:
+    capability: networking
+    checks:
+      - expect: "200"
+        for: 5m
+        internal: http://cloudflared.services-networking.svc.cluster.local:2000/ready
+        level: service
+        name: tunnel-connected
+        severity: critical
+        type: http
+    consumes:
+      - internet
+      - traefik
+    dashboards: []
+    description: The public ingress, an outbound tunnel from the Cloudflare edge to Traefik (ADR-002).
+    environment: prod
+    exposes: []
+    kind: Service
+    links: []
+    namespace: services-networking
+    owner: studio
+    repository: ""
+    selector:
+      studio.jterrazz.com/unit: cloudflared
+    title: Cloudflare Tunnel
+    volumePaths: []
+    volumes: []
+    workloads:
+      - image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+        kind: Deployment
+        name: cloudflared
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: external-dns
+    namespace: services-networking
+    labels:
+      app.kubernetes.io/name: external-dns
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: external-dns
+      studio.jterrazz.com/unit: external-dns
+      studio.jterrazz.com/capability: networking
+  spec:
+    capability: networking
+    chart:
+      name: external-dns
+      version: 1.24.0
+    checks: []
+    consumes:
+      - apiserver
+      - internet
+    dashboards: []
+    description: Publishes each public route's hostname as a proxied CNAME to the tunnel (ADR-026).
+    environment: prod
+    exposes: []
+    kind: Service
+    links: []
+    namespace: services-networking
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: external-dns
+    title: external-dns
+    volumePaths: []
+    volumes: []
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: grafana
+    namespace: services-telemetry
+    labels:
+      app.kubernetes.io/name: grafana
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: grafana
+      studio.jterrazz.com/unit: grafana
+      studio.jterrazz.com/capability: telemetry
+  spec:
+    capability: telemetry
+    chart:
+      name: grafana
+      version: 15.1.0
+    checks:
+      - connection: web
+        expect: "200"
+        for: 5m
+        host: grafana.internal.jterrazz.com
+        internal: http://grafana.services-telemetry.svc.cluster.local:3000/api/health
+        level: service
+        match:
+          database: ok
+        name: ui-answers
+        severity: warning
+        type: http
+        url: https://grafana.internal.jterrazz.com/
+      - absent: fail
+        below: 1
+        for: 5m
+        level: service
+        name: rules-loaded
+        query: sum(grafana_alerting_rule_group_rules{state="active"})
+        severity: warning
+        type: metric
+      - above: 0
+        absent: ok
+        for: 0m
+        level: service
+        name: notifications-delivered
+        query: sum(increase(grafana_alerting_notifications_failed_total[15m]))
+        severity: warning
+        type: metric
+      - above: 0
+        absent: ok
+        for: 5m
+        level: detail
+        name: rules-evaluate
+        query: sum(increase(grafana_alerting_rule_evaluation_failures_total[15m]))
+        severity: warning
+        type: metric
+      - above: 60
+        absent: fail
+        for: 5m
+        level: detail
+        name: scheduler-on-time
+        query: max(grafana_alerting_scheduler_behind_seconds)
+        severity: warning
+        type: metric
+    consumes:
+      - victoria-metrics
+      - victoria-logs
+      - victoria-traces
+      - studio-alerts
+      - apiserver
+      - internet
+    dashboards: []
+    description: Dashboards and alert rules, provisioned from every unit's telemetry/ folder.
+    environment: prod
+    exposes:
+      - address: grafana.services-telemetry.svc.cluster.local:3000
+        host: grafana.internal.jterrazz.com
+        internal: http://grafana.services-telemetry.svc.cluster.local:3000/
+        kind: http
+        name: web
+        port: 3000
+        selector:
+          app.kubernetes.io/instance: grafana
+        to:
+          - tailnet
+          - victoria-metrics
+        url: https://grafana.internal.jterrazz.com/
+    kind: Service
+    links:
+      - name: Grafana
+        url: https://grafana.internal.jterrazz.com
+    namespace: services-telemetry
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: grafana
+    title: Grafana
+    volumePaths:
+      - /var/lib/studio/volumes/services/telemetry/grafana/data
+    volumes:
+      - data
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: health
+    namespace: services-telemetry
+    labels:
+      app.kubernetes.io/name: health
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: health
+      studio.jterrazz.com/unit: health
+      studio.jterrazz.com/capability: telemetry
+  spec:
+    capability: telemetry
+    checks: []
+    consumes:
+      - studio-prober
+    dashboards: []
+    description: Relays the last critical verdict to the external monitor.
+    environment: prod
+    exposes:
+      - address: health.services-telemetry.svc.cluster.local:8080
+        host: health.jterrazz.com
+        internal: http://health.services-telemetry.svc.cluster.local:8080/healthz
+        kind: http
+        name: verdict
+        port: 8080
+        selector:
+          app.kubernetes.io/name: health
+          studio.jterrazz.com/unit: health
+        to:
+          - internet
+        url: https://health.jterrazz.com/healthz
+    kind: Service
+    links: []
+    namespace: services-telemetry
+    owner: studio
+    repository: ""
+    selector:
+      studio.jterrazz.com/unit: health
+    title: Health
+    volumePaths: []
+    volumes: []
+    workloads:
+      - image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+        kind: Deployment
+        name: health
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: infisical
+    namespace: services-secrets
+    labels:
+      app.kubernetes.io/name: infisical
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: infisical
+      studio.jterrazz.com/unit: infisical
+      studio.jterrazz.com/capability: secrets
+  spec:
+    capability: secrets
+    chart:
+      name: secrets-operator
+      version: 0.11.22
+    checks: []
+    consumes:
+      - apiserver
+      - internet
+    dashboards: []
+    description: Syncs each unit's own Infisical folder into the Secret its workloads read.
+    environment: prod
+    exposes: []
+    kind: Service
+    links:
+      - name: Infisical
+        url: https://eu.infisical.com
+    namespace: services-secrets
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: infisical
+    title: Infisical operator
+    volumePaths: []
+    volumes: []
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: kube-state-metrics
+    namespace: services-telemetry
+    labels:
+      app.kubernetes.io/name: kube-state-metrics
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: kube-state-metrics
+      studio.jterrazz.com/unit: kube-state-metrics
+      studio.jterrazz.com/capability: telemetry
+  spec:
+    capability: telemetry
+    chart:
+      name: kube-state-metrics
+      version: 9.2.0
+    checks:
+      - absent: fail
+        below: 1
+        for: 5m
+        level: service
+        name: cluster-state-fresh
+        query: count(kube_pod_info)
+        severity: warning
+        type: metric
+      - above: 0
+        absent: ok
+        for: 5m
+        level: detail
+        name: volumes-bound
+        query: count(kube_persistentvolume_status_phase{phase!="Bound"} == 1)
+        severity: warning
+        type: metric
+      - above: 0
+        absent: ok
+        for: 5m
+        level: detail
+        name: volumes-retained
+        query: count(kube_persistentvolume_info{reclaim_policy!="Retain"})
+        severity: warning
+        type: metric
+    consumes:
+      - apiserver
+    dashboards: []
+    description: The state of the cluster's objects as metrics (ADR-005).
+    environment: prod
+    exposes:
+      - address: kube-state-metrics.services-telemetry.svc.cluster.local:8080
+        kind: tcp
+        name: metrics
+        port: 8080
+        selector:
+          app.kubernetes.io/instance: kube-state-metrics
+        to:
+          - victoria-metrics
+    kind: Service
+    links: []
+    namespace: services-telemetry
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: kube-state-metrics
+    title: kube-state-metrics
+    volumePaths: []
+    volumes: []
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: node-exporter
+    namespace: services-telemetry
+    labels:
+      app.kubernetes.io/name: node-exporter
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: node-exporter
+      studio.jterrazz.com/unit: node-exporter
+      studio.jterrazz.com/capability: telemetry
+  spec:
+    capability: telemetry
+    chart:
+      name: prometheus-node-exporter
+      version: 6.0.0
+    checks:
+      - absent: fail
+        below: 1
+        for: 5m
+        level: service
+        name: host-metrics-fresh
+        query: min(up{job="kubernetes-service-endpoints",instance=~".*:9100"})
+        severity: warning
+        type: metric
+      - above: 0
+        absent: fail
+        for: 5m
+        level: detail
+        name: textfile-readable
+        query: max(node_textfile_scrape_error)
+        severity: warning
+        type: metric
+    consumes: []
+    dashboards: []
+    description: The node's own metrics, and the files the host writes for it (the backup's last success).
+    environment: prod
+    exposes: []
+    kind: Service
+    links: []
+    namespace: services-telemetry
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: node-exporter
+    title: node-exporter
+    volumePaths: []
+    volumes: []
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: openknowledge
+    namespace: services-workspace
+    labels:
+      app.kubernetes.io/name: openknowledge
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: openknowledge
+      studio.jterrazz.com/unit: openknowledge
+      studio.jterrazz.com/capability: workspace
+  spec:
+    capability: workspace
+    checks:
+      - expect: "200"
+        for: 5m
+        internal: http://openknowledge-server.services-workspace.svc.cluster.local:8080/readyz
+        level: service
+        match:
+          ready: true
+        name: editor-ready
+        severity: warning
+        type: http
+      - expect: "200"
+        for: 15m
+        internal: http://openknowledge-server.services-workspace.svc.cluster.local:8080/api/sync/status
+        level: service
+        match:
+          conflictCount: 0
+          syncEnabled: true
+        maxAge:
+          lastPullOkUtc: 15m
+        name: github-sync
+        severity: warning
+        type: http
+      - connection: mcp
+        for: 5m
+        internal: http://openknowledge.services-workspace.svc.cluster.local:8080/mcp
+        level: service
+        minTools: 1
+        name: mcp
+        severity: warning
+        type: mcp
+      - connection: web
+        expect: "401"
+        for: 5m
+        host: openknowledge.internal.jterrazz.com
+        internal: http://openknowledge.services-workspace.svc.cluster.local:8080/
+        level: service
+        name: web
+        severity: warning
+        type: http
+        url: https://openknowledge.internal.jterrazz.com/
+    consumes:
+      - internet
+    dashboards: []
+    description: The estate's knowledge base, a live clone of jterrazz/studio-knowledge with an editor and an MCP server.
+    environment: prod
+    exposes:
+      - address: openknowledge.services-workspace.svc.cluster.local:8080
+        host: openknowledge.internal.jterrazz.com
+        internal: http://openknowledge.services-workspace.svc.cluster.local:8080/
+        kind: http
+        name: web
+        port: 8080
+        selector:
+          app.kubernetes.io/name: openknowledge
+          studio.jterrazz.com/unit: openknowledge
+        to:
+          - tailnet
+        url: https://openknowledge.internal.jterrazz.com/
+      - address: openknowledge.services-workspace.svc.cluster.local:8080
+        internal: http://openknowledge.services-workspace.svc.cluster.local:8080/mcp
+        kind: mcp
+        name: mcp
+        port: 8080
+        selector:
+          app.kubernetes.io/name: openknowledge
+          studio.jterrazz.com/unit: openknowledge
+        to:
+          - agentgateway
+    kind: Service
+    links:
+      - name: Editor
+        url: https://openknowledge.internal.jterrazz.com
+      - name: Content
+        url: https://github.com/jterrazz/studio-knowledge
+    namespace: services-workspace
+    owner: studio
+    repository: ""
+    selector:
+      studio.jterrazz.com/unit: openknowledge
+    title: OpenKnowledge
+    volumePaths:
+      - /srv/studio/volumes/services/workspace/openknowledge/data
+    volumes:
+      - data
+    workloads:
+      - image: ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
+        kind: Deployment
+        name: openknowledge
+      - image: registry.internal.jterrazz.com/openknowledge:0.89.23-1
+        kind: Deployment
+        name: openknowledge-server
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: openpanel
+    namespace: services-analytics
+    labels:
+      app.kubernetes.io/name: openpanel
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: openpanel
+      studio.jterrazz.com/unit: openpanel
+      studio.jterrazz.com/capability: analytics
+  spec:
+    capability: analytics
+    checks:
+      - connection: api
+        expect: "200"
+        for: 5m
+        host: openpanel.internal.jterrazz.com
+        internal: http://openpanel-api.services-analytics.svc.cluster.local:3000/healthcheck
+        level: service
+        match:
+          ready: true
+        name: ingest-ready
+        severity: warning
+        type: http
+        url: https://openpanel.internal.jterrazz.com/api
+      - connection: dashboard
+        expect: 200,307
+        for: 5m
+        host: openpanel.internal.jterrazz.com
+        internal: http://openpanel-dashboard.services-analytics.svc.cluster.local:3000/
+        level: service
+        name: dashboard-answers
+        severity: warning
+        type: http
+        url: https://openpanel.internal.jterrazz.com/
+      - expect: "200"
+        for: 5m
+        internal: http://openpanel-clickhouse.services-analytics.svc.cluster.local:8123/ping
+        level: detail
+        name: clickhouse
+        severity: warning
+        type: http
+      - expect: "200"
+        for: 5m
+        internal: http://openpanel-clickhouse.services-analytics.svc.cluster.local:8123/?query=SELECT%20formatDateTime%28max%28created_at%29%2C%27%25Y-%25m-%25dT%25H%3A%25i%3A%25SZ%27%2C%27UTC%27%29%20AS%20received%20FROM%20openpanel.events%20WHERE%20created_at%3E%3Dnow%28%29-INTERVAL%201%20DAY%20AND%20domain%28origin%29%3D%27www.jterrazz.com%27%20FORMAT%20JSONEachRow
+        level: detail
+        maxAge:
+          received: 6h
+        name: site-events
+        severity: warning
+        type: http
+      - absent: fail
+        below: 1
+        for: 5m
+        level: detail
+        name: postgres
+        query: min(kube_deployment_status_replicas_available{namespace="services-analytics",deployment="openpanel-postgres"})
+        severity: warning
+        type: metric
+      - absent: fail
+        below: 1
+        for: 5m
+        level: detail
+        name: redis
+        query: min(kube_deployment_status_replicas_available{namespace="services-analytics",deployment="openpanel-redis"})
+        severity: warning
+        type: metric
+    consumes:
+      - internet
+    dashboards: []
+    description: Self-hosted product analytics; the dashboard is private, the ingest public.
+    environment: prod
+    exposes:
+      - address: openpanel-api.services-analytics.svc.cluster.local:3000
+        host: openpanel.internal.jterrazz.com
+        internal: http://openpanel-api.services-analytics.svc.cluster.local:3000/
+        kind: http
+        name: api
+        port: 3000
+        selector:
+          app.kubernetes.io/name: openpanel-api
+          studio.jterrazz.com/unit: openpanel
+        to:
+          - tailnet
+        url: https://openpanel.internal.jterrazz.com/api
+      - address: openpanel-api.services-analytics.svc.cluster.local:3000
+        host: analytics.jterrazz.com
+        internal: http://openpanel-api.services-analytics.svc.cluster.local:3000/track
+        kind: http
+        name: ingest
+        port: 3000
+        selector:
+          app.kubernetes.io/name: openpanel-api
+          studio.jterrazz.com/unit: openpanel
+        to:
+          - internet
+        url: https://analytics.jterrazz.com/api/track
+      - address: openpanel-dashboard.services-analytics.svc.cluster.local:3000
+        host: openpanel.internal.jterrazz.com
+        internal: http://openpanel-dashboard.services-analytics.svc.cluster.local:3000/
+        kind: http
+        name: dashboard
+        port: 3000
+        selector:
+          app.kubernetes.io/name: openpanel-dashboard
+          studio.jterrazz.com/unit: openpanel
+        to:
+          - tailnet
+        url: https://openpanel.internal.jterrazz.com/
+    kind: Service
+    links:
+      - name: Dashboard
+        url: https://openpanel.internal.jterrazz.com
+      - name: Upstream
+        url: https://openpanel.dev
+    namespace: services-analytics
+    owner: studio
+    repository: ""
+    selector:
+      studio.jterrazz.com/unit: openpanel
+    title: OpenPanel
+    volumePaths:
+      - /srv/studio/volumes/services/analytics/openpanel/clickhouse
+      - /srv/studio/volumes/services/analytics/openpanel/postgres
+      - /srv/studio/volumes/services/analytics/openpanel/redis
+    volumes:
+      - clickhouse
+      - postgres
+      - redis
+    workloads:
+      - image: lindesvard/openpanel-api:2.3.0@sha256:cee4855cd715a7248c5c49090fe93a28ffc505541de20cb238d8884a6bcb9223
+        kind: Deployment
+        name: openpanel-api
+      - image: clickhouse/clickhouse-server:26.3.77.6@sha256:87196df3ffd59b4dc2652951cca8f7e4ba11440e5a261964603bac49d6ddccdf
+        kind: Deployment
+        name: openpanel-clickhouse
+      - image: lindesvard/openpanel-dashboard:2.3.0@sha256:b773cf864454a0ec89b2a133b48bf06202880ed650a75cc2f1f5c87aaed1cffa
+        kind: Deployment
+        name: openpanel-dashboard
+      - image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+        kind: Deployment
+        name: openpanel-postgres
+      - image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        kind: Deployment
+        name: openpanel-redis
+      - image: lindesvard/openpanel-worker:2.3.0@sha256:b22e247fb6980b820c1a954d0e3d2fe88b3edf40a58aa53329467af239538e80
+        kind: Deployment
+        name: openpanel-worker
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: otel-collector
+    namespace: services-telemetry
+    labels:
+      app.kubernetes.io/name: otel-collector
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: otel-collector
+      studio.jterrazz.com/unit: otel-collector
+      studio.jterrazz.com/capability: telemetry
+  spec:
+    capability: telemetry
+    chart:
+      name: opentelemetry-collector
+      version: 0.185.0
+    checks:
+      - absent: fail
+        below: 0.01
+        for: 5m
+        level: service
+        name: exporting-metrics
+        query: sum(rate(otelcol_exporter_sent_metric_points[10m]))
+        severity: warning
+        type: metric
+      - absent: fail
+        below: 0.01
+        for: 5m
+        level: service
+        name: exporting-logs
+        query: sum(rate(otelcol_exporter_sent_log_records[10m]))
+        severity: warning
+        type: metric
+      - above: 0.8
+        absent: fail
+        for: 5m
+        level: detail
+        name: export-queue
+        query: max(otelcol_exporter_queue_size / otelcol_exporter_queue_capacity)
+        severity: warning
+        type: metric
+      - above: 0
+        absent: ok
+        for: 5m
+        level: detail
+        name: export-failures
+        query: (sum(rate(otelcol_exporter_send_failed_metric_points[10m])) or vector(0)) + (sum(rate(otelcol_exporter_send_failed_log_records[10m])) or vector(0))
+        severity: warning
+        type: metric
+    consumes:
+      - victoria-metrics
+      - victoria-logs
+      - victoria-traces
+      - apiserver
+      - internet
+    dashboards: []
+    description: Receives every application's OTLP, tails every pod's log, and writes the three stores.
+    environment: prod
+    exposes:
+      - address: otel-collector.services-telemetry.svc.cluster.local:4318
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.services-telemetry:4318
+        kind: tcp
+        name: telemetry
+        port: 4318
+        selector:
+          app.kubernetes.io/instance: otel-collector
+        to:
+          - applications
+      - address: otel-collector.services-telemetry.svc.cluster.local:4317
+        kind: tcp
+        name: otlp-grpc
+        port: 4317
+        selector:
+          app.kubernetes.io/instance: otel-collector
+        to:
+          - applications
+      - address: otel-collector.services-telemetry.svc.cluster.local:8888
+        kind: tcp
+        name: metrics
+        port: 8888
+        selector:
+          app.kubernetes.io/instance: otel-collector
+        to:
+          - victoria-metrics
+    kind: Service
+    links: []
+    namespace: services-telemetry
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: otel-collector
+    title: OpenTelemetry Collector
+    volumePaths: []
+    volumes: []
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: paperclip
+    namespace: services-ai
+    labels:
+      app.kubernetes.io/name: paperclip
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: paperclip
+      studio.jterrazz.com/unit: paperclip
+      studio.jterrazz.com/capability: ai
+  spec:
+    capability: ai
+    checks:
+      - connection: web
+        expect: "200"
+        for: 5m
+        host: paperclip.internal.jterrazz.com
+        internal: http://paperclip.services-ai.svc.cluster.local:3100/api/health
+        level: service
+        match:
+          bootstrapStatus: ready
+          status: ok
+        name: api-healthy
+        severity: warning
+        type: http
+        url: https://paperclip.internal.jterrazz.com/
+      - connection: web
+        expect: "200"
+        for: 5m
+        host: paperclip.internal.jterrazz.com
+        internal: http://paperclip.services-ai.svc.cluster.local:3100/api/health
+        level: detail
+        match:
+          databaseBackup.status: ok
+        name: database-backup
+        severity: warning
+        type: http
+        url: https://paperclip.internal.jterrazz.com/
+      - absent: fail
+        below: 1
+        for: 5m
+        level: detail
+        name: postgres
+        query: min(kube_deployment_status_replicas_available{namespace="services-ai",deployment="paperclip-postgres"})
+        severity: warning
+        type: metric
+    consumes:
+      - internet
+      - agent-mac
+    dashboards: []
+    description: The control plane the founder runs his AI agents from.
+    environment: prod
+    exposes:
+      - address: paperclip.services-ai.svc.cluster.local:3100
+        host: paperclip.internal.jterrazz.com
+        internal: http://paperclip.services-ai.svc.cluster.local:3100/
+        kind: http
+        name: web
+        port: 3100
+        selector:
+          app.kubernetes.io/name: paperclip
+          studio.jterrazz.com/unit: paperclip
+        to:
+          - tailnet
+        url: https://paperclip.internal.jterrazz.com/
+    kind: Service
+    links:
+      - name: Paperclip
+        url: https://paperclip.internal.jterrazz.com
+    namespace: services-ai
+    owner: studio
+    repository: ""
+    selector:
+      studio.jterrazz.com/unit: paperclip
+    title: Paperclip
+    volumePaths:
+      - /srv/studio/volumes/services/ai/paperclip/home
+      - /srv/studio/volumes/services/ai/paperclip/postgres
+    volumes:
+      - home
+      - postgres
+    workloads:
+      - image: ghcr.io/paperclipai/paperclip:2026.1214.0@sha256:c02c4afdcd7557abb4c710fad5c0a8dd0c2d03fe5780e6444ba08775b93c13fc
+        kind: Deployment
+        name: paperclip
+      - image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+        kind: Deployment
+        name: paperclip-postgres
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: plan
+    namespace: services-workspace
+    labels:
+      app.kubernetes.io/name: plan
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: plan
+      studio.jterrazz.com/unit: plan
+      studio.jterrazz.com/capability: workspace
+  spec:
+    capability: workspace
+    checks:
+      - connection: web
+        contentType: text/html
+        expect: "200"
+        for: 5m
+        host: plan.internal.jterrazz.com
+        internal: http://plan-web.services-workspace.svc.cluster.local:3001/login
+        level: service
+        name: web-answers
+        severity: warning
+        type: http
+        url: https://plan.internal.jterrazz.com/
+      - connection: api
+        expect: "200"
+        for: 5m
+        host: plan-api.internal.jterrazz.com
+        internal: http://plan-api.services-workspace.svc.cluster.local:3000/
+        level: service
+        match:
+          status: ok
+        name: api-answers
+        severity: warning
+        type: http
+        url: https://plan-api.internal.jterrazz.com/
+      - expect: "200"
+        for: 5m
+        internal: http://plan-objects.services-workspace.svc.cluster.local:9000/health/ready
+        level: detail
+        match:
+          ready: true
+        name: objects-ready
+        severity: warning
+        type: http
+      - absent: fail
+        below: 1
+        for: 5m
+        level: detail
+        name: postgres
+        query: min(kube_deployment_status_replicas_available{namespace="services-workspace",deployment="plan-postgres"})
+        severity: warning
+        type: metric
+      - absent: fail
+        below: 1
+        for: 5m
+        level: detail
+        name: worker-running
+        query: min(kube_deployment_status_replicas_available{namespace="services-workspace",deployment="plan-worker"})
+        severity: warning
+        type: metric
+    consumes:
+      - internet
+    dashboards: []
+    description: The project tracker the founder and his agents plan in.
+    environment: prod
+    exposes:
+      - address: plan-api.services-workspace.svc.cluster.local:3000
+        host: plan-api.internal.jterrazz.com
+        internal: http://plan-api.services-workspace.svc.cluster.local:3000/
+        kind: http
+        name: api
+        port: 3000
+        selector:
+          app.kubernetes.io/name: plan-api
+          studio.jterrazz.com/unit: plan
+        to:
+          - tailnet
+        url: https://plan-api.internal.jterrazz.com/
+      - address: plan-api.services-workspace.svc.cluster.local:3000
+        internal: http://plan-api.services-workspace.svc.cluster.local:3000/mcp
+        kind: mcp
+        name: mcp
+        port: 3000
+        selector:
+          app.kubernetes.io/name: plan-api
+          studio.jterrazz.com/unit: plan
+        to:
+          - agentgateway
+      - address: plan-web.services-workspace.svc.cluster.local:3001
+        host: plan.internal.jterrazz.com
+        internal: http://plan-web.services-workspace.svc.cluster.local:3001/
+        kind: http
+        name: web
+        port: 3001
+        selector:
+          app.kubernetes.io/name: plan-web
+          studio.jterrazz.com/unit: plan
+        to:
+          - tailnet
+        url: https://plan.internal.jterrazz.com/
+    kind: Service
+    links:
+      - name: Plan
+        url: https://plan.internal.jterrazz.com
+      - name: Upstream
+        url: https://itsaplan.com
+    namespace: services-workspace
+    owner: studio
+    repository: ""
+    selector:
+      studio.jterrazz.com/unit: plan
+    title: It's a Plan
+    volumePaths:
+      - /srv/studio/volumes/services/workspace/plan/backups
+      - /srv/studio/volumes/services/workspace/plan/objects
+      - /srv/studio/volumes/services/workspace/plan/postgres
+    volumes:
+      - backups
+      - objects
+      - postgres
+    workloads:
+      - image: ghcr.io/croffasia/itsaplan-api:1.15.0@sha256:438d004358791a5ed2fb8e1b9caf04a8eedb75efa4e7f0b1905073472356461e
+        kind: Deployment
+        name: plan-api
+      - image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+        kind: Deployment
+        name: plan-objects
+      - image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+        kind: Deployment
+        name: plan-postgres
+      - image: ghcr.io/croffasia/itsaplan-web:1.15.0@sha256:79bad0db0a226ed522ecb0ab5c49972cdf66c0c118c5e2787141e36125927269
+        kind: Deployment
+        name: plan-web
+      - image: ghcr.io/croffasia/itsaplan-worker:1.15.0@sha256:c6cbe44d1a546cc6caaf6f21b7df32276436269a3af7dfa64e3988115c91002d
+        kind: Deployment
+        name: plan-worker
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: traefik
+    namespace: kube-system
+    labels:
+      app.kubernetes.io/name: traefik
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: traefik
+      studio.jterrazz.com/unit: traefik
+      studio.jterrazz.com/capability: networking
+  spec:
+    capability: networking
+    checks:
+      - absent: fail
+        below: 1
+        for: 5m
+        level: service
+        name: process-up
+        query: min(up{namespace="kube-system",pod=~"traefik-.*"})
+        severity: warning
+        type: metric
+      - absent: fail
+        below: 14
+        for: 5m
+        level: detail
+        name: served-certificates
+        query: min((traefik_tls_certs_not_after - time()) / 86400)
+        severity: warning
+        type: metric
+      - above: 0.05
+        absent: ok
+        for: 5m
+        level: detail
+        name: server-errors
+        query: sum(rate(traefik_entrypoint_requests_total{code=~"5.."}[10m])) / sum(rate(traefik_entrypoint_requests_total[10m]))
+        severity: warning
+        type: metric
+    consumes: []
+    dashboards: []
+    description: The one door of the cluster; every route of every unit is served by it.
+    environment: prod
+    exposes:
+      - certificate: '*.internal.jterrazz.com'
+        kind: http
+        name: internal
+        to:
+          - tailnet
+      - certificate: '*.staging.jterrazz.com'
+        kind: http
+        name: staging
+        to:
+          - tailnet
+      - address: traefik.kube-system.svc.cluster.local:8090
+        kind: tcp
+        name: tunnel
+        port: 8090
+        selector:
+          app.kubernetes.io/name: traefik
+        to:
+          - cloudflared
+    kind: Service
+    links: []
+    namespace: kube-system
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/name: traefik
+    title: Traefik
+    volumePaths: []
+    volumes: []
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: victoria-logs
+    namespace: services-telemetry
+    labels:
+      app.kubernetes.io/name: victoria-logs
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: victoria-logs
+      studio.jterrazz.com/unit: victoria-logs
+      studio.jterrazz.com/capability: telemetry
+  spec:
+    capability: telemetry
+    chart:
+      name: victoria-logs-single
+      version: 0.13.15
+    checks:
+      - connection: api
+        expect: "200"
+        for: 5m
+        internal: http://victoria-logs.services-telemetry.svc.cluster.local:9428/health
+        level: service
+        name: answers
+        severity: warning
+        type: http
+      - absent: fail
+        below: 0.01
+        for: 5m
+        level: service
+        name: ingesting
+        query: sum(rate(vl_rows_ingested_total[10m]))
+        severity: warning
+        type: metric
+      - above: 0
+        absent: ok
+        for: 5m
+        level: detail
+        name: rows-dropped
+        query: sum(increase(vl_rows_dropped_total[30m]))
+        severity: warning
+        type: metric
+      - above: 0
+        absent: fail
+        for: 5m
+        level: detail
+        name: storage-writable
+        query: max(vl_storage_is_read_only)
+        severity: warning
+        type: metric
+    consumes: []
+    dashboards: []
+    description: 'The logs store: every pod''s output and the OTLP logs, kept 90 days (ADR-005).'
+    environment: prod
+    exposes:
+      - address: victoria-logs.services-telemetry.svc.cluster.local:9428
+        internal: http://victoria-logs.services-telemetry.svc.cluster.local:9428/
+        kind: http
+        name: api
+        port: 9428
+        selector:
+          app.kubernetes.io/instance: victoria-logs
+        to:
+          - grafana
+          - otel-collector
+          - victoria-metrics
+    kind: Service
+    links: []
+    namespace: services-telemetry
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: victoria-logs
+    title: VictoriaLogs
+    volumePaths:
+      - /srv/studio/volumes/services/telemetry/victoria-logs/data
+    volumes:
+      - data
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: victoria-metrics
+    namespace: services-telemetry
+    labels:
+      app.kubernetes.io/name: victoria-metrics
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: victoria-metrics
+      studio.jterrazz.com/unit: victoria-metrics
+      studio.jterrazz.com/capability: telemetry
+  spec:
+    capability: telemetry
+    chart:
+      name: victoria-metrics-single
+      version: 0.53.0
+    checks:
+      - connection: query
+        expect: "200"
+        for: 5m
+        internal: http://victoria-metrics.services-telemetry.svc.cluster.local:8427/api/v1/status/buildinfo
+        level: service
+        name: answers
+        severity: warning
+        type: http
+      - absent: fail
+        below: 1
+        for: 5m
+        level: service
+        name: ingesting
+        query: sum(rate(vm_rows_inserted_total[5m]))
+        severity: warning
+        type: metric
+      - above: 0
+        absent: fail
+        for: 5m
+        level: detail
+        name: storage-writable
+        query: max(vm_storage_is_read_only)
+        severity: warning
+        type: metric
+    consumes:
+      - anywhere
+    dashboards: []
+    description: The metrics store, and the scraper of every annotated pod (ADR-005).
+    environment: prod
+    exposes:
+      - address: victoria-metrics.services-telemetry.svc.cluster.local:8428
+        internal: http://victoria-metrics.services-telemetry.svc.cluster.local:8428/
+        kind: http
+        name: api
+        port: 8428
+        selector:
+          app.kubernetes.io/instance: victoria-metrics
+        to:
+          - grafana
+          - otel-collector
+      - address: victoria-metrics.services-telemetry.svc.cluster.local:8427
+        internal: http://victoria-metrics.services-telemetry.svc.cluster.local:8427/
+        kind: http
+        name: query
+        port: 8427
+        selector:
+          app.kubernetes.io/instance: victoria-metrics
+        to:
+          - studio-prober
+          - studio-os
+    kind: Service
+    links: []
+    namespace: services-telemetry
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: victoria-metrics
+    title: VictoriaMetrics
+    volumePaths:
+      - /srv/studio/volumes/services/telemetry/victoria-metrics/data
+    volumes:
+      - data
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: victoria-traces
+    namespace: services-telemetry
+    labels:
+      app.kubernetes.io/name: victoria-traces
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: victoria-traces
+      studio.jterrazz.com/unit: victoria-traces
+      studio.jterrazz.com/capability: telemetry
+  spec:
+    capability: telemetry
+    chart:
+      name: victoria-traces-single
+      version: 0.1.13
+    checks:
+      - connection: api
+        expect: "200"
+        for: 5m
+        internal: http://victoria-traces.services-telemetry.svc.cluster.local:10428/health
+        level: service
+        name: answers
+        severity: warning
+        type: http
+      - above: 0
+        absent: fail
+        for: 5m
+        level: detail
+        name: storage-writable
+        query: max(vt_storage_is_read_only)
+        severity: warning
+        type: metric
+    consumes: []
+    dashboards: []
+    description: The traces store, kept 30 days (ADR-005).
+    environment: prod
+    exposes:
+      - address: victoria-traces.services-telemetry.svc.cluster.local:10428
+        internal: http://victoria-traces.services-telemetry.svc.cluster.local:10428/
+        kind: http
+        name: api
+        port: 10428
+        selector:
+          app.kubernetes.io/instance: victoria-traces
+        to:
+          - grafana
+          - otel-collector
+          - victoria-metrics
+    kind: Service
+    links: []
+    namespace: services-telemetry
+    owner: studio
+    repository: ""
+    selector:
+      app.kubernetes.io/instance: victoria-traces
+    title: VictoriaTraces
+    volumePaths:
+      - /srv/studio/volumes/services/telemetry/victoria-traces/data
+    volumes:
+      - data
+    workloads: []
+- apiVersion: studio.jterrazz.com/v1
+  kind: Record
+  metadata:
+    name: zot
+    namespace: services-registry
+    labels:
+      app.kubernetes.io/name: zot
+      app.kubernetes.io/instance: catalog
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/part-of: zot
+      studio.jterrazz.com/unit: zot
+      studio.jterrazz.com/capability: registry
+  spec:
+    capability: registry
+    checks:
+      - connection: registry
+        expect: "200"
+        for: 5m
+        host: registry.internal.jterrazz.com
+        internal: http://zot.services-registry.svc.cluster.local:5000/readyz
+        level: service
+        name: registry-ready
+        severity: warning
+        type: http
+        url: https://registry.internal.jterrazz.com/
+      - connection: registry
+        expect: "401"
+        for: 5m
+        host: registry.internal.jterrazz.com
+        internal: http://zot.services-registry.svc.cluster.local:5000/v2/
+        level: detail
+        name: api-requires-auth
+        severity: warning
+        type: http
+        url: https://registry.internal.jterrazz.com/
+    consumes: []
+    dashboards: []
+    description: The in-house OCI registry, for the applications' images and the manifest chart.
+    environment: prod
+    exposes:
+      - address: zot.services-registry.svc.cluster.local:5000
+        host: registry.internal.jterrazz.com
+        internal: http://zot.services-registry.svc.cluster.local:5000/
+        kind: http
+        name: registry
+        port: 5000
+        selector:
+          app.kubernetes.io/name: zot
+          studio.jterrazz.com/unit: zot
+        to:
+          - tailnet
+        url: https://registry.internal.jterrazz.com/
+    kind: Service
+    links:
+      - name: Registry
+        url: https://registry.internal.jterrazz.com
+    namespace: services-registry
+    owner: studio
+    repository: ""
+    selector:
+      studio.jterrazz.com/unit: zot
+    title: Registry
+    volumePaths:
+      - /srv/studio/volumes/services/registry/zot/data
+    volumes:
+      - data
+    workloads:
+      - image: ghcr.io/project-zot/zot:v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030
+        kind: Deployment
+        name: zot

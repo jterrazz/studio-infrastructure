@@ -1,5 +1,5 @@
 suite: what the platform's own Applications are granted, and nobody else
-# invariant: files/grants.yaml names who may consume `records` (list every Record) and
+# invariant: files/generated/grants.yaml names who may consume `records` (list every Record) and
 # `checked-units` (dial every checked unit). The names below are that policy, the thing under
 # test; the manifest is the synthetic ci/shared-reader-values.yaml (workload example-reader), never
 # a copy of the grantee's own, which its repository's CI renders against the pinned chart.
@@ -12,7 +12,7 @@ tests:
     set: &prober
       identity.name: studio-prober
       connections.consumes: [records, checked-units, victoria-metrics]
-      context.environment: shared
+      context.environment: prod
       context.image: registry.internal.jterrazz.com/studio-prober@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release: { name: studio-prober, namespace: studio-prober }
     asserts:
@@ -89,7 +89,7 @@ tests:
           path: spec.ingress
           content:
             from:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-telemetry } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: victoria-metrics } }
             ports: [{ port: 8080 }]
         template: templates/network-policy.yaml
@@ -100,7 +100,7 @@ tests:
     set:
       identity.name: studio-os
       connections.consumes: [records, victoria-metrics]
-      context.environment: shared
+      context.environment: prod
       context.image: registry.internal.jterrazz.com/studio-os@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release: { name: studio-os, namespace: studio-os }
     template: templates/network-policy.yaml
@@ -115,7 +115,7 @@ tests:
           path: spec.egress
           content:
             to:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-telemetry } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: victoria-metrics } }
             ports: [{ port: 8427 }]
       - notContains:
@@ -131,11 +131,11 @@ tests:
               - namespaceSelector:
                   matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [application, service] }]
 
-  - it: refuses os `checked-units`, which files/grants.yaml grants the prober alone
+  - it: refuses os `checked-units`, which files/generated/grants.yaml grants the prober alone
     values: [../ci/shared-reader-values.yaml]
     set:
       identity.name: studio-os
-      context.environment: shared
+      context.environment: prod
       context.image: registry.internal.jterrazz.com/studio-os@sha256:0000000000000000000000000000000000000000000000000000000000000000
       connections.consumes: [records, checked-units]
     release: { name: studio-os, namespace: studio-os }
@@ -144,7 +144,7 @@ tests:
       - failedTemplate:
           errorPattern: "connections.consumes.checked-units: granted to studio-prober alone"
 
-  - it: refuses `records` to any Application files/grants.yaml does not name
+  - it: refuses `records` to any Application files/generated/grants.yaml does not name
     values: [../ci/test-values.yaml]
     set:
       connections.consumes: [records]
@@ -152,12 +152,16 @@ tests:
     template: templates/workloads.yaml
     asserts:
       - failedTemplate:
-          errorPattern: "connections.consumes.records: granted to studio-os, studio-prober alone \\(files/grants.yaml\\); ci-test-app is not"
+          errorPattern: "connections.consumes.records: granted to studio-os, studio-prober alone \\(files/generated/grants.yaml\\); ci-test-app is not"
 
   - it: refuses a granted name deployed per environment, whose ServiceAccount the grant cannot name
     values: [../ci/test-values.yaml]
     set:
       identity.name: studio-os
+      context.environment: staging
+      environments.staging.connections.exposes: []
+      environments.staging.connections.consumes: [records]
+      environments.staging.health.checks: []
       connections.exposes: []
       connections.consumes: [records]
       health.checks: []
@@ -165,7 +169,7 @@ tests:
     template: templates/workloads.yaml
     asserts:
       - failedTemplate:
-          errorPattern: "granted to a `scope: shared` Application"
+          errorPattern: "granted to a production Application"
 
   - it: mounts no token and renders no ServiceAccount for an Application that reads nothing
     values: [../ci/test-values.yaml]

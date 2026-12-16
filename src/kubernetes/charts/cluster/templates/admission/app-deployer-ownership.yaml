@@ -84,8 +84,6 @@ spec:
     - name: secretsEnv
       expression: >-
         namespaceObject == null || !has(namespaceObject.metadata.labels) ? '' :
-        'studio.jterrazz.com/scope' in namespaceObject.metadata.labels &&
-        namespaceObject.metadata.labels['studio.jterrazz.com/scope'] == 'shared' ? 'prod' :
         !('studio.jterrazz.com/environment' in namespaceObject.metadata.labels) ? '' :
         namespaceObject.metadata.labels['studio.jterrazz.com/environment']
     # invariant: the Infisical project CI reads, whose root holds the registry pull pair (ADR-015).
@@ -110,7 +108,6 @@ spec:
     - name: volumeApps
       expression: >-
         variables.repositoryOwnApps.filter(a,
-          variables.volumeInstance == a ||
           variables.environments.exists(e, variables.volumeInstance == a + '-' + e))
     # hazard: hand-synced with charts/manifest/templates/secrets.yaml, which its registry_pull_secret_test pins; the admission spec reads that pin.
     - name: registryTemplate
@@ -132,44 +129,43 @@ spec:
           )
         )
       messageExpression: "'an app namespace states an app named ' + variables.repo + ', or one the policy pairs with it'"
-    # invariant: an app namespace is <app>-<environment>, or <app> when shared (ADR-023), so the
+    # invariant: an app namespace is <app>-<environment> (ADR-023), so the
     # labels the secrets rule reads agree with the name every other object follows.
     - expression: >-
         !variables.isNamespace || object == null || (
           has(object.metadata.labels) && 'studio.jterrazz.com/app' in object.metadata.labels && (
-            'studio.jterrazz.com/scope' in object.metadata.labels
-              ? object.metadata.labels['studio.jterrazz.com/scope'] == 'shared' &&
-                !('studio.jterrazz.com/environment' in object.metadata.labels) &&
-                object.metadata.name == object.metadata.labels['studio.jterrazz.com/app']
-              : 'studio.jterrazz.com/environment' in object.metadata.labels &&
+            'studio.jterrazz.com/environment' in object.metadata.labels &&
+            !('studio.jterrazz.com/scope' in object.metadata.labels) &&
                 object.metadata.labels['studio.jterrazz.com/environment'] in variables.environments &&
                 object.metadata.name == object.metadata.labels['studio.jterrazz.com/app'] + '-' + object.metadata.labels['studio.jterrazz.com/environment']
           )
         )
-      message: an app namespace is <app>-<environment>, or <app> when shared, as its studio.jterrazz.com/ labels state
+      message: an app namespace is <app>-<environment>, as its studio.jterrazz.com/ labels state
     # invariant: the platform's own names are never an application's, whatever a repository is called.
     - expression: >-
         !variables.isNamespace || object == null || !(
           object.metadata.name == 'default' || object.metadata.name.startsWith('kube-') ||
-          object.metadata.name.startsWith('platform-')
+          object.metadata.name == 'host' || object.metadata.name.startsWith('services-')
         )
-      message: an app namespace is never default, kube-* or platform-*
+      message: an app namespace is never default, kube-* host or services-*
     # hazard: a hostPath is the node's filesystem: an app's volume is a directory of its own
-    # instance, /var/lib/k8s-data/<instance> or below, named <instance>-<volume>, and reserved for
+    # instance, /srv/studio/volumes/applications/<app>/<environment> or below, named <instance>-<volume>, and reserved for
     # a claim of that instance's namespace, the only one that can then bind it.
     - expression: >-
         !variables.isVolume || object == null || (
           variables.volumeApps.size() > 0 &&
           has(object.spec.hostPath) &&
-          (object.spec.hostPath.path == '/var/lib/k8s-data/' + variables.volumeInstance ||
-           object.spec.hostPath.path.startsWith('/var/lib/k8s-data/' + variables.volumeInstance + '/')) &&
+          has(object.spec.hostPath.type) && object.spec.hostPath.type == 'Directory' &&
+          variables.volumeApps.exists(a, variables.environments.exists(e,
+            variables.volumeInstance == a + '-' + e &&
+            object.spec.hostPath.path.startsWith('/srv/studio/volumes/applications/' + a + '/' + e + '/'))) &&
           !object.spec.hostPath.path.contains('..') && !object.spec.hostPath.path.endsWith('/') &&
           object.metadata.name.startsWith(variables.volumeInstance + '-') &&
           variables.volumeClaimed &&
           (!has(object.metadata.labels) || !('studio.jterrazz.com/unit' in object.metadata.labels) ||
            object.metadata.labels['studio.jterrazz.com/unit'] in variables.repositoryOwnApps)
         )
-      message: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app
+      message: an app volume is <instance>-<volume>, a hostPath under /srv/studio/volumes/applications/<app>/<environment>, claimed from the namespace of an instance of its own app
     # hazard: a route is what publishes a unit: it names Services and Middlewares of its own
     # namespace alone, by plain name. `name@provider` is refused because Traefik resolves it
     # past its own cross-namespace check, and a TraefikService because `api@internal` is one.
@@ -256,7 +252,7 @@ spec:
           object.spec.authentication.all(method, method == 'universalAuth') &&
           object.spec.authentication.universalAuth.all(k, k in ['credentialsRef', 'secretsScope']) &&
           object.spec.authentication.universalAuth.secretsScope.all(k, k in ['envSlug', 'projectSlug', 'secretsPath']) &&
-          object.spec.authentication.universalAuth.credentialsRef.secretNamespace == 'platform-secrets' &&
+          object.spec.authentication.universalAuth.credentialsRef.secretNamespace == 'services-secrets' &&
           object.spec.authentication.universalAuth.credentialsRef.secretName == 'infisical-credentials' &&
           has(object.spec.managedKubeSecretReferences) &&
           object.spec.managedKubeSecretReferences.all(r,

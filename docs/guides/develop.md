@@ -78,7 +78,7 @@ fires its handler, a k3s restart for the k3s templates.
   helmfile pass) and `publish` (the manifest chart). Each role's name is its
   tag.
 - **A volume's directory is written, never derived**: `storage.<volume>.path`,
-  absolute for a Service, relative to `/var/lib/k8s-data/<instance>` for an
+  absolute for a Service, relative to `/srv/studio/volumes/<instance>` for an
   Application. `charts/manifest/tests/storage_paths_test.yaml` pins every live
   one; a line there changes only with a migration of the data it names.
 - **Immutable fields mean delete and recreate**: a Deployment selector, a PV's

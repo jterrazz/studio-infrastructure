@@ -6,7 +6,7 @@ is, why it is here and where its boundaries are; its manifest says how it
 runs. The helmfile derives every release from these folders, so this table is
 the only list, and a folder missing here is a page to fix.
 
-## networking: `platform-networking`
+## networking: `services-networking`
 
 | Unit                                                                         | What it is                                                                                     |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -15,19 +15,19 @@ the only list, and a folder missing here is a page to fix.
 | [cloudflared](../../src/kubernetes/services/networking/cloudflared/README.md)  | the public tunnel, one catch-all rule to Traefik's `tunnel` entrypoint ([ADR-002](../decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md)) |
 | [external-dns](../../src/kubernetes/services/networking/external-dns/README.md) | a proxied CNAME for every public route, read off its IngressRoute ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)) |
 
-## secrets: `platform-secrets`
+## secrets: `services-secrets`
 
 | Unit                                                                     | What it is                                                                       |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | [infisical](../../src/kubernetes/services/secrets/infisical/README.md)     | the operator that syncs each unit's own Infisical folder into its Secret ([ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md)) |
 
-## registry: `platform-registry`
+## registry: `services-registry`
 
 | Unit                                                         | What it is                                                                                  |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | [zot](../../src/kubernetes/services/registry/zot/README.md)    | `registry.internal.jterrazz.com`: every application's image, the images built here, the chart ([ADR-014](../decisions/014-the-registry-collects-its-own-garbage.md)) |
 
-## telemetry: `platform-telemetry`
+## telemetry: `services-telemetry`
 
 | Unit                                                                                  | What it is                                                                         |
 | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -41,20 +41,20 @@ the only list, and a folder missing here is a page to fix.
 | [grafana](../../src/kubernetes/services/telemetry/grafana/README.md)                    | `grafana.internal.jterrazz.com`: every unit's dashboards and rules, alerts to Slack ([ADR-013](../decisions/013-grafana-gets-768mi-and-configmap-only-reach.md)) |
 | [platform](../../src/kubernetes/host/README.md)                                     | runs nothing: the dashboards and rules of the node, the cluster and the ingress    |
 
-## analytics: `platform-analytics`
+## analytics: `services-analytics`
 
 | Unit                                                                 | What it is                                                              |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | [openpanel](../../src/kubernetes/services/analytics/openpanel/README.md) | product analytics: six workloads, a public ingest ([ADR-019](../decisions/019-openpanel-datastores-run-supported-versions.md)) |
 
-## workspace: `platform-workspace`
+## workspace: `services-workspace`
 
 | Unit                                                                         | What it is                                                                    |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | [plan](../../src/kubernetes/services/workspace/plan/README.md)                 | It's a Plan, the project tracker: five workloads                              |
 | [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | the knowledge base, a live clone of `studio-knowledge`, and its MCP server; image built here |
 
-## ai: `platform-ai`
+## ai: `services-ai`
 
 | Unit                                                                   | What it is                                                                              |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |

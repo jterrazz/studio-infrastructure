@@ -3,7 +3,7 @@ tests:
   - it: admits only the relay from its namespace on a reader's verdict port
     values: [../ci/shared-reader-values.yaml]
     set: &reader
-      context.environment: shared
+      context.environment: prod
       context.image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
       connections.exposes:
         - { name: verdict, kind: http, port: 8081, to: [health] }
@@ -17,7 +17,7 @@ tests:
             - from:
                 - podSelector: { matchLabels: { studio.jterrazz.com/unit: example-reader } }
             - from:
-                - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-telemetry } }
+                - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
                   podSelector: { matchLabels: { studio.jterrazz.com/unit: health } }
               ports: [{ port: 8081 }]
 

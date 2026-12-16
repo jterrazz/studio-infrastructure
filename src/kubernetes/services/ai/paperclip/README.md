@@ -1,7 +1,7 @@
 # Paperclip
 
 The control plane for teams of AI agents ([paperclip.ing](https://paperclip.ing),
-MIT) in `platform-ai`, private on the tailnet at
+MIT) in `services-ai`, private on the tailnet at
 `paperclip.internal.jterrazz.com`, in its `authenticated` / `private` mode:
 every user signs in.
 
@@ -134,8 +134,8 @@ updated by POST to the same path; PATCH answers 404.
 
 | Volume     | Size | Directory                                                    |
 | ---------- | ---- | ------------------------------------------------------------ |
-| `postgres` | 2Gi  | `/var/lib/k8s-data/paperclip/postgres` (PGDATA in `pgdata/`) |
-| `home`     | 20Gi | `/var/lib/k8s-data/paperclip/home`, `PAPERCLIP_HOME`         |
+| `postgres` | 2Gi  | `/srv/studio/volumes/services/ai/paperclip/postgres` (PGDATA in `pgdata/`) |
+| `home`     | 20Gi | `/srv/studio/volumes/services/ai/paperclip/home`, `PAPERCLIP_HOME`         |
 
 `home/instances/default/` holds `secrets/master.key`, which encrypts every
 credential stored in the UI, and `data/backups/`, the server's own database
@@ -160,8 +160,8 @@ master key.
 ## Operations
 
 ```bash
-kubectl logs -n platform-ai deploy/paperclip --tail=50
-kubectl exec -n platform-ai deploy/paperclip -- curl -fsS http://127.0.0.1:3100/api/health
+kubectl logs -n services-ai deploy/paperclip --tail=50
+kubectl exec -n services-ai deploy/paperclip -- curl -fsS http://127.0.0.1:3100/api/health
 ```
 
 - **First user**: the first browser to open the instance claims it ("Claim this

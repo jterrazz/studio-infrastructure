@@ -3,7 +3,7 @@ values:
   - ../ci/service-workloads-values.yaml
 release:
   name: ci-unit
-  namespace: platform-workspace
+  namespace: services-workspace
 tests:
   - it: selects a Service's pods on the workload and the unit
     template: templates/workloads.yaml
@@ -118,7 +118,7 @@ tests:
           path: spec.egress
           content:
             to:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-telemetry } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: ci-collector } }
             ports: [{ port: 8428 }]
 
@@ -130,7 +130,7 @@ tests:
           path: spec.ingress
           content:
             from:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-telemetry } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: ci-scraper } }
               - namespaceSelector: { matchLabels: { studio.jterrazz.com/tier: application } }
             ports: [{ port: 9000 }]

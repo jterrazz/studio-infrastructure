@@ -48,7 +48,7 @@ deploy writes `registry-auth`. The operator syncs the pull account into
 
 The Infisical identity itself (`INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`)
 comes from `.env` locally and from the repository's GitHub secrets in CI; the
-deploy writes it into `platform-secrets/infisical-credentials` for the
+deploy writes it into `services-secrets/infisical-credentials` for the
 operator.
 
 `studio-ci` is a project of its own because CI reads it over GitHub OIDC:

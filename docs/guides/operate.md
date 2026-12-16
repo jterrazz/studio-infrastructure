@@ -28,18 +28,18 @@ make diff                                      # what the next platform deploy c
 ./src/scripts/helmfile.sh diff -l name=grafana     # one release
 
 # cert-manager after k3s churn: the webhook and cainjector lose the API; restart all three
-kubectl rollout restart -n platform-networking \
+kubectl rollout restart -n services-networking \
   deploy/cert-manager deploy/cert-manager-webhook deploy/cert-manager-cainjector
 
 # the tunnel
-kubectl logs -n platform-networking deploy/cloudflared --tail=30 | grep -E 'Registered|edge'
+kubectl logs -n services-networking deploy/cloudflared --tail=30 | grep -E 'Registered|edge'
 
 # a public host that does not resolve: external-dns writes its record off the IngressRoute
-kubectl logs -n platform-networking deploy/external-dns --tail=20
+kubectl logs -n services-networking deploy/external-dns --tail=20
 kubectl get ingressroute -A -o custom-columns=NAME:.metadata.name,EP:.spec.entryPoints
 
 # no pod logs in VictoriaLogs: the collector tails /var/log/pods itself
-kubectl logs -n platform-telemetry deploy/otel-collector | grep -iE 'permission denied|file_log|k8s_attributes'
+kubectl logs -n services-telemetry deploy/otel-collector | grep -iE 'permission denied|file_log|k8s_attributes'
 
 # a fleet-wide ImagePullBackOff: on the node, the registry must resolve to a 100.x address
 getent hosts registry.internal.jterrazz.com ; tailscale status
@@ -47,7 +47,7 @@ getent hosts registry.internal.jterrazz.com ; tailscale status
 
 Logs are queried in Grafana's VictoriaLogs datasource in
 [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/), not LogQL:
-`{k8s.namespace.name="platform-analytics"}`, `{app="openpanel-api"} error`,
+`{k8s.namespace.name="services-analytics"}`, `{app="openpanel-api"} error`,
 `{app="openpanel-api"} | stats by (k8s.container.name) count()`. The stream fields are
 `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` and `app`; every
 other attribute filters without narrowing the scan.
@@ -113,8 +113,8 @@ curl -s localhost:9153/metrics | grep 'coredns_proxy_request_duration_seconds_co
   UIDs and run these two commands in order (L7).
 
   ```bash
-  kubectl -n platform-ai annotate sa mcp-client-founder mcp-client-agents meta.helm.sh/release-name=agentgateway --overwrite
-  kubectl -n platform-ai annotate sa mcp-client-founder mcp-client-agents helm.sh/resource-policy=keep --overwrite
+  kubectl -n services-ai annotate sa mcp-client-founder mcp-client-agents meta.helm.sh/release-name=agentgateway --overwrite
+  kubectl -n services-ai annotate sa mcp-client-founder mcp-client-agents helm.sh/resource-policy=keep --overwrite
   ```
 
   Set `priority: 1000` on both old IngressRoutes so requests stay on the
@@ -123,7 +123,7 @@ curl -s localhost:9153/metrics | grep 'coredns_proxy_request_duration_seconds_co
   can receive its new policy before the gateway switches.
 
   After Deploy succeeds, verify the new owner and the `keep` annotation
-  on both accounts before running `helm -n platform-ai uninstall mcp-gateway --wait`.
+  on both accounts before running `helm -n services-ai uninstall mcp-gateway --wait`.
   Check both UIDs against the ones recorded before the move. Remove the
   temporary policies, check both clients and retire the old Infisical folder.
 
@@ -170,7 +170,7 @@ with its repository.
 ## Backups
 
 Two copies, both taken by the node (`roles/backup`), both encrypted with age to
-one public key, both on the Mac under `~/.studio-infrastructure/`:
+one public key, both on the Mac under `~/studio/`:
 
 | Copy     | When                           | Holds                                                                  | Stops           | Kept         |
 | -------- | ------------------------------ | ---------------------------------------------------------------------- | --------------- | ------------ |
@@ -252,20 +252,20 @@ both halves; it reads no secret (it dumps and loads inside the pod, as
 ```bash
 # 0. The night's export is verified (make export-drill); the deploy workflow is quiet.
 # 1. Every validated foreign key checked first (a violating row dumps but fails the load: refused
-#    before anything stops), then writers stopped, pg_dumpall + exact row counts to ~/.studio-infrastructure/backups/postgres-major/,
+#    before anything stops), then writers stopped, pg_dumpall + exact row counts to ~/studio/backups/postgres-major/,
 #    PostgreSQL stopped, PGDATA moved aside on the node (the rollback).
-./src/scripts/postgres-major.sh prepare platform-workspace plan-postgres plan-api plan-worker plan-web
+./src/scripts/postgres-major.sh prepare services-workspace plan-postgres plan-api plan-worker plan-web
 # 2. Merge the unit's PR; CI deploys the new image on the empty directory (initdb).
 # 3. Writers stopped again, what they created on the empty server dropped, the dump loaded,
 #    every count compared with step 1, writers started. It stops, writers down, on any difference.
-./src/scripts/postgres-major.sh restore platform-workspace plan-postgres plan-api plan-worker plan-web
+./src/scripts/postgres-major.sh restore services-workspace plan-postgres plan-api plan-worker plan-web
 ```
 
 | Unit | PostgreSQL deployment | Writers |
 | --- | --- | --- |
-| plan | `platform-workspace/plan-postgres` | `plan-api plan-worker plan-web` |
-| paperclip | `platform-ai/paperclip-postgres` | `paperclip` |
-| openpanel | `platform-analytics/openpanel-postgres` | `openpanel-api openpanel-worker openpanel-dashboard` |
+| plan | `services-workspace/plan-postgres` | `plan-api plan-worker plan-web` |
+| paperclip | `services-ai/paperclip-postgres` | `paperclip` |
+| openpanel | `services-analytics/openpanel-postgres` | `openpanel-api openpanel-worker openpanel-dashboard` |
 
 Rollback, at any point: scale the writers and PostgreSQL to 0, move the
 directory named in `<namespace>-<deployment>.moved` back to `pgdata`, revert
@@ -289,7 +289,7 @@ restores into the same or a newer major.
 
 ```bash
 age -d -i <identity file> plan-postgres.pgdumpall.sql.gz.age | gunzip \
-  | kubectl exec -i -n platform-workspace deploy/plan-postgres -- sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
+  | kubectl exec -i -n services-workspace deploy/plan-postgres -- sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
 ```
 
 Two errors are expected and harmless, `role "<user>" already exists` and
@@ -305,11 +305,11 @@ hold the databases (`DROP DATABASE openpanel` first, or an emptied volume):
 
 ```bash
 age -d -i <identity file> openpanel-clickhouse.clickhouse.tar.age \
-  > /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
-chown 101:101 /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
-kubectl exec -n platform-analytics deploy/openpanel-clickhouse -- \
+  > /srv/studio/volumes/services/analytics/openpanel/clickhouse/backups/restore.tar
+chown 101:101 /srv/studio/volumes/services/analytics/openpanel/clickhouse/backups/restore.tar
+kubectl exec -n services-analytics deploy/openpanel-clickhouse -- \
   clickhouse-client --query "RESTORE ALL FROM File('restore.tar')"
-rm /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
+rm /srv/studio/volumes/services/analytics/openpanel/clickhouse/backups/restore.tar
 ```
 
 ### SQLite
@@ -320,12 +320,12 @@ the old database's `-wal` and `-shm`, which belong to the file being replaced:
 
 ```bash
 age -d -i <identity file> example-api-prod-data.database_main.sqlite.sqlite.gz.age | gunzip \
-  > /var/lib/k8s-data/example-api-prod/database/main.sqlite
-rm -f /var/lib/k8s-data/example-api-prod/database/main.sqlite-{wal,shm}
+  > /srv/studio/volumes/example-api-prod/database/main.sqlite
+rm -f /srv/studio/volumes/example-api-prod/database/main.sqlite-{wal,shm}
 ```
 
 Grafana's is `grafana-data.grafana.db.sqlite.gz.age`, restored to
-`/var/lib/grafana-node-local/grafana.db` and owned by `472:472`.
+`/var/lib/studio/volumes/services/telemetry/grafana/data/grafana.db` and owned by `472:472`.
 
 ### Files
 
@@ -334,7 +334,7 @@ sits beside a SQLite database. It holds the volume's directory
 without its live SQLite databases, so restore those from their own export:
 
 ```bash
-age -d -i <identity file> paperclip-home.files.tar.gz.age | tar -xzf - -C /var/lib/k8s-data/paperclip/home
+age -d -i <identity file> paperclip-home.files.tar.gz.age | tar -xzf - -C /srv/studio/volumes/services/ai/paperclip/home
 ```
 
 Paperclip is two exports of one night, `paperclip-postgres` and
@@ -344,7 +344,7 @@ stores, so restore both from the same stamp.
 ### The whole tree
 
 From a snapshot. All persistent state is
-`/var/lib/k8s-data` on the node, a symlink to `~/.studio-infrastructure/data`
+`/srv/studio/volumes` on the node, a symlink to `~/studio/volumes`
 on the Mac:
 
 ```bash
@@ -365,7 +365,7 @@ data/
 └── <app>-<env>/         one per application instance (<app>/ when shared)
 ```
 
-Grafana's volume lives in the VM (`/var/lib/grafana-node-local`), and a repave
+Grafana's volume lives in the VM (`/var/lib/studio/volumes/services/telemetry/grafana/data`), and a repave
 resets it: its database comes back from the nightly export, never from a
 snapshot. Every directory here survives a repave, so deleting one is the
 deletion the `Retain` policy protects against.
@@ -376,10 +376,10 @@ Every folder below is in [the Infisical tree](../reference/secrets.md).
 
 | What                       | How                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Any Infisical-held secret  | Change it in Infisical. The operator resyncs every 5 minutes (its default; no CR sets `syncConfig`), and `kubectl delete pod -n platform-secrets -l control-plane=controller-manager` forces it. A consumer reading it as env still needs a rollout restart, and a deploy secret a `make deploy-platform`. |
-| `CLOUDFLARE_TUNNEL_TOKEN`  | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n platform-networking`.                                                                                                                                               |
+| Any Infisical-held secret  | Change it in Infisical. The operator resyncs every 5 minutes (its default; no CR sets `syncConfig`), and `kubectl delete pod -n services-secrets -l control-plane=controller-manager` forces it. A consumer reading it as env still needs a rollout restart, and a deploy secret a `make deploy-platform`. |
+| `CLOUDFLARE_TUNNEL_TOKEN`  | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n services-networking`.                                                                                                                                               |
 | `CLOUDFLARE_DNS01_TOKEN`   | A new token (Zone, DNS, Edit on `jterrazz.com`) in `/host`, then `make deploy-platform`, which rewrites `cloudflare-api-token`; revoke the old one.                                                                                                                                       |
-| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on every public zone; Account, Cloudflare Tunnel, Edit) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n platform-networking`; revoke the old one.                                                                                 |
+| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on every public zone; Account, Cloudflare Tunnel, Edit) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n services-networking`; revoke the old one.                                                                                 |
 | The registry accounts      | Two accounts overlapping, never a swap: [below](#rotating-the-registry-password).                                                                                                                                                                                                                          |
 | CI deploy SSH key          | `ssh-keygen -t ed25519`, the public half into `security_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy`.                                                                                                                                    |
 
@@ -409,26 +409,26 @@ it from Infisical and pass it through the environment.
 1. **Add the new account to the server by hand.** The live names:
 
    ```bash
-   kubectl get secret registry-auth -n platform-registry \
+   kubectl get secret registry-auth -n services-registry \
      -o jsonpath='{.data.htpasswd}' | base64 -d | cut -d: -f1
    ```
 
    Append the new name's line, the password on stdin, never as an argument:
 
    ```bash
-   kubectl get secret registry-auth -n platform-registry \
+   kubectl get secret registry-auth -n services-registry \
      -o jsonpath='{.data.htpasswd}' | base64 -d > /tmp/htpasswd
    printf '%s' "$NEW_REGISTRY_PASSWORD" | htpasswd -niB "$NEW_REGISTRY_USERNAME" >> /tmp/htpasswd
-   kubectl create secret generic registry-auth -n platform-registry \
+   kubectl create secret generic registry-auth -n services-registry \
      --from-file=htpasswd=/tmp/htpasswd --dry-run=client -o yaml | kubectl apply -f -
    rm -f /tmp/htpasswd
-   kubectl rollout restart deploy/zot -n platform-registry   # Zot reads it at start
+   kubectl rollout restart deploy/zot -n services-registry   # Zot reads it at start
    ```
 
 2. **Store the new pair in `studio-ci`**, generated without whitespace: a
    netrc line cannot carry one.
 
-3. **Resync** with `kubectl delete pod -n platform-secrets -l
+3. **Resync** with `kubectl delete pod -n services-secrets -l
 control-plane=controller-manager`; no app redeploy is needed.
 
 4. **Verify every namespace is fresh**: identical versions mean one Infisical
@@ -446,7 +446,7 @@ control-plane=controller-manager`; no app redeploy is needed.
 
    ```bash
    gh workflow run deploy.yaml -R jterrazz/studio-infrastructure   # or make deploy-platform
-   kubectl rollout restart deploy/zot -n platform-registry
+   kubectl rollout restart deploy/zot -n services-registry
    ```
 
 The workflow logs in to the registry before anything else, so it is safe while

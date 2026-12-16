@@ -56,16 +56,16 @@ runtime:
 storage:
   postgres:
     size: 2Gi
-    path: /var/lib/k8s-data/ci-unit/postgres
+    path: /srv/studio/volumes/ci-unit/postgres
   backups:
     size: 1Gi
-    path: /var/lib/k8s-data/ci-unit/backups
+    path: /srv/studio/volumes/ci-unit/backups
   objects:
     size: 5Gi
-    path: /var/lib/k8s-data/ci-unit/objects
+    path: /srv/studio/volumes/ci-unit/objects
   legacy:
     size: 20Gi
-    path: /var/lib/k8s-data/registry/zot
+    path: /srv/studio/volumes/services/registry/zot/data
 
 connections:
   exposes:
@@ -126,22 +126,22 @@ context:
       telemetry:
         unit: ci-collector
         env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.platform-telemetry:4318
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.services-telemetry:4318
     units:
       ci-collector:
         capability: telemetry
-        namespace: platform-telemetry
+        namespace: services-telemetry
         selector: { app.kubernetes.io/instance: ci-collector }
         exposes:
           - { name: telemetry, port: 4318, to: [applications], selector: { app.kubernetes.io/instance: ci-collector } }
           - { name: store, port: 8428, to: [ci-unit, workspace], selector: { app.kubernetes.io/instance: ci-collector } }
       ci-scraper:
         capability: telemetry
-        namespace: platform-telemetry
+        namespace: services-telemetry
         selector: { app.kubernetes.io/instance: ci-scraper }
         exposes: []
       ci-tunnel:
         capability: networking
-        namespace: platform-networking
+        namespace: services-networking
         selector: { studio.jterrazz.com/unit: ci-tunnel }
         exposes: []

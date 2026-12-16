@@ -12,9 +12,25 @@
 #   no runtime            -> release <service>: its dashboards, rules and records.
 # The passes (src/ansible/roles/releases): `cluster`, then `operators` (a chart with `crds: true`),
 # then `claims` (every <service>-manifest: what an upstream chart mounts), then everything.
+{{- $names := readFile "charts/manifest/files/names.yaml" | fromYaml }}
+{{- $cluster := readFile "policy/cluster.yaml" | fromYaml }}
+{{- $applications := (readFile "policy/applications.yaml" | fromYaml).applications }}
+{{- $hosts := dict }}
+{{- $applicationRepos := dict }}
+{{- range $name, $policy := $applications }}
+{{- if hasKey $policy "hosts" }}{{- $_ := set $hosts $name $policy.hosts }}{{- end }}
+{{- with dig "repository" "" $policy }}
+{{- $repo := trimPrefix (printf "%s/" $names.github.owner) . }}
+{{- $_ := set $applicationRepos $repo (append (dig $repo list $applicationRepos) $name) }}
+{{- end }}
+{{- end }}
+{{- $namespaces := dict $names.host.namespace (dict "podSecurity" $cluster.podSecurity.default) }}
 {{- $units := list }}
 {{- range $capability := readDirEntries "services" }}
 {{- if $capability.IsDir }}
+{{- $namespace := printf $names.service.namespace $capability.Name }}
+{{- $security := dig $capability.Name $cluster.podSecurity.default $cluster.podSecurity.exceptions }}
+{{- $_ := set $namespaces $namespace (dict "podSecurity" $security) }}
 {{- range $service := readDirEntries (printf "services/%s" $capability.Name) }}
 {{- $dir := printf "services/%s/%s" $capability.Name $service.Name }}
 {{- if and $service.IsDir (isFile (printf "%s/manifest.yaml" $dir)) }}
@@ -32,7 +48,7 @@
       "manifest" $manifest
       "chart" $chart
       "bundled" $bundled
-      "namespace" (dig "namespace" (printf "platform-%s" $capability.Name) $bundled)
+      "namespace" (dig "namespace" $namespace $bundled)
       "main" (ternary (printf "%s-manifest" $service.Name) $service.Name (not (not $bundled)))) }}
 {{- end }}
 {{- end }}
@@ -42,21 +58,20 @@
        the cluster, the ingress), a level of the tree as Infisical's /host and Ansible's host layer
        are; its Grafana folder is `Host` (ADR-041). It runs nothing and is named in its manifest,
        not after its folder.
-       Its release is its name, `host`, in platform-telemetry, Grafana's namespace. */}}
+       Its release is its name, `host`, in services-telemetry, Grafana's namespace. */}}
 {{- if isFile "host/manifest.yaml" }}
 {{- $manifest := readFile "host/manifest.yaml" | fromYaml }}
-{{- if or (ne $manifest.kind "Service") (hasKey $manifest "runtime") }}
-{{- fail "host/manifest.yaml: the host level is a Service that runs nothing: its dashboards, rules and records" }}
+{{- if or (ne $manifest.kind "Host") (hasKey $manifest "runtime") }}
+{{- fail "host/manifest.yaml: the host is a Host that runs nothing: its dashboards, rules and records" }}
 {{- end }}
 {{- $units = append $units (dict
       "name" $manifest.identity.name
-      "capability" "telemetry"
-      "level" "host"
+      "capability" "host"
       "dir" "host"
       "manifest" $manifest
       "chart" dict
       "bundled" dict
-      "namespace" "platform-telemetry"
+      "namespace" $names.host.namespace
       "main" $manifest.identity.name) }}
 {{- end }}
 {{- $byName := dict }}
@@ -105,11 +120,16 @@ releases:
     labels:
       pass: cluster
     values:
+      - namespaces:
+          {{- $namespaces | toYaml | nindent 10 }}
+        environments: {{ $cluster.environments | toJson }}
+        applicationHosts: {{ $hosts | toJson }}
+        repositoryApplications: {{ $applicationRepos | toJson }}
       # hazard: a grant, one home for both charts: who reads the Records, who dials checked units.
       - grants:
-          {{- readFile "charts/manifest/files/grants.yaml" | fromYaml | toYaml | nindent 10 }}
+          {{- readFile "charts/manifest/files/generated/grants.yaml" | fromYaml | toYaml | nindent 10 }}
       {{- with env "PLATFORM_CLUSTER_VALUES" }}
-      # invariant: the admission contract's fixtures (charts/cluster/ci/admission-values.yaml), on
+      # invariant: the admission contract's fixtures (charts/cluster/tests/fixtures/policy/applications.yaml), on
       # the throwaway cluster of the upgrade test and nowhere else: a deploy sets no such variable.
       - {{ . }}
       {{- end }}
@@ -147,8 +167,6 @@ releases:
 {{- end }}
 {{- end }}
 {{- $context := dict "capability" $unit.capability "nodeName" (requiredEnv "NODE_NAME") "files" $files "telemetry" $telemetry }}
-{{- /* invariant: the level is the tree's, always written here, so a unit's own values cannot set it. */}}
-{{- $_ := set $context "level" (dig "level" "" $unit) }}
 
   - name: {{ $unit.name }}{{ if $external }}-manifest{{ end }}
     namespace: {{ $unit.namespace }}

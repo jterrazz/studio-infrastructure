@@ -16,7 +16,7 @@ that provides it ([ADR-032](../decisions/032-a-capability-is-the-one-name-of-a-p
 | Where         | Grafana, a telemetry service             |
 | ------------- | ---------------------------------------- |
 | Folder        | `src/kubernetes/services/telemetry/grafana/` |
-| Namespace     | `platform-telemetry`                     |
+| Namespace     | `services-telemetry`                     |
 | Secrets       | Infisical `/services/telemetry/grafana`  |
 | Release, unit | `grafana`                                |
 
@@ -33,7 +33,7 @@ code ([ADR-037](../decisions/037-third-party-tools-are-services-and-the-founders
 
 | Kind          | What it is                     | Lives in                                               | Deployed by                       | Namespace                      |
 | ------------- | ------------------------------ | ------------------------------------------------------ | --------------------------------- | ------------------------------ |
-| `Service`     | a third-party tool             | `src/kubernetes/services/<capability>/<service>/` here | this repository's Deploy, from main | `platform-<capability>`       |
+| `Service`     | a third-party tool             | `src/kubernetes/services/<capability>/<service>/` here | this repository's Deploy, from main | `services-<capability>`       |
 | `Application` | the founder's code             | its own repository, `.infrastructure/`                 | its own CI, as its GitHub identity | `<app>-<env>`, or `<app>` when shared |
 
 Both kinds write the same file and get the same treatment: one schema, one
@@ -99,7 +99,7 @@ boundary as what it does.
 | The helmfile              | derives one release per unit folder, in passes                                        | names a unit                                  |
 | `charts/manifest`         | renders one manifest: workloads, volumes, Secret, routes, policies, telemetry, Record | invents a volume's directory                  |
 | `charts/cluster`          | namespaces, RBAC, admission policies, the Record CRD, Traefik's shared objects        | renders a workload                            |
-| The catalog               | what every Service exposes, generated into the chart (`files/catalog.yaml`)           | is edited by hand                             |
+| The catalog               | what every Service exposes, generated into the chart (`files/generated/catalog.yaml`)           | is edited by hand                             |
 | studio-actions            | an application's build, scan, manifest gate and deploy                               | owns the chart                                |
 | The admission policies    | refuse an application anything its manifest would not render                          | see a read                                    |
 | A Record                  | one per unit: what it is, exposes, consumes, and its checks, resolved                 | is written by anything but the chart          |
@@ -126,7 +126,7 @@ policy, each kind in one place:
 | -------------------------------------------------- | ------------------------------------------------------------------------- |
 | the hosts an application may route                 | `charts/cluster/values.yaml`, `applicationHosts`                          |
 | a repository deploying an app named apart from it   | `charts/cluster/values.yaml`, `repositoryApplications`                    |
-| who reads the Records, who dials every checked unit | `charts/manifest/files/grants.yaml`                                       |
+| who reads the Records, who dials every checked unit | `charts/manifest/files/generated/grants.yaml`                                       |
 | a Service consenting to an application as client   | that Service's `manifest.yaml` (`exposes ... to:`), and the generated catalog |
 | where Grafana sends a notification                 | `services/telemetry/grafana/upstream/contact-point-slack.yaml`            |
 | who the MCP gateway admits                         | `services/ai/mcp-gateway/upstream/config.yaml`                            |
@@ -167,7 +167,7 @@ then everything else.
 ## Two ways in, neither an open port
 
 Public traffic arrives through an outbound tunnel: the Cloudflare edge, then
-`cloudflared` in `platform-networking`, then Traefik's `tunnel` entrypoint,
+`cloudflared` in `services-networking`, then Traefik's `tunnel` entrypoint,
 then the unit; external-dns writes each public host's record off its
 IngressRoute. Private traffic (every `*.internal` and `*.staging` host, the
 API server) is tailnet-only: Traefik's LoadBalancer admits the Tailscale range
@@ -184,7 +184,7 @@ and the nft guard keeps every other port of the node shut
 ┌───────┼─── OrbStack VM · nft guard ─────────────┼─────────────────────────┐
 │ ┌─────┼───── k3s ───────────────────────────────┼───────────────────────┐ │
 │ │ cloudflared ──► :tunnel ── Traefik ── :websecure ◄── klipper-lb       │ │
-│ │ platform-networking  │                 │  admits the tailnet alone    │ │
+│ │ services-networking  │                 │  admits the tailnet alone    │ │
 │ │                      ▼                 ▼                              │ │
 │ │      public: jterrazz.com      private: *.internal.jterrazz.com       │ │
 │ │      sig.news · spwn.sh                 *.staging.jterrazz.com        │ │
@@ -195,20 +195,20 @@ and the nft guard keeps every other port of the node shut
 ## Data outlives the cluster
 
 Every volume is a hostPath PersistentVolume, `Retain`, under
-`/var/lib/k8s-data`, a symlink to `~/.studio-infrastructure/data` on the Mac
+`/srv/studio/volumes`, a symlink to `~/studio/volumes` on the Mac
 through OrbStack's `/mnt/mac` share, so `make destroy && make deploy` repaves
 the VM and keeps the data
 ([ADR-008](../decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
 A volume's directory is the one fact never derived: `storage.<volume>.path` is
 always written; a test pins every Service's, and the rule an Application's
-follows (`/var/lib/k8s-data/<instance>`). Every volume is exported each
+follows (`/srv/studio/volumes/<instance>`). Every volume is exported each
 night; how, and how it comes back, is [Operate](../guides/operate.md#backups).
 
 ## Names
 
 Every name says who owns the thing
 ([ADR-023](../decisions/023-names-follow-the-owner-and-one-name-runs-through-everything.md)).
-A platform namespace is `platform-<capability>`, declared in
+A platform namespace is `services-<capability>`, declared in
 `charts/cluster/values.yaml`; which service runs in which is
 [Services](../reference/services.md). An application is `<brand>-<role>`
 (`studio-os`, `signews-api`): that one name is its release, image, volume,

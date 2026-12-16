@@ -60,7 +60,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (method, code) (increase(traefik_service_requests_total{service=~\"platform-analytics-openpanel-ingest-[0-9a-f]{20}@kubernetescrd\"}[1h]))",
+          "expr": "sum by (method, code) (increase(traefik_service_requests_total{service=~\"services-analytics-openpanel-ingest-[0-9a-f]{20}@kubernetescrd\"}[1h]))",
           "datasource": {
             "type": "prometheus",
             "uid": "victoria-metrics"

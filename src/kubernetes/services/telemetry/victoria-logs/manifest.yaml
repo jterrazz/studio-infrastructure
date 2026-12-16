@@ -19,7 +19,7 @@ storage:
   data:
     # value: nominal; the Mac disk is the cap.
     size: 20Gi
-    path: /var/lib/k8s-data/victoria-logs
+    path: /srv/studio/volumes/services/telemetry/victoria-logs/data
     # invariant: telemetry is not exported each night; the monthly cold snapshot is its only copy.
     backup: none
 

@@ -32,7 +32,7 @@ tests:
           path: spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.checks.items.properties.internal.pattern
           value: ^http://[a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local:[0-9]+/[^ ]*$
 
-  - it: grants `list` on Records and nothing else, to the ServiceAccounts files/grants.yaml names
+  - it: grants `list` on Records and nothing else, to the ServiceAccounts files/generated/grants.yaml names
     template: templates/rbac/record-reader.yaml
     asserts:
       - equal:
@@ -45,8 +45,8 @@ tests:
       - equal:
           path: subjects
           value:
-            - { kind: ServiceAccount, name: example-reader, namespace: example-reader }
-            - { kind: ServiceAccount, name: example-prober, namespace: example-prober }
+            - { kind: ServiceAccount, name: example-reader, namespace: example-reader-prod }
+            - { kind: ServiceAccount, name: example-prober, namespace: example-prober-prod }
         documentSelector: { path: kind, value: ClusterRoleBinding }
 
   - it: binds no one while nobody is granted
@@ -94,7 +94,7 @@ tests:
           path: spec.validations[2].expression
           pattern: object\.spec\.environment == variables\.environment
 
-  - it: makes a Record in platform-<capability> a Service of that capability
+  - it: makes a Record in services-<capability> a Service of that capability
     template: templates/admission/record-identity.yaml
     documentSelector: { path: kind, value: ValidatingAdmissionPolicy }
     asserts:

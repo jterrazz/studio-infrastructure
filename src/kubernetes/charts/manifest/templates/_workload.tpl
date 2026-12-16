@@ -33,7 +33,7 @@ Input: the workload's resources. */}}
 
 {{/* invariant: an image on our registry gets the pull secret; nothing else does. Input dict: root, workload. */}}
 {{- define "manifest.privateImage" -}}
-{{- if hasPrefix (printf "%s/" .root.Values.context.registry.server) .workload.image -}}
+{{- if hasPrefix (printf "%s/" (include "manifest.names" .root | fromYaml).registry.host) .workload.image -}}
 true
 {{- end -}}
 {{- end -}}

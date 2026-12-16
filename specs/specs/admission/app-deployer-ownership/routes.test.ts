@@ -17,7 +17,7 @@ const CASES: Case[] = [
     ['routes a host to its own Service', create(route({ name: A, port: 3000 })), 'admitted'],
     [
         "routes a host to another namespace's Service",
-        create(route({ name: 'grafana', namespace: 'platform-telemetry', port: 3000 })),
+        create(route({ name: 'grafana', namespace: 'services-telemetry', port: 3000 })),
         ROUTE_DENIAL,
     ],
     [
@@ -35,7 +35,7 @@ const CASES: Case[] = [
         create(
             route(
                 { name: A, port: 3000 },
-                { middleware: { name: 'platform-networking-rate-limit@kubernetescrd' } },
+                { middleware: { name: 'services-networking-rate-limit@kubernetescrd' } },
             ),
         ),
         ROUTE_DENIAL,
@@ -143,7 +143,7 @@ const CASES: Case[] = [
     ],
     [
         'forwards the authentication of its route to an address it names',
-        create(middleware({ forwardAuth: { address: 'http://grafana.platform-telemetry:3000' } })),
+        create(middleware({ forwardAuth: { address: 'http://grafana.services-telemetry:3000' } })),
         MIDDLEWARE_DENIAL,
     ],
     [
