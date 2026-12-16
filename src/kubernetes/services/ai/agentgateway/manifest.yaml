@@ -2,18 +2,18 @@ apiVersion: studio.jterrazz.com/v2
 kind: Service
 
 identity:
-  name: mcp-gateway
+  name: agentgateway
   title: MCP gateway
   description: The one door to every MCP server the founder and his agents use; a client is a ServiceAccount and sees the groups and tools its rules open.
   owner: studio
   links:
     - name: Gateway
-      url: https://agentgateway.internal.jterrazz.com/ui
+      url: https://gateway-mcp.internal.jterrazz.com/ui
     - name: Upstream
       url: https://agentgateway.dev
 
 runtime:
-  mcp-gateway:
+  agentgateway:
     image: ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
     port: 8080
     args: ["-f", "/app/config.yaml"]
@@ -33,12 +33,11 @@ runtime:
 
 connections:
   exposes:
-    # hazard: this host moves to gateway-mcp.internal.jterrazz.com in the next change, never in the one
-    # that adds its retired twin below: a route whose host changes while its twin is created leaves
-    # the host unrouted for about 2 s (rehearsal, 2026-12-15).
+    # invariant: the host names the contract a client configures (gateway-mcp), never the
+    # software: every client's configuration holds this URL.
     - name: web
       kind: http
-      host: agentgateway.internal.jterrazz.com
+      host: gateway-mcp.internal.jterrazz.com
       to: [tailnet]
     # invariant: a retired host is an entry named `retired-<its first label>`, so its route is
     # `<unit>-retired-<label>` and Host > Ingress, Retired hosts, counts it without a list.
@@ -61,12 +60,12 @@ connections:
   # one way into a group; config.yaml names each in its rules, the test holds both lists equal.
   clients: [mcp-client-founder, mcp-client-agents]
   # invariant: the servers the gateway dials, each consenting by its own `exposes ... to:
-  # [mcp-gateway]`; plan's is declared, its target waits on its key (upstream/inactive.yaml).
+  # [agentgateway]`; plan's is declared, its target waits on its key (upstream/inactive.yaml).
   consumes: [openknowledge, plan]
 
 health:
   probes:
-    mcp-gateway:
+    agentgateway:
       ready: /health
   checks:
     # invariant: /health is a direct response of the gateway's own config: the listener is up and the config loaded.

@@ -152,7 +152,7 @@ tests:
     template: templates/workloads.yaml
     asserts:
       - failedTemplate:
-          errorPattern: "connections.consumes.records: granted to studio-os, studio-portal, studio-prober alone \\(files/grants.yaml\\); ci-test-app is not"
+          errorPattern: "connections.consumes.records: granted to studio-os, studio-prober alone \\(files/grants.yaml\\); ci-test-app is not"
 
   - it: refuses a granted name deployed per environment, whose ServiceAccount the grant cannot name
     values: [../ci/test-values.yaml]

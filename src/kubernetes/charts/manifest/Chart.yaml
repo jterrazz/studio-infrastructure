@@ -39,4 +39,11 @@ type: application
 # value: 2.6.0 grants studio-os the Records (files/grants.yaml) and admits it on victoria-metrics'
 # query path (the catalog): os, the one app that replaces studio-console and studio-portal. An
 # application on 2.4.0 renders as before; studio-portal keeps its grant until its release is gone.
-version: 2.6.0
+# value: 2.7.1: the MCP gateway's unit is agentgateway, named after its software as every Service is
+# (ADR-037); the catalog says so, and `to: [agentgateway]` replaces `to: [mcp-gateway]`. No
+# application names it: an application on 2.6.0 renders as before.
+# value: 2.7.1 also updates the catalog. OpenPanel's workloads are openpanel-* (were op-*), so its
+# entries select app.kubernetes.io/name: openpanel-api and openpanel-dashboard. No application
+# consumes OpenPanel: an application on 2.6.0 renders as before and needs no redeploy.
+# 2.7.1 also retires the portal access to Records and queries once studio-os serves both.
+version: 2.7.1

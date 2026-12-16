@@ -35,7 +35,7 @@ rules:
   - apiGroups: [studio.jterrazz.com]
     resources: [records]
     verbs: [get, list, watch]
-  # invariant: the cluster's public signing keys, which specs/specs/cluster/mcp-gateway compares
+  # invariant: the cluster's public signing keys, which specs/specs/cluster/agentgateway compares
   # with the gateway's config (ADR-038); public by nature, the issuer publishes them.
   - nonResourceURLs: [/openid/v1/jwks]
     verbs: [get]

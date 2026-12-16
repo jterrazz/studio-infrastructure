@@ -1,7 +1,7 @@
 # invariant: the front door of the unit (manifest.yaml): every request to the server passes here.
 # The editor and its HTTP API answer only behind the founder's password; `/mcp` passes without one,
 # since the tailnet's route leaves it out and its NetworkPolicy admits the gateway and the prober
-# alone, the gateway holding the keys (mcp-gateway's config.yaml).
+# alone, the gateway holding the keys (agentgateway's config.yaml).
 # hazard: agentgateway expands environment variables across this file: a literal dollar is doubled.
 
 gateways:

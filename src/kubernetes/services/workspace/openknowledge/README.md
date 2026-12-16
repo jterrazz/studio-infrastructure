@@ -2,7 +2,7 @@
 
 The estate's knowledge base: a live clone of `jterrazz/studio-knowledge`, with an editor
 at `openknowledge.internal.jterrazz.com` and an MCP server the agents reach through
-`mcp-gateway`. Two workloads: the server, whose image is built here, and its front door,
+`agentgateway`. Two workloads: the server, whose image is built here, and its front door,
 an agentgateway that holds the editor's password.
 
 ## Why it is here

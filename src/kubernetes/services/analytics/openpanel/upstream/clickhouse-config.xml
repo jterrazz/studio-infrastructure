@@ -4,7 +4,7 @@
         <console>true</console>
     </logger>
 
-    <!-- Must exceed op-api's client socket-reuse interval: at the 10s
+    <!-- Must exceed openpanel-api's client socket-reuse interval: at the 10s
          default, @clickhouse/client pings SELECT 1 on pooled sockets
          ClickHouse has already closed, producing "HTTP request error"
          spam (real queries unaffected). -->
@@ -22,7 +22,7 @@
     <part_log remove="remove"/>
 
     <!-- Ours, not upstream's, and not about #324; this one is about disk
-         writes. op-api's keep-alive SELECT 1 pings each emit several
+         writes. openpanel-api's keep-alive SELECT 1 pings each emit several
          processor rows; the table flushes every 7.5s onto the Mac's SSD and
          had grown to ~370x the row count of the OpenPanel data it profiles.
          A re-sync of this block from upstream must keep this line. -->
@@ -46,6 +46,6 @@
     <uncompressed_cache_size>0</uncompressed_cache_size>
 
     <listen_host>0.0.0.0</listen_host>
-    <interserver_http_host>op-clickhouse</interserver_http_host>
+    <interserver_http_host>openpanel-clickhouse</interserver_http_host>
 </clickhouse>
 

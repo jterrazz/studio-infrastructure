@@ -101,11 +101,11 @@ connections:
       except: [/mcp]
       to: [tailnet]
       smoke: {path: /, expect: "401"}
-    # invariant: the MCP server, for the gateway alone: agents reach it through mcp-gateway.
+    # invariant: the MCP server, for the gateway alone: agents reach it through agentgateway.
     - name: mcp
       kind: mcp
       path: /mcp
-      to: [mcp-gateway]
+      to: [agentgateway]
   # outside: github.com, for the clone and the sync; the front door reaches nothing outside.
   consumes:
     - name: internet

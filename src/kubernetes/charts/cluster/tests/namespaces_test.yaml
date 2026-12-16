@@ -26,7 +26,7 @@ tests:
           of: Namespace
       - equal:
           path: metadata.labels["studio.jterrazz.com/tier"]
-          value: platform
+          value: service
       - notExists:
           path: metadata.labels["studio.jterrazz.com/repository"]
 

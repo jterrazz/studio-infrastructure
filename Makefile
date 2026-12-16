@@ -48,8 +48,8 @@ kubeconfig: ## Regenerate ./kubeconfig.yaml from the VM (server = MagicDNS name)
 diff: ## Preview what a platform deploy would change (helmfile diff, read-only)
 	./src/scripts/helmfile.sh diff
 
-render-diff: ## What the tree changes against a git ref, without a cluster (REF=pre-restructure ARGS="--keep DIR")
-	@./src/scripts/render-diff.sh $(or $(REF),pre-restructure) $(ARGS)
+render-diff: ## What the tree changes against a git ref, without a cluster (REF=origin/main ARGS="--keep DIR")
+	@./src/scripts/render-diff.sh $(or $(REF),origin/main) $(ARGS)
 
 generate: ## Refresh the catalog and both kubeconform schemas
 	./src/scripts/generate.sh

@@ -6,14 +6,13 @@
 # route its host, path, entrypoint and backend), and prints the difference. It reads git and the
 # chart repositories, and writes nothing.
 #
-#   ./src/scripts/render-diff.sh                              # against the tag pre-restructure
-#   ./src/scripts/render-diff.sh v1.2.0                       # against another ref
-#   ./src/scripts/render-diff.sh REF --keep DIR               # keep both reduced forms in DIR
+#   ./src/scripts/render-diff.sh                  # against origin/main, what the cluster runs
+#   ./src/scripts/render-diff.sh v1.2.0           # against another ref
+#   ./src/scripts/render-diff.sh REF --keep DIR   # keep both reduced forms in DIR
 #
 # invariant: the first section is the one that addresses live data: every PersistentVolume, its
 # host path, size and reclaim policy. A line that differs there is a volume that starts empty.
-# hazard: an object is matched by namespace and name; NAMESPACES and RENAMES below are the whole
-# list of what moved, applied to REF's side so only real differences show.
+# hazard: an object is matched by namespace and name: a rename shows as one removed and one added.
 # invariant: the platform's releases alone: an application's render is its own CI's (studio-actions),
 # against its own manifest, which this tree keeps no copy of.
 
@@ -24,7 +23,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib/log.sh"
 
-REF="pre-restructure"
+REF="origin/main"
 KEEP=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -33,10 +32,6 @@ while [ $# -gt 0 ]; do
         *) REF="$1"; shift ;;
     esac
 done
-
-# value: old workload or Service name -> new, and old namespace -> new.
-RENAMES='{"registry": "zot", "agentgateway": "mcp-gateway", "studio-intelligence": "cli-proxy-api"}'
-NAMESPACES='{"platform-planning": "platform-workspace", "platform-agents": "platform-ai", "openknowledge": "platform-workspace", "studio-intelligence": "platform-ai"}'
 
 for tool in helmfile helm yq jq; do
     command -v "$tool" >/dev/null 2>&1 || { error "$tool is not installed"; exit 1; }
@@ -76,12 +71,10 @@ objects() {
 
 # shellcheck disable=SC2016 # jq's variables, not the shell's
 SUMMARY='
-def moved: $namespaces[.] // .;
-def renamed: $renames[.] // .;
 def matches($selector; $labels):
   (($selector.matchLabels // {}) | to_entries | all(.[]; $labels[.key] == .value))
   and (($selector.matchExpressions // []) | all(.[]; .operator == "In" and (.values | index($labels[.key] // "") != null)));
-def labels: to_entries | map(.key + "=" + (if .key == "kubernetes.io/metadata.name" then (.value | moved) else .value end)) | join(",");
+def labels: to_entries | map(.key + "=" + .value) | join(",");
 # invariant: a selector prints its expressions too: one of matchExpressions alone is not "any".
 def expressions: map(.key + " " + (.operator | ascii_downcase) + " (" + ((.values // []) | join(",")) + ")") | join(",");
 def selector($any; $prefix):
@@ -97,7 +90,7 @@ def probe: if . == null then "none" elif .httpGet then "http " + (.httpGet.path 
 def scope: .spec.authentication.universalAuth.secretsScope | .projectSlug + " / " + .envSlug + " / " + .secretsPath;
 def managed: (.spec.managedKubeSecretReferences // [.spec.managedSecretReference] | map(select(. != null)));
 
-map(.metadata.namespace |= moved) as $all
+. as $all
 | ($all | map(select(.kind == "PersistentVolume"))) as $volumes
 | ($all | map(select(.kind == "PersistentVolumeClaim"))) as $claims
 | ($all | map(select(.kind == "NetworkPolicy"))) as $policies
@@ -111,13 +104,13 @@ map(.metadata.namespace |= moved) as $all
         "reclaim    " + .spec.persistentVolumeReclaimPolicy,
         "bound by   " + (. as $pv | [$claims[] | select(.spec.volumeName == $pv.metadata.name) | .metadata.namespace + "/" + .metadata.name] | join(", "))
       ]}) | from_entries),
-    services: ($services | map({key: (.metadata.namespace + "/" + (.metadata.name | renamed)), value: [
+    services: ($services | map({key: (.metadata.namespace + "/" + .metadata.name), value: [
         "ports      " + (.spec.ports | map((.port | tostring) + "->" + (.targetPort | tostring)) | join(","))
       ]}) | from_entries),
     routes: ($routes | map(. as $route | .spec.routes[] | {
         key: ((.match // "") + " on " + ($route.spec.entryPoints | join(","))),
         value: [
-          "backend    " + ((.services // []) | map($route.metadata.namespace + "/" + (.name | renamed) + ":" + (.port | tostring)) | join(", ")),
+          "backend    " + ((.services // []) | map($route.metadata.namespace + "/" + .name + ":" + (.port | tostring)) | join(", ")),
           "middleware " + ((.middlewares // []) | map(.name) | join(", ")),
           "smoke      " + ($route.metadata.annotations // {} | to_entries | map(select(.key | test("smoke"))) | map((.key | split("/")[1]) + "=" + .value) | sort | join(" ")),
           "public dns " + (($route.metadata.annotations // {})["external-dns.alpha.kubernetes.io/target"] // "none")
@@ -136,14 +129,14 @@ map(.metadata.namespace |= moved) as $all
         | (($pod.spec.initContainers // []) + $pod.spec.containers) as $containers
         | ([$services[] | select(.metadata.namespace == $ns and (.spec.selector // {}) != {} and matches({matchLabels: .spec.selector}; $labels))]) as $own
         | ([$pod.spec.containers[0].env[]? | .valueFrom.secretKeyRef.name // empty] + [$pod.spec.containers[0].envFrom[]? | .secretRef.name // empty] + [$pod.spec.volumes[]? | .secret.secretName // empty] | unique) as $read
-        | {key: ($ns + "/" + (.metadata.name | renamed)), value: (
+        | {key: ($ns + "/" + .metadata.name), value: (
             ["kind       " + .kind + (if .spec.strategy.type then " (" + .spec.strategy.type + ")" else "" end) + (if .spec.schedule then " (" + .spec.schedule + ")" else "" end),
              "host net   " + ($pod.spec.hostNetwork // false | tostring),
              "run as     " + ([$pod.spec.securityContext.runAsUser, ($pod.spec.containers[0].securityContext.runAsUser)] | map(select(. != null) | tostring) | join(" / "))]
-            + ($containers | map("image      " + (.name | renamed) + " = " + .image))
-            + ($containers | map(select(.command or .args) | "command    " + (.name | renamed) + " = " + (((.command // []) + (.args // [])) | map(gsub("\n"; "\\n")) | join(" "))))
+            + ($containers | map("image      " + .name + " = " + .image))
+            + ($containers | map(select(.command or .args) | "command    " + .name + " = " + (((.command // []) + (.args // [])) | map(gsub("\n"; "\\n")) | join(" "))))
             + ["ports      " + ([$pod.spec.containers[].ports[]?.containerPort] | map(tostring) | join(","))]
-            + ["service    " + ($own | map((.metadata.name | renamed) + " " + (.spec.ports | map((.port | tostring) + "->" + (.targetPort | tostring)) | join(","))) | join("; "))]
+            + ["service    " + ($own | map(.metadata.name + " " + (.spec.ports | map((.port | tostring) + "->" + (.targetPort | tostring)) | join(","))) | join("; "))]
             + ($pod.spec.containers[0] | ["probes     ready: " + (.readinessProbe | probe) + "; alive: " + (.livenessProbe | probe) + "; startup: " + (.startupProbe | probe)])
             + ["resources  " + ($pod.spec.containers[0].resources | tojson)]
             + ([$pod.spec.containers[0].env[]? | select(has("valueFrom") | not) | "env        " + .name + "=" + (.value // "" | tostring)] | sort)
@@ -172,10 +165,10 @@ map(.metadata.namespace |= moved) as $all
 '
 
 # invariant: the reduced form of a render, as text: one block per volume, Service, route, certificate,
-# synced Secret and workload. $1: the renames, $2: the namespaces that moved.
+# synced Secret and workload.
 summarize() {
     # shellcheck disable=SC2016 # jq's variables, not the shell's
-    jq -s -r --argjson renames "$1" --argjson namespaces "$2" "$SUMMARY"'
+    jq -s -r "$SUMMARY"'
       | to_entries[] | .key as $section | .value | to_entries | sort_by(.key)[]
       | "## " + $section + " " + .key, (.value[] | "   " + .), ""'
 }
@@ -208,19 +201,18 @@ compare() {
 section "Rendering $REF"
 git -C "$PROJECT_DIR" worktree add --detach "$WORK/old-tree" "$REF" >/dev/null 2>&1 \
     || { error "cannot check out $REF"; exit 1; }
-render_tree "$WORK/old-tree" "$WORK/old" \
-    | summarize "$RENAMES" "$NAMESPACES" > "$WORK/old.txt"
+render_tree "$WORK/old-tree" "$WORK/old" | summarize > "$WORK/old.txt"
 
 section "Rendering the working tree"
-render_tree "$PROJECT_DIR" "$WORK/new" | summarize '{}' '{}' > "$WORK/new.txt"
+render_tree "$PROJECT_DIR" "$WORK/new" | summarize > "$WORK/new.txt"
 
 status=0
-section "The platform ($REF -> working tree; namespaces and names that moved are rewritten on $REF's side)"
+section "The platform ($REF -> working tree)"
 compare "$WORK/old.txt" "$WORK/new.txt" || status=1
 
 if [ -n "$KEEP" ]; then
     mkdir -p "$KEEP"
-    cp "$WORK"/old*.txt "$WORK"/new*.txt "$KEEP"/
+    cp "$WORK/old.txt" "$WORK/new.txt" "$KEEP"/
     info "reduced forms kept in $KEEP"
 fi
 

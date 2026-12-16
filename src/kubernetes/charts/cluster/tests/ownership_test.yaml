@@ -26,42 +26,14 @@ tests:
           path: spec.validationActions
           value: [Deny]
 
-  - it: admits an application its own folder alone once the override table is empty
+  - it: admits an application its own secrets folder alone
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy
     asserts:
-      - contains:
-          path: spec.variables
-          content:
-            name: secretsPathOverrides
-            expression: "{}"
-      - contains:
-          path: spec.variables
-          any: true
-          content:
-            name: secretsPaths
       - matchRegex:
           path: spec.validations[13].expression
-          pattern: secretsPath in variables\.secretsPaths
-
-  - it: hands the policy an application's temporary folder, and never a service's or the host's
-    # hazard: an entry here is a grant: a service's folder in this map would be one an application
-    # could claim by naming itself after it.
-    set:
-      secretsPathOverrides:
-        /applications/example-api: /example-api
-        /services/workspace/plan: /studio-infrastructure/plan
-        /host: /studio-infrastructure
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - contains:
-          path: spec.variables
-          content:
-            name: secretsPathOverrides
-            expression: '{"/applications/example-api":"/example-api"}'
+          pattern: "secretsPath == '/applications/' \\+ variables\\.app"
 
   - it: keeps a volume inside its own instance's directory
     documentSelector:

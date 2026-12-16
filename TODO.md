@@ -7,7 +7,7 @@ Work deliberately left for later. Each line says what unblocks it.
 - **Retired names** (the gateways' rename, 2026-12-15), each removed in one
   pull request once its condition holds, never on a date alone:
   - the routes `cli-proxy-api-retired-intelligence` (`intelligence.internal`) and
-    `mcp-gateway-retired-agentgateway` (`agentgateway.internal`), once Host >
+    `agentgateway-retired-agentgateway` (`agentgateway.internal`), once Host >
     Ingress, Retired hosts, counts no request on them for 7 days in a row, counted
     from the deploy that moved `web` to the new hosts;
   - the capability `intelligence` and `STUDIO_INTELLIGENCE_BASE_URL` (a
@@ -17,12 +17,12 @@ Work deliberately left for later. Each line says what unblocks it.
     client token is minted for `gateway-mcp` (the namespace move re-mints them).
 - **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
-  creates (`services/ai/mcp-gateway/upstream/inactive.yaml` says which, where
+  creates (`services/ai/agentgateway/upstream/inactive.yaml` says which, where
   and with what scope); each is then one pull request. signews-api declares its
   server from its own repository.
 - **The prober lists MCP servers through the gateway.** The gateway admits its
   ServiceAccount for `tools/list` alone; the chart cannot mount a projected
-  token of audience `mcp-gateway` yet, and the prober does not send one. Then a
+  token of audience `gateway-mcp` yet, and the prober does not send one. Then a
   server behind a credential (Plan, `smoke: false`) is checked, and each
   server's check counts its prefixed tools in its group.
 - **The operator can read the push account.** Its access to `studio-ci`
@@ -30,13 +30,17 @@ Work deliberately left for later. Each line says what unblocks it.
   Separate their read permissions when the operator can be limited to the
   pull pair. After one release, retire `DOCKER_REGISTRY_*` and both readers'
   fallbacks once the founder has verified the copies.
-- **The empty secrets table goes**, in one change with a `charts/manifest`
-  bump: both `secrets-path-overrides.yaml` files are `{}` since every folder
-  moved (ADR-036), but the chart (`_unit.tpl`, `context.secretsPathOverrides`
-  in the schema), the cluster chart's `secretsPathOverrides` and its admission
-  term, the helmfile, the `secrets` role's defaults, `src/scripts/lib/backup-identity.sh` and
-  `chart.sh check` still read them. Deleting the chart's file is a new
-  version, so it waits for the next chart change.
+- **The secrets table's last remains go with the next `charts/manifest`
+  version**: every folder moved (ADR-036) and the tree no longer has the
+  table, but the published chart still reads its own empty copy. A packaged
+  file changes, so it rides with the next bump. In
+  `src/kubernetes/charts/manifest/`: delete
+  `files/secrets-path-overrides.yaml`; in `templates/_unit.tpl` the
+  `$overrides` lookup, `$overridden` and `secretsOverridden`; in
+  `templates/secrets.yaml` the `$unit.secretsOverridden` term; in
+  `values.yaml` and `values.schema.json` `context.secretsPathOverrides`; the
+  two table cases of `src/kubernetes/charts/manifest/tests/secrets_test.yaml`.
+  Then studio-actions' `written-context` fixture names another `context` key.
 - **jterrazz-web's server analytics**: its server reads
   `OPENPANEL_CLIENT_SECRET`, but its manifest declares no secret and its keys
   sit in the Infisical folder `/jterrazz-web`, outside the tree; they move to
@@ -58,8 +62,8 @@ Work deliberately left for later. Each line says what unblocks it.
   signews-api's last pipeline run (a gauge
   `signews_pipeline_last_success_timestamp_seconds`); studio-alerts'
   deliveries (a counter `studio_alerts_deliveries_total{result}`);
-  cloudflared, external-dns, Infisical and mcp-gateway (their `/metrics`
-  scraped); OpenPanel's queue depth (op-worker's metrics); an InfisicalSecret
+  cloudflared, external-dns, Infisical and agentgateway (their `/metrics`
+  scraped); OpenPanel's queue depth (openpanel-worker's metrics); an InfisicalSecret
   that stopped syncing (a kube-state-metrics `customResourceState` entry);
   disk used per hostPath volume (nothing offers it).
 - **Each machine carries its role's name.** The founder deferred the rename
@@ -89,7 +93,8 @@ Work deliberately left for later. Each line says what unblocks it.
 - **The Record CRD outlives its release.** It is a template of `cluster`, so
   an uninstall of that release deletes every Record; moving it to its own
   release or a `crds/` file is a chart change.
-- **`render-diff` compares `matchExpressions`** and knows renames.
+- **`render-diff` compares `matchExpressions`**, and pairs a renamed object
+  with its old name (today a rename reads as one removed, one added).
 
 ## Standing work
 

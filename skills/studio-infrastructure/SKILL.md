@@ -75,8 +75,8 @@ orb -m studio-infrastructure -u root kubectl get pod -A   # cluster access from 
   written, never derived.
 - **Never let a flow be one-sided**: the provider's `to` and the consumer's
   `consumes` both name it (ADR-034).
-- **Never route an MCP server around `ai/mcp-gateway`**: its path is left off
-  every route (`except`), its entry `to: [mcp-gateway]` (ADR-038).
+- **Never route an MCP server around `ai/agentgateway`**: its path is left off
+  every route (`except`), its entry `to: [agentgateway]` (ADR-038).
 - **Never add a Public Hostname in the Cloudflare dashboard**: the tunnel has
   one catch-all rule the deploy converges, and a route is public by
   `to: [internet]` on its `exposes` entry (ADR-026).

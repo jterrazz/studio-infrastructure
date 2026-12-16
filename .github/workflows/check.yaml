@@ -202,8 +202,6 @@ jobs:
           tailscale_dns_hostname: k3d.invalid
           cloudflare_dns01_token: ci-dummy
           cloudflare_records_token: ci-dummy
-          # outside: the name a base tree before ADR-026 reads; drop it once that base is gone.
-          cloudflare_api_token: ci-dummy
           cloudflare_tunnel_token: ci-dummy
           registry_push_username: ci
           registry_push_password: ci-dummy
