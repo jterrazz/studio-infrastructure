@@ -43,3 +43,6 @@ id_ed25519*
 
 # The specs project's npm install
 node_modules/
+
+# Python bytecode of the scripts
+__pycache__/
