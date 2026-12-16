@@ -196,9 +196,6 @@ context:
         apiVersion: 1
         groups:
           - orgId: 1
-            # hazard: temporary: the group's name written as its file's, which 2.2.0 needs and 2.3.0
-            # replaces with the same derived one (tests/telemetry_test.yaml).
-            name: runtime
             interval: 1m
             rules: []
       queues: |

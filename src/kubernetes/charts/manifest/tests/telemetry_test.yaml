@@ -272,7 +272,7 @@ tests:
           errorPattern: "never written: remove the key"
 
   # invariant: the group is named by its file, never by the unit the folder already names.
-  - it: names the group by its file, whether the file writes no name or its own
+  - it: names each group by its file
     documentSelector: { path: metadata.name, value: ci-test-app-alerts }
     asserts:
       - matchRegex:
@@ -282,16 +282,16 @@ tests:
           path: data["ci-test-app.queues.yaml"]
           pattern: "(?m)^  name: queues$"
 
-  - it: refuses a group name that is not its file's
+  - it: refuses a group name even when it repeats its file
     set:
       context.telemetry.alerts:
         runtime: |
           apiVersion: 1
           groups:
-            - { orgId: 1, name: ci-test-app, rules: [{ uid: g1 }] }
+            - { orgId: 1, name: runtime, rules: [{ uid: g1 }] }
     asserts:
       - failedTemplate:
-          errorPattern: 'telemetry/alerts/runtime.yaml: writes `name: ci-test-app`; the group is named by its file, "runtime", never written'
+          errorPattern: 'telemetry/alerts/runtime.yaml: writes `name: runtime`; the group is named by its file, "runtime", never written'
 
   - it: refuses a rules file named after its unit, since the folder already names it
     set:

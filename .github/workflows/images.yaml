@@ -1,7 +1,7 @@
 name: Images
 
 # invariant: the images this repository builds itself: a service whose folder holds
-# upstream/Dockerfile (services/<capability>/<service>/upstream/). Its manifest names the tag,
+# image/Dockerfile (services/<capability>/<service>/image/). Its manifest names the tag,
 # `<upstream version>-<revision>`; this workflow publishes that tag, once: built, scanned with
 # Trivy, and only then given the name the manifest pulls.
 # hazard: a published tag is never rebuilt. A change to a Dockerfile ships by a new revision in
@@ -41,7 +41,7 @@ jobs:
             unit="$(basename "$unit_dir")"
             image="$(yq ".runtime[] | select(has(\"image\")) | .image | select(test(\"^$REGISTRY/$unit:\"))" "$unit_dir/manifest.yaml" | head -1)"
             if [ -z "$image" ]; then
-              echo "::error file=$unit_dir/manifest.yaml::$unit holds upstream/Dockerfile but no workload pulls $REGISTRY/$unit:<tag>"
+              echo "::error file=$unit_dir/manifest.yaml::$unit holds image/Dockerfile but no workload pulls $REGISTRY/$unit:<tag>"
               exit 1
             fi
             tag="${image##*:}"
@@ -50,9 +50,9 @@ jobs:
               echo "::error file=$unit_dir/manifest.yaml::$unit pulls tag $tag, but $dockerfile installs version ${version:-<none>}: the tag is <version>-<revision>"
               exit 1
             fi
-            images="$(jq -c --arg unit "$unit" --arg dir "$unit_dir/upstream" --arg tag "$tag" \
+            images="$(jq -c --arg unit "$unit" --arg dir "$unit_dir/image" --arg tag "$tag" \
               '. + [{unit: $unit, dir: $dir, tag: $tag}]' <<< "$images")"
-          done < <(find src/kubernetes/services -mindepth 4 -maxdepth 4 -path '*/upstream/Dockerfile' | LC_ALL=C sort)
+          done < <(find src/kubernetes/services -mindepth 4 -maxdepth 4 -path '*/image/Dockerfile' | LC_ALL=C sort)
           echo "images=$images" >> "$GITHUB_OUTPUT"
           jq . <<< "$images"
 

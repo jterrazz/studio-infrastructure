@@ -39,7 +39,7 @@ code ([ADR-037](../decisions/037-third-party-tools-are-services-and-the-founders
 Both kinds write the same file and get the same treatment: one schema, one
 chart, one Record, one way to declare health and flows. What differs is only
 who deploys and where the image comes from: a Service pins an upstream image
-(or builds one here from `upstream/Dockerfile` when the tool ships none); an
+(or builds one here from `image/Dockerfile` when the tool ships none); an
 Application's CI builds its own. os and the prober are Applications
 like any other, granted by name what they may read.
 

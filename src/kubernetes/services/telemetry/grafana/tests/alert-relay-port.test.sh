@@ -4,7 +4,7 @@
 # relay logs nothing it never received). The relay runs in production, so its
 # Service is <app>.<app>-prod.svc.cluster.local.
 # invariant: render ci/shared-relay-values.yaml under the name the contact point dials. Its URL
-# defaults to port 80. Move it to the pod's port before removing `v1-http` (TODO.md).
+# must explicitly name the port the workload declares.
 #
 #   ./src/kubernetes/services/telemetry/grafana/tests/alert-relay-port.test.sh
 set -euo pipefail
@@ -30,7 +30,7 @@ port=80; case "$authority" in *:*) port=${authority##*:};; esac
 pod_port=$(yq -r '.runtime[].port' "$FIXTURE")
 # invariant: the synthetic relay, renamed to the app the contact point dials, workload included.
 service=$(APP="$app" yq '.identity.name = strenv(APP) | .runtime = {strenv(APP): .runtime[]} | .health.probes = {strenv(APP): .health.probes[]}' "$FIXTURE" \
-    | helm template "$app" "$CHART" -n "$app" -f - \
+    | helm template "$app-prod" "$CHART" -n "$app-prod" -f - \
     --set context.environment=prod \
     --set "context.image=registry.internal.jterrazz.com/$app@sha256:0000000000000000000000000000000000000000000000000000000000000000" \
     | APP="$app" yq -r 'select(.kind == "Service" and .metadata.name == strenv(APP)) | .spec.ports[] | "\(.port)->\(.targetPort)"')
@@ -39,6 +39,7 @@ served() { case " $(echo "$service" | tr '\n' ' ') " in *" $port->$pod_port "*) 
 
 echo "alert relay port"
 check "the contact point dials a production Application by its Service's full name ($host)" test "$host" = "$app.$app-prod.svc.cluster.local"
+check "the contact point uses the declared pod port" test "$port" = "$pod_port"
 check "the Service the manifest chart renders for $app serves port $port, to the pod's $pod_port" served
 
 echo

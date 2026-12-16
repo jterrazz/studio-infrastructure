@@ -18,31 +18,10 @@ Work deliberately left for later. Each line says what unblocks it.
   covers `REGISTRY_PUSH_*` alongside the `REGISTRY_PULL_*` pair it needs.
   Separate their read permissions when the operator can be limited to the
   pull pair.
-- **The secrets table's last remains go with the next `charts/manifest`
-  version**: every folder moved (ADR-036) and the tree no longer has the
-  table, but the published chart still reads its own empty copy. A packaged
-  file changes, so it rides with the next bump. In
-  `src/kubernetes/charts/manifest/`: delete
-  `files/secrets-path-overrides.yaml`; in `templates/_unit.tpl` the
-  `$overrides` lookup, `$overridden` and `secretsOverridden`; in
-  `templates/secrets.yaml` the `$unit.secretsOverridden` term; in
-  `values.yaml` and `values.schema.json` `context.secretsPathOverrides`; the
-  two table cases of `src/kubernetes/charts/manifest/tests/secrets_test.yaml`.
-  Then studio-actions' `written-context` fixture names another `context` key.
 - **jterrazz-web's server analytics**: its server reads
   `OPENPANEL_CLIENT_SECRET`, but its manifest declares no secret and its keys
   sit in the Infisical folder `/jterrazz-web`, outside the tree; they move to
   `/applications/jterrazz-web` with the manifest line, in that repository.
-- **`v1-http`** (charts/manifest, next major) once Grafana's contact point
-  dials studio-alerts on its pod port and no application is named on port 80.
-- **`charts/manifest` refuses every rule group's `name`** (ADR-041), once
-  every application deploys with 2.3.0: 2.3.0 names a group by its file and
-  still accepts `name: <the file's name>`, which 2.2.0 requires (`hazard:
-  temporary`, templates/telemetry.yaml); the next version drops that clause.
-- **The frozen `app` chart**: no application deploys through it since
-  spwn-web's manifest; once spwn-web's first Deploy on `charts/manifest` is
-  green, delete `charts/app` from the registry and studio-actions' branch
-  `legacy/spwn-web`.
 - **The founder's configuration**: one registry push account and one Infisical identity per repository; the
   Tailscale ACL and GitHub environment rules the security audit listed.
 - **Checks that wait on code elsewhere**, not written as checks until then:

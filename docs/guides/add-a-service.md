@@ -40,7 +40,7 @@ owed: the template is any sibling's (four headings, each short).
   this chart as `<service>-manifest` beside it, for what the upstream chart
   does not know (volumes, Secret, routes, policy, Record). `crds: true` when
   its CRDs are used by other units. `victoria-metrics` is the example.
-- **It ships neither**: `upstream/Dockerfile`, and an image named
+- **It ships neither**: `image/Dockerfile`, and an image named
   `registry.internal.jterrazz.com/<service>:<version>-<revision>`
   ([Release](release.md#images-built-here)). `openknowledge` is the example.
 

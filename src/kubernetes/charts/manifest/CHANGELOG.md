@@ -1,5 +1,11 @@
 # Manifest chart
 
+## 3.0.1
+
+An Application exposes only its declared ports. Grafana calls the alert relay on
+8080. The chart derives each rule group's name from its file and rejects any
+explicit name, including one that repeats the file name.
+
 ## 3.0.0
 
 The Host has its own identity. Application namespaces always include the environment. Every volume requires an existing directory.

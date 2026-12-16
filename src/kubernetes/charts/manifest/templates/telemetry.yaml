@@ -98,12 +98,11 @@ data:
 {{- end }}
 {{- /* invariant: the group's name is the file's and its folder is the unit's, whatever the file
        says: a unit never files its rules under another's, nor anywhere the tree does not put them.
-       hazard: temporary: a file may still write `name: <its file's name>`, which an application
-       deployed by 2.2.0 needs; once every application is on 2.3.0, any `name` fails (TODO.md). */}}
+*/}}
 {{- if hasKey $group "folder" }}
 {{- fail (printf "%s: writes `folder: %s`; the folder is derived from the unit, %q, never written: remove the key" $field (toString $group.folder) $folder) }}
 {{- end }}
-{{- if and (hasKey $group "name") (ne (toString $group.name) $name) }}
+{{- if hasKey $group "name" }}
 {{- fail (printf "%s: writes `name: %s`; the group is named by its file, %q, never written: remove the key, or rename the file" $field (toString $group.name) $name) }}
 {{- end }}
 {{- $_ := set $group "name" $name }}

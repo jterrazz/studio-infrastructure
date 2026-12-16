@@ -91,7 +91,7 @@ config:
     file_log:
       include: [/var/log/pods/*/*/*.log]
       exclude:
-        - /var/log/pods/platform-telemetry_otel-collector-*_*/opentelemetry-collector/*.log
+        - /var/log/pods/services-telemetry_otel-collector-*_*/opentelemetry-collector/*.log
       # hazard: `beginning` is safe only with `storage:`; `end` drops what arrived while down.
       start_at: beginning
       storage: file_storage
