@@ -72,6 +72,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends age sqlite3 jq
 
       - run: make check-scripts check-workflows
+        # hazard: the hosted runner's Docker Hub login can fail even for public test images.
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/public-images
 
   docs:
     name: Docs
@@ -129,6 +132,9 @@ jobs:
 
       - run: src/scripts/tools.sh helm helmfile helm-unittest kubeconform
       - run: make check-charts check-alerts test-alert-engine
+        # hazard: the hosted runner's Docker Hub login can fail even for public test images.
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/public-images
 
   secrets:
     name: Secrets

@@ -38,10 +38,14 @@ trap '[ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$work"' EX
 
 # invariant: run with only the admin variable names the pinned chart gives the alerts sidecar.
 # Hard-coded names in the fixture would hide a rename until the first deploy.
-sidecar=$(NODE_NAME="test" \
+pod=$(NODE_NAME="test" \
     helmfile --file "$ROOT/src/kubernetes/helmfile.yaml.gotmpl" --selector name=grafana template --skip-tests \
     | yq -e -o=json -I=0 'select(.kind == "Deployment" and .metadata.name == "grafana")
-        | .spec.template.spec.containers[] | select(.name == "grafana-sc-alerts") | .env')
+        | .spec.template')
+contact="$ROOT/src/kubernetes/services/telemetry/grafana/upstream/contact-point-slack.yaml"
+checksum=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())' < "$contact")
+check "a contact template change rolls the Grafana pod" equals "$(jq -r '.metadata.annotations["checksum/contact-point"]' <<< "$pod")" "$checksum"
+sidecar=$(jq -e '.spec.containers[] | select(.name == "grafana-sc-alerts") | .env' <<< "$pod")
 username=$(jq -er '.[] | select(.valueFrom.secretKeyRef.name == "grafana-secrets" and .valueFrom.secretKeyRef.key == "admin-user") | .name' <<< "$sidecar")
 password=$(jq -er '.[] | select(.valueFrom.secretKeyRef.name == "grafana-secrets" and .valueFrom.secretKeyRef.key == "admin-password") | .name' <<< "$sidecar")
 
