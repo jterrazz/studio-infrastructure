@@ -69,7 +69,7 @@ cli-proxy-api. The application writes a word, never an address.
 
 What `consumes` resolves against is `charts/manifest/files/catalog.yaml`: every
 Service's namespace, labels, ports, consumers, capabilities and volume
-directories, generated from the tree by `make catalog` and refused by
+directories, generated from the tree by `make generate` and refused by
 `make check` when stale. It is a file in the chart, not a `lookup` of the live
 cluster, so `helm template`, the unit tests, `make render-diff` and an
 application's own CI render exactly what a deploy renders. The price: a change

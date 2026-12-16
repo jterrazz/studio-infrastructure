@@ -34,7 +34,7 @@ One block, `connections`, the same for a Service and an Application:
 - **A capability is consumed by its name** and injects its env (an
   `exposes` entry with `capability.env`).
 - **What `consumes` resolves against is a file in the chart**,
-  `files/catalog.yaml`, generated from the tree (`make catalog`, checked by
+  `files/catalog.yaml`, generated from the tree (`make generate`, checked by
   `make check`), never a `lookup`: `helm template`, the unit tests and an
   application's CI see what a deploy sees.
 - **Two words are grants, not consents**: `records` and `checked-units`,

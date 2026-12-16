@@ -245,7 +245,7 @@ src/
 │                   charts/                 manifest · cluster
 │                   services/<capability>/<service>/   one unit each
 │                   host/                   the host level: the unit platform (Grafana's Host)
-└── scripts/        deploy.sh · helmfile.sh · render-diff.sh · catalog.sh · image.sh · backup.sh · export-drill.sh
+└── scripts/        deploy.sh · helmfile.sh · render-diff.sh · generate.sh · chart.sh · backup.sh · export-drill.sh
 specs/specs/        the platform contract on @jterrazz/test (ADR-022)
 docs/               this manual and its decisions
 skills/             the agent skills other repositories load
