@@ -271,11 +271,6 @@ jobs:
       - name: MCP gateway
         run: ./src/scripts/tests/mcp-gateway.test.sh
 
-      # invariant: the deploy's Grafana task never fails on what Grafana holds (a twin folder
-      # holding a provisioned dashboard: production, 2026-12-15) and converges (ADR-041).
-      - name: Grafana folders
-        run: ./src/scripts/tests/grafana-folders.test.sh
-
       - name: Install helmfile
         run: |
           set -euo pipefail
@@ -285,6 +280,11 @@ jobs:
           tar -xzf /tmp/helmfile.tar.gz -C /tmp helmfile
           sudo mv /tmp/helmfile /usr/local/bin/helmfile
           helmfile --version
+
+      # invariant: the deploy's Grafana task never fails on what Grafana holds (a twin folder
+      # holding a provisioned dashboard: production, 2026-12-15) and converges (ADR-041).
+      - name: Grafana folders
+        run: ./src/scripts/tests/grafana-folders.test.sh
 
       # invariant: a bad version, moved values file or dangling `needs:` fails here, not
       # mid-deploy; every object of every release is then held to its schema.
