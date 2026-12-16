@@ -110,9 +110,8 @@ flowchart LR
 - `SLACK_WEBHOOK_URL`, when present in that folder, adds a second contact point that
   goes straight to Slack for alerts about the relay's own namespace. It is a fallback
   that shares the cluster's DNS and Slack with what it backs up; retiring it waits on
-  48 hours of proven external heartbeat. The running matcher still named
-  `studio-alerts` on 2026-12-16. Check it against `studio-alerts-prod` after
-  restart ([rollout status](../../../../../docs/guides/connect-alert-monitors.md#rollout-status)).
+  48 continuous hours of heartbeat evidence. Verify the `studio-alerts-prod`
+  matcher after restart ([rollout status](../../../../../docs/guides/connect-alert-monitors.md#rollout-status)).
 - `tests/engine.py` (`make test-alert-engine`) provisions the real rule files into a
   real Grafana in a container and checks evaluation and webhook delivery against
   `tests/receiver.py`. `tests/grafana-folders.test.sh` proves the cleanup hook.

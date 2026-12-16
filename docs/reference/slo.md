@@ -64,7 +64,8 @@ same reason: a threshold is the right shape at this volume.
 ## What it cannot see
 
 - **Low traffic hides a total outage.** With no request there is no ratio.
-  The external monitor requests each journey every three minutes for that.
+  Better Stack checks the [monitored URLs](../guides/connect-alert-monitors.md)
+  every three minutes. The retiring `signews-mobile` journey has no external monitor.
 - **A machine that is off serves no 5xx.** Downtime before Traefik (the Mac,
   the tunnel, Cloudflare) is invisible here, and so are Cloudflare cache hits.
 - **A 4xx counts as an answer**, even when the user cannot finish a journey.
@@ -72,5 +73,4 @@ same reason: a threshold is the right shape at this volume.
   signews-api, not a budget.
 
 Review the budgets monthly beside the external monitor's time availability
-for each URL: the two numbers answer different questions and neither replaces
-the other.
+where available. The two numbers answer different questions.

@@ -64,7 +64,7 @@ other path of the host answers 404, every other method 405.
 - **A public route on the prober itself.** It would put an application that lists every
   Record behind a public hostname. A relay with no rights costs 16Mi.
 - **A push heartbeat alone.** A pull from outside already is the dead man's switch for
-  the machine; the heartbeats added later witness the alert chain, a different fact
+  the machine; **Alerting** watches the alert chain and **Infrastructure** watches the daily run
   ([Alerting](../../../../../docs/concepts/alerting.md)).
 - **Unit names in the body.** A public page that lists what is down is a map for an
   attacker. The detail is in Studio OS, on the tailnet.
@@ -76,8 +76,8 @@ other path of the host answers 404, every other method 405.
   cycle completed. The application must use manifest chart 2.3.1 or later for the grant.
 - **A fresh cluster** starts services before applications, so the relay answers `stale`
   until the prober is deployed; nginx resolves the name at request time for that reason.
-- **A prober restart** answers `stale` during its first cycle, under a minute. The
-  monitor should confirm two failures before alerting.
+- **A prober restart** answers `stale` during its first cycle, under a minute. Check
+  the next cycle if **Studio health** reports a brief failure.
 - **A restart also forgets** which critical identities the prober had learned; the
   verdict is uncertain until discovery completes.
 
@@ -85,8 +85,7 @@ other path of the host answers 404, every other method 405.
 
 - The monitor is configured by the founder outside this repository:
   [Connect alert monitors](../../../../../docs/guides/connect-alert-monitors.md).
-- The rule for the monitor is "alert when the status is not 200". Do not require a
-  response time: the answer is computed in memory.
+- **Studio health** expects HTTP 200 and `"status":"ok"`.
 - Only critical service checks decide the verdict. Internal tools and staging never
   turn it red.
 

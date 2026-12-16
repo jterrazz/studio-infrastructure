@@ -127,6 +127,7 @@ four), the [relay](https://github.com/jterrazz/studio-alerts/blob/main/docs/READ
 [jterrazz-web](https://github.com/jterrazz/jterrazz-web/blob/main/README.md#alerts) and
 [Studio OS](https://github.com/jterrazz/studio-os/blob/main/README.md#alerts).
 
-What watches from outside the machine (six monitors, two heartbeats, the CI webhook) is
-the founder's configuration: [Connect alert monitors](../guides/connect-alert-monitors.md).
+Better Stack has five public monitors and two heartbeats, **Alerting** and
+**Infrastructure**. [Connect alert monitors](../guides/connect-alert-monitors.md)
+lists their targets, deadlines and the separate CI webhook.
 The request budgets of the public journeys are [the objectives](slo.md).

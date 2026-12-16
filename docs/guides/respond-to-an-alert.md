@@ -32,7 +32,7 @@ flowchart TD
   K -->|"anything else"| U2["One unit: step 3"]
 
   W -->|"a failed workflow"| C["CI: step 5"]
-  W -->|"a missed heartbeat"| H["The alert chain:<br/>step 6"]
+  W -->|"a missed heartbeat"| H["Alerting or Infrastructure<br/>step 6"]
 ```
 
 A green public result can coexist with a broken internal dependency, and the
@@ -78,14 +78,15 @@ cancelled run needs checking when a release was expected.
 
 ## 6. A heartbeat was missed
 
-For the alert chain, inspect in order: the last fresh prober cycle, the
-state of the rules, Grafana's notification failures, the relay's delivery
-outcomes. Then DNS from a pod, the bot's channel membership, its permission
-to read and write, and rate limits. Reconcile messages and thread replies
-that never arrived. A fresh ping confirms reads only.
+For **Alerting** (five minutes plus fifteen minutes of grace), check the
+last fresh prober cycle, rule state, Grafana notification failures and
+relay delivery outcomes. Then check DNS from a pod, the bot's channel
+membership, read and write permissions and rate limits. Reconcile missing
+messages and thread replies. A fresh ping confirms reads only.
 
-For Watch, compare the scheduled run with both job conclusions and the final
-ping. A green manual run leaves the scheduled deadline unchanged.
+For **Infrastructure** (24 hours plus two hours of grace), compare the
+scheduled Watch run with both job conclusions and the final ping. A green
+manual run leaves the scheduled deadline unchanged.
 
 ## Silence only with an end
 
