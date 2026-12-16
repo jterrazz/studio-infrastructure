@@ -1,0 +1,104 @@
+---
+# invariant: Renovate reads datasource, depName and version together. Digests cover Linux archives.
+tools:
+  helm:
+    datasource: github-releases
+    depName: helm/helm
+    version: "v4.3.3"
+    sha256:
+      arm64: 4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637
+      amd64: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+  helmfile:
+    datasource: github-releases
+    depName: helmfile/helmfile
+    version: "v1.9.0"
+    sha256:
+      arm64: 4cc00f45bfab617804d442c157e9c1cf302ec762508316d2108e501717390aec
+      amd64: 8508bb7791ec5e934810f41f5d4919677819723499153245d182294c103ba563
+  helm-diff:
+    datasource: github-releases
+    depName: databus23/helm-diff
+    version: "v3.15.16"
+    sha256:
+      arm64: 2459d44b46d628e70de79cc3cbf70788f1e97aef6924398628f44452b1245e9b
+      amd64: 41396f43a9cbd78831d72cd28f30e828a2d8f158d0c9c1acacfe1bafbaeb703f
+  # hazard: never skip a minor. Review bundled Traefik in the same change (ADR-007).
+  k3s:
+    datasource: github-releases
+    depName: k3s-io/k3s
+    version: "v1.37.1+k3s1"
+
+  # outside: these downloads run on the hosted arm64 workers only.
+  k3d:
+    datasource: github-releases
+    depName: k3d-io/k3d
+    version: "v5.9.0"
+    sha256:
+      arm64: 03cde5cf23e6e8e67de5a039ecf26e5b85aca82fba3e5d13dadf904cd218a250
+  helm-unittest:
+    datasource: github-releases
+    depName: helm-unittest/helm-unittest
+    version: "v1.3.0"
+    sha256:
+      arm64: 166bb056a03bd3d06bd7621157c01a3d386b17461a0a0f776311fe2670346e52
+  kubeconform:
+    datasource: github-releases
+    depName: yannh/kubeconform
+    version: "v0.8.0"
+    sha256:
+      arm64: 1f53fc8e81258197a35e8603054162a5af1de8c5af13746c71ab680d9534ed87
+  shellcheck:
+    datasource: github-releases
+    depName: koalaman/shellcheck
+    version: "v0.12.0"
+    sha256:
+      arm64: ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491
+  gitleaks:
+    datasource: github-releases
+    depName: gitleaks/gitleaks
+    version: "v8.30.1"
+    sha256:
+      arm64: e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
+  actionlint:
+    datasource: github-releases
+    depName: rhysd/actionlint
+    version: "v1.7.12"
+    sha256:
+      arm64: 325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6
+
+  # value: runtime lines shared by Check, Watch and Deploy (ADR-020).
+  node:
+    version: "24"
+  python:
+    version: "3.13"
+  ansible-core:
+    datasource: pypi
+    depName: ansible-core
+    version: "2.22.1"
+  ansible-lint:
+    datasource: pypi
+    depName: ansible-lint
+    version: "26.11.1"
+  kubernetes:
+    datasource: pypi
+    depName: kubernetes
+    version: "30.1.0"
+  trivy:
+    datasource: github-releases
+    depName: aquasecurity/trivy
+    version: "v0.75.0"
+
+# outside: Git sources resolve no dependencies. Pin library_inventory_filtering explicitly (ADR-020).
+collections:
+  - datasource: github-tags
+    depName: ansible-collections/kubernetes.core
+    version: "7.0.0"
+  - datasource: github-tags
+    depName: ansible-collections/community.general
+    version: "14.1.0"
+  - datasource: github-tags
+    depName: ansible-collections/community.library_inventory_filtering
+    version: "1.1.5"
+  - datasource: github-tags
+    depName: ansible-collections/ansible.posix
+    version: "2.2.2"

@@ -1,14 +1,11 @@
 # outside: one k3s cluster on an OrbStack VM on this Mac; src/scripts/deploy.sh is the entry point.
 
 .DEFAULT_GOAL := help
-.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff catalog image backup export-drill test-export smoke test-host test test-admission check-tools test-upgrade check check-ansible check-scripts check-charts check-workflows check-secrets lint check-docs check-specs print-helm-unittest-version
+.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff catalog image backup export-drill test-export smoke test-host test test-admission check-tools test-upgrade check check-ansible check-scripts check-charts check-workflows check-secrets lint check-docs check-specs check-versions tools
 
 VM_NAME := studio-infrastructure
 KUBECONFIG_FILE := kubeconfig.yaml
 NODE_FQDN := $(shell awk '/ansible_host:/ {print $$2; exit}' src/ansible/inventories/ci.yml)
-# invariant: snapshots reproduce only against the helm-unittest that wrote them; check.yaml
-# reads this pin through `make print-helm-unittest-version`.
-HELM_UNITTEST_VERSION := v1.3.0
 
 # outside: the suite reaches the cluster and the node through OrbStack, with no tailnet;
 # `CLUSTER_KUBECTL=` falls back to $$KUBECONFIG, then ./kubeconfig.yaml.
@@ -96,7 +93,13 @@ test-upgrade: specs/node_modules/.install
 	@test -n "$(KUBECONFIG)"
 	cd specs && CLUSTER_KUBECTL= npx vitest --run --no-file-parallelism specs/cluster specs/admission
 
-check: check-scripts check-ansible check-charts check-workflows check-secrets check-docs check-specs ## Run the checks CI runs on the tree
+check: check-versions check-scripts check-ansible check-charts check-workflows check-secrets check-docs check-specs ## Run the checks CI runs on the tree
+
+tools: ## Refresh pip and Galaxy inputs after editing versions.yaml
+	./src/scripts/tools.sh generate
+
+check-versions: ## Reject stale tool requirements
+	./src/scripts/tools.sh --check
 
 # outside: the round trip needs Docker and runs under test-export.
 check-scripts: ## Lint shell scripts and run the offline script and role tests
@@ -127,7 +130,8 @@ check-secrets: ## Scan the working tree for credentials
 # hazard: `--package` plus the bin name: npm infers `typescript` from the short form, which
 # collides with a dependency (ADR-020).
 check-docs: ## Check the repository as content (manual layout, Markdown, comments, names, secrets)
-	npx --yes --package=@jterrazz/typescript@12.4.0 -- typescript check
+	version=$$(jq -er '.devDependencies["@jterrazz/typescript"]' specs/package.json) && \
+		npx --yes --package="@jterrazz/typescript@$$version" -- typescript check
 
 check-specs: specs/node_modules/.install ## Check the specs project (types, lint, format, test conventions)
 	cd specs && npx typescript check
@@ -137,6 +141,3 @@ lint: check
 
 help:
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ { printf "  \033[33m%-16s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
-
-print-helm-unittest-version:
-	@echo $(HELM_UNITTEST_VERSION)

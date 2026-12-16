@@ -26,7 +26,7 @@ source "$SCRIPT_DIR/lib/common.sh"
 
 REGISTRY="registry.internal.jterrazz.com"
 # hazard: hand-synced with studio-actions' scan-image action (docs/reference/hand-synced-pairs.md).
-TRIVY_VERSION="0.75.0"
+TRIVY_VERSION=$(yq -er '.tools.trivy.version | sub("^v", "")' "$PROJECT_DIR/versions.yaml")
 
 UNIT=""
 PUSH=false

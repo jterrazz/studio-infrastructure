@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-24
+Revised 2026-12-16: the tool pins now live in `versions.yaml`.
 
 Revised 2026-12-16: local and hosted checks use the same required make targets.
 
@@ -38,14 +39,10 @@ cancelled; the deploy workflows never cancel either), and follows four rules.
   otherwise ignore `src/ansible/.ansible-lint` without a word.
 - **Pin every tool, by digest where one exists.** kubeconform and gitleaks
   are downloaded at a version with a sha256 check, so a re-tagged release
-  cannot run. helm-unittest is pinned by tag (a plugin installs from a git
-  ref and has no digest) and embeds its own renderer, which is what keeps the
+  cannot run. helm-unittest is pinned by release archive and digest and embeds its own renderer, which is what keeps the
   committed snapshots reproducible between a laptop and CI.
-- **Pin the runtimes.** Python is 3.13:
-  ansible-core 2.21 needs 3.12 to 3.14 (below 3.12 pip silently resolves an
-  ancient core), and 3.13 has the widest wheel coverage for ansible-lint's
-  compiled dependencies (cffi, cryptography, ruamel-yaml-clib, which
-  ansible-lint drops on 3.14). Node is pinned to a major because the image's
+- **Pin the runtimes.** The Python line must support ansible-core
+  and the compiled dependencies of ansible-lint. Node is pinned to a major because the image's
   baked-in npm crashed inside `npm exec` the first time the docs job ran.
 - **Pin the content check and the collections.** The content check runs at a pinned `@jterrazz/typescript`, through
   `--package` plus the bin name (the short form makes npm infer `typescript`,
@@ -57,8 +54,8 @@ cancelled; the deploy workflows never cancel either), and follows four rules.
   HTTP 500 on every download for hours on 2026-10-24 and took Validate and
   Deploy Platform down with it; a git source resolves no dependencies, so
   community.general's one dependency is pinned by hand.
-- **Read versions where the applier reads them.** helm and helmfile come from
-  `group_vars`, helm-unittest from `make print-helm-unittest-version`, so the
+- **Read versions where the applier reads them.** Helm, helmfile and
+  helm-unittest come from `versions.yaml` so the
   renderer in CI is the applier on the node. Rendering the whole helmfile
   catches a bad chart version, a moved values file or a dangling `needs:`
   before a deploy, not after some releases were upgraded.

@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-08-30
+Revised 2026-12-16: the tool pins now live in `versions.yaml`.
 
 Written 2026-10-24 from the comments in `src/kubernetes/helmfile.yaml.gotmpl`,
 `src/ansible/roles/platform/` and `group_vars` (commit 4b69385, and the Helm 4
@@ -65,17 +66,16 @@ and `make diff` reads it from the Mac.
   recorded error, then `helmfile sync -l name=<release>`, which does not diff.
   `--detailed-exitcode` maps "changed and synced" to Ansible's `changed`, and
   the diff stays in the log with secrets redacted.
-- **The tools are pinned once, in `group_vars`, and checked by version**:
+- **The tools are pinned once, in `versions.yaml`, and checked by version**:
   helm, helm-diff (not optional: `helmfile apply` is diff-then-sync) and
-  helmfile. CI installs the same versions from the same file. The get-helm
-  script is fetched at a tag, since it runs as root.
+  helmfile. The node and CI verify downloaded archives against the
+  checksums in that file.
 - **Helm 4 since 2026-09-19.** Checked before moving: helm-diff 3.15.10+ and
   helmfile 1.4+ speak its flags, helm-unittest embeds its own renderer (the
   snapshots did not move), server-side apply is the default only for releases
-  installed under it, and the legacy plugin ABI still loads. The one visible
-  difference, plugin signature verification (helm-diff and helm-unittest
-  publish none), is answered with `--verify=false` wherever a plugin is
-  installed; Helm is pinned to 4.x everywhere.
+  installed under it, and the legacy plugin ABI still loads. CI installs the packaged unittest plugin and the node
+  installs the packaged diff plugin. The Mac preview can still install
+  helm-diff from the pinned Git tag.
 
 ## Consequences
 

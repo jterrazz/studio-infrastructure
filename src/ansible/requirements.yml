@@ -1,16 +1,1 @@
----
-# invariant: exact pins from GitHub tags, never `>=` nor Galaxy; a git source resolves no
-# dependencies, so community.general's library_inventory_filtering is pinned by hand (ADR-020).
-collections:
-  - name: https://github.com/ansible-collections/kubernetes.core.git
-    type: git
-    version: "7.0.0"
-  - name: https://github.com/ansible-collections/community.general.git
-    type: git
-    version: "14.1.0"
-  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
-    type: git
-    version: "1.1.5"
-  - name: https://github.com/ansible-collections/ansible.posix.git
-    type: git
-    version: "2.2.2"
+generated/requirements.yml

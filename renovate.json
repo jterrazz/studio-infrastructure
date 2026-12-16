@@ -2,9 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Boring, weekly-only Renovate config for this repo.",
-    "Watches: GitHub Actions, src/ansible/requirements.txt, specs/package.json, and through the customManagers every other pin: the upstream chart a service's manifest.yaml names (runtime.chart), image: lines under src/kubernetes/services/, the busybox digest, k3s / helm / helmfile / helm-diff (group_vars/all/versions.yml), helm-unittest and the docs toolchain (Makefile), k3d and the k8s client library (check.yaml's Upgrade test), and the Ansible collections' git tags.",
-    "Every pin has one home; CI reads it from there rather than holding a copy.",
-    "Not watched: kubeconform and gitleaks (a SHA256 pin Renovate cannot recompute); Debian and Tailscale move through unattended-upgrades.",
+    "GitHub Actions, specs/package.json, tools and collections in versions.yaml, upstream charts and image pins. Review archive checksums with each tool update and run make tools for Ansible changes.",
     "Automerge is disabled everywhere. A patch or a minor lands as a PR for manual review, with no dashboard approval; only a major waits for its checkbox on the Dependency Dashboard.",
     "The Mend-hosted app injects :dependencyDashboardApproval above this file (its global config, not a preset this repo extends): every update sat in Pending Approval and no PR ever opened. This file turns it off explicitly, since a repo's own config is applied after the app's."
   ],
@@ -42,75 +40,13 @@
     },
     {
       "customType": "regex",
-      "description": "k3s, pinned in group_vars/all/versions.yml.",
+      "description": "Platform tools, Python packages and Ansible collections.",
       "managerFilePatterns": [
-        "/^src/ansible/inventories/group_vars/all/versions\\.yml$/"
+        "/^versions\\.yaml$/"
       ],
       "matchStrings": [
-        "k3s_version:\\s+\"(?<currentValue>[^\"]+)\""
-      ],
-      "depNameTemplate": "k3s-io/k3s",
-      "datasourceTemplate": "github-releases",
-      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
-    },
-    {
-      "customType": "regex",
-      "description": "helm, pinned in group_vars/all/versions.yml (check.yaml reads it from there).",
-      "managerFilePatterns": [
-        "/^src/ansible/inventories/group_vars/all/versions\\.yml$/"
-      ],
-      "matchStrings": [
-        "helm_version:\\s+\"(?<currentValue>v[^\"]+)\""
-      ],
-      "depNameTemplate": "helm/helm",
-      "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "helmfile, pinned in group_vars/all/versions.yml (check.yaml reads it from there).",
-      "managerFilePatterns": [
-        "/^src/ansible/inventories/group_vars/all/versions\\.yml$/"
-      ],
-      "matchStrings": [
-        "helmfile_version:\\s+\"(?<currentValue>v[^\"]+)\""
-      ],
-      "depNameTemplate": "helmfile/helmfile",
-      "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "helm-diff, pinned in group_vars/all/versions.yml.",
-      "managerFilePatterns": [
-        "/^src/ansible/inventories/group_vars/all/versions\\.yml$/"
-      ],
-      "matchStrings": [
-        "helm_diff_version:\\s+\"(?<currentValue>v[^\"]+)\""
-      ],
-      "depNameTemplate": "databus23/helm-diff",
-      "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "helm-unittest, pinned in the Makefile (check.yaml reads it from there).",
-      "managerFilePatterns": [
-        "/^Makefile$/"
-      ],
-      "matchStrings": [
-        "HELM_UNITTEST_VERSION := (?<currentValue>v\\S+)"
-      ],
-      "depNameTemplate": "helm-unittest/helm-unittest",
-      "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "Ansible collections, installed from their GitHub tags (src/ansible/requirements.yml says why).",
-      "managerFilePatterns": [
-        "/^src/ansible/requirements\\.yml$/"
-      ],
-      "matchStrings": [
-        "name: https://github\\.com/(?<depName>[^/\\s]+/[^\\s]+?)\\.git\\n\\s+type: git\\n\\s+version: \"(?<currentValue>[^\"]+)\""
-      ],
-      "datasourceTemplate": "github-tags"
+        "datasource: (?<datasource>\\S+)\\n +depName: (?<depName>\\S+)\\n +version: \"(?<currentValue>[^\"]+)\""
+      ]
     },
     {
       "customType": "regex",
@@ -122,42 +58,6 @@
         "(?<depName>busybox):(?<currentValue>[0-9][0-9.]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
-    },
-    {
-      "customType": "regex",
-      "description": "k3d, the upgrade test's throwaway cluster.",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/check\\.yaml$/"
-      ],
-      "matchStrings": [
-        "K3D_VERSION=(?<currentValue>v[0-9.]+)"
-      ],
-      "depNameTemplate": "k3d-io/k3d",
-      "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "The k8s client library the upgrade test installs beside Ansible.",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/check\\.yaml$/"
-      ],
-      "matchStrings": [
-        "kubernetes==(?<currentValue>[0-9.]+)"
-      ],
-      "depNameTemplate": "kubernetes",
-      "datasourceTemplate": "pypi"
-    },
-    {
-      "customType": "regex",
-      "description": "The toolchain make check-docs runs.",
-      "managerFilePatterns": [
-        "/^Makefile$/"
-      ],
-      "matchStrings": [
-        "@jterrazz/typescript@(?<currentValue>[0-9.]+)"
-      ],
-      "depNameTemplate": "@jterrazz/typescript",
-      "datasourceTemplate": "npm"
     }
   ],
   "packageRules": [
@@ -169,7 +69,13 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "The built-in ansible-galaxy manager reads src/ansible/requirements.yml's git URLs as package names and fails every lookup; the regex manager above already watches those tags.",
+      "matchPackageNames": [
+        "k3s-io/k3s"
+      ],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
+    },
+    {
+      "description": "The platform manager owns the Git tags behind the generated Galaxy input.",
       "matchManagers": [
         "ansible-galaxy"
       ],
@@ -212,5 +118,10 @@
       ],
       "allowedVersions": "<8"
     }
+  ],
+  "ignorePaths": [
+    "src/ansible/generated/**",
+    "**/node_modules/**",
+    "**/bower_components/**"
   ]
 }

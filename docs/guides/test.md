@@ -34,6 +34,7 @@ policy under test: a grant (`files/grants.yaml`, `applicationHosts`,
 
 | Check                                                                     | Proves                                                                                           |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `make check-versions` | Generated pip and Galaxy requirements match `versions.yaml` |
 | `make check-scripts` | ShellCheck on the scripts and every shell proof, then the offline script and role tests including the nightly export against a fake cluster |
 | `make check-ansible` | ansible-lint, synthetic registry accounts and syntax checks with each playbook's inventory |
 | `make check-charts` | Both charts, the package digest, catalog freshness, the Record schema, strict unit tests, service tests including Grafana authentication against the rendered alerts sidecar, and release ordering |

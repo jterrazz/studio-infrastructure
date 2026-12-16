@@ -15,6 +15,7 @@
   hosts: cluster
   become: true
   gather_facts: true
+  vars_files: [../../../versions.yaml]
   roles:
     - role: secrets
       vars:
@@ -29,6 +30,8 @@
     - role: tailscale
       tags: [tailscale]
     - role: k3s
+      vars:
+        k3s_version: "{{ tools.k3s.version }}"
       tags: [k3s]
     - role: backup
       tags: [backup]
