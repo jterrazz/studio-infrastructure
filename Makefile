@@ -69,6 +69,7 @@ export-drill: ## Restore the newest night's exports into throwaway containers an
 # outside: needs docker, and pulls the PostgreSQL and ClickHouse images the cluster runs.
 test-export: ## The export and its drill, end to end, against real engines in docker (no cluster)
 	./src/ansible/roles/backup/tests/studio-export.test.sh
+	./src/scripts/tests/postgres-major.test.sh
 	./src/ansible/roles/backup/tests/export-roundtrip.test.sh
 
 smoke: specs/node_modules/.install ## The platform contract from this Mac, from the vantage its Tailscale gives it
