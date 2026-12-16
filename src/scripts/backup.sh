@@ -1,7 +1,7 @@
 #!/bin/bash
 # outside: drives the node's backups (roles/backup) from the Mac: a snapshot now, an export now, or
 # a proof that the newest snapshot decrypts with the private key; why and how to restore:
-# docs/guides/operate.md. The exports' own proof is export-drill.sh.
+# docs/guides/back-up-and-restore.md. The exports' own proof is export-drill.sh.
 #
 #   ./src/scripts/backup.sh            # snapshot now (stops the workloads for two to four minutes)
 #   ./src/scripts/backup.sh --export   # export every volume now (stops nothing)

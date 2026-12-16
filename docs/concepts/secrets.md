@@ -1,0 +1,128 @@
+# Secrets
+
+No secret is in this repository, and no secret is copied by hand into the
+cluster. Infisical holds them in a tree that mirrors the repository, and each
+unit receives its own folder and nothing else. This page explains the tree,
+the three ways a secret travels, and the one secret that cannot be
+regenerated.
+
+> **For:** anyone adding a secret to a unit, rotating one, or wondering who
+> can read what. **Before:** [Units](units.md), [Names](names.md). **Next:**
+> the [secrets reference](../reference/secrets.md) for every key,
+> [Rotate a credential](../guides/rotate-a-credential.md).
+
+## Why it exists in this form
+
+Before the restructure, Infisical folders were named after applications and
+old namespaces in no particular order, and a manifest had to spell the path
+it read. A path spelled by its reader can be spelled wrong, or pointed at
+someone else's folder. Now the folder is derived from what the unit is, and
+the cluster refuses a unit that asks for any other
+([ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md)).
+
+## The tree
+
+```text
+Infisical project studio-infrastructure
+  /host                                the node's own: tailnet, DNS-01 token, the backup key
+  /services/<capability>/<service>     one service's
+  /applications/<app>                  one application's, per environment
+Infisical project studio-ci
+  /                                    the registry's push and pull accounts
+```
+
+A unit lists the **keys** it reads (`runtime.<workload>.secrets`), never the
+folder. Moving a unit in the repository moves its folder. A second project,
+`studio-ci`, exists because application CI reads it with a federated GitHub
+identity, and a separate project is the cleanest boundary for an identity
+that comes from outside.
+
+## Three ways a secret travels
+
+```mermaid
+flowchart LR
+  inf[("Infisical")]
+
+  inf -- "1. fetched once by Ansible" --> deploy["The deploy<br/>(Mac or CI runner)"]
+  deploy --> boot["Bootstrap Secrets:<br/>operator credentials,<br/>cert-manager token, registry auth"]
+
+  inf -- "2. synced by the operator" --> sec["<unit>-secrets<br/>in the unit's namespace"]
+  sec --> pod["The unit's pods"]
+
+  inf -- "3. read over GitHub OIDC" --> appci["An application's CI:<br/>registry push account"]
+```
+
+1. **Fetched by the deploy.** A few secrets are needed before the operator
+   exists, or by a vendor chart that takes them as values. The first Ansible
+   role fetches them on the controller and stops on a missing key, before
+   anything changes
+   ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
+   They never touch the node's disk as files.
+2. **Synced by the operator.** For every unit, the chart renders one
+   `InfisicalSecret` that names the derived folder and exactly the listed
+   keys. The Infisical operator turns it into one Kubernetes Secret,
+   `<unit>-secrets`, the only one the unit's workloads read. A key the
+   manifest does not list is not synced.
+3. **Read by CI.** An application's pipeline pushes its image with the
+   registry's push account, read from `studio-ci` with the job's own OIDC
+   token. No repository stores a secret.
+
+## Who holds an identity
+
+| Identity | Held by | Can read |
+| --- | --- | --- |
+| the deploy's machine identity | `.env` on the Mac, this repository's GitHub secrets | the whole `studio-infrastructure` project |
+| the operator's credentials | a Secret in `services-secrets`, written by the deploy | what each `InfisicalSecret` asks, checked by admission for applications |
+| `studio-ci` | nobody: federated from GitHub for `main` and version tags | the registry accounts |
+
+The founder never hands a secret's value to an agent. During the migration
+every move in Infisical was verified by comparing hashes, never by reading a
+value.
+
+## The one secret that cannot be regenerated
+
+Every backup is encrypted to a public key committed in this repository. The
+private half, `BACKUP_AGE_IDENTITY`, lives in Infisical `/host` and nowhere
+on the node ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)).
+So a compromised node cannot read its own backups. The cost: today Infisical
+is the only copy of that key. Losing the Infisical account would lose the
+key to every backup. Exporting the secrets and escrowing that key outside any
+service it protects is planned with the offsite backup
+([TODO.md](../../TODO.md)).
+
+## What was rejected
+
+- **Secrets in git, encrypted** (sealed secrets, SOPS). Rotation becomes a
+  commit, and the history keeps every former value forever.
+- **A path written in the manifest.** It is the mistake the derived folder
+  removes.
+- **One Infisical project per capability or per unit.** More identities to
+  manage for one human, with no reader that needs the split. One project,
+  folders, and admission on the folder.
+- **Merging `studio-ci` into the main project.** It would put the push
+  account in a folder the registry itself reads.
+
+## What can go wrong
+
+- **A key is missing in Infisical.** The deploy stops at its first role for a
+  bootstrap key. For a synced key, the `InfisicalSecret` stays unsynced and
+  the rule `infisical-secret-not-synced` fires after thirty minutes.
+- **A folder is missing in one environment.** This happened to a staging
+  folder on 13 December 2026: the application's staging release could not
+  sync until the founder restored it.
+- **A managed Secret is deleted by hand.** The operator does not recreate it
+  until its `InfisicalSecret` changes; the gesture is in
+  [Rotate a credential](../guides/rotate-a-credential.md).
+- **The operator can read more than it needs.** One identity serves every
+  unit, and it can read the push account beside the pull account. Narrowing
+  it is open work ([TODO.md](../../TODO.md)).
+
+## Where it lives
+
+- The derivation of the folder: `src/kubernetes/charts/manifest/templates/_unit.tpl`
+  and `secrets.yaml`.
+- The bootstrap list: `src/ansible/inventories/group_vars/all/deploy-secrets.yml`.
+- The operator: [its README](../../src/kubernetes/services/secrets/infisical/README.md).
+- The proof: `specs/specs/health/secrets/synced.test.ts` on the live cluster,
+  `specs/specs/admission/app-deployer-ownership/secrets.test.ts` for the
+  refusal.

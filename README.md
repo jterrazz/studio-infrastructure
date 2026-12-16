@@ -1,25 +1,78 @@
 # studio-infrastructure
 
-One cluster on one machine: single-node k3s on an OrbStack VM on the dev Mac.
-Public traffic enters through an outbound Cloudflare tunnel, private traffic
-over the tailnet, and nothing listens on a public address. Apps live in their
-own repositories and deploy themselves, as their GitHub OIDC identity, through
-the `manifest` chart published here, the same chart that renders every platform
-service.
+The whole infrastructure of a one-person studio, on one machine. A single
+k3s cluster on a Mac mini runs three public products, the tools the founder
+and his AI agents work in, and the telemetry that watches both. This
+repository rebuilds all of it from nothing in one command.
 
-## Why
+```mermaid
+flowchart LR
+  visitors(["Visitors"]) --> edge["Cloudflare edge"]
+  team(["Founder, agents, CI"]) --> tailnet["Tailnet"]
 
-A fleet of small apps does not need a cloud bill or a control plane to babysit.
-One machine, rebuilt from this tree in one command, keeps the whole estate
-reproducible: the VM's existence is the only state, Ansible configures it,
-Helmfile deploys onto it, and an app joins by shipping one manifest rather than
-by being registered here.
+  subgraph mac["One Mac mini"]
+    subgraph k3s["k3s, in a Linux VM"]
+      door["Traefik"]
+      door --> services["Services<br/>third-party tools, by capability"]
+      door --> apps["Applications<br/>the founder's code"]
+    end
+    data[("Data on the Mac's disk")]
+  end
 
-## In 30 seconds
+  edge -- "outbound tunnel" --> door
+  tailnet -- "private hosts" --> door
+  services --- data
+  apps --- data
+```
 
-A unit is one `manifest.yaml`: a platform service in
-`src/kubernetes/services/<capability>/<service>/`, or an app in its own repository
-(`.infrastructure/manifest.yaml`), whose CI renders the chart published from here:
+## Why it exists
+
+A fleet of small applications does not need a cloud bill or a control plane
+to babysit. It needs somewhere to run, a way in, a place for secrets and
+data, and a way to know it works. One machine provides all four, and a
+strict contract keeps it understandable by one person and operable by
+agents.
+
+## The five ideas
+
+1. **One machine, no state to manage.** The virtual machine's existence is
+   the only provisioning state. Nothing listens on a public address: the
+   public comes in through a tunnel the cluster dials out, everyone else
+   over a private network. Data lives on the Mac's disk and outlives the
+   cluster.
+2. **Everything that runs is a unit.** One folder, one `manifest.yaml`, one
+   chart. A vendor's database tool and the founder's own API are described
+   by the same file; namespaces, secrets paths, routes, certificates and
+   network policies are derived from it.
+3. **One tree, mirrored everywhere.** A service is filed by the capability
+   it brings, and that place is its namespace, its secrets folder, its
+   dashboards folder and its data directory. One word finds everything a
+   unit owns.
+4. **Boundaries by consent.** A flow between two units exists only when both
+   declare it. An application deploys itself, as its own identity, and the
+   cluster refuses anything its manifest would not render. The platform
+   holds no copy of any application.
+5. **Health is declared, alerts ask for action.** Each unit says what
+   healthy means; one prober checks them all. A message reaches the founder
+   only when someone outside is affected or something irreversible is near.
+
+## What runs
+
+| Capability | Brings | Services |
+| --- | --- | --- |
+| `networking` | the ways in, names, certificates | Traefik, Cloudflare Tunnel, external-dns, cert-manager |
+| `secrets` | each unit's secrets, from Infisical | the Infisical operator |
+| `registry` | images and the published chart | zot |
+| `telemetry` | metrics, logs, traces, dashboards, alerts | the VictoriaMetrics family, OpenTelemetry Collector, Grafana |
+| `analytics` | product analytics | OpenPanel |
+| `workspace` | planning and knowledge | Plan, OpenKnowledge |
+| `ai` | the model gateway, the MCP door, the agents' control plane | cli-proxy-api, agentgateway, Paperclip |
+
+Applications live in their own repositories and join by shipping one file:
+`signews-api`, `signews-web`, `jterrazz-web`, `spwn-web`, and the three that
+complete the platform, `studio-prober`, `studio-alerts` and `studio-os`.
+
+## An application, in one file
 
 ```yaml
 apiVersion: studio.jterrazz.com/v2
@@ -33,50 +86,49 @@ identity:
 runtime:
   my-app:
     port: 3000
-    resources:
-      cpu: 100m
-      memory: 256Mi
+    resources: { cpu: 100m, memory: 256Mi }
 
 health:
   probes:
-    my-app:
-      ready: /health
+    my-app: { ready: /health }
+```
 
+```yaml
 environments:
   prod:
     deploy: release
     connections:
       exposes:
-        - name: web
-          kind: http
-          host: my-app.jterrazz.com
-          to: [internet]
+        - { name: web, kind: http, host: my-app.jterrazz.com, to: [internet] }
 ```
 
-Every key is [the manifest reference](docs/reference/manifest.md); what an app
-owes the cluster is [the deploy contract](docs/reference/deploy-contract.md).
-A platform service writes the same file with `kind: Service`; its capability
-(networking, secrets, registry, telemetry, analytics, workspace, ai) is its
-folder, its namespace and its secrets folder.
+The two blocks are one `.infrastructure/manifest.yaml`. The application's
+own CI renders it with the chart published from here and deploys it with no
+stored secret. Every key is in
+[the manifest reference](docs/reference/manifest.md).
 
 ## Quick start
 
 ```bash
+make check     # every gate CI runs on the tree, no cluster needed
 make deploy    # create the VM if absent, then configure the whole machine
-make check     # the checks CI runs on the tree
-make test      # the platform contract and the node, from this Mac
+make test      # question the live platform and the node
 make help      # every other gesture
 ```
 
-The deploy reads the Infisical identity in `.env`; the playbook's first role
-fetches every other secret from Infisical and fails on a missing one
-([Secrets](docs/reference/secrets.md)).
+A deploy reads one identity from `.env`; every other secret is fetched from
+Infisical, and a missing one stops the deploy before it changes anything.
 
-## Layout
+## Where to go next
 
-`src/` holds what runs (`ansible/`, `kubernetes/`, `scripts/`), `specs/` what
-proves it (the platform contract, a TypeScript suite), `docs/` what explains it.
-[docs/README.md](docs/README.md) is the map of the manual; start at
-[Architecture](docs/concepts/architecture.md), deploy an app with
-[the deploy contract](docs/reference/deploy-contract.md), and open
-[Operate](docs/guides/operate.md) when something is broken.
+| You are | Start with |
+| --- | --- |
+| discovering the project | [A tour of the estate](docs/start/tour.md) |
+| after the reasoning | [Principles](docs/concepts/principles.md), then [Architecture](docs/concepts/architecture.md) |
+| shipping an application | [Add an application](docs/guides/add-an-application.md) |
+| changing the platform | [Your first change](docs/start/first-change.md), then [Develop](docs/guides/develop.md) |
+| facing an alert | [Respond to an alert](docs/guides/respond-to-an-alert.md) |
+| looking for anything else | [the map of the manual](docs/README.md) |
+
+Decisions are recorded in [docs/decisions/](docs/decisions/), and work
+deliberately left for later in [TODO.md](TODO.md).

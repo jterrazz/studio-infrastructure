@@ -1,81 +1,97 @@
 # Agent brief
 
-One k3s cluster on one machine, deployed by one script. This file routes; the
-knowledge is in [docs/README.md](docs/README.md).
+One k3s cluster on one machine, deployed by one pipeline. This file routes;
+the knowledge is in [docs/README.md](docs/README.md).
 
 ## Mental model
 
 `src/scripts/deploy.sh` creates an OrbStack VM on the Mac, Ansible
 (`src/ansible/`) configures it, and Helmfile deploys `src/kubernetes/` onto it.
-Everything that runs is a **unit**: one folder, one `manifest.yaml`. A
-third-party tool is a `Service`, in `src/kubernetes/services/<capability>/<service>/`,
-namespace `services-<capability>`, secrets `/services/<capability>/<service>`;
-the founder's code is an `Application`, in its own repository's
-`.infrastructure/`, deployed by its own CI as its GitHub OIDC identity. The
-capability is the one name. Two charts: `cluster` (namespaces, RBAC, admission,
-the Record CRD) and `manifest`, which renders any unit. The helmfile derives
-every release from the tree and names no service.
+Everything that runs is a **unit**: one folder, one `manifest.yaml`, of kind
+`Host`, `Service` or `Application`. A third-party tool is a `Service`, in
+`src/kubernetes/services/<capability>/<service>/`, namespace
+`services-<capability>`, secrets `/services/<capability>/<service>`; the
+founder's code is an `Application`, in its own repository's `.infrastructure/`,
+namespace `<app>-<environment>`, deployed by its own CI as its GitHub OIDC
+identity. Two charts: `cluster` (namespaces, RBAC, admission, the Record CRD)
+and `manifest`, which renders any unit and is published for applications. The
+helmfile derives every release from the tree and names no service.
 
 Each unit declares its flows (`connections`, consent from both sides) and its
 health (`health.checks`); the chart publishes both in a Record, which the
-prober and os only list. Dashboards and rules are Grafana's files in
-`telemetry/`, a tool's own config in `upstream/`. MCP servers are reached
-through `ai/agentgateway` alone. `specs/` is the platform contract, a
-TypeScript suite on `@jterrazz/test` run against the live cluster.
+prober and studio-os only list. Dashboards and rules are Grafana's files in
+`telemetry/`, a tool's own config in `upstream/`. Models are reached through
+`gateway-ai` (unit `cli-proxy-api`), MCP servers through `gateway-mcp` (unit
+`agentgateway`) alone. `specs/` is the platform contract, a TypeScript suite
+run against the live cluster.
 
-Two properties explain most of the tree. There is no provisioning state: the
-VM's existence is the state. And there is no second target: a `target`,
-`manageDns` or `deployment_target` branch is never the answer. Prometheus,
-Loki, Tempo, Alloy, n8n, Portainer, LibreChat and ToolHive were removed or
-rejected; a list that names one is stale, never a cue to bring it back.
+Three properties explain most of the tree. There is no provisioning state:
+the VM's existence is the state. There is no second target: a `target`,
+`manageDns` or `deployment_target` branch is never the answer. And every name
+is derived from `src/kubernetes/charts/manifest/files/names.yaml`: never spell
+a namespace, a secrets folder or a volume root by hand. Prometheus, Loki,
+Tempo, Alloy, n8n, Portainer, LibreChat and ToolHive were removed or rejected;
+a list that names one is stale, never a cue to bring it back.
 
 ## Layout
 
-| Path              | Holds                                                                   |
-| ----------------- | ----------------------------------------------------------------------- |
-| `src/ansible/`    | the playbooks and roles: host layer, then the platform layer            |
-| `src/kubernetes/` | the helmfile, the two charts, `services/<capability>/<service>/`, `host/` |
-| `src/scripts/`    | `deploy.sh`, `helmfile.sh`, `render-diff.sh`, `generate.sh`, `chart.sh`, `backup.sh`, `export-drill.sh` |
-| `specs/`          | the platform contract (`specs/specs/`), a TypeScript project of its own |
-| `docs/`           | the manual and the decisions                                            |
+| Path              | Holds                                                                    |
+| ----------------- | ------------------------------------------------------------------------ |
+| `src/ansible/`    | the playbooks and roles: the node layer, then the platform layer         |
+| `src/kubernetes/` | the helmfile, the two charts, `policy/`, `host/`, `services/<capability>/<service>/` |
+| `src/scripts/`    | deploy, generate, render-diff, chart, backup, drills, the reference generators |
+| `specs/`          | the platform contract (`specs/specs/`), a TypeScript project of its own  |
+| `docs/`           | the manual and the decisions                                             |
 
 ## Where to read
 
-| Question                                                     | Page                                                                   |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| How does the system fit together? How are things named?      | [docs/concepts/architecture.md](docs/concepts/architecture.md)         |
-| Who may talk to whom?                                        | [docs/concepts/connections.md](docs/concepts/connections.md)           |
-| How is health judged and alerted?                            | [docs/concepts/health.md](docs/concepts/health.md)                     |
-| How do agents reach MCP servers?                             | [docs/concepts/mcp.md](docs/concepts/mcp.md)                           |
-| What keeps a request out, and what proves it?                | [docs/concepts/security.md](docs/concepts/security.md)                 |
-| I am editing a manifest, values file, template or role       | [docs/guides/develop.md](docs/guides/develop.md)                       |
-| What does a `manifest.yaml` key mean?                        | [docs/reference/manifest.md](docs/reference/manifest.md)               |
-| What does the manifest chart render from it?                 | [src/kubernetes/charts/manifest/README.md](src/kubernetes/charts/manifest/README.md) |
-| What proves this change? What does a deploy prove?           | [docs/guides/test.md](docs/guides/test.md)                             |
-| How does a change reach the cluster?                         | [docs/guides/release.md](docs/guides/release.md)                       |
-| Troubleshooting, repave, backup, restore, rotate             | [docs/guides/operate.md](docs/guides/operate.md)                       |
-| Adding a service, an application, a check, an MCP server     | [docs/guides/](docs/README.md#guides)                                  |
-| What runs on the cluster? What is one service for?           | [docs/reference/services.md](docs/reference/services.md), then its folder's README |
-| Where does a secret live, and who reads it?                  | [docs/reference/secrets.md](docs/reference/secrets.md)                 |
-| I am deploying or configuring an application                 | [docs/reference/deploy-contract.md](docs/reference/deploy-contract.md) |
-| What does a Record hold, who reads it?                       | [docs/reference/records.md](docs/reference/records.md)                 |
-| What does CI run, and what does a merge trigger?             | [docs/reference/ci.md](docs/reference/ci.md)                           |
-| I am changing a version, a digest or a shared value          | [docs/reference/external-pairs.md](docs/reference/external-pairs.md) |
-| I am building a dashboard or an alert rule                   | the `studio-telemetry` skill, [ADR-027](docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md) |
-| How do I bring a rented target back?                         | [docs/guides/resurrect-hetzner.md](docs/guides/resurrect-hetzner.md)   |
-| Why was a choice made?                                       | [docs/decisions/](docs/decisions/)                                     |
+| Question                                                  | Page                                                             |
+| --------------------------------------------------------- | ---------------------------------------------------------------- |
+| What is this, and why is it built this way?               | [docs/concepts/principles.md](docs/concepts/principles.md), [docs/concepts/architecture.md](docs/concepts/architecture.md) |
+| What is a unit? What does the chart derive?               | [docs/concepts/units.md](docs/concepts/units.md)                 |
+| How is something named? Which exceptions are kept?        | [docs/concepts/names.md](docs/concepts/names.md)                 |
+| Where does a new shared file or constant go?              | [docs/concepts/sharing.md](docs/concepts/sharing.md)             |
+| May this repository name an application here?             | [docs/concepts/boundary.md](docs/concepts/boundary.md)           |
+| Who may talk to whom?                                     | [docs/concepts/connections.md](docs/concepts/connections.md)     |
+| What keeps a request out, and what proves it?             | [docs/concepts/security.md](docs/concepts/security.md)           |
+| Where is the data, and what is backed up?                 | [docs/concepts/data.md](docs/concepts/data.md)                   |
+| How is health judged? Who gets which alert, and why?      | [docs/concepts/health.md](docs/concepts/health.md), [docs/concepts/alerting.md](docs/concepts/alerting.md) |
+| How do applications reach models and agents reach tools?  | [docs/concepts/gateways.md](docs/concepts/gateways.md)           |
+| I am editing a manifest, values file, template or role    | [docs/guides/develop.md](docs/guides/develop.md)                 |
+| What does a `manifest.yaml` key mean?                     | [docs/reference/manifest.md](docs/reference/manifest.md)         |
+| What does the manifest chart render from it?              | [src/kubernetes/charts/manifest/README.md](src/kubernetes/charts/manifest/README.md) |
+| What proves this change? What does a deploy prove?        | [docs/guides/test.md](docs/guides/test.md)                       |
+| How does a change reach the cluster?                      | [docs/concepts/delivery.md](docs/concepts/delivery.md), [docs/guides/release.md](docs/guides/release.md) |
+| Something is broken                                       | [docs/guides/respond-to-an-alert.md](docs/guides/respond-to-an-alert.md), [docs/guides/operate.md](docs/guides/operate.md) |
+| Backup, restore, upgrade a database, rotate, repave       | the guides of [docs/README.md](docs/README.md#guides)            |
+| What runs on the cluster? What is one service for?        | [docs/reference/services.md](docs/reference/services.md), then its folder's README |
+| Where does a secret live, and who reads it?               | [docs/reference/secrets.md](docs/reference/secrets.md)           |
+| I am deploying or configuring an application              | [docs/reference/deploy-contract.md](docs/reference/deploy-contract.md) |
+| I am building a dashboard or an alert rule                | the `studio-telemetry` skill, [docs/guides/add-an-alert.md](docs/guides/add-an-alert.md) |
+| Why was a choice made?                                    | [docs/decisions/](docs/decisions/)                               |
 
 ## Gestures
 
 ```bash
-make check      # everything CI runs on the tree (alias: make lint)
-make deploy     # create the VM if absent, then Ansible site.yml
-make diff       # what a platform deploy would change, without changing it
+make check       # everything CI runs on the tree (alias: make lint)
 make render-diff # what the tree changes against a git ref, without a cluster
-make smoke      # the platform contract from this Mac: routes, certificates, boundary, cluster
-make test       # smoke, then the node itself (sshd, nft guard, upgrades, k3s)
+make generate    # refresh the catalog, grants and schemas after editing a manifest
+make reference   # refresh the generated reference pages
+make deploy      # create the VM if absent, then Ansible site.yml
+make diff        # what a platform deploy would change, without changing it
+make smoke       # the platform contract from this Mac
+make test        # smoke, then the node itself
 ```
 
 What each one proves is [docs/guides/test.md](docs/guides/test.md); what a change
-owes before it is committed is
-[docs/guides/develop.md](docs/guides/develop.md#before-you-commit).
+owes before it is committed is [docs/guides/develop.md](docs/guides/develop.md).
+
+## Rules an agent breaks most often
+
+- A page of `docs/reference/` that says it is generated is never edited by
+  hand: change its source, then run `make reference` or `make alerts-reference`.
+- A unit's README carries one `### <name>` entry with `Why:` and `Respond:` per
+  alert rule and check; the catalogue is generated from them and fails without.
+- A decision record is written `Proposed`; only the founder writes `Accepted`.
+- Never deploy from the Mac while a CI deploy runs, and read the checked-out
+  commit in a deploy's log before calling a change live.

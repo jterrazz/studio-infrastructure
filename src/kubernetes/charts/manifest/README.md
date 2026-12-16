@@ -66,19 +66,21 @@ storage:
     path: /srv/studio/volumes/services/workspace/plan/postgres # a Service: absolute, always written
 ```
 
-- `path` is **required**; there is no derived default. A Service writes the absolute
-  directory of the node, under `/var/lib/`. An Application writes a path relative to its
-  own directory `/srv/studio/volumes/<instance>` (`.` is the directory itself) and cannot
-  leave it; the ownership policy refuses anything else at admission.
-- Two volumes of one unit may not share or nest a directory, and a Service's volume may
+- `path` is **required**; there is no silent default. A Service writes the absolute
+  directory, `/srv/studio/volumes/services/<capability>/<service>/<volume>`, and
+  `make check` compares it with the grammar of `files/names.yaml`. An Application writes a
+  path relative to its own root, `/srv/studio/volumes/applications/<app>/<environment>`
+  (`.` is `<root>/<volume>`), and cannot leave it; the ownership policy refuses anything
+  else at admission.
+- Two volumes of one unit may not share or nest a directory, and a unit's volume may
   not sit inside another unit's (read from the catalog). Both fail the render.
-- A Service's volume is `hostPath.type: Directory`, always: it refuses a directory that
-  does not exist, because on a node that holds data a missing directory is a wrong path,
-  never a new volume. There is no switch in the chart. A node's very first deploy creates
-  the directories before the releases (`ansible-playbook ... -e platform_create_volumes=true`,
-  a task of `roles/releases` that reads the catalog); nothing needs them where no pod is
-  waited for (the upgrade test). An Application's volume is `DirectoryOrCreate`, since its
-  first deploy has no directory and its repository cannot create one.
+- Every volume is `hostPath.type: Directory`, a Service's and an Application's alike
+  (3.0.0): it refuses a directory that does not exist, because on a node that holds data a
+  missing directory is a wrong path, never a new volume. There is no switch in the chart.
+  A node's very first deploy creates the Services' directories before the releases
+  (`ansible-playbook ... -e platform_create_volumes=true`, a task of `roles/releases` that
+  reads the catalog). An Application's directory is created on the node before its first
+  deploy ([Add an application](../../../../docs/guides/add-an-application.md)).
 - **`hostPath.type` cannot be changed on a PersistentVolume that exists** (the API server
   refuses any change to a volume's source). To change it, the
   PersistentVolume object is deleted and created again (`Retain` and a hostPath: the
@@ -127,8 +129,9 @@ Why a flow needs both sides is [Connections](../../../../docs/concepts/connectio
   `studio.jterrazz.com/client`, with no pod and no binding: the identity of a caller from
   outside the cluster, whose token the unit judges itself (the MCP gateway, ADR-038). A
   Service's alone.
-- **The grants.** `records` and `checked-units`, held in `files/generated/grants.yaml` (read by both
-  charts), are honoured for the Applications named there alone: the portal and the prober.
+- **The grants.** `records` and `checked-units`, written in `src/kubernetes/policy/applications.yaml`
+  and projected into `files/generated/grants.yaml` (read by both charts), are honoured for the
+  Applications named there alone: studio-os and the prober.
   `records` gives the unit a ServiceAccount the cluster chart binds to `record-reader`, and
   opens port 6443 at any address (kube-router judges egress after DNAT, so the API server is
   the node's address). `checked-units` opens every app and platform namespace and Traefik's
@@ -138,8 +141,8 @@ Why a flow needs both sides is [Connections](../../../../docs/concepts/connectio
 ### How `consumes` is resolved: the catalog
 
 `files/generated/catalog.yaml` lists what every Service exposes: its namespace, pod labels, ports,
-consumers, the capabilities it provides, its volumes' directories. `src/scripts/catalog.sh`
-generates it from the tree (`make catalog`); `make check` refuses a copy that is behind.
+consumers, the capabilities it provides, its volumes' directories. `src/scripts/generate.sh`
+generates it from the tree (`make generate`); `make check` refuses a copy that is behind.
 It is a file in the chart, not a `lookup` against the cluster, so `helm template`, the unit
 tests and an application's own CI see what a deploy sees. The price: a change to what a
 Service exposes reaches an Application when the chart version it pins contains it.
@@ -191,7 +194,7 @@ every environment still renders them, so a bad file fails staging first.
 ## Versions
 
 The chart is published as `oci://registry.internal.jterrazz.com/charts/manifest` by
-version (`src/ansible/roles/publish`), and a version is frozen from the commit that records
+version (`src/scripts/chart.sh publish`, the Publish job of the main pipeline), and a version is frozen from the commit that records
 it in `../manifest.digests`: one line per version, the digest of the chart as `helm package`
 writes it (`src/scripts/chart.sh digest`: every packaged file's sha256, sorted by path, then
 the sha256 of that list; the README, `tests/` and `ci/` are not packaged).

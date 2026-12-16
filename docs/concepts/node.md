@@ -1,0 +1,129 @@
+# The node
+
+The node is the one machine that runs k3s: a Debian virtual machine inside
+OrbStack on a Mac mini. It holds no state worth keeping. Its existence is the
+only provisioning state, and it can be destroyed and rebuilt around the data
+in a few minutes. This page explains the machine, how it is configured, and
+what its unusual position (a VM on a desktop Mac) costs.
+
+> **For:** whoever operates or rebuilds the machine. **Before:**
+> [Architecture](architecture.md). **Next:** [Networking](networking.md),
+> [Data](data.md), [Repave the cluster](../guides/repave-the-cluster.md).
+
+## Why it exists in this form
+
+The estate needs one Linux machine with a stable disk. A rented server did
+the job until autumn 2026, at a monthly cost and with a second copy of every
+configuration branch. A Mac mini the founder already owned can do the same job. OrbStack gives it a Linux VM that starts in seconds
+and shares a folder with macOS, which is exactly what lets the data outlive
+the VM ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
+
+## The stack, from the wall socket up
+
+```mermaid
+flowchart TB
+  subgraph mac["Mac mini (macOS)"]
+    data[("~/studio<br/>volumes and backups")]
+    subgraph orb["OrbStack"]
+      subgraph vm["VM studio-infrastructure, Debian 13 arm64"]
+        guard["nft guard, sshd, Tailscale"]
+        k3s["k3s, single node, SQLite"]
+        timers["systemd timers:<br/>snapshot, export, image prune"]
+      end
+    end
+  end
+
+  data -. "shared as /mnt/mac,<br/>linked at /srv/studio" .- vm
+```
+
+- **The Mac** is trusted. It reaches the VM as root, holds the data folder and
+  the local deploy identity.
+- **The VM** is named `studio-infrastructure` and joins the tailnet under that
+  name, so every private hostname and the API server resolve to it.
+- **k3s** runs as a single node on SQLite instead of etcd: one process, one
+  file, no quorum to lose
+  ([ADR-007](../decisions/007-k3s-runs-single-node-on-sqlite.md)). It bundles
+  Traefik and CoreDNS, which the platform configures instead of replacing.
+- **The data** is on the Mac's disk, shared into the VM and linked at
+  `/srv/studio`. Destroying the VM does not touch it ([Data](data.md)).
+
+## How it is configured
+
+`make deploy` creates the VM when it does not exist, then runs Ansible. The
+playbook has two halves, and CI only ever runs the second.
+
+| Play | Runs from | Roles | Covers |
+| --- | --- | --- | --- |
+| `host.yml` | the Mac only | `base`, `security`, `resolved`, `tailscale`, `k3s`, `backup` | packages, sshd, the firewall, DNS, the tailnet, k3s itself, the backup timers |
+| `platform.yml` | CI on every merge, or the Mac | `cluster_fixups`, `cloudflare`, `tools`, `releases` | CoreDNS and Traefik's bundled config, the DNS records nobody else owns, then the helmfile |
+
+Both begin with `deploy_secrets`, which fetches every secret the deploy needs
+from Infisical on the controller and stops on a missing one
+([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
+The node never clones this repository: the platform play packs
+`src/kubernetes/` into one archive, unpacks it in a per-run directory on the
+node, runs the helmfile there and removes it.
+
+CI stops at the platform play because the host play can restart sshd and the
+firewall under the connection that runs it. The node layer changes rarely and
+is applied by a person who can see the machine.
+
+## What the position costs
+
+A VM on a desktop Mac behaves like a server in most ways, with four
+differences that shaped the tree.
+
+- **A flush is expensive.** Every disk flush in the VM becomes a full sync on
+  the Mac. The VM disk is set write-through at boot, and the chattiest stores
+  flush less often
+  ([ADR-008](../decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
+- **File ownership is not enforced on the share.** The shared folder shows
+  every file as owned by whoever reads it. No workload needs a permissions
+  fix, and file modes on the Mac side are what protects the data.
+- **DNS is inherited from the laptop world.** The node's links brought the
+  tailnet's search domain into every pod, and one public resolver refused the
+  cluster's queries from 24 November 2026. For three weeks one alert in three
+  never reached Slack. The cluster now resolves through its own file, with
+  two declared upstreams and no search domain
+  ([ADR-040](../decisions/040-the-cluster-resolves-through-its-own-resolv-conf.md)).
+- **Power is a wall socket.** On 15 December 2026 an under-voltage reset took
+  the Mac down for 22 minutes in the middle of the cutover. A power supply
+  check and a UPS are the founder's to settle.
+
+## What was rejected
+
+- **A rented server as a second target**: one target, no branch
+  ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)). The
+  way back, if ever needed, is
+  [Resurrect Hetzner](../guides/resurrect-hetzner.md).
+- **etcd or a second node.** A quorum of one is a liability with no benefit.
+- **GitOps on the node.** The node holds no repository and no deploy
+  credential beyond what the operator syncs.
+- **Running the host play from CI.** See above; it becomes true only with the
+  station server.
+
+## What is planned
+
+The cluster is to move to a server built by `station`, the founder's own
+machine builder, on a new Mac mini: a real data disk, CI as the only
+deployer of both plays, and no OrbStack-specific line left. A rehearsal on
+20 November 2026 deployed the whole stack on a bare Debian node and broke in
+three places, each now a numbered lot in [TODO.md](../../TODO.md). Until
+then, a line that mentions `orbctl`, `/mnt/mac` or `eth0` is correct.
+
+## What can go wrong
+
+| Symptom | Likely cause | Where to look |
+| --- | --- | --- |
+| Every site answers 530 | the Mac or the VM is down | the external monitor, then the Mac |
+| Pods cannot resolve public names | an upstream resolver refuses | `specs/specs/host/dns/resolvers.test.ts`, [Operate](../guides/operate.md) |
+| A deploy from the Mac fights a CI deploy | two helmfile runs at once | never deploy locally while a CI deploy runs ([Release](../guides/release.md)) |
+| A stateful pod will not start after a rebuild | its volume directory is missing | [Repave the cluster](../guides/repave-the-cluster.md) |
+
+## Where it lives
+
+- The playbooks and roles: `src/ansible/`.
+- The pinned versions of k3s and every tool: `versions.yaml`
+  ([Versions](../reference/versions.md)).
+- What proves the node: the host contract in `specs/specs/host/`, run by
+  `make test-host` and by every deploy.

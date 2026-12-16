@@ -1,244 +1,183 @@
 # Architecture
 
-One machine, four layers, one contract. This page is the shape of the system
-and the reason for each boundary; how a flow is consented is
-[Connections](connections.md), how health is judged [Health](health.md), how
-agents reach tools [MCP](mcp.md), and the boundary gate by gate
-[Security](security.md).
+One machine runs everything the studio serves: three public products, the
+tools the founder and his agents work in, and the telemetry that watches
+both. This page is the shape of the whole and the reason for each boundary.
+Every part has its own page, linked where it appears.
 
-## The rule
+> **For:** a reader who has never seen the estate. **Before:**
+> [Principles](principles.md). **Next:** [Units](units.md), then
+> [The tour](../start/tour.md) to follow one request end to end.
 
-**A capability is the one name.** A capability is what the cluster offers,
-and there are seven: `networking`, `secrets`, `registry`, `telemetry`,
-`analytics`, `workspace`, `ai`. Its word is the folder, the namespace and the secrets folder of every service
-that provides it ([ADR-032](../decisions/032-a-capability-is-the-one-name-of-a-platform-service.md)):
+## Why it exists
 
-| Where         | Grafana, a telemetry service             |
-| ------------- | ---------------------------------------- |
-| Folder        | `src/kubernetes/services/telemetry/grafana/` |
-| Namespace     | `services-telemetry`                     |
-| Secrets       | Infisical `/services/telemetry/grafana`  |
-| Release, unit | `grafana`                                |
+A fleet of small applications needs somewhere to run, a way to be reached, a
+place for its secrets and its data, and a way to know it works. The usual
+answer is a cloud account per concern. Here it is one k3s cluster on one Mac,
+rebuilt from this repository in one command, where an application joins by
+shipping one file instead of being registered by hand.
 
-So `ls src/kubernetes/services/` lists what the cluster can do, and one word
-finds a service's code, pods, secrets and consumers. There is no hierarchy of
-"foundations" under "products": everything depends on everything, so things
-are filed by what they bring.
+## The whole in one picture
 
-## Two kinds of unit
+```mermaid
+flowchart TB
+  visitor(["Visitors"]) --> edge["Cloudflare edge"]
+  people(["Founder, agents, CI"]) --> tailnet["Tailnet"]
 
-Everything that runs is a **unit**: one folder, one `manifest.yaml`, one
-release, one identity. There are three kinds of unit ([ADR-037](../decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
+  subgraph mac["The cluster Mac"]
+    subgraph node["The node: an OrbStack VM"]
+      subgraph k3s["k3s"]
+        tunnel["cloudflared"] --> traefik["Traefik"]
+        traefik --> services["Services, by capability"]
+        traefik --> applications["Applications"]
+      end
+    end
+    disk[("~/studio: volumes, backups")]
+  end
 
-| Kind          | What it is                     | Lives in                                               | Deployed by                       | Namespace                      |
-| ------------- | ------------------------------ | ------------------------------------------------------ | --------------------------------- | ------------------------------ |
-| `Host` | node, cluster and ingress telemetry | `src/kubernetes/host/` | this repository’s Deploy | `host` |
-| `Service`     | a third-party tool             | `src/kubernetes/services/<capability>/<service>/` here | this repository's Deploy, from main | `services-<capability>`       |
-| `Application` | the founder's code             | its own repository, `.infrastructure/`                 | its own CI, as its GitHub identity | `<app>-<env>` |
-
-Services and applications write the same file and get the same treatment: one schema, one
-chart, one Record, one way to declare health and flows. What differs is only
-who deploys and where the image comes from: a Service pins an upstream image
-(or builds one here from `image/Dockerfile` when the tool ships none); an
-Application's CI builds its own. os and the prober are Applications
-like any other, granted by name what they may read.
-
-## The unit folder
-
-**Whoever owns a format owns its file** ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-What is written in our vocabulary is one file under one strict schema; what is
-written in another tool's format keeps that tool's file.
-
-```text
-<unit>/                     services/<capability>/<service>/, or .infrastructure/ of an app
-  manifest.yaml             ours: identity, runtime, storage, connections, health, environments
-  telemetry/dashboards/     Grafana's: one <kind>.json per dashboard
-  telemetry/alerts/         Grafana's: one <name>.yaml per rule group, named by the file
-  upstream/                 the tool's: its chart's values.yaml, its config, its Dockerfile
-  README.md                 what the code cannot say (a service's)
+  edge -- "tunnel dialled from inside" --- tunnel
+  tailnet -- "private hosts, API server, ssh" --> traefik
+  services --- disk
+  applications --- disk
 ```
 
-| To...                                       | Open                                |
-| ------------------------------------------- | ----------------------------------- |
-| bump a version, change memory, read a secret | `runtime`                          |
-| know who talks to whom, open a flow         | `connections`                       |
-| touch a volume (the one place data is lost) | `storage`                           |
-| add a check                                 | `health`                            |
-| change a dashboard or an alert              | `telemetry/`                        |
-| tune the tool itself                        | `upstream/`                         |
+Nothing listens on a public address. Public traffic arrives through a tunnel
+the cluster dials out, private traffic over the tailnet, and the data lives on
+the Mac's disk so that the VM can be destroyed and rebuilt around it.
 
-The unit's place in the tree is also its place elsewhere: Infisical
-`/services/<capability>/<service>` or `/applications/<app>`
-([Secrets](../reference/secrets.md)), and the Grafana folder
-`Services/<capability>/<service>` or `Applications/<app>`, derived by the chart
-for its dashboards and rule groups alike
-([ADR-041](../decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
-The host level is the same word in every place: `src/kubernetes/host/` (the
-unit `platform`: the node, the cluster, the ingress), Infisical `/host`, the
-Grafana folder `Host`.
+## Three levels
 
-```text
-Grafana
-├── Host                                   cluster · ingress · node · workload, the host-* rules
-├── Services/<capability>/<service>        a third-party tool's own
-└── Applications/<app>                     the founder's code
+Everything that exists in the estate sits at one of three levels. The same
+three words name its folder, its namespace, its secrets folder and its Grafana
+folder ([Names](names.md)).
+
+| Level | What it is | Where it is declared | Who deploys it |
+| --- | --- | --- | --- |
+| **Host** | what no single service owns: the node, the cluster, the ingress seen as one | `src/kubernetes/host/`, and the Ansible host layer | this repository |
+| **Services** | third-party tools, filed by the capability they bring | `src/kubernetes/services/<capability>/<service>/` | this repository, on merge to `main` |
+| **Applications** | the founder's own code | each application's repository, `.infrastructure/` | that repository's CI, as its own identity |
+
+Host and services together are the **platform**: this repository. The
+platform plus the applications is the **estate**. The line between a service
+and an application is ownership of the code, not importance
+([ADR-037](../decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)):
+the alert relay and the prober are applications, because the founder wrote
+them.
+
+## Seven capabilities
+
+A capability is what the cluster offers, and it is the folder above a service
+([ADR-032](../decisions/032-a-capability-is-the-one-name-of-a-platform-service.md)).
+Listing `src/kubernetes/services/` lists what the cluster can do.
+
+| Capability | Brings | Services |
+| --- | --- | --- |
+| `networking` | the two ways in, names and certificates | traefik, cloudflared, external-dns, cert-manager |
+| `secrets` | each unit's secrets, synced from Infisical | infisical |
+| `registry` | the images and the published chart | zot |
+| `telemetry` | metrics, logs, traces, dashboards, alerts, the public verdict | victoria-metrics, victoria-logs, victoria-traces, otel-collector, kube-state-metrics, node-exporter, grafana, health |
+| `analytics` | product analytics for the public sites | openpanel |
+| `workspace` | where the founder and agents plan and write | plan, openknowledge |
+| `ai` | the model gateway, the MCP door, the agent control plane | cli-proxy-api, agentgateway, paperclip |
+
+There is no layer of "foundations" under "products". Everything depends on
+everything, so things are filed by what they bring. Each service's own page is
+the README of its folder; the generated list is
+[Services](../reference/services.md).
+
+The applications today are `signews-api`, `signews-web`, `jterrazz-web`,
+`spwn-web`, and three that complete the platform from outside it:
+`studio-prober` (runs every health check), `studio-alerts` (relays alerts to
+Slack) and `studio-os` (the founder's console on the estate).
+
+## One contract for everything that runs
+
+Every service and every application is a **unit**: one folder, one
+`manifest.yaml`, rendered by one chart. The manifest declares what runs, what
+it stores, who it talks to and what healthy means. The chart derives the rest:
+namespace, secrets folder, routes, certificates, network policies, probes and
+a Record that describes the unit to its readers.
+
+```mermaid
+flowchart LR
+  manifest["manifest.yaml<br/>one per unit"] --> chart["charts/manifest"]
+  chart --> objects["Workloads, volumes,<br/>routes, policies, Secret"]
+  chart --> record["Record"]
+  record --> prober["studio-prober<br/>runs the checks"]
+  record --> os["studio-os<br/>shows the estate"]
 ```
 
-One file, because its sections reference each other (a check names a
-connection, which names a workload): one schema judges them together and a
-review is one diff. Every key is [the manifest reference](../reference/manifest.md).
+The chart is published, so an application's CI renders exactly what this
+repository's deploy renders. [Units](units.md) explains the contract;
+[The boundary](boundary.md) explains what the platform may know of an
+application.
 
-## Who does what
+## Four layers of deployment
 
-Each piece has one responsibility, and what it never does is as much the
-boundary as what it does.
+A change reaches the machine through the layer that owns it.
 
-| Piece                     | Does                                                                                  | Never                                         |
-| ------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Ansible (`src/ansible/`)  | the host: VM, k3s, tailnet, firewall, backups; then runs the helmfile on the node      | holds a chart fact                            |
-| The helmfile              | derives one release per unit folder, in passes                                        | names a unit                                  |
-| `charts/manifest`         | renders one manifest: workloads, volumes, Secret, routes, policies, telemetry, Record | invents a volume's directory                  |
-| `charts/cluster`          | namespaces, RBAC, admission policies, the Record CRD, Traefik's shared objects        | renders a workload                            |
-| The catalog               | what every Service exposes, generated into the chart (`files/generated/catalog.yaml`)           | is edited by hand                             |
-| studio-actions            | an application's build, scan, manifest gate and deploy                               | owns the chart                                |
-| The admission policies    | refuse an application anything its manifest would not render                          | see a read                                    |
-| A Record                  | one per unit: what it is, exposes, consumes, and its checks, resolved                 | is written by anything but the chart          |
-| studio-prober             | runs every declared check, exposes the results                                       | holds a credential of a unit                  |
-| Grafana                   | shows every unit's dashboards; alerts on the prober's results and the platform's rules | knows a unit by name in its generic rule      |
-| studio-os                 | shows the estate from Records and VictoriaMetrics (and holds the posts)              | stores a state of the estate                  |
-| The MCP gateway           | the one door to every MCP server, by group and client                                | is bypassed                                   |
-| The Infisical operator    | syncs each unit's own folder into `<unit>-secrets`                                    | reads a folder the unit did not derive        |
+| Layer | Covers | Applied by |
+| --- | --- | --- |
+| Node | the VM itself: packages, firewall, DNS, tailnet, k3s, backups | Ansible `host.yml`, from the Mac |
+| Cluster | namespaces, RBAC, admission policies, the Record CRD | the `cluster` chart, first helmfile pass |
+| Services | one release per unit folder | the helmfile, run by CI on merge |
+| Applications | each application's own release | its own CI, through the published chart |
 
-## The platform knows an application by its grants and its Records
+The helmfile names no service: it reads the tree and derives one release per
+folder, in dependency passes
+([ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md)).
+The full path of a change, from pull request to verified deploy, is
+[Delivery](delivery.md).
 
-An application belongs to its repository: its manifest, its tests, its
-dashboards and rules are there, and its own CI renders the manifest against the
-pinned chart before anything builds. The platform never holds a copy of an
-application's manifest, and no chart test, fixture or script is keyed on one:
-the chart is proved on synthetic scenarios (`charts/manifest/ci/*-values.yaml`,
-[Testing](../guides/test.md#where-a-test-lives)), and an application learns
-what the chart refuses from its own CI.
+## The concerns, and where each is explained
 
-The platform names an application only where the name is the platform's own
-policy, each kind in one place:
+| Concern | The idea in one line | Page |
+| --- | --- | --- |
+| The machine | a VM whose existence is the only state | [The node](node.md) |
+| Traffic | a tunnel for the public, the tailnet for the rest | [Networking](networking.md) |
+| Flows | a flow exists when both ends consent | [Connections](connections.md) |
+| Protection | each gate enforced once, proved once | [Security](security.md) |
+| Secrets | a tree that mirrors the repository | [Secrets](secrets.md) |
+| Data | volumes outlive the cluster, exported every night | [Data](data.md) |
+| Signals | three stores, one collector, dashboards as files | [Telemetry](telemetry.md) |
+| Health | a unit says what healthy means, one prober checks | [Health](health.md) |
+| Alerts | a message is a request for action | [Alerting](alerting.md) |
+| AI doors | one gateway for models, one for MCP servers | [Gateways](gateways.md) |
 
-| Kind                                               | The one place                                                             |
-| -------------------------------------------------- | ------------------------------------------------------------------------- |
-| the hosts an application may route                 | `charts/cluster/values.yaml`, `applicationHosts`                          |
-| a repository deploying an app named apart from it   | `charts/cluster/values.yaml`, `repositoryApplications`                    |
-| who reads the Records, who dials every checked unit | `charts/manifest/files/generated/grants.yaml`                                       |
-| a Service consenting to an application as client   | that Service's `manifest.yaml` (`exposes ... to:`), and the generated catalog |
-| where Grafana sends a notification                 | `services/telemetry/grafana/upstream/contact-point-slack.yaml`            |
-| who the MCP gateway admits                         | `services/ai/agentgateway/generated/config.yaml`                            |
+## What was rejected
 
-Everything else the platform knows of an application it reads from the
-application's Records, live
-([ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
+- **A second target.** A rented server ran this stack until autumn 2026.
+  Keeping both meant a `target` branch in every role. The Mac is the only
+  target, and bringing a rented one back is a documented exception
+  ([Resurrect Hetzner](../guides/resurrect-hetzner.md)).
+- **A chart per kind of workload.** Two charts, one for applications and one
+  for platform services, described the same things twice and drifted
+  ([ADR-010](../decisions/010-every-workload-renders-through-two-charts.md),
+  superseded by ADR-033).
+- **A central registry of applications.** A list of applications in this
+  repository would have to change at every deploy of another repository. The
+  platform holds grants, the cluster holds Records, nothing holds a copy.
 
-## The machine
+## What can go wrong
 
-A single OrbStack VM (`studio-infrastructure`, Debian 13 trixie, arm64) on
-the dev Mac, running single-node k3s on SQLite
-([ADR-007](../decisions/007-k3s-runs-single-node-on-sqlite.md)).
-`src/scripts/deploy.sh` creates it with one `orbctl create` when it does not
-exist, Ansible configures it, and Helmfile deploys onto it.
+- **The Mac stops.** Everything stops with it: on 15 December 2026 an
+  under-voltage reset took the estate offline for about 22 minutes. Only an
+  external monitor can report that ([Alerting](alerting.md)).
+- **The disk is shared.** Volumes and their backups sit on the same disk until
+  the offsite copy exists ([TODO.md](../../TODO.md)).
+- **A provider and its consumer move apart.** During the cutover an
+  application called a renamed service for three hours. Units that depend on
+  each other switch in the same window
+  ([Rename a host](../guides/rename-a-host.md)).
 
-There is no provisioning state: the VM's existence is the state. There is no
-GitOps controller: a deploy is `helmfile apply`, run on the node from CI or
-from the Mac. There is no second target: bringing a rented one back is
-[Resurrect Hetzner](../guides/resurrect-hetzner.md)
-([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
+## Where it lives
 
-## Four layers
-
-| Layer             | What it covers                                                                                           | Applied by                                      |
-| ----------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Host              | the VM itself: `roles/{base,security,resolved,tailscale,k3s,backup}`                                     | `make deploy`, from the Mac only                |
-| Cluster           | the `cluster` release (`charts/cluster`), plus Traefik's bundled config and CoreDNS (`roles/cluster`)    | the first helmfile pass, and `roles/cluster`    |
-| Platform services | one release per `services/<capability>/<service>/manifest.yaml`, two beside an upstream chart            | Deploy on merge, or `make deploy-platform`      |
-| Applications      | each application's own repository, through the published `charts/manifest` at the version it pins       | each application's own pipeline                 |
-
-The helmfile applies its releases in passes ([ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md)):
-`cluster` (namespaces, policies, the Record CRD), `operators` (a unit whose
-upstream chart installs CRDs others use: cert-manager, the Infisical
-operator), `claims` (every `<service>-manifest` an upstream chart mounts),
-then everything else.
-
-## Two ways in, neither an open port
-
-Public traffic arrives through an outbound tunnel: the Cloudflare edge, then
-`cloudflared` in `services-networking`, then Traefik's `tunnel` entrypoint,
-then the unit; external-dns writes each public host's record off its
-IngressRoute. Private traffic (every `*.internal` and `*.staging` host, the
-API server) is tailnet-only: Traefik's LoadBalancer admits the Tailscale range
-alone, a private route sits on `websecure`, which cloudflared cannot reach,
-and the nft guard keeps every other port of the node shut
-([ADR-002](../decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md),
-[ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md),
-[ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md),
-[ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
-
-```text
- INTERNET · Cloudflare edge                     TAILNET · SSH, CI runners, laptops
-        ▲ outbound QUIC tunnel                    │ tailscale0, 100.64.0.0/10
-┌───────┼─── OrbStack VM · nft guard ─────────────┼─────────────────────────┐
-│ ┌─────┼───── k3s ───────────────────────────────┼───────────────────────┐ │
-│ │ cloudflared ──► :tunnel ── Traefik ── :websecure ◄── klipper-lb       │ │
-│ │ services-networking  │                 │  admits the tailnet alone    │ │
-│ │                      ▼                 ▼                              │ │
-│ │      public: jterrazz.com      private: *.internal.jterrazz.com       │ │
-│ │      sig.news · spwn.sh                 *.staging.jterrazz.com        │ │
-│ └───────────────────────────────────────────────────────────────────────┘ │
-└───────────────────────────────────────────────────────────────────────────┘
-```
-
-## Data outlives the cluster
-
-Every volume is a hostPath PersistentVolume, `Retain`, under
-`/srv/studio/volumes`, a symlink to `~/studio/volumes` on the Mac
-through OrbStack's `/mnt/mac` share, so `make destroy && make deploy` repaves
-the VM and keeps the data
-([ADR-008](../decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
-A volume's directory is the one fact never derived: `storage.<volume>.path` is
-always written; a test pins every Service's, and the rule an Application's
-follows (`/srv/studio/volumes/<instance>`). Every volume is exported each
-night; how, and how it comes back, is [Operate](../guides/operate.md#backups).
-
-## Names
-
-Every name says who owns the thing
-([ADR-023](../decisions/023-names-follow-the-owner-and-one-name-runs-through-everything.md)).
-A service namespace is `services-<capability>`, derived from its directory; which service runs in which is
-[Services](../reference/services.md). An application is `<brand>-<role>`
-(`studio-os`, `signews-api`): that one name is its release, image, volume,
-data directory and Infisical folder, with a namespace `<app>-<env>` per
-environment, created by its own deploy, with the environment as its suffix.
-
-Every namespace but Kubernetes' own carries `studio.jterrazz.com/tier:
-service | application`, and an app namespace also `studio.jterrazz.com/repository`,
-`studio.jterrazz.com/app` and `studio.jterrazz.com/environment`, which the ownership policy and the
-platform contract select on. Every key the estate invents is under
-`studio.jterrazz.com/`.
-
-The platform layer runs through `playbooks/platform.yml`. Its services live
-in `services-<capability>`. The `host` unit owns the dashboards and rules for
-the node, cluster and ingress. The cluster publishes its Record in `host`.
-
-A capability groups services in the tree. A service can also expose a named
-connection to a consumer. For example, the `ai` capability contains the
-provider of the `gateway-ai` connection.
-
-## The tree
-
-- `src/ansible/playbooks/site.yml` runs `host.yml`, then `platform.yml`.
-  CI runs only the platform playbook. It prepares the node for the releases,
-  bootstraps credentials and applies the helmfile in dependency order.
-- `src/kubernetes/policy/applications.yaml` declares each application's hosts
-  and grants. `policy/cluster.yaml` sets environments and pod security.
-- `src/kubernetes/charts/manifest/files/names.yaml` defines the names shared
-  by the chart and its consumers. `make generate` writes the catalog of
-  Records, grants and gateway configuration. Edit the sources, then regenerate.
-- `src/kubernetes/services/<capability>/<service>/` and `src/kubernetes/host/`
-  hold the manifests from which the helmfile derives the releases.
-- `src/scripts/` holds the deployment, generation and verification tools.
-  `specs/specs/` exercises the cluster contract.
+| Path | Holds |
+| --- | --- |
+| `src/ansible/` | the node layer, then the play that runs the helmfile |
+| `src/kubernetes/helmfile.yaml.gotmpl` | every platform release, derived from the tree |
+| `src/kubernetes/charts/` | `cluster` and `manifest` |
+| `src/kubernetes/policy/` | what the platform grants applications |
+| `src/kubernetes/host/`, `src/kubernetes/services/` | the units |
+| `src/scripts/` | deploy, generate, render, back up, drill |
+| `specs/` | the platform contract, run against the live cluster |

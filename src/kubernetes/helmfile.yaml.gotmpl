@@ -58,7 +58,7 @@
        the cluster, the ingress), a level of the tree as Infisical's /host and Ansible's host layer
        are; its Grafana folder is `Host` (ADR-041). It runs nothing and is named in its manifest,
        not after its folder.
-       Its release is its name, `host`, in services-telemetry, Grafana's namespace. */}}
+       Its release is its name, `host`, in its own namespace, `host`. */}}
 {{- if isFile "host/manifest.yaml" }}
 {{- $manifest := readFile "host/manifest.yaml" | fromYaml }}
 {{- if or (ne $manifest.kind "Host") (hasKey $manifest "runtime") }}

@@ -26,15 +26,17 @@ reaches.
 | Need                                              | Read                                  |
 | ------------------------------------------------- | ------------------------------------- |
 | The map of the manual                             | `docs/README.md`                      |
-| How it fits together, and how things are named    | `docs/concepts/architecture.md`       |
+| How it fits together                              | `docs/concepts/architecture.md`       |
+| How things are named, and the kept exceptions     | `docs/concepts/names.md`              |
 | What keeps a request out, and what proves it      | `docs/concepts/security.md`           |
-| Who may talk to whom, health, MCP                 | `docs/concepts/{connections,health,mcp}.md` |
+| Who may talk to whom, health, the AI doors        | `docs/concepts/{connections,health,gateways}.md` |
 | Deploying an app: what the contract is            | `docs/reference/deploy-contract.md`   |
 | Every `manifest.yaml` key                         | `docs/reference/manifest.md`          |
 | Adding a service, an app, a check, an MCP server  | `docs/guides/add-*.md`, `expose-an-mcp.md` |
 | Editing a manifest, values file, template or role | `docs/guides/develop.md`              |
 | Where a secret lives                              | `docs/reference/secrets.md`           |
-| Troubleshooting, repave, backup, restore          | `docs/guides/operate.md`              |
+| Troubleshooting                                   | `docs/guides/operate.md`              |
+| Backup, restore, repave, rotate, database majors  | `docs/guides/{back-up-and-restore,repave-the-cluster,rotate-a-credential,upgrade-a-datastore}.md` |
 | What proves a change, and what a deploy proves    | `docs/guides/test.md`                 |
 | Why a choice was made                             | `docs/decisions/`                     |
 | Dashboards and alert rules                        | the `studio-telemetry` skill      |
@@ -62,12 +64,14 @@ orb -m studio-infrastructure -u root kubectl get pod -A   # cluster access from 
   on a chart that differs from the one published at its version.
 - **Never reintroduce a second deployment target** (`target`, `manageDns`,
   `deployment_target`).
-- **Never `kubectl create ns`**: platform namespaces are declared in
-  `src/kubernetes/charts/cluster/values.yaml`, and an app's are created by its
-  deploy as `<app>-<env>`, or `<app>` for a shared app.
+- **Never `kubectl create ns`**: a service's namespace is derived from its
+  capability folder by the helmfile, and an app's are created by its deploy as
+  `<app>-<env>`.
 - **Never name an app after anything but its owner**: `<brand>-<role>`
   (`studio-os`, `signews-api`), one name for its release, image,
-  volume, data directory and Infisical folder (ADR-023).
+  volume, data directory and Infisical folder (ADR-045).
+- **Never spell a namespace, a secrets folder or a volume root by hand**: they
+  derive from `src/kubernetes/charts/manifest/files/names.yaml`.
 - **Never commit a secret**: Infisical holds them; `.env` holds only the
   identity that reads it.
 - **Never change a unit's name, capability, volume name or `storage.<v>.path`
