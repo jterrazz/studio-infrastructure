@@ -54,7 +54,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["ci-shared-service.json"]
-          pattern: /d/platform-workload\?var-namespace=ci-shared\\u0026var-container=ci-shared
+          pattern: /d/host-workload\?var-namespace=ci-shared\\u0026var-container=ci-shared
 
   - it: provisions the alert rules
     template: templates/telemetry.yaml

@@ -49,9 +49,9 @@ broken query green forever. */ -}}
 {{- $links := list (dict "type" "dashboards" "tags" (list $owner) "asDropdown" false "includeVars" true "keepTime" true "title" $owner) }}
 {{- /* invariant: the generic workload dashboard, so a unit's own never copies its CPU, memory and log panels.
        outside: host/telemetry/dashboards/workload.json, by its derived uid. */}}
-{{- if and $unit.workloads (ne $uid "platform-workload") }}
+{{- if and $unit.workloads (ne $uid "host-workload") }}
 {{- $links = append $links (dict "type" "link" "title" "workload" "icon" "dashboard" "keepTime" true "targetBlank" false
-      "url" (printf "/d/platform-workload?var-namespace=%s%s" $.Release.Namespace (ternary (printf "&var-container=%s" (keys $unit.workloads | first)) "" (eq (len $unit.workloads) 1)))) }}
+      "url" (printf "/d/host-workload?var-namespace=%s%s" $.Release.Namespace (ternary (printf "&var-container=%s" (keys $unit.workloads | first)) "" (eq (len $unit.workloads) 1)))) }}
 {{- end }}
 {{- $_ := set $doc "links" $links }}
 ---
