@@ -284,6 +284,7 @@ check "and says why" contains "$root/stderr" "no persistent volume found"
 
 echo
 # hazard: simulate a writer that returned success but omitted an eligible row.
+cp "$(dirname "$EXPORT")/export-counts.sh" "$root/"
 sed '/record .* postgres .* ok$/d' "$EXPORT" > "$root/missing-row.sh"
 EXPORT="$root/missing-row.sh"
 incomplete() { ! PATH="$root/bin:$PATH" STUB_STAMP=29990104T000000Z run; }
