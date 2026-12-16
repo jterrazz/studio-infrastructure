@@ -76,40 +76,12 @@ Redis is a rebuildable queue, exported by nothing.
 
 ## The PostgreSQL major migration
 
-How OpenPanel's PostgreSQL went from 14 to 17, kept for the next major: about
-15 minutes of dashboard and ingest downtime at this data size. Dump with the
-newer major's `pg_dumpall`. The namespace's egress baseline refuses a throwaway
-`kubectl run` pod, so run the newer client as an ephemeral container inside the
-PostgreSQL pod, under `--profile=baseline`: the default debug profile adds
-`SYS_PTRACE`, which Pod Security refuses.
-
-```bash
-# 1. Stop the writers, not postgres; keep the deploy workflow quiet meanwhile.
-kubectl scale -n platform-analytics --replicas=0 deploy/openpanel-api deploy/openpanel-worker deploy/openpanel-dashboard
-
-# 2. Dump with the newer client; check it ends in \unrestrict and holds every CREATE TABLE.
-kubectl debug -q -i pod/<openpanel-postgres-pod> -n platform-analytics --profile=baseline \
-  --image=postgres:<new>-alpine --env PGPASSWORD="$POSTGRES_PASSWORD" -- \
-  pg_dumpall -h 127.0.0.1 -U openpanel --quote-all-identifiers > openpanel-all-$(date +%F).sql
-
-# 3. Stop postgres and MOVE the old data aside: it is the rollback.
-kubectl scale -n platform-analytics --replicas=0 deploy/openpanel-postgres
-mv ~/.studio-infrastructure/data/openpanel/postgres/pgdata \
-   ~/.studio-infrastructure/data/openpanel/postgres/pgdata-pg<old>-$(date +%F)
-mkdir -p ~/.studio-infrastructure/data/openpanel/postgres/pgdata
-
-# 4. Bump openpanel-postgres' image in the manifest and deploy it.
-kubectl rollout status -n platform-analytics deploy/openpanel-postgres --timeout=180s
-
-# 5. Restore, then bring the writers back; openpanel-api migrates on boot.
-kubectl exec -i -n platform-analytics deploy/openpanel-postgres -- \
-  psql -X -U openpanel -d postgres < openpanel-all-YYYY-MM-DD.sql
-kubectl scale -n platform-analytics --replicas=1 deploy/openpanel-api deploy/openpanel-worker deploy/openpanel-dashboard
-```
-
-Verify that `\dt` lists the tables, the dashboard loads its projects and a test
-event reaches ClickHouse. To roll back, scale everything to 0, move the old
-directory back to `pgdata`, restore the old image and scale up.
+For the move from PostgreSQL 17 to 18 and every later major, use
+`src/scripts/postgres-major.sh` around the deployment. Stop the writers
+`openpanel-api`, `openpanel-worker` and `openpanel-dashboard` together.
+[Operate](../../../../../docs/guides/operate.md#a-postgresql-major) covers
+the dump, restore, table counts and rollback. The previous upgrade from
+14 to 17 took about 15 minutes of dashboard and ingest downtime.
 
 ## Alerts
 
