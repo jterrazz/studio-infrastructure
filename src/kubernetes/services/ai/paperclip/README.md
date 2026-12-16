@@ -13,7 +13,7 @@ tailnet ─► paperclip.internal.jterrazz.com ─► Traefik ─► paperclip �
 | Workload             | Role                                                              |
 | -------------------- | ----------------------------------------------------------------- |
 | `paperclip`          | the server, UI and API; migrates on boot; drives the agents over ssh |
-| `paperclip-postgres` | PostgreSQL 17, reached by `paperclip` alone                       |
+| `paperclip-postgres` | PostgreSQL 18, reached by `paperclip` alone                       |
 
 It is here because the agents need one place that holds their company, their tasks
 and their schedules, on the founder's machine. Its boundary: the tailnet and signed-in
