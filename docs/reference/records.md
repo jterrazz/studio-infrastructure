@@ -31,9 +31,9 @@ name in two namespaces is two units (an application's staging and prod).
 | Field         | Holds                                                                                     |
 | ------------- | ----------------------------------------------------------------------------------------- |
 | `namespace`   | required; equal to `metadata.namespace`                                                    |
-| `kind`        | required; `Service` or `Application`                                                       |
+| `kind`        | required; `Host`, `Service` or `Application`                                                       |
 | `capability`  | required; a Service's capability, `application` for an Application                        |
-| `environment` | required; an application's environment or `shared`; `prod` for a Service                   |
+| `environment` | required; the application environment, or `prod` for the Host and Services                   |
 | `title`       | required                                                                                  |
 | `description`, `owner`, `repository`, `links` | optional; `links` is `[{ name, url }]`                     |
 | `workloads`   | required; `[{ name, image, kind }]`, `kind` `Deployment` or `CronJob`                      |

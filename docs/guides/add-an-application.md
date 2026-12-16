@@ -65,7 +65,7 @@ pinned chart and checks its hosts against `applicationHosts`
 
 - **Secrets**: create `/applications/<app>` in Infisical's
   `studio-infrastructure` project, in each environment the app deploys to
-  (`prod` alone for a shared app), with the keys its workloads list.
+  with the keys its workloads list.
 - **GitHub**: an environment that deploys from `main` or a `v*` tag only; an
   environment with no branch policy lets any branch join the tailnet.
 

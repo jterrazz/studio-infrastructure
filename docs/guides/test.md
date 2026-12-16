@@ -68,7 +68,7 @@ fixtures reach, under `src/kubernetes/charts/manifest/ci/`:
 | Fixture                                 | Reaches                                                                                  |
 | --------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `test-values.yaml`                      | an Application, every key, in `prod` and `staging`                                       |
-| `application-shared-values.yaml`        | the smallest shared Application                                                          |
+| `application-shared-values.yaml`        | a production-only Application                                                          |
 | `api-with-storage-values.yaml`          | an API in two environments that differ: startup task, secrets, a volume, an `mcp` entry |
 | `web-public-values.yaml`                | a public site with redirects, at the heap-cap threshold                                  |
 | `web-tailnet-with-storage-values.yaml`  | a tailnet-only app with a database and two checks                                        |
@@ -129,7 +129,7 @@ probed today with no edit here.
 | `cluster/rbac/github-actions.test.ts`             | the app deployers may create namespaces, and neither list Secrets nor exec anywhere                                                    | the API server           |
 | `cluster/traefik/service.test.ts`                 | no Service holds a nodePort, and Traefik admits `100.64.0.0/10` alone                                                                  | the API server           |
 | `cluster/traefik/entrypoints.test.ts`             | every route sits on `tunnel` or `websecure` alone, no private host on the tunnel, a route published exactly when public                | the API server           |
-| `cluster/namespaces/ownership.test.ts`            | every namespace states its tier; a platform one is `platform-*`, an app one `<app>-<env>`, or `<app>` when shared, with its repository | the API server           |
+| `cluster/namespaces/ownership.test.ts`            | every namespace states its tier; a service lives in `services-<capability>` and an application in `<app>-<env>`, with its repository | the API server           |
 | `cluster/network-policies/`                       | every NetworkPolicy selects pods some controller creates, and every peer it names exists                                               | the API server           |
 | `health/workloads/ready.test.ts`                  | every controller runs as many ready pods as it asks for, and every CronJob's last run succeeded                                        | the API server           |
 | `health/services/endpoints.test.ts`               | every Service that selects pods has a ready one behind it                                                                              | the API server           |

@@ -49,7 +49,7 @@ A unit's live in its folder, `telemetry/dashboards/<kind>.json` and
 `telemetry/alerts/<name>.yaml`, a Service's here and an application's in its
 own repository ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 They ship with the unit's next deploy, provisioned from its primary release
-alone (a Service, an application's `prod`, a shared application), and checked
+alone (the Host, a Service or an application's `prod`), and checked
 in every environment, so a bad file fails staging first. A rule removed stays
 in Grafana's database until a `deleteRules` file deletes it. How a dashboard is
 built is the `studio-telemetry` skill and

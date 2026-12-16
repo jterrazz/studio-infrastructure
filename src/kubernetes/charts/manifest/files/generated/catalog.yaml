@@ -588,7 +588,7 @@
     capability: telemetry
     chart:
       name: prometheus-node-exporter
-      version: 6.0.0
+      version: 6.0.1
     checks:
       - absent: fail
         below: 1
