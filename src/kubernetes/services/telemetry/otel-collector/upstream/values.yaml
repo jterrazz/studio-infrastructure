@@ -147,13 +147,11 @@ config:
 
     # hazard: openpanel-dashboard prints its whole environment, secrets included, on every server render
     # (OpenPanel 2.3.0); none of the dump's lines reaches the store.
-    # hazard: temporary: also op-dashboard, the container's name before 2026-12-15, so no dump
-    # leaks while one deploy replaces it; the follow-up keeps openpanel-dashboard alone.
     filter/drop-env-dumps:
       error_mode: ignore
       logs:
         log_record:
-          - 'IsMatch(resource.attributes["k8s.container.name"], "^(openpanel|op)-dashboard$") and IsMatch(body, "^(ENVS \\{|\\}|\\s+[A-Za-z0-9_]+: .*)$")'
+          - 'resource.attributes["k8s.container.name"] == "openpanel-dashboard" and IsMatch(body, "^(ENVS \\{|\\}|\\s+[A-Za-z0-9_]+: .*)$")'
 
     # invariant: Traefik's access lines become fields (RequestHost, RequestPath, DownstreamStatus,
     # Duration, KubernetesIngressRouteNamespace...), so a dashboard filters on them instead of

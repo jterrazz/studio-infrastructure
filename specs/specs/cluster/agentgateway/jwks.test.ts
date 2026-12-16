@@ -49,7 +49,7 @@ async function runsAnApplication(): Promise<boolean> {
         'get',
         'namespaces',
         '-l',
-        `${TIER} in (app,application)`,
+        `${TIER}=application`,
         '-o',
         'name',
     ]);

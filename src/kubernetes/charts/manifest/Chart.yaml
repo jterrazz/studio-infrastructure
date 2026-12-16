@@ -46,4 +46,6 @@ type: application
 # entries select app.kubernetes.io/name: openpanel-api and openpanel-dashboard. No application
 # consumes OpenPanel: an application on 2.6.0 renders as before and needs no redeploy.
 # 2.7.1 also retires the portal access to Records and queries once studio-os serves both.
-version: 2.7.1
+# hazard: 2.9.0 selects only service and application. Every namespace must already have its
+# new tier. Clients use gateway-ai, gateway-mcp and os before the transition grants go.
+version: 2.9.0

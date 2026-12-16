@@ -11,10 +11,9 @@ ContextForge, is
 
 The host names the contract a client configures, never the software. The unit is named
 after its software, as every Service is (ADR-037): it was `mcp-gateway` until 2026-12-15,
-a name that only repeated its role beside the host. `agentgateway.internal.jterrazz.com`,
-the former host, is served beside the new one (no redirect: an MCP client POSTs with its
-token) until its route counts no request for 7 days ([TODO](../../../../../TODO.md),
-Retired names).
+a name that only repeated its role beside the host. Its former host,
+`agentgateway.internal.jterrazz.com`, was served beside the new one until nothing called it
+(2026-12).
 
 ```text
 founder's Claude Code ─┐ token of mcp-client-founder           ┌─► openknowledge
@@ -50,8 +49,7 @@ One workload, `agentgateway`: one Rust binary, whose whole catalogue is
   `home` group waits, whole, in `upstream/inactive.yaml`.
 - **A client** is a ServiceAccount: `mcp-client-founder` and `mcp-client-agents`, rendered
   in `platform-ai` from `connections.clients`, and the prober's own (`studio-prober` in
-  its namespace). Its token has audience `gateway-mcp` (the host's word; `mcp-gateway`, the audience of
-  the tokens minted on 2026-12-15, is accepted beside it until they are re-minted) and is checked offline against
+  its namespace). Its token has audience `gateway-mcp`, the host's word, and is checked offline against
   the cluster's public key, written in the file (`jwtAuth.jwks`).
 - **Who enters a group** is its `authorization` rules (namespace and ServiceAccount):
   anyone else gets 403, a missing, forged, expired or wrongly addressed token 401.

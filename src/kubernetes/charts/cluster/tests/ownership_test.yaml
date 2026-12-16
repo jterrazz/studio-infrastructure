@@ -196,6 +196,15 @@ tests:
       - failedTemplate:
           errorMessage: "applicationHosts.example-reader: reader.jterrazz.com is public, and example-reader is granted `records`: a reader of the estate is granted tailnet hosts (*.internal.jterrazz.com) alone"
 
+  - it: grants no repository a second application by default
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.variables[?(@.name == "repositoryApps")].expression
+          value: "{}"
+
   - it: hands the policy the repositories values.yaml pairs with an app named apart from them
     set:
       repositoryApplications: { example-monorepo: [example-console] }

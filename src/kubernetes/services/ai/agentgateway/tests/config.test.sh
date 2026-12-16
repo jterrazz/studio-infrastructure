@@ -89,9 +89,9 @@ for unit in $wanted; do case " $consumes " in *" $unit "*) ;; *) lacking+="$unit
 check "the gateway consumes every unit whose server it dials" equals "$lacking" ""
 
 check "no client is a key: no apiKey policy is left" equals "$(grep -c 'apiKey' "$CONFIG" || true)" "0"
-check "a client is a ServiceAccount token, judged strictly, for its audience gateway-mcp (and mcp-gateway, retired) and the cluster's issuer" equals \
+check "a client is a ServiceAccount token, judged strictly, for its audience gateway-mcp and the cluster's issuer" equals \
     "$(yq -r '.mcp.policies.jwtAuth | [.mode, (.audiences | join(",")), .issuer] | join(" ")' "$CONFIG")" \
-    "strict gateway-mcp,mcp-gateway https://kubernetes.default.svc.cluster.local"
+    "strict gateway-mcp https://kubernetes.default.svc.cluster.local"
 check "the JWKS is written in the config, one RSA key at least" test \
     "$(yq -r '.mcp.policies.jwtAuth.jwks' "$CONFIG" | yq -p json -r '[.keys[] | select(.kty == "RSA" and .n != "")] | length' 2> /dev/null || echo 0)" -ge 1
 check "one dead server leaves its group (failOpen), and a listing is one request (stateless)" equals \
