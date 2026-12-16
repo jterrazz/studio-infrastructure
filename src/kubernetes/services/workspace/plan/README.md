@@ -15,7 +15,7 @@ plan-api, plan-worker ─► plan-postgres · plan-objects
 | `plan-api`      | the API and `/mcp`; its `migrate` creates the bucket and migrates     |
 | `plan-worker`   | webhook and notification delivery, imports, the agent schedules         |
 | `plan-web`      | the Next.js UI                                                          |
-| `plan-postgres` | PostgreSQL 17, reached by the unit's own workloads alone             |
+| `plan-postgres` | PostgreSQL 18, reached by the unit's own workloads alone             |
 | `plan-objects`  | RustFS, the S3 store for attachments, the same                          |
 
 ## Why it is here
