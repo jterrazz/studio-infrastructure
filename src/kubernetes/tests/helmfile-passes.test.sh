@@ -62,7 +62,7 @@ check "every unit's context.level is written by the helmfile" empty "$level_not_
 host_units=$(jq -r '
     .[] | select(.chart == "./charts/manifest")
     | select([.values[]? | objects | .context.level? ] | any(. == "host")) | .name' <<< "$state" | tr '\n' ' ')
-check "only the host/ unit is at the host level" test "$host_units" = "platform "
+check "only the host/ unit is at the host level" test "$host_units" = "host "
 
 echo "$checks checks, $failures failures"
 [ "$failures" = 0 ]

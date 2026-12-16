@@ -104,6 +104,22 @@ tests:
             ports: [{ port: 4318 }]
         documentSelector: { path: metadata.name, value: ci-test-app }
 
+  - it: opens a port once when two entries of the provider expose it, a capability beside its former name
+    documentSelector: { path: metadata.name, value: ci-test-app }
+    set:
+      context.catalog.units.ci-provider.exposes:
+        - { name: api, port: 8317, to: [ci-test-app], selector: { app.kubernetes.io/name: ci-provider-api, studio.jterrazz.com/unit: ci-provider } }
+        - { name: api-former, port: 8317, to: [ci-test-app], selector: { app.kubernetes.io/name: ci-provider-api, studio.jterrazz.com/unit: ci-provider } }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-analytics } }
+                podSelector: { matchLabels: { app.kubernetes.io/name: ci-provider-api, studio.jterrazz.com/unit: ci-provider } }
+            ports: [{ port: 8317 }]
+          count: 1
+
   - it: never opens a port the provider exposes to someone else
     documentSelector: { path: metadata.name, value: ci-test-app }
     asserts:

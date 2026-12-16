@@ -7,7 +7,7 @@ groups:
 - orgId: 1
   interval: 1m
   rules:
-  - uid: platform-pod-crashloop
+  - uid: host-pod-crashloop
     title: Container restarting
     condition: C
     for: 0s
@@ -17,7 +17,7 @@ groups:
     annotations:
       summary: '{{ $labels.namespace }}/{{ $labels.pod }} restarted more than 3 times in 30 minutes.'
       value: '{{ humanize $values.B.Value }} restarts in 30 min (alert over 3)'
-      __dashboardUid__: platform-cluster
+      __dashboardUid__: host-cluster
       __panelId__: '4'
     data:
     - refId: A
@@ -47,7 +47,7 @@ groups:
             type: gt
             params:
             - 3
-  - uid: platform-deployment-unavailable
+  - uid: host-deployment-unavailable
     title: Deployment short of ready replicas
     condition: C
     for: 15m
@@ -57,7 +57,7 @@ groups:
     annotations:
       summary: '{{ $labels.namespace }}/{{ $labels.deployment }} has had unavailable replicas for 15 minutes.'
       value: '{{ humanize $values.B.Value }} replica(s) unavailable'
-      __dashboardUid__: platform-cluster
+      __dashboardUid__: host-cluster
       __panelId__: '3'
     data:
     - refId: A
@@ -87,7 +87,7 @@ groups:
             type: gt
             params:
             - 0
-  - uid: platform-scrape-target-down
+  - uid: host-scrape-target-down
     title: Scrape target down
     condition: C
     for: 10m

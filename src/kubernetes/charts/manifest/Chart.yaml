@@ -32,4 +32,11 @@ type: application
 # 2.4.0 also links a unit's dashboards to the generic Workload dashboard by its new uid,
 # host-workload (was platform-workload): the host unit is `host` (src/kubernetes/host/), deployed
 # with this version, so an application on 2.3.0 links a uid that is gone until it redeploys.
-version: 2.4.0
+# value: 2.6.0 adds the capability `gateway-ai` (cli-proxy-api), which injects GATEWAY_AI_BASE_URL; during the
+# transition `gateway-ai` and `intelligence`, its former name, each inject both GATEWAY_AI_BASE_URL and
+# STUDIO_INTELLIGENCE_BASE_URL, so an application moves to the new names on its own schedule. An
+# application on 2.4.0 renders as before.
+# value: 2.6.0 grants studio-os the Records (files/grants.yaml) and admits it on victoria-metrics'
+# query path (the catalog): os, the one app that replaces studio-console and studio-portal. An
+# application on 2.4.0 renders as before; studio-portal keeps its grant until its release is gone.
+version: 2.6.0

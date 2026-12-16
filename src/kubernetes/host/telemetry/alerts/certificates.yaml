@@ -6,7 +6,7 @@ groups:
 - orgId: 1
   interval: 1m
   rules:
-  - uid: platform-certificate-expiring
+  - uid: host-certificate-expiring
     title: Certificate within 14 days of expiry
     condition: C
     for: 1h

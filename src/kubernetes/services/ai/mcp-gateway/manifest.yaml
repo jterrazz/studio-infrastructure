@@ -33,11 +33,24 @@ runtime:
 
 connections:
   exposes:
-    # hazard: the host keeps the tool's name: every client's configuration holds this URL.
+    # hazard: this host moves to gateway-mcp.internal.jterrazz.com in the next change, never in the one
+    # that adds its retired twin below: a route whose host changes while its twin is created leaves
+    # the host unrouted for about 2 s (rehearsal, 2026-12-15).
     - name: web
       kind: http
       host: agentgateway.internal.jterrazz.com
       to: [tailnet]
+    # invariant: a retired host is an entry named `retired-<its first label>`, so its route is
+    # `<unit>-retired-<label>` and Host > Ingress, Retired hosts, counts it without a list.
+    # hazard: retired, served beside the new host and never redirected (an MCP client POSTs with
+    # its token and does not follow a redirect): removed once its route has counted no request for
+    # 7 days (Host > Ingress, Retired hosts; TODO.md, Retired names).
+    - name: retired-agentgateway
+      kind: http
+      host: agentgateway.internal.jterrazz.com
+      to: [tailnet]
+      # invariant: no probe of ours calls it, so its count is its real clients alone.
+      smoke: false
     # value: per group, server, tool and client: requests, refusals and their reason.
     - name: metrics
       kind: http

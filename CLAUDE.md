@@ -18,7 +18,7 @@ every release from the tree and names no service.
 
 Each unit declares its flows (`connections`, consent from both sides) and its
 health (`health.checks`); the chart publishes both in a Record, which the
-prober and the portal only list. Dashboards and rules are Grafana's files in
+prober and os only list. Dashboards and rules are Grafana's files in
 `telemetry/`, a tool's own config in `upstream/`. MCP servers are reached
 through `ai/mcp-gateway` alone. `specs/` is the platform contract, a
 TypeScript suite on `@jterrazz/test` run against the live cluster.

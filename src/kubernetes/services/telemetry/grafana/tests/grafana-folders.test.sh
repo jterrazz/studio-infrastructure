@@ -147,20 +147,20 @@ state '{"folders": [
   {"uid": "ag7crwuhnfx1cd", "title": "contract-probe-prober", "parent": null},
   {"uid": "ag7crwuimehvkb", "title": "contract-probe-prober", "parent": null}],
  "dashboards": [
-  {"uid": "platform-node", "title": "platform / Node", "folder": "pl", "provisioned": true},
+  {"uid": "host-node", "title": "platform / Node", "folder": "pl", "provisioned": true},
   {"uid": "cli-proxy-api-service", "title": "cli-proxy-api / Service", "folder": "cp", "provisioned": true},
   {"uid": "contract-probe-api-service", "title": "contract-probe-api / Service", "folder": "sa", "provisioned": true},
   {"uid": "contract-probe-web-service", "title": "contract-probe-web / Service", "folder": "jw", "provisioned": true},
   {"uid": "contract-probe-prober-studio", "title": "contract-probe-prober / Studio", "folder": "ag7crwuhnfx1cd", "provisioned": true}],
  "rules": [
-  {"uid": "platform-node-disk", "folder": "pl"}, {"uid": "cli-proxy-api-refresh-failing", "folder": "cp"},
+  {"uid": "host-node-disk", "folder": "pl"}, {"uid": "cli-proxy-api-refresh-failing", "folder": "cp"},
   {"uid": "contract-probe-retired-refresh-failing", "folder": "si"}, {"uid": "contract-probe-retired-callers-failing", "folder": "si"},
   {"uid": "contract-probe-api-eventloop-lag", "folder": "sa"},
   {"uid": "contract-probe-check-failing", "folder": "ag7crwuimehvkb"}, {"uid": "contract-probe-prober-silent", "folder": "ag7crwuimehvkb"},
   {"uid": "contract-probe-prober-blind", "folder": "ag7crwuimehvkb"}, {"uid": "contract-probe-prober-empty", "folder": "ag7crwuimehvkb"},
   {"uid": "contract-probe-prober-refusing", "folder": "ag7crwuimehvkb"}]}'
 # shellcheck disable=SC2086
-provide platform-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag $PROBER_RULES
+provide host-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag $PROBER_RULES
 run prod
 check "authenticates with the rendered alerts sidecar environment" equals "$(cat "$work/prod.code")" 0
 check "production's state: nothing on stderr" equals "$(cat "$work/prod.err")" ""
@@ -218,7 +218,7 @@ check "second run: exits 0, deletes nothing" equals "$(cat "$work/rebuilt2.code"
 
 # outside: 4. the platform unit moves to the host level (charts/manifest 2.3.0), from production's tree
 # of 2026-12-15 evening. The rules reload first; the dashboards follow at the sidecar's next write.
-PLATFORM_RULES="platform-node-disk platform-mac-disk platform-node-memory platform-pod-crashloop platform-deployment-unavailable platform-scrape-target-down platform-certificate-expiring platform-backup-stale platform-export-stale"
+PLATFORM_RULES="host-node-disk host-mac-disk host-node-memory host-pod-crashloop host-deployment-unavailable host-scrape-target-down host-certificate-expiring host-snapshot-stale host-export-stale"
 prod_evening() { # $1: the folder of the platform's rules, $2: the folder of its dashboards
     python3 -c '
 import json, sys

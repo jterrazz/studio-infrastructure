@@ -1,12 +1,12 @@
 apiVersion: studio.jterrazz.com/v2
 kind: Service
 
-# invariant: the platform as a whole: what no single service owns. It runs nothing; it carries the
+# invariant: the host as a whole: what no single service owns. It runs nothing; it carries the
 # dashboards and alert rules of the node, the cluster and the ingress, in the Grafana folder
-# `Host` (derived from its place, src/kubernetes/host/, ADR-041), and the generic `platform-workload` dashboard every unit's own links to (ADR-027).
+# `Host` (derived from its place, src/kubernetes/host/, ADR-041), and the generic `host-workload` dashboard every unit's own links to (ADR-027).
 identity:
-  name: platform
-  title: Platform
+  name: host
+  title: Host
   description: The node, the cluster and the ingress, seen as one.
   owner: studio
   links:

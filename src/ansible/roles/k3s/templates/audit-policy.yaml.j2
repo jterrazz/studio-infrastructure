@@ -71,8 +71,12 @@ rules:
 
   # value: the operator rewrites each InfisicalSecret's status on every resync, 39% of all
   # events; its writes to the Secrets it syncs still land below.
+  # hazard: temporary: both names until the host layer has run after the operator's rename
+  # (services/secrets/infisical, fullnameOverride); the follow-up keeps the new one alone.
   - level: None
-    users: ["system:serviceaccount:platform-secrets:infisical-secre-controller-manager"]
+    users:
+      - "system:serviceaccount:platform-secrets:infisical-controller-manager"
+      - "system:serviceaccount:platform-secrets:infisical-secre-controller-manager"
     resources:
       - group: secrets.infisical.com
         resources: ["infisicalsecrets", "infisicalsecrets/status"]

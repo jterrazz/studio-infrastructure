@@ -11,7 +11,7 @@ The CRD is `src/kubernetes/charts/cluster/templates/crds/record.yaml`.
   the unit, in the unit's namespace (a staging release writes its own, in its
   own namespace). Nothing else writes one, and the policy `record-identity`
   judges every write, the platform's deploy included.
-- **Read** by `studio-prober` and `studio-portal` alone, granted by name in
+- **Read** by `studio-prober` and `studio-os` alone, granted by name in
   `charts/manifest/files/grants.yaml` (`consumes: [records]`). Their
   ServiceAccount is bound to the ClusterRole `record-reader`, which grants one
   verb: `list` on `records`. No `get`, no `watch`.

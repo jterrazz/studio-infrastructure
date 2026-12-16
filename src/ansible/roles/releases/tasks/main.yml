@@ -129,6 +129,21 @@
   vars:
     helmfile_pass: claims
 
+# hazard: temporary, from 2026-12-15: the host unit's release was `platform`; both would provision
+# the same dashboard titles and rule groups into `Host`, so the old one goes before `host` installs.
+# It holds ConfigMaps and a Record, no volume. Removed by the follow-up once no cluster has it.
+- name: Retire the release platform, now host
+  ansible.builtin.shell: |
+    set -euo pipefail
+    if helm status platform -n platform-telemetry > /dev/null 2>&1; then
+      helm uninstall platform -n platform-telemetry --wait
+      echo retired
+    fi
+  args:
+    executable: /bin/bash
+  register: host_release_retired
+  changed_when: "'retired' in host_release_retired.stdout"
+
 - name: Apply every platform release
   ansible.builtin.include_tasks: apply.yml
 

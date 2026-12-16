@@ -95,14 +95,14 @@ tests:
         template: templates/network-policy.yaml
         documentSelector: { path: metadata.name, value: example-reader }
 
-  - it: gives the portal the Records and not the checked units
+  - it: gives os the Records and not the checked units
     values: [../ci/shared-reader-values.yaml]
     set:
-      identity.name: studio-portal
+      identity.name: studio-os
       connections.consumes: [records, victoria-metrics]
       context.environment: shared
-      context.image: registry.internal.jterrazz.com/studio-portal@sha256:0000000000000000000000000000000000000000000000000000000000000000
-    release: { name: studio-portal, namespace: studio-portal }
+      context.image: registry.internal.jterrazz.com/studio-os@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    release: { name: studio-os, namespace: studio-os }
     template: templates/network-policy.yaml
     documentSelector: { path: metadata.name, value: example-reader }
     asserts:
@@ -111,6 +111,18 @@ tests:
           content:
             to: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
             ports: [{ port: 6443, protocol: TCP }]
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform-telemetry } }
+                podSelector: { matchLabels: { app.kubernetes.io/instance: victoria-metrics } }
+            ports: [{ port: 8427 }]
+      - notContains:
+          path: spec.egress
+          any: true
+          content:
+            ports: [{ port: 8428 }]
       - notContains:
           path: spec.egress
           any: true
@@ -119,14 +131,14 @@ tests:
               - namespaceSelector:
                   matchExpressions: [{ key: studio.jterrazz.com/tier, operator: In, values: [app, application, platform, service] }]
 
-  - it: refuses the portal `checked-units`, which files/grants.yaml grants the prober alone
+  - it: refuses os `checked-units`, which files/grants.yaml grants the prober alone
     values: [../ci/shared-reader-values.yaml]
     set:
-      identity.name: studio-portal
+      identity.name: studio-os
       context.environment: shared
-      context.image: registry.internal.jterrazz.com/studio-portal@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      context.image: registry.internal.jterrazz.com/studio-os@sha256:0000000000000000000000000000000000000000000000000000000000000000
       connections.consumes: [records, checked-units]
-    release: { name: studio-portal, namespace: studio-portal }
+    release: { name: studio-os, namespace: studio-os }
     template: templates/workloads.yaml
     asserts:
       - failedTemplate:
@@ -140,16 +152,16 @@ tests:
     template: templates/workloads.yaml
     asserts:
       - failedTemplate:
-          errorPattern: "connections.consumes.records: granted to studio-portal, studio-prober alone \\(files/grants.yaml\\); ci-test-app is not"
+          errorPattern: "connections.consumes.records: granted to studio-os, studio-portal, studio-prober alone \\(files/grants.yaml\\); ci-test-app is not"
 
   - it: refuses a granted name deployed per environment, whose ServiceAccount the grant cannot name
     values: [../ci/test-values.yaml]
     set:
-      identity.name: studio-portal
+      identity.name: studio-os
       connections.exposes: []
       connections.consumes: [records]
       health.checks: []
-    release: { name: studio-portal-prod, namespace: studio-portal-prod }
+    release: { name: studio-os-prod, namespace: studio-os-prod }
     template: templates/workloads.yaml
     asserts:
       - failedTemplate:
