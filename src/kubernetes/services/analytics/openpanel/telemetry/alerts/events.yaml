@@ -15,7 +15,7 @@ groups:
       summary: OpenPanel cannot confirm a site event in six hours despite at least 100 successful GETs.
       action: Check the site-events failure reason, ingest responses and ClickHouse writes.
       value: '{{ humanize $values.B.Value }} (alert over zero)'
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/analytics/openpanel/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/analytics/openpanel/README.md#openpanel-events-missing
       __dashboardUid__: openpanel-service
       __panelId__: '1'
     data:

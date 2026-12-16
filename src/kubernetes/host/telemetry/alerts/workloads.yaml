@@ -16,7 +16,7 @@ groups:
       __dashboardUid__: host-cluster
       __panelId__: '4'
       action: Read the previous container log and its termination reason.
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-pod-crashloop
     data:
     - refId: A
       relativeTimeRange:
@@ -59,7 +59,7 @@ groups:
       __dashboardUid__: host-cluster
       __panelId__: '3'
       action: Inspect scheduling events, readiness and image pulls.
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-deployment-unavailable
     data:
     - refId: A
       relativeTimeRange:
@@ -101,7 +101,7 @@ groups:
     annotations:
       summary: '{{ $labels.job }} {{ $labels.namespace }}/{{ $labels.pod }} has not answered its scrape for 10 minutes.'
       action: Inspect the target endpoint and collector network path.
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-scrape-target-down
       value: '{{ $values.B.Value }} (expected 1)'
       __dashboardUid__: host-cluster
       __panelId__: '32'
@@ -146,7 +146,7 @@ groups:
       summary: '{{ $labels.namespace }}/{{ $labels.pod }} lost {{ $labels.container }} to an OOM kill.'
       action: Compare peak memory with the limit and inspect the previous logs.
       value: '{{ humanize $values.B.Value }} (alert over zero)'
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-container-oom-killed
       __dashboardUid__: host-cluster
       __panelId__: '5'
     data:
@@ -190,7 +190,7 @@ groups:
       summary: '{{ $labels.namespace }}/{{ $labels.job_name }} failed or stayed active over an hour.'
       action: Inspect the terminal condition, owner and pod events before retrying.
       value: '{{ humanize $values.B.Value }} (alert over zero)'
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-job-failing
       __dashboardUid__: host-cluster
       __panelId__: '33'
     data:

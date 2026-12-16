@@ -75,7 +75,7 @@ name and refuses a file that writes either.
 | `annotations.summary` | the impact in one sentence: who suffers what |
 | `annotations.value` | the evaluated number with its unit and its threshold |
 | `annotations.action` | the first gesture, in the imperative |
-| `annotations.runbook_url` | the owner README's `Alerts` section |
+| `annotations.runbook_url` | the rule's own heading in the owner's README, ending in `README.md#<uid>` |
 | `annotations.__dashboardUid__`, `__panelId__` | a panel showing the same query in the same unit |
 
 The query is three steps: an instant query `A`, a reduce `B` (`last`), a

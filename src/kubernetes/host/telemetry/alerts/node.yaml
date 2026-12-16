@@ -16,7 +16,7 @@ groups:
       __dashboardUid__: host-node
       __panelId__: '5'
       action: Inspect image usage and datastore growth.
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-node-disk
     data:
     - refId: A
       relativeTimeRange:
@@ -59,7 +59,7 @@ groups:
       __dashboardUid__: host-node
       __panelId__: '6'
       action: Check volume and archive growth on the Mac.
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-mac-disk
     data:
     - refId: A
       relativeTimeRange:
@@ -102,7 +102,7 @@ groups:
       __dashboardUid__: host-node
       __panelId__: '3'
       action: Inspect resident memory by workload.
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-node-memory
     data:
     - refId: A
       relativeTimeRange:
@@ -144,7 +144,7 @@ groups:
       summary: '{{ $labels.mountpoint }} is below a quarter free and trending to full within three days.'
       action: Find the fastest growing volume before deleting anything.
       value: '{{ humanize $values.B.Value }} (alert over zero)'
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-disk-filling
       __dashboardUid__: host-node
       __panelId__: '31'
     data:
