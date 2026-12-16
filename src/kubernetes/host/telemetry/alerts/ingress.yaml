@@ -15,7 +15,7 @@ groups:
       summary: '{{ $labels.journey }} exceeds three percent server errors on both windows.'
       action: Compare the public monitor with recent deploys and inspect failing routes.
       value: '{{ $values.B.Value }} (1 means over 3% in 6h and 30m with at least 20 errors in 6h)'
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-ingress-errors-burning
       __dashboardUid__: host-ingress
       __panelId__: '50'
     data:
@@ -75,7 +75,7 @@ groups:
       summary: No request counters for {{ $labels.journey }} for fifteen minutes.
       action: Check Traefik scrape targets and compare service names with the public routes.
       value: '{{ humanize $values.B.Value }} (alert over zero)'
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-ingress-series-missing
       __dashboardUid__: host-ingress
       __panelId__: '53'
     data:

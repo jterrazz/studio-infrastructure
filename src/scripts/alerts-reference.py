@@ -53,11 +53,15 @@ def entries(unit):
     return found
 
 
+def runbook(unit, name):
+    return f"{REPOSITORY}/{unit}/README.md#{name}"
+
+
 def row(unit, found, used, name):
     if name not in found:
         raise ValueError(f"{unit}/README.md: no `### {name}` entry under Alerts")
     used.add(name)
-    return f"[{unit.name}]({REPOSITORY}/{unit}/README.md#alerts)", f"[`{name}`]({REPOSITORY}/{unit}/README.md#{name})"
+    return f"[{unit.name}]({REPOSITORY}/{unit}/README.md#alerts)", f"[`{name}`]({runbook(unit, name)})"
 
 
 def render():
@@ -82,6 +86,9 @@ def render():
     for path, group in source["groups"]():
         unit = path.parents[2]
         for rule in group["rules"]:
+            expected = runbook(unit, rule["uid"])
+            if rule["annotations"].get("runbook_url") != expected:
+                raise ValueError(f"{path}: {rule['uid']} needs runbook_url: {expected}")
             labels = rule["labels"]
             route = labels.get("severity", labels.get("purpose"))
             panel = rule["annotations"].get("__panelId__", "None")

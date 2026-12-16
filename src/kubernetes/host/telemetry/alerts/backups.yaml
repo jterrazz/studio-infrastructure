@@ -16,7 +16,7 @@ groups:
       __dashboardUid__: host-node
       __panelId__: '7'
       action: Check the snapshot journal and verify the newest archive.
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-snapshot-stale
     data:
     - refId: A
       relativeTimeRange:
@@ -59,7 +59,7 @@ groups:
       __dashboardUid__: host-node
       __panelId__: '16'
       action: Compare the export index with eligible volumes and inspect the timer.
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-export-stale
     data:
     - refId: A
       relativeTimeRange:
@@ -101,7 +101,7 @@ groups:
       summary: The last run left one or more volumes unprotected.
       action: Inspect failed index rows and retry the affected export.
       value: '{{ humanize $values.B.Value }} (alert over zero)'
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-export-failed
       __dashboardUid__: host-node
       __panelId__: '30'
     data:
@@ -144,7 +144,7 @@ groups:
       summary: No export run has completed in twenty-six hours.
       action: Inspect the timer and process before starting another run.
       value: '{{ humanizeDuration $values.B.Value }} since the last run (limit 26h)'
-      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-export-missed
       __dashboardUid__: host-node
       __panelId__: '32'
     data:
