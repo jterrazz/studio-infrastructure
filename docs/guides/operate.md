@@ -222,6 +222,37 @@ make export-drill ARGS="--night 20261215T023000Z"
 make export-drill ARGS="--only postgres,sqlite"    # the ClickHouse container takes 1.5 GB
 ```
 
+### A PostgreSQL major
+
+An image swap alone leaves a server that refuses the old data directory
+(ADR-019), so a major is a dump and restore around the deploy of the PR that
+moves the image, one unit at a time. `src/scripts/postgres-major.sh` does
+both halves; it reads no secret (it dumps and loads inside the pod, as
+`POSTGRES_USER`).
+
+```bash
+# 0. The night's export is verified (make export-drill); the deploy workflow is quiet.
+# 1. Every validated foreign key checked first (a violating row dumps but fails the load: refused
+#    before anything stops), then writers stopped, pg_dumpall + exact row counts to ~/.studio-infrastructure/backups/postgres-major/,
+#    PostgreSQL stopped, PGDATA moved aside on the node (the rollback).
+./src/scripts/postgres-major.sh prepare platform-workspace plan-postgres plan-api plan-worker plan-web
+# 2. Merge the unit's PR; CI deploys the new image on the empty directory (initdb).
+# 3. Writers stopped again, what they created on the empty server dropped, the dump loaded,
+#    every count compared with step 1, writers started. It stops, writers down, on any difference.
+./src/scripts/postgres-major.sh restore platform-workspace plan-postgres plan-api plan-worker plan-web
+```
+
+| Unit | PostgreSQL deployment | Writers |
+| --- | --- | --- |
+| plan | `platform-workspace/plan-postgres` | `plan-api plan-worker plan-web` |
+| paperclip | `platform-ai/paperclip-postgres` | `paperclip` |
+| openpanel | `platform-analytics/op-postgres` | `op-api op-worker op-dashboard` |
+
+Rollback, at any point: scale the writers and PostgreSQL to 0, move the
+directory named in `<namespace>-<deployment>.moved` back to `pgdata`, revert
+the PR (its deploy brings the old image back), and scale up. Once the unit has
+run a day on the new major, delete the moved directory and the local dump.
+
 ## Restoring from backup
 
 Restore one thing from an export; reach for the snapshot when a whole tree is
