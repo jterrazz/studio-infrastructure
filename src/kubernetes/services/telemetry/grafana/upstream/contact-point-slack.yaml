@@ -14,6 +14,15 @@ contactPoints:
         settings:
           url: http://studio-alerts.studio-alerts-prod.svc.cluster.local:8080/grafana
           httpMethod: POST
+  - orgId: 1
+    name: studio-alerts-heartbeat
+    receivers:
+      - uid: studio-alerts-heartbeat
+        type: webhook
+        disableResolveMessage: true
+        settings:
+          url: http://studio-alerts.studio-alerts.svc.cluster.local/grafana
+          httpMethod: POST
 {{- with .SLACK_WEBHOOK_URL.Value }}
   - orgId: 1
     name: slack
@@ -27,10 +36,29 @@ policies:
   - orgId: 1
     receiver: studio-alerts
     group_by: [grafana_folder, alertname]
-{{- with .SLACK_WEBHOOK_URL.Value }}
+    group_wait: 0s
+    group_interval: 1m
+    repeat_interval: 4h
     routes:
+      - receiver: studio-alerts
+        object_matchers: [[alertname, =, DatasourceError]]
+        group_by: [alertname, datasource_uid]
+        repeat_interval: 24h
+      - receiver: studio-alerts
+        object_matchers: [[alertname, =, DatasourceNoData]]
+        group_by: [grafana_folder, rulename, ref_id]
+        repeat_interval: 24h
+      - receiver: studio-alerts-heartbeat
+        object_matchers:
+          - [purpose, =, heartbeat]
+          - [grafana_folder, =, Services/telemetry/grafana]
+          - [alertname, =, Alert chain heartbeat]
+        repeat_interval: 5m
+{{- with .SLACK_WEBHOOK_URL.Value }}
       - receiver: slack
         object_matchers:
           - [namespace, =, studio-alerts-prod]
 {{- end }}
-
+      - receiver: studio-alerts
+        object_matchers: [[severity, =, warning]]
+        repeat_interval: 24h
