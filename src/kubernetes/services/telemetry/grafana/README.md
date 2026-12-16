@@ -38,11 +38,7 @@ chart, so a rebuilt Grafana loses logins and history only
   The script runs in `grafana-sc-alerts` beside the rule files in `FOLDER`. It calls
   Grafana on localhost with `GRAFANA_API_USERNAME` and `GRAFANA_API_PASSWORD`, which
   the chart reads from the Grafana Secret.
-- Grafana calls the relay on port 8080. With the optional webhook configured,
-  alerts for the relay's production namespace go straight to Slack. Helmfile
-  hashes the contact template into the pod annotations so a policy or URL
-  change replaces the pod and refreshes the subPath mount. Rotating only
-  the webhook in Infisical still takes effect at the next restart.
+- Its contact point dials studio-alerts on its declared port, 8080.
 
 ## Alerts
 
