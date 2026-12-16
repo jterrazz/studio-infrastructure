@@ -77,8 +77,7 @@ Each of these breaks the rule above on purpose.
   domain, not under `sig.news`. The mobile application calls it, and a
   domain the founder owns outlives the site.
 - **`signews-next.jterrazz.com`** is a second public name of the same API.
-  The App Store build 4.0.0 still calls it. It goes only after a new store
-  release and seven days without a request.
+  The App Store build 4.0.0 still calls it. Keep the host until that build is replaced.
 - **`signews.internal.jterrazz.com`** keeps the product's label rather than
   `signews-api`: a product carries one label in every zone.
 - **`plan.internal.jterrazz.com` and `plan-api.internal.jterrazz.com`** are

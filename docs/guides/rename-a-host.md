@@ -2,7 +2,7 @@
 
 How to move a hostname that clients already call without breaking one of
 them: serve the old name beside the new one, count the calls it still
-receives, and remove it when the count has been zero for seven days.
+receives, and remove it as soon as the clients have switched.
 
 > **For:** whoever changes the hostname of a route, or the name of a contract a consumer injects.
 > **Before:** [Names](../concepts/names.md), [Connections](../concepts/connections.md).
@@ -24,8 +24,8 @@ purpose and must never go through this guide
 - `registry.internal.jterrazz.com`: every image reference of every
   repository contains it.
 - `signews.jterrazz.com` and `signews-next.jterrazz.com`: compiled into
-  mobile builds that live in the App Store; the second goes only after a new
-  store release and seven days at zero.
+  mobile builds that live in the App Store; keep the second until the current
+  App Store build is replaced.
 - `plan-api.internal.jterrazz.com`: Plan's authentication reads a path of
   its API URL as a base, so the API cannot live under the product's host.
 
@@ -42,19 +42,15 @@ Three options exist, and two were rejected after being measured.
   client that POSTs with an `Authorization` header does not follow a 308. A
   redirect is right only for a page a person opens in a browser, as
   `console.internal` and `portal.internal` were redirected to `os.internal`.
-- **Serve both, count, remove at zero.** Kept. It costs one extra route for
-  a while and breaks nobody.
-
-"After one release" is not a removal rule either: clients outside the
-cluster (a laptop's MCP config, a development config file, an agent's
-brief) follow no release. Only a counter that stays at zero says nobody
-calls anymore.
+- **Serve both during cutover.** Verify every client, including laptops,
+  developer configurations and agent briefs, against the new hostname.
+  Use the request counter to find any client the inventory missed.
 
 ```mermaid
 flowchart LR
   A["Deploy 1<br/>old host gains a twin entry<br/>retired-&lt;label&gt;"] --> B["Deploy 2<br/>original entry moves<br/>to the new host"]
   B --> C["Switch every client<br/>inside and outside the cluster"]
-  C --> D{"Retired hosts panel:<br/>zero for 7 days?"}
+  C --> D{"All clients switched?"}
   D -- no --> C
   D -- yes --> E["Deploy 3<br/>twin entry removed"]
 ```
@@ -117,20 +113,17 @@ while, never swapped:
   lesson of the three hours of `ENOTFOUND`: a rehearsal with stand-in
   applications did not see it, the real consumer did.
 
-## 5. Switch the clients, then watch the counter
+## 5. Switch and verify the clients
 
-Update every client of step 1. Then open Grafana, **Host > Ingress**, row
-**Retired hosts**: it shows the requests on each retired host over the last
-seven days, and the time of the last one, whatever the dashboard's range.
+Update every client of step 1 and exercise it. Use **Host > Ingress**,
+row **Retired hosts**, to check the last request against the cutover time.
+Trace any unexpected call back to its client.
 
-## 6. Remove the twin at zero
+## 6. Remove the twin
 
-When a retired host has counted no request for seven days in a row, delete
-its `retired-*` entry, the host's grant if it had one, and for a public
-host its DNS records by hand
-([Operate](operate.md#remove-a-public-route)). In a tightly controlled
-window the founder may shorten the wait, as on 2026-12-16 when every client
-was known and switched the same day; the default stays seven days.
+Once every client uses the new name, delete the `retired-*` entry and its
+host grant. For a public host, also remove the DNS records by hand
+([Operate](operate.md#remove-a-public-route)).
 
 ## Prove it
 
@@ -148,5 +141,5 @@ was known and switched the same day; the default stays seven days.
 | The old host 404s for a moment at step 3 | steps 2 and 3 landed in one deploy | harmless once past; next time split them |
 | An application's render fails on the new variable | its pinned chart predates the catalog change | move the application's chart pin first |
 | A client gets 401 on the new MCP host | its token carries the old audience | mint a new token with the new audience |
-| The counter never reaches zero | an unlisted client | Traefik counts per route, not per caller: search the unit's own logs in VictoriaLogs for requests carrying the old host |
+| The old host still receives requests | an unlisted client | Traefik counts per route, not per caller: search the unit's own logs in VictoriaLogs for requests carrying the old host |
 | The Retired hosts row is empty | no `retired-*` route exists, or router labels are off | check the entry's name and Traefik's `addRoutersLabels` |

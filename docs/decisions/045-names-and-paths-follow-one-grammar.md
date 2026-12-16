@@ -9,6 +9,8 @@ and from the tree that implements them (manifest chart 3.0.x). It supersedes
 and [ADR-032](032-a-capability-is-the-one-name-of-a-platform-service.md)
 and extends their rules to hostnames, paths and the exceptions.
 
+Revised 2026-12-16 to retire old hostnames at client cutover.
+
 ## Context
 
 ADR-023 had been revised five times, each revision one more name. Three
@@ -54,13 +56,12 @@ downtime for it.
   The contract's word is also the `consumes` key and the injected variable
   (`GATEWAY_AI_BASE_URL`). An MCP server has no hostname: it is a path of
   `gateway-mcp`.
-- **A renamed hostname is served beside its successor** until a request
-  counter stays at zero, then removed. No redirect for an endpoint clients
+- **A renamed hostname is served beside its successor** until clients
+  switch, then removed. No redirect for an endpoint clients
   POST to.
 - **The exceptions are kept and written**: `signews.jterrazz.com` (the mobile
   application's API on the founder's domain), `signews-next.jterrazz.com`
-  (called by the App Store release 4.0.0; removed after a new store release
-  and seven days at zero), `signews.internal` (a product keeps one label
+  (served until the App Store replaces build 4.0.0), `signews.internal` (a product keeps one label
   across zones), `plan` with `plan-api` (its authentication library needs a
   host, not a path), `registry` (never renamed: every image reference holds
   it), `analytics.jterrazz.com` (embedded in the sites), Traefik in

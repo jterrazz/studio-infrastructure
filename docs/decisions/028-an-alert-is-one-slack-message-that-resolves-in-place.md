@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
-Revised 2026-12-16: the Infisical folders follow the tree, the relay's namespace is `studio-alerts-prod`, and the severities and the fallback route are amended by ADR-044.
+Revised 2026-12-16: the Infisical folders follow the tree, the relay's namespace is `studio-alerts-prod`, and ADR-044 defines severity and independent monitoring.
 
 ## Context
 
@@ -43,22 +43,17 @@ every link it sent pointed at `http://localhost:3000`.
   handled during the day (memory, a crash loop, a stale backup, a certificate
   two weeks from expiry) → `#alerts-warning`, never a ping. No `info` level: an
   alert asks for an action, and what needs none is a dashboard or a digest.
-- **An alert about the relay cannot go through it.** Grafana's notification
-  policy routes anything labelled with the relay's namespace
-  (`studio-alerts-prod`) to the plain Slack webhook, kept for that alone
-  until an external heartbeat has witnessed the chain for 48 hours
-  ([ADR-044](044-only-actionable-service-failures-notify.md)). Grafana gets `root_url`, so every link is
-  absolute.
+- **Grafana sends every incident through the relay.** A separate receiver
+  calls the same service for the watchdog ([ADR-044](044-only-actionable-service-failures-notify.md)).
+  Grafana gets `root_url` so every link is absolute.
 
 ## Consequences
 
-- The bot token and the channel live in Infisical
-  `/applications/studio-alerts`, the one folder the app may read (ADR-017);
-  the webhook URL stays in `/services/telemetry/grafana` for the fallback
-  route, which exists only while `SLACK_WEBHOOK_URL` is set.
+- The Studio bot token and both channel identifiers live in Infisical
+  under `/applications/studio-alerts` (ADR-017). CI owns the only incoming webhook.
 - The NetworkPolicy is the relay's only authentication: Grafana's namespace
   alone may reach it.
-- Slack failing answers Grafana a 502, and Grafana retries; a relay that is
-  down is noticed through the fallback route, not through itself.
+- When Slack fails the relay returns 502 and Grafana retries. A stopped
+  relay needs monitoring from outside the cluster.
 - The relay's message format is its repository's to change; this record fixes
   only what each element is for.

@@ -86,3 +86,19 @@ jobs:
         env:
           INGRESSROUTES_FILE: ${{ runner.temp }}/ingressroutes.json
         run: npx vitest --run specs/api/routes/public specs/api/boundary
+
+  heartbeat:
+    name: Renew scheduled Watch
+    needs: [smoke-tailnet, smoke-internet]
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04-arm
+    permissions: {}
+    steps:
+      - name: Confirm both vantages
+        env:
+          URL: ${{ secrets.WATCH_HEARTBEAT_URL }}
+        run: |
+          set -eu
+          [[ "$URL" == https://* ]] || exit 1
+          status=$(curl --silent --max-time 10 --retry 2 --output /dev/null --write-out '%{http_code}' "$URL")
+          [[ "$status" == 2?? ]]

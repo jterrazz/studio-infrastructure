@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 
-Revised 2026-12-16 to record the founder’s external monitor coverage.
+Revised 2026-12-16 to record the founder’s external monitor coverage and relay-only routing.
 
 ## Context
 
@@ -36,8 +36,8 @@ interval, including resolutions. There is no durable delivery guarantee.
   provisioning and notification on real engines with an isolated receiver.
 - A request budget misses machine outages. Report external availability
   alongside the 99.5% rolling thirty-day share of non-server-error responses.
-- Keep the direct route until independent failure and recovery tests and
-  48 hours of continuous heartbeat evidence. Removal needs a separate review.
+- Route every incident through the Studio bot. CI uses the Studio webhook
+  independently. Verify both severities in Slack on a routing change.
 - Keep existing rule identifiers where possible. One loss of state history
   during migration is acceptable. Resolve active incidents before a change
   in identity or channel.

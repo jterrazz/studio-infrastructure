@@ -102,7 +102,7 @@ here so that nobody "fixes" one.
 | Name | Rule it bends | Why it stays |
 | --- | --- | --- |
 | `signews.jterrazz.com` | a product's public API under the founder's domain, not `sig.news` | the mobile application calls it; on the founder's own domain it survives any change to the site |
-| `signews-next.jterrazz.com` | a second public host for one API | the App Store release 4.0.0 still calls it; it goes only after a new store release and seven days at zero requests |
+| `signews-next.jterrazz.com` | a second public host for one API | the App Store release 4.0.0 still calls it; keep it until that build is replaced |
 | `signews.internal.jterrazz.com` | names the product, while the unit is `signews-api` | a product keeps one label across zones; `signews-api.internal` would break the symmetry with `signews.staging` |
 | `plan` and `plan-api` | two hosts for one product | Plan's authentication library reads `API_URL` as a base and cannot live under a path of the web host |
 | `registry.internal.jterrazz.com` | never to be renamed | every image reference in every repository and every running pod contains it |
@@ -119,7 +119,7 @@ agents' Mac) and the rename is deferred work in [TODO.md](../../TODO.md).
 
 A name that clients hold cannot change in one step. The old hostname is
 served beside the new one, requests to it are counted, and it is removed when
-the counter has stayed at zero. A redirect is not used for an API or an MCP
+all clients have switched. A redirect is not used for an API or an MCP
 endpoint: clients that POST with an authorization header do not follow one.
 The procedure is [Rename a host](../guides/rename-a-host.md).
 

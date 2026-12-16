@@ -56,9 +56,9 @@ Two neighbouring facts were found the same way:
 - **The sidecars read ConfigMaps only**, bound to a narrower ClusterRole of
   this repo's; the chart renders none. A sidecar left on the default `both`
   lists Secrets cluster-wide and gets a 403 on every loop. Alert delivery,
-  the one Secret Grafana needs (the Slack contact point, a key of
+  the one Secret Grafana needs (the relay configuration, a key of
   `grafana-secrets`), is mounted by the kubelet instead, so Grafana holds no Secret RBAC at all; a
-  subPath mount does not follow updates, so a new `SLACK_WEBHOOK_URL` lands at
+  subPath mount does not follow updates, so a new contact policy lands at
   the next pod restart.
 - **revisionHistoryLimit 3**, not the chart's 10: ten ReplicaSets per
   Deployment is ten objects in a SQLite-backed apiserver for a rollback nobody

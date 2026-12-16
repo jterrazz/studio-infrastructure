@@ -1,0 +1,44 @@
+apiVersion: 1
+groups:
+- orgId: 1
+  interval: 1m
+  rules:
+  - uid: grafana-watchdog
+    title: Alert chain heartbeat
+    condition: C
+    for: 0s
+    noDataState: NoData
+    labels:
+      purpose: heartbeat
+    annotations:
+      summary: Fresh probe cycle and delivery path.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: time() * ((time() - max(studio_prober_last_cycle_timestamp_seconds)) < bool 180) * ((time() - max(studio_prober_last_cycle_timestamp_seconds))
+          >= bool 0) * ((sum(increase(studio_alerts_deliveries_total{outcome="failed"}[25m])) or vector(0)) == bool 0)
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+    execErrState: Error

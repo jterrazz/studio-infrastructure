@@ -1,10 +1,10 @@
 # invariant: the Infisical operator's template, never Helm's. Every notification goes to
 # studio-alerts, the relay that keeps one Slack message per incident and turns it green when it
 # resolves (ADR-028).
-# hazard: an alert about the relay itself cannot travel through it, so whatever names its namespace
-# goes straight to the plain Slack webhook, when SLACK_WEBHOOK_URL is set.
-# invariant: the relay Service exposes its declared port, 8080.
 apiVersion: 1
+deleteContactPoints:
+  - orgId: 1
+    uid: slack
 contactPoints:
   - orgId: 1
     name: studio-alerts
@@ -14,23 +14,37 @@ contactPoints:
         settings:
           url: http://studio-alerts.studio-alerts-prod.svc.cluster.local:8080/grafana
           httpMethod: POST
-{{- with .SLACK_WEBHOOK_URL.Value }}
   - orgId: 1
-    name: slack
+    name: studio-alerts-heartbeat
     receivers:
-      - uid: slack
-        type: slack
+      - uid: studio-alerts-heartbeat
+        type: webhook
+        disableResolveMessage: true
         settings:
-          url: {{ quote . }}
-{{- end }}
+          url: http://studio-alerts.studio-alerts-prod.svc.cluster.local:8080/grafana
+          httpMethod: POST
 policies:
   - orgId: 1
     receiver: studio-alerts
     group_by: [grafana_folder, alertname]
-{{- with .SLACK_WEBHOOK_URL.Value }}
+    group_wait: 0s
+    group_interval: 1m
+    repeat_interval: 4h
     routes:
-      - receiver: slack
+      - receiver: studio-alerts
+        object_matchers: [[alertname, =, DatasourceError]]
+        group_by: [alertname, datasource_uid]
+        repeat_interval: 24h
+      - receiver: studio-alerts
+        object_matchers: [[alertname, =, DatasourceNoData]]
+        group_by: [grafana_folder, rulename, ref_id]
+        repeat_interval: 24h
+      - receiver: studio-alerts-heartbeat
         object_matchers:
-          - [namespace, =, studio-alerts-prod]
-{{- end }}
-
+          - [purpose, =, heartbeat]
+          - [grafana_folder, =, Services/telemetry/grafana]
+          - [alertname, =, Alert chain heartbeat]
+        repeat_interval: 5m
+      - receiver: studio-alerts
+        object_matchers: [[severity, =, warning]]
+        repeat_interval: 24h

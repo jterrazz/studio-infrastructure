@@ -12,7 +12,10 @@ class Receiver(BaseHTTPRequestHandler):
         batch = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         for alert in batch["alerts"]:
             labels = alert["labels"]
-            if labels["grafana_folder"] == "Tests":
+            if labels["alertname"] == "Alert chain heartbeat" and batch["receiver"] == "studio-alerts-heartbeat":
+                if alert["status"] == "firing" and alert["values"]["C"] == 1 and abs(time.time() - alert["values"]["B"]) < 120:
+                    Path("fresh").touch()
+            if labels["grafana_folder"] == "Tests" and batch["receiver"] == "studio-alerts":
                 Path(labels["alertname"] + "-" + alert["status"]).touch()
         self.send_response(200)
         self.end_headers()
@@ -28,7 +31,7 @@ def api(path, method="GET"):
 
 
 def wait(condition):
-    for _ in range(90):
+    for _ in range(150):
         try:
             if condition():
                 return
@@ -67,7 +70,7 @@ def loaded():
 
 
 def notified():
-    return all(Path(name + "-firing").exists() for name in ("DatasourceError", "DatasourceNoData", "alive"))
+    return Path("fresh").exists() and all(Path(name + "-firing").exists() for name in ("DatasourceError", "DatasourceNoData", "alive"))
 
 
 if len(sys.argv) == 1:
@@ -79,6 +82,15 @@ else:
         assert response.status == 204
     log_cases()
     wait(notified)
-    api("admin/provisioning/alerting/reload", "POST")
+    assert "slack" in {item["uid"] for item in api("v1/provisioning/contact-points")}
+    target = Path("/test/alerting/test.yaml")
+    initial = target.read_bytes()
+    target.write_bytes(Path("/test/next.json").read_bytes())
+    try:
+        api("admin/provisioning/alerting/reload", "POST")
+        assert "slack" not in {item["uid"] for item in api("v1/provisioning/contact-points")}
+        api("admin/provisioning/alerting/reload", "POST")
+    finally:
+        target.write_bytes(initial)
     wait(loaded)
     print("All UIDs before and after reload, threshold, NoData and Error delivered")

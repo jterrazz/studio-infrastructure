@@ -38,6 +38,9 @@ def provision(tmp):
         unit = path.parents[2]
         folder = "Host" if unit.name == "host" else f"Services/{unit.parent.name}/{unit.name}"
         groups.append(dict(group, folder=folder, name=path.stem, interval="10s"))
+    # invariant: exercise the watchdog in isolation without sending an unconfigured production ping.
+    watchdog, = proof["read"](Path(__file__).with_name("watchdog.yaml"))["groups"]
+    groups.append(dict(watchdog, folder="Services/telemetry/grafana", name="alerting", interval="10s"))
     sample = next(rule for group in groups for rule in group["rules"]
                   if rule["data"][0]["datasourceUid"] == "victoria-metrics")
     probes = []
@@ -48,11 +51,25 @@ def provision(tmp):
         rule["data"][2]["model"]["conditions"][0]["evaluator"] = {"type": "gt", "params": [0]}
         probes.append(rule)
     groups.append(dict(orgId=1, name="proof", folder="Tests", interval="10s", rules=probes))
-    contact = dict(orgId=1, name="fake", receivers=[dict(uid="fake", type="webhook",
-                   settings={"url": "http://receiver:8000/grafana"})])
-    policy = dict(orgId=1, receiver="fake", group_by=["alertname"], group_wait="0s", group_interval="10s")
-    (tmp / "alerting/test.yaml").write_text(json.dumps(dict(apiVersion=1, groups=groups,
-                                            contactPoints=[contact], policies=[policy])))
+    template = Path(__file__).parents[1] / "upstream/contact-point-slack.yaml"
+    local = template.read_text()
+    policy = tmp / "policy.yaml"
+    policy.write_text(local.replace("studio-alerts.studio-alerts-prod.svc.cluster.local:8080", "receiver:8000"))
+    config = proof["read"](policy)
+    root, = config["policies"]
+    error, missing, beat, warning = root["routes"]
+    assert error["group_by"] == ["alertname", "datasource_uid"]
+    assert missing["object_matchers"] == [["alertname", "=", "DatasourceNoData"]]
+    assert beat["repeat_interval"] == "5m" and warning["repeat_interval"] == "24h"
+    assert root["group_wait"] == "0s" and root["group_interval"] == "1m"
+    config["groups"] = groups
+    (tmp / "next.json").write_text(json.dumps(config))
+    # invariant: rehearse the upgrade from an active namespace route with a local stand-in.
+    del config["deleteContactPoints"]
+    config["contactPoints"].append(dict(orgId=1, name="slack", receivers=[
+        dict(uid="slack", type="webhook", settings=dict(url="http://receiver:8000"))]))
+    root["routes"].append(dict(receiver="slack", object_matchers=[["namespace", "=", "studio-alerts-prod"]]))
+    (tmp / "alerting/test.yaml").write_text(json.dumps(config))
     (tmp / "expected").write_text(json.dumps(sorted(rule["uid"] for g in groups for rule in g["rules"])))
 
 
@@ -68,7 +85,7 @@ def run(tmp, version, vm):
     try:
         start("vm", "victoriametrics/victoria-metrics:v" + vm)
         start("vl", "victoriametrics/victoria-logs:v1.56.0")
-        start("receiver", "-v", f"{tmp}:/test:ro", "-v", f"{Path(__file__).with_name('receiver.py').resolve()}:/receiver.py:ro",
+        start("receiver", "-v", f"{tmp}:/test", "-v", f"{Path(__file__).with_name('receiver.py').resolve()}:/receiver.py:ro",
               "python:3.13-alpine", "python", "/receiver.py")
         start("grafana", "-v", f"{tmp}/datasources:/etc/grafana/provisioning/datasources:ro", "-v", f"{tmp}/alerting:/etc/grafana/provisioning/alerting:ro", "-v", f"{tmp}/plugins:/plugins:ro",
               "-e", "GF_PATHS_PLUGINS=/plugins",

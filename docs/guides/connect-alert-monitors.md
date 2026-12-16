@@ -17,22 +17,14 @@ on 2026-12-16. Keep all hours active and maintenance windows empty.
 
 ## Rollout status
 
-Verified on 2026-12-16. The service checks and relay changes landed in
-[studio-prober #11](https://github.com/jterrazz/studio-prober/pull/11)
-and [studio-alerts #17](https://github.com/jterrazz/studio-alerts/pull/17).
-The application changes also landed in [signews-api #39](https://github.com/jterrazz/signews-api/pull/39),
-[signews-web #22](https://github.com/jterrazz/signews-web/pull/22),
-[jterrazz-web #25](https://github.com/jterrazz/jterrazz-web/pull/25)
-and [studio-os #10](https://github.com/jterrazz/studio-os/pull/10).
+The **Studio** Slack app has two jobs. The relay uses its bot token in
+`#alerts-critical` and `#alerts-warning`. CI uses its incoming webhook in
+`#alerts-warning`. Grafana only calls the relay.
 
-Creating a heartbeat does not prove delivery. Verify each dependency before
-enabling its sender.
-
-| Change | Needs |
-| --- | --- |
-| [Relay #18](https://github.com/jterrazz/studio-alerts/pull/18) | `HEARTBEAT_URL` and the fresh delivery signal |
-| [Infrastructure #88](https://github.com/jterrazz/studio-infrastructure/pull/88) | the relay and `WATCH_HEARTBEAT_URL` |
-| [Infrastructure #91](https://github.com/jterrazz/studio-infrastructure/pull/91) | independent tests and 48 continuous hours of receipts |
+The scheduled Watch job renews **Infrastructure**. The **Alerting**
+receiver is provisioned, but the production relay lacks `HEARTBEAT_URL`.
+Its watchdog runs in the isolated engine test only. A successful Slack
+delivery does not prove that Better Stack received a heartbeat.
 
 ## 1. Set delivery first
 
@@ -45,11 +37,11 @@ enabling its sender.
    heartbeats. Keep email enabled even when Slack is connected: email does
    not depend on the Slack workspace.
 3. In Slack use a dedicated incoming webhook for `#alerts-warning` on
-   the existing **Grafana** app.
+   the **Studio** app.
    Save it once in Infisical, project `studio-ci`, environment `prod`,
    path `/`, key `ALERTS_WARNING_WEBHOOK_URL`. Each warning job reads it
-   through GitHub OIDC. Keep it out of repository secrets. Keep the
-   existing Grafana webhook in place during the observation period.
+   through GitHub OIDC. Keep it out of repository secrets. The message starts with
+   `CI · <repo> · <workflow>` and links to the failed run.
 4. To check a rotation, dispatch **Warn** on `main` in studio-actions
    with the test box checked. Expect one message marked `[TEST]` and
    HTTP 200 with `ok`, as in the
@@ -72,9 +64,9 @@ confirmation and recovery. Select the destinations above and save each one.
 | Portfolio | `https://www.jterrazz.com/` | Any |
 | Public site | `https://spwn.sh/` | Any |
 
-Wait for a green check on each URL. An unexpected redirect needs
+Verify HTTP 200 on each URL. An unexpected redirect needs
 investigation. Leave `signews-next.jterrazz.com` without a monitor. This
-legacy API host still serves the App Store build until retirement.
+legacy API host serves the current App Store build until its replacement.
 
 Studio health reports a timeout, an unexpected status or a missing keyword
 ([Health](../concepts/health.md#the-public-verdict)).
@@ -87,19 +79,16 @@ Studio health reports a timeout, an unexpected status or a missing keyword
    email and Slack, then save. The deadline is twenty minutes after a ping.
 2. Store its private URL directly in Infisical, project `studio-infrastructure`,
    environment `prod`, folder `/applications/studio-alerts`, key `HEARTBEAT_URL`.
-   Create it **before** the relay rollout. Never paste either URL into a pull
+   Add it to the relay manifest and deploy. Never paste either URL into a pull
    request, a chat, a log or shell history.
 3. Open **Infrastructure**. Set a 24-hour period and two hours of grace.
    Store its URL only in the infrastructure repository’s Actions secret
    `WATCH_HEARTBEAT_URL`.
    Only a green scheduled Watch run renews it. The daily schedule is 07:17 UTC.
-4. After the lead rolls out the relay, restart Grafana through the controlled
-   release procedure to refresh the mounted policy. Confirm first receipt for
-   each heartbeat in Better Stack. Never seed a healthy status by hand.
-
-After restart, verify that Grafana still calls the relay on port 8080 and
-that the direct Slack route matches `namespace=studio-alerts-prod`. Keep
-that fallback through the observation period.
+4. With the relay configured, move the tested watchdog from Grafana's
+   `src/kubernetes/services/telemetry/grafana/tests/watchdog.yaml` to its rule directory with the matching threshold
+   cases and runbook. Confirm actual receipts for both heartbeats in
+   Better Stack. Never seed a healthy status by hand.
 
 ## Prove it
 
@@ -118,17 +107,13 @@ email and recovery follows a genuine fresh ping. Check **Infrastructure**
 independently. Its deadline is 26 hours after the last scheduled Watch ping.
 Record times and outcomes only.
 
-## Then retire the direct route
+## Check the live policy
 
-The direct route is intended to send alerts about the relay to Slack.
-That route shares cluster DNS and Slack with what it backs up, so it goes,
-but only on evidence (pull request #91).
-
-1. After the drills, count 48 continuous healthy hours from the later of
-   the two confirmed recoveries or first receipts. Restart after any gap.
-2. Keep the direct route if a test or a receipt is missing.
-3. Remove its unused contact only after the new routing tree is loaded.
-4. Revoke its webhook last. The separate CI webhook stays.
+Grafana's contact points and every route must use the relay on port 8080.
+Test one critical and one warning notification, each with a distinct name.
+Check the two channels for a single Studio bot post each. Under **Studio**
+in Slack, **Incoming Webhooks** should retain the CI entry for
+`#alerts-warning`. Revoke the old Grafana entry for `#alerts-critical`.
 
 ## If it goes wrong
 
