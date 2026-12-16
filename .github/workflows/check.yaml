@@ -221,11 +221,35 @@ jobs:
           ansible-playbook playbooks/platform.yml -i inventories/k3d.yml
           -e "@$RUNNER_TEMP/k3d-vars.yml" --skip-tags cloudflare,publish
 
+      # hazard: the old release owns both clients. Rehearse the ownership transfer on the
+      # upgrade that crosses the rename and prove neither token loses its ServiceAccount.
+      - name: Transfer the gateway clients on the old base
+        run: |
+          set -euo pipefail
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          if [[ $(helm list -n platform-ai --short --filter '^mcp-gateway$') == mcp-gateway ]]; then
+            clients=(mcp-client-founder mcp-client-agents)
+            kubectl -n platform-ai get sa "${clients[@]}" -o custom-columns=UID:.metadata.uid --no-headers > "$RUNNER_TEMP/clients"
+            kubectl -n platform-ai annotate sa "${clients[@]}" --overwrite \
+              meta.helm.sh/release-name=agentgateway helm.sh/resource-policy=keep
+          fi
+
       - name: Upgrade to this tree
         working-directory: src/ansible
         run: >-
           ansible-playbook playbooks/platform.yml -i inventories/k3d.yml
           -e "@$RUNNER_TEMP/k3d-vars.yml" --skip-tags cloudflare,publish
+
+      - name: Check both gateway identities after removing the old release
+        run: |
+          set -euo pipefail
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          if [[ -f "$RUNNER_TEMP/clients" ]]; then
+            helm uninstall mcp-gateway -n platform-ai --wait
+            clients=(mcp-client-founder mcp-client-agents)
+            kubectl -n platform-ai get sa "${clients[@]}" -o custom-columns=UID:.metadata.uid --no-headers | diff "$RUNNER_TEMP/clients" -
+            kubectl -n platform-ai annotate sa "${clients[@]}" helm.sh/resource-policy-
+          fi
 
       # invariant: a host deploy's dry run (`site.yml --tags <role> --check`) passes through this
       # play's always-tagged staging, so that path runs to its end here; its roles are skipped,
