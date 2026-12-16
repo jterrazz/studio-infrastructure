@@ -21,7 +21,7 @@ a deploy whose chart differs from the one published at its version, so a
 forgotten bump fails the next deploy, loudly; an application gets the change
 when its repository moves its pin ([Release](release.md#the-manifest-chart)).
 
-A change to what a Service exposes regenerates the catalog: `make catalog`,
+A change to what a Service exposes regenerates the catalog: `make generate`,
 and the chart's version moves with it.
 
 ## Editing config

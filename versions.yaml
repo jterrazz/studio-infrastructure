@@ -92,10 +92,6 @@ tools:
     datasource: pypi
     depName: kubernetes
     version: "30.1.0"
-  trivy:
-    datasource: github-releases
-    depName: aquasecurity/trivy
-    version: "v0.75.0"
 
 # outside: Git sources resolve no dependencies. Pin library_inventory_filtering explicitly (ADR-020).
 collections:

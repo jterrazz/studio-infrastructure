@@ -23,8 +23,8 @@ Work deliberately left for later. Each line says what unblocks it.
   bump: both `secrets-path-overrides.yaml` files are `{}` since every folder
   moved (ADR-036), but the chart (`_unit.tpl`, `context.secretsPathOverrides`
   in the schema), the cluster chart's `secretsPathOverrides` and its admission
-  term, the helmfile, the `secrets` role's defaults, `src/scripts/lib/identity.sh` and
-  `chart-pin.test.sh` still read them. Deleting the chart's file is a new
+  term, the helmfile, the `secrets` role's defaults, `src/scripts/lib/backup-identity.sh` and
+  `chart.sh check` still read them. Deleting the chart's file is a new
   version, so it waits for the next chart change.
 - **jterrazz-web's server analytics**: its server reads
   `OPENPANEL_CLIENT_SECRET`, but its manifest declares no secret and its keys

@@ -10,9 +10,11 @@
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
-source "$SCRIPT_DIR/lib/common.sh"
+source "$SCRIPT_DIR/lib/log.sh"
 # shellcheck disable=SC1091
-source "$SCRIPT_DIR/lib/identity.sh"
+source "$SCRIPT_DIR/lib/backup-identity.sh"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/../ansible/roles/backup/files/export-counts.sh"
 
 MACHINE="${ORB_MACHINE:-studio-infrastructure}"
 EXPORTS_DIR="${EXPORTS_DIR:-$HOME/.studio-infrastructure/exports}"
@@ -90,16 +92,10 @@ drill_postgres() {
     errors=$(grep -c 'ERROR:' "$scratch/restore.log" || true)
     [ "$errors" -eq 0 ] || { sort "$scratch/restore.log" | uniq -c | head -5; error "$errors errors while loading"; return 1; }
     : > "$scratch/actual.tsv"
-    # invariant: the same count as roles/backup/files/studio-export.sh takes at the source.
-    for database in $(docker exec "$container" psql -X -U postgres -d postgres -Atc \
-        "select datname from pg_database where datallowconn and not datistemplate order by 1"); do
-        docker exec "$container" psql -X -U postgres -d "$database" -Atc "
-            select format(E'%s/%s.%s\t%s', current_database(), table_schema, table_name,
-                (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I',
-                    table_schema, table_name), false, true, '')))[1]::text)
-            from information_schema.tables
-            where table_type = 'BASE TABLE' and table_schema not in ('pg_catalog', 'information_schema')
-            order by 1" >> "$scratch/actual.tsv"
+    local databases
+    databases=$(docker exec "$container" psql -X -U postgres -d postgres -Atc "$(postgres_databases)")
+    for database in $databases; do
+        docker exec "$container" psql -X -U postgres -d "$database" -Atc "$(postgres_counts)" >> "$scratch/actual.tsv"
     done
     compare "$file" drift "$scratch/actual.tsv"
 }
@@ -116,9 +112,7 @@ drill_clickhouse() {
     # hazard: a merge of a Replacing or Aggregating table changes its row count; none may run before the count.
     docker exec "$container" clickhouse-client --query "SYSTEM STOP MERGES"
     docker exec "$container" clickhouse-client --query "RESTORE ALL FROM File('restore.tar')" > /dev/null
-    docker exec "$container" clickhouse-client --query "SELECT concat(database, '.', name), total_rows FROM system.tables
-        WHERE database NOT IN ('system', 'INFORMATION_SCHEMA', 'information_schema') AND total_rows IS NOT NULL
-        AND name NOT LIKE '.inner%' ORDER BY 1 FORMAT TSV" > "$scratch/actual.tsv"
+    docker exec "$container" clickhouse-client --query "$(clickhouse_counts)" > "$scratch/actual.tsv"
     compare "$file" drift "$scratch/actual.tsv"
 }
 
@@ -127,9 +121,7 @@ drill_sqlite() {
     decrypt "$source_dir/$file" | gunzip > "$scratch/restore.sqlite"
     verdict=$(sqlite3 "$scratch/restore.sqlite" 'PRAGMA integrity_check')
     [ "$verdict" = ok ] || { error "integrity_check: $verdict"; return 1; }
-    sqlite3 "$scratch/restore.sqlite" "select 'select ' || quote(name) || ', count(*) from \"' || replace(name, '\"', '\"\"') || '\";'
-        from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name" \
-        | sqlite3 -separator '	' "$scratch/restore.sqlite" > "$scratch/actual.tsv"
+    sqlite_counts "$scratch/restore.sqlite" > "$scratch/actual.tsv"
     rm -f "$scratch/restore.sqlite"
     compare "$file" exact "$scratch/actual.tsv"
 }

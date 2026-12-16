@@ -78,7 +78,7 @@ queue, what is rebuilt).
 ## 6. Prove it, then merge
 
 ```bash
-make catalog       # every Service is in the catalog: regenerate it, then bump charts/manifest's version
+make generate       # every Service is in the catalog: regenerate it, then bump charts/manifest's version
 make check         # renders it, judges it, runs the snapshots (helm unittest -u, then read the diff)
 make render-diff   # what it adds to the cluster
 ```

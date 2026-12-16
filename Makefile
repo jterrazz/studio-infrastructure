@@ -1,7 +1,7 @@
 # outside: one k3s cluster on an OrbStack VM on this Mac; src/scripts/deploy.sh is the entry point.
 
 .DEFAULT_GOAL := help
-.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff catalog image backup export-drill test-export smoke test-host test test-admission check-tools test-upgrade check check-ansible check-scripts check-charts check-workflows check-secrets lint check-docs check-specs check-versions tools
+.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff generate check-generated chart backup export-drill test-export smoke test-host test test-admission check-tools test-upgrade check check-ansible check-scripts check-charts check-workflows check-secrets lint check-docs check-specs check-versions tools
 
 VM_NAME := studio-infrastructure
 KUBECONFIG_FILE := kubeconfig.yaml
@@ -51,11 +51,14 @@ diff: ## Preview what a platform deploy would change (helmfile diff, read-only)
 render-diff: ## What the tree changes against a git ref, without a cluster (REF=pre-restructure ARGS="--keep DIR")
 	@./src/scripts/render-diff.sh $(or $(REF),pre-restructure) $(ARGS)
 
-catalog: ## Regenerate the catalog the manifest chart ships (charts/manifest/files/catalog.yaml)
-	@./src/scripts/catalog.sh
+generate: ## Refresh the catalog and both kubeconform schemas
+	./src/scripts/generate.sh
 
-image: ## Build and scan an image this tree builds, from this Mac (UNIT=openknowledge ARGS=--push)
-	@./src/scripts/image.sh $(UNIT) $(ARGS)
+check-generated: ## Verify the packaged catalog and schemas without writing
+	./src/scripts/generate.sh --check
+
+chart: ## Check the chart pin or compute its digest (ARGS="digest <chart>")
+	./src/scripts/chart.sh $(or $(ARGS),check)
 
 backup: ## Snapshot every persistent volume now (ARGS=--export exports them hot instead, --verify decrypts the newest snapshot)
 	@./src/scripts/backup.sh $(ARGS)
@@ -112,10 +115,9 @@ check-ansible: ## Lint roles, exercise the registry and check both playbooks
 	cd src/ansible && ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
 	cd src/ansible && ansible-playbook playbooks/platform.yml -i inventories/ci.yml --syntax-check
 
-check-charts: ## Test both charts, their fixtures, services and the complete helmfile
+check-charts: check-generated chart ## Test both charts, their fixtures, services and the complete helmfile
 	helm lint src/kubernetes/charts/cluster
 	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml
-	./src/scripts/catalog.sh --check
 	helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
 	@set -e; for proof in $$(find src/kubernetes -name '*.test.sh' | sort); do "$$proof"; done
 

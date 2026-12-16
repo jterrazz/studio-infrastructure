@@ -12,9 +12,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXPORT="$SCRIPT_DIR/../files/studio-export.sh"
 DRILL="$SCRIPT_DIR/../../../../scripts/export-drill.sh"
-# invariant: the images of op-postgres and op-clickhouse (src/kubernetes/services/analytics/openpanel/manifest.yaml).
-POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:17-alpine}"
-CLICKHOUSE_IMAGE="${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.3.77.6}"
+# invariant: select by engine so a workload rename leaves the round trip intact.
+manifest="$SCRIPT_DIR/../../../../kubernetes/services/analytics/openpanel/manifest.yaml"
+engine_image() {
+    ENGINE=$1 yq -er '[.runtime[].image | select(test("^" + strenv(ENGINE)))] | select(length == 1) | .[0]' "$manifest"
+}
+POSTGRES_IMAGE=${POSTGRES_IMAGE:-$(engine_image postgres:)}
+CLICKHOUSE_IMAGE=${CLICKHOUSE_IMAGE:-$(engine_image clickhouse/clickhouse-server:)}
 
 for tool in docker jq sqlite3 age age-keygen; do
     command -v "$tool" > /dev/null || { echo "✗ $tool is required"; exit 1; }

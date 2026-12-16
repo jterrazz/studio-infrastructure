@@ -52,8 +52,8 @@ The chart checks need network access to upstream charts and schema catalogs.
 - **kubeconform** over the `cluster` chart and over `manifest` rendered with
   each fixture in each environment it declares, every synthetic scenario
   included, with the Record's and the InfisicalSecret's schemas from
-  `charts/manifest/ci/kubeconform/` (the Record's generated from its CRD, with
-  a drift guard). Never `-ignore-missing-schemas`; the one kind skipped by name
+  `charts/manifest/ci/kubeconform/` (both generated from the installed CRDs
+  and checked by `make check-generated`). Never `-ignore-missing-schemas`; the one kind skipped by name
   is `CustomResourceDefinition`, which no catalog describes and the upgrade
   test installs ([ADR-020](../decisions/020-validation-gates-fail-loudly-and-pin-what-they-run.md)).
 - **`helmfile template`** over every declared release: a bad chart version, a
