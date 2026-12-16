@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-08-30
 
+Revised 2026-12-16: a private route is an `exposes` entry `to: [tailnet]`, no longer `public: false`.
+
 Written 2026-10-24 from the comments in `group_vars` and
 `src/ansible/roles/platform/tasks/{coredns,dns-records}.yml` that this record
 replaces. The records moved from Pulumi to the platform deploy with Pulumi's
@@ -62,8 +64,8 @@ registry.
 
 ## Consequences
 
-- A new private service is `public: false` on its route, under one of the
-  two zones, and nothing in this repository.
+- A new private service is an `exposes` entry `to: [tailnet]` with a host
+  under one of the two zones, and no DNS record anywhere.
 - `dns_records` must never grow into a per-service list; that is what made the
   hostname list live in two files.
 - DNS has exactly three owners, written down in

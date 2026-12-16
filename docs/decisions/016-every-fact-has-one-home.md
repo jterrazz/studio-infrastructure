@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-24
-Revised 2026-12-16: the tool pins now live in `versions.yaml`.
+Revised 2026-12-16: the tool pins now live in `versions.yaml`; the smoke annotations and the repository stamp are spelled as the chart writes them today, and the node's name comes from the tailnet inventory.
 
 Revised 2026-10-27: the smoke annotations are `studio.jterrazz.com/smoke-*` and the
 repository stamp `studio.jterrazz.com/repository` ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
@@ -30,14 +30,14 @@ derive it from the cluster.
 
 - **Versions are read where the applier reads them.** The plays, CI and
   scripts read `versions.yaml`. The upgrade test derives the k3s image tag
-  from the node pin. The node's MagicDNS name comes from the CI inventory.
+  from the node pin. The node's MagicDNS name comes from the tailnet inventory.
 - **Smoke reads its checks off the routes.** Each IngressRoute carries
-  `smoke.jterrazz.com/{path,expect,method,location,probe}` annotations, which
-  the charts stamp from facts the service already declares (the contract is
+  `studio.jterrazz.com/smoke-{path,expect,method,location,probe}` annotations,
+  which the manifest chart stamps from facts the unit already declares (the contract is
   `charts/manifest/templates/routes.yaml`). The annotations ARE the check: a wrong one
   is a probe that passes while the service is down, and a missing one falls
   back to the weakest claim (`GET / -> 200`), named in the output.
-- **The defaults are derived.** The app
+- **The defaults are derived.** The
   chart's probes are right with no edit: a stripped `/api`
   becomes `/api/health`, and a redirect's expected `Location` comes from the
   same replacement its Middleware is built from, so the two cannot disagree;
@@ -47,8 +47,8 @@ derive it from the cluster.
   or a 5xx; annotation values are strings, and an unquoted 401 fails the
   apply.
 - **Redeploy reads the repositories off the Deployments.** App CI passes
-  `meta.repository`, stamped as `app.jterrazz.com/repository`; an app whose
-  CI predates it is reported missing, never guessed.
+  `context.repository`, stamped as `studio.jterrazz.com/repository`; an app
+  whose CI predates it is reported missing, never guessed.
 - **What remains doubled is a named list**, each with its checker or an
   admission that it has none: [External pairs](../reference/external-pairs.md).
 

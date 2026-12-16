@@ -3,6 +3,8 @@
 **Status:** Proposed
 **Date:** 2026-12-15
 
+Revised 2026-12-16: the three policy homes are one table, `src/kubernetes/policy/applications.yaml`, and the second Record reader is studio-os.
+
 ## Context
 
 `charts/manifest/ci/applications/` held hand copies of seven applications'
@@ -29,14 +31,15 @@ chart, on every pull request and before every build (studio-actions,
 - **An application is validated by its own CI against the pinned chart**: the
   consumer side of the contract the chart's `values.schema.json` and templates
   state. studio-actions renders the manifest in every environment it declares
-  and checks each host it routes against `applicationHosts`.
+  and checks each host it routes against the hosts this repository grants it.
 - **The platform names an application only in its own policy, each kind in one
-  place**: `applicationHosts` and `repositoryApplications` in
-  `charts/cluster/values.yaml`; `records` and `checked-units` in
-  `charts/manifest/files/grants.yaml`; a Service's consent to a client in that
-  Service's manifest; Grafana's contact point; the MCP gateway's admissions.
+  place**: its hosts, its grants (`records`, `checked-units`) and a repository
+  named apart from it in one entry of `src/kubernetes/policy/applications.yaml`,
+  from which the helmfile and `make generate` project what each chart reads; a
+  Service's consent to a client in that Service's manifest; Grafana's contact
+  point; the MCP gateway's admissions (`upstream/policy.yaml`).
   A test names an application only where that policy is the thing under test.
-- **Everything else is read from Records**, live, by the prober and the portal.
+- **Everything else is read from Records**, live, by the prober and studio-os.
 
 ## Consequences
 
@@ -45,5 +48,5 @@ chart, on every pull request and before every build (studio-actions,
   the application's next pull request does, against the version it pins.
 - A host an application adds without its grant fails that application's own
   check, before its image builds, instead of this repository's.
-- Renaming an application (studio-console and studio-portal into studio-os)
-  touches the grants alone, in the files above.
+- Renaming an application (studio-console and studio-portal into studio-os,
+  2026-12-16) touches the grants alone, in the file above.

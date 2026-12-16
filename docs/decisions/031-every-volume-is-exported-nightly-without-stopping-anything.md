@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-14
 
+Revised 2026-12-16: a night is `~/studio/exports/<stamp>/`; a database with no pod fails its export, scaled to zero included; a missing metric reads `NoData`.
+
 The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
@@ -23,7 +25,7 @@ database, taken before each migration for want of a restorable export.
 - **The node exports every persistent volume each night at 02:30**,
   `roles/backup`, `studio-export`: a systemd timer (`Persistent=true`), idle
   I/O priority, nothing stopped. A night is
-  `~/.studio-infrastructure/exports/<UTC stamp>/` on the Mac: one age file per
+  `~/studio/exports/<UTC stamp>/` on the Mac, beside the volumes: one age file per
   export, `counts.tsv.age` (the row counts read at the source) and `index.tsv`
   (what was exported, skipped or failed; written last, so a night without one
   was cut short).
@@ -92,13 +94,14 @@ database, taken before each migration for want of a restorable export.
   `allowed_path` with its volume mounted at the data path, and a no-password
   ClickHouse default user (ADR-019). A break in any of them fails that export
   loudly, and the alert follows.
-- A database scaled to zero is exported as files: with no pod, nothing reads
-  its engine, and nothing writes its directory either.
+- A database scaled to zero fails its export: with no pod nothing reads its
+  engine, and its directory is never copied as files.
 - What sits beside a SQLite database rides in the nightly tar: signews-api's
   `.bak` copies cost about 2.6 GB a night until they are deleted.
 - The exports sit on the Mac's disk, beside the data, as the snapshots do: the
   offsite copy stays the open half, and these files are what it ships.
 - The drill is run by hand, since it needs the private key; nothing alerts on
   a drill nobody ran.
-- The alert `host-export-stale` fires on a missing metric: the host role
-  and one export come before the release that carries the rule.
+- The rule `host-export-stale` reports `NoData` on a missing metric, apart
+  from an overdue export: the host role and one export come before the
+  release that carries the rule.

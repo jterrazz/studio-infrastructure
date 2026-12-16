@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-16: the test is a job of `check.yaml`, reads the k3s pin from `versions.yaml`, runs the admission specs, and gates Deploy through `needs` in `main.yaml`.
+
 Written 2026-10-24 from the comments in `.github/workflows/upgrade-test.yaml`
 (commits c0d1f87 and eabdd15) that this record replaces.
 
@@ -19,8 +21,8 @@ on a re-run: all invisible until an apply.
 
 ## Decision
 
-`upgrade-test.yaml` creates a k3d cluster at the production k3s version (read
-from `group_vars`), deploys it with the real `platform.yml` from the BASE tree
+The `Upgrade test` job of `check.yaml` creates a k3d cluster at the
+production k3s version (read from `versions.yaml`), deploys it with the real `platform.yml` from the BASE tree
 (the pull request's base, the commit before a push, or a dispatched `base`;
 `HEAD` gives a re-run test), then upgrades it with the same play from this
 tree. Each pass ends on the play's own `helm list --failed` assertion.
@@ -29,10 +31,12 @@ tree. Each pass ends on the play's own `helm list --failed` assertion.
   play at the throwaway cluster; it is copied from this tree into the base
   checkout, which may predate it, while group_vars still resolve from each
   tree's own inventory.
-- **Nothing leaves the runner.** Secrets are dummy extra vars (roles/secrets
-  is skipped when they are defined); the `cloudflare` and `publish`
-  tags are skipped, since they reach the real Cloudflare zone and the real
-  registry.
+- **Nothing leaves the runner.** Secrets are dummy extra vars
+  (`roles/deploy_secrets` is skipped when they are defined); the `cloudflare`
+  tag is skipped, since it reaches the real Cloudflare zone.
+- **The cluster and admission contracts run on it** (`make test-upgrade`):
+  the specs that impersonate applications and write need a cluster nobody
+  depends on.
 - **It proves releases apply, not that pods start.** With no real secrets
   most workloads wait on a Secret that never comes, so
   `platform_helm_wait: false` keeps helm from waiting (cert-manager and the
@@ -44,8 +48,8 @@ tree. Each pass ends on the play's own `helm list --failed` assertion.
 
 ## Consequences
 
-- An upgrade-only failure stops the deploy: `deploy.yaml` starts
-  only from a successful upgrade test on main, after that commit's Validate.
+- An upgrade-only failure stops the deploy: in `main.yaml`, Deploy `needs`
+  Check, the upgrade test included, for the same commit.
 - About one k3d cluster's worth of runner time per change to `src/ansible/` or
   `src/kubernetes/`.
 - What it cannot see (a pod that crash-loops, a route that no longer

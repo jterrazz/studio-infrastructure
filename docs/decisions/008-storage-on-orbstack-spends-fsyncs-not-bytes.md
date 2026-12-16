@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-08-23
 
+Revised 2026-12-16: the persistent root is `/srv/studio/volumes`, the node-local root `/var/lib/studio`, and every PV is of type `Directory`, rendered by the one manifest chart.
+
 Written 2026-10-24 from the comments in `roles/base`,
 `src/kubernetes/charts/cluster/templates/storage-class.yaml` and the Victoria, OpenPanel, Grafana
 and collector values (commits 3a94b34, 61be749, 00c90a2) that this record
@@ -23,8 +25,8 @@ undiagnosed; there is no OrbStack setting for it.
 
 There are two paths, with different levers:
 
-- **virtiofs**: `/var/lib/k8s-data`, a symlink into the Mac home, so every
-  PV. The fsync is a FUSE request the guest cannot suppress.
+- **virtiofs**: `/srv/studio/volumes` (`/var/lib/k8s-data` until 2026-12-16),
+  a symlink into the Mac home, so every persistent PV. The fsync is a FUSE request the guest cannot suppress.
 - **The VM disk**: `/dev/vdb`, btrfs, holding kine's SQLite, containerd and
   `/var/log/pods`. The fsync is a virtio-blk FLUSH.
 
@@ -35,9 +37,11 @@ fsyncs on each path with the lever that path has.
 
 - **Every persistent volume is static.** The `manual` StorageClass
   (no-provisioner, WaitForFirstConsumer, `Retain`) binds pre-declared hostPath
-  PVs under `/var/lib/k8s-data`, one directory per app, nested for a
-  multi-component app; both charts emit the PV and PVC pairs. Deleting a PVC
-  keeps the data.
+  PVs under `/srv/studio/volumes`, at
+  `services/<capability>/<service>/<volume>` or
+  `applications/<app>/<environment>/<volume>`; the manifest chart emits the PV
+  and PVC pairs, of type `Directory`, so a missing directory stops the pod
+  instead of starting a store empty. Deleting a PVC keeps the data.
 - **The VM disk is write-through.** `virtio-blk-write-through.service` sets
   `queue/write_cache=write through` on `/dev/vd*` at every boot (the
   attribute is runtime-only), before k3s, so the block layer stops sending
@@ -56,7 +60,7 @@ fsyncs on each path with the lever that path has.
   for a job queue that churns keys; a pod restart still replays the AOF).
 - **Data worth nothing after a repave stays off virtiofs.** The collector's
   filelog offsets (a bbolt file) sit on a node-local hostPath. Grafana's
-  volume uses `nodeLocalPath`, in the VM, because Grafana works it
+  volume is under `/var/lib/studio/volumes`, in the VM, because Grafana works it
   continuously; a repave resets logins, annotations and dashboard history,
   and everything that matters is provisioned from git. It is the one PV that
   does not survive `make destroy`.
@@ -70,7 +74,7 @@ fsyncs on each path with the lever that path has.
 ## Consequences
 
 - `make destroy` keeps every PV but Grafana's.
-- Moving `k8s-data` onto the VM disk would make its fsyncs free too, at the
+- Moving the volumes onto the VM disk would make its fsyncs free too, at the
   cost of losing data with the VM; that trade stays open, a decision rather
   than a tuning.
 - Every new store on virtiofs owes a look at how often it fsyncs.

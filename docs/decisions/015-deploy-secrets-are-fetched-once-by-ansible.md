@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-16: the list is `group_vars/all/deploy-secrets.yml`, read by the `deploy_secrets` role, and the registry has a push pair and a pull pair.
+
 Written 2026-10-24 from the comments in `group_vars`, `src/ansible/roles/secrets`,
 `roles/platform` and the app chart's registry pull-secret tests (commits
 52aa825 and c711e12) that this record replaces.
@@ -22,8 +24,9 @@ release Secrets and `helm get values`.
 
 ## Decision
 
-- **The deploy's secrets are one list**, `infisical_secrets` in `group_vars`,
-  fetched by `roles/secrets` on the controller (the laptop or the runner)
+- **The deploy's secrets are one list**, `infisical_secrets` in
+  `group_vars/all/deploy-secrets.yml`, fetched by `roles/deploy_secrets` on
+  the controller (the laptop or the runner)
   before any role runs, failing on a missing key before anything deploys.
   Each folder is fetched explicitly, never recursively, so short key names
   can repeat; `scope: site` entries (the Tailscale pair) are fetched only by
@@ -41,12 +44,13 @@ release Secrets and `helm get values`.
   regenerated a line for an account nobody used, which put the fleet in
   ImagePullBackOff on 2026-09-06.
 - **Workloads get their secrets from the Infisical operator**, never from
-  Ansible: an `InfisicalSecret` per release, rendered by the charts, synced
-  into a Secret whose name is a contract (`secretName` is required; managed
-  Secrets are `Orphan`, so deleting a release does not log a service out).
+  Ansible: an `InfisicalSecret` per unit, rendered by the manifest chart at
+  the unit's derived folder and synced into `<unit>-secrets` (managed Secrets
+  are `Orphan`, so deleting a release does not log a service out).
 - **The registry pull secret carries no credential in the chart.**
   `registry-credentials` is written by the operator from the `studio-ci` project
-  (env `prod`), the same path CI reads its own `docker login` from. Four
+  (env `prod`, the `REGISTRY_PULL_*` pair; CI logs in with `REGISTRY_PUSH_*`
+  from the same project). Four
   things hold, and only the unit tests check them: the type is
   `kubernetes.io/dockerconfigjson` (an `Opaque` one named in
   `imagePullSecrets` is accepted and then ignored by the kubelet); the name is
@@ -62,4 +66,4 @@ release Secrets and `helm get values`.
 - A missing secret is a failed deploy before anything changed.
 - Rotating a deploy secret is an Infisical edit plus a deploy; rotating the
   registry password is the overlap procedure in
-  [Operate](../guides/operate.md#rotating-the-registry-password).
+  [Rotate a credential](../guides/rotate-a-credential.md).

@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Revised 2026-12-16: the unit is `agentgateway` in `services-ai`, the audience and the host are `gateway-mcp`, the `studio` group's servers are generated from the catalog, and a spec compares the committed JWKS with the live one.
+
 The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
@@ -37,19 +39,23 @@ The evidence, gathered on 2026-12-14 against throwaway k3s v1.37.1 clusters:
 
 ## Decision
 
-- **agentgateway is the only MCP door**, the unit `services/ai/mcp-gateway`.
+- **agentgateway is the only MCP door**, the unit `services/ai/agentgateway`,
+  answering at `gateway-mcp.internal.jterrazz.com`.
   ToolHive is not installed.
 - **A client is a Kubernetes ServiceAccount**: `mcp-client-founder` and
-  `mcp-client-agents` in `platform-ai`, and the prober's own (`studio-prober`
-  in its namespace) for `tools/list` alone, each presenting a
-  token of audience `mcp-gateway`; the gateway validates it against the
+  `mcp-client-agents` in `services-ai`, and the prober's own (`studio-prober`
+  in `studio-prober-prod`) for `tools/list` alone, each presenting a
+  token of audience `gateway-mcp`; the gateway validates it against the
   cluster's JWKS, committed in its config (a public key). A pod gets a
   projected token renewed by the kubelet; a CLI on the Mac holds a one-year
   token issued by `kubectl create token`.
 - **A server declares itself**: an `exposes` entry `kind: mcp` with
-  `to: [mcp-gateway]`. **The gateway declares the rest** in its one file:
-  which servers form which group, which client reaches which group and which
-  tools. A server is reached by its fully qualified Service name.
+  `to: [agentgateway]`. **The gateway declares the rest** in
+  `upstream/policy.yaml`: which client reaches which group and which tools.
+  The servers of the `studio` group are generated from the catalog into
+  `generated/config.yaml` (`make generate`), so declaring a server is what
+  lists it, while admitting a client stays a policy decision. A server is
+  reached by its fully qualified Service name.
 - **No way around the door**: an upstream's MCP path is off every route
   (`except`), and its NetworkPolicy admits the gateway alone.
 - Groups use `failureMode: failOpen` and `statefulMode: stateless`, so one dead
@@ -62,8 +68,8 @@ The evidence, gathered on 2026-12-14 against throwaway k3s v1.37.1 clusters:
   the gateway's `authorization` rule; deleting the ServiceAccount revokes
   nothing, since validation is offline.
 - The committed JWKS breaks every client if the cluster is rebuilt without
-  its signing key (`/var/lib/rancher/k3s/server/tls/service.key`): a check
-  that compares it with the live one is owed.
+  its signing key (`/var/lib/rancher/k3s/server/tls/service.key`); the spec
+  `specs/specs/cluster/agentgateway/jwks.test.ts` compares it with the live one.
 - `failOpen` hides a dead upstream from clients: the MCP check per server is
   what sees it.
 - The switch from hashed API keys is one deploy that also mints the two tokens

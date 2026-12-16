@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Revised 2026-12-16: the contract is `gateway-ai`, the catalog and grants are under `files/generated/`, the grants' source is `policy/applications.yaml`, and an Application's Service no longer answers on 80.
+
 The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
@@ -25,7 +27,7 @@ One block, `connections`, the same for a Service and an Application:
   `http` or `mcp` entry with a `host` is a Traefik route; `internet` puts it on
   the tunnel and publishes its DNS record.
 - **`consumes`** lists what the unit uses: a unit, a capability (`telemetry`,
-  `intelligence`), `{ application: <name> }`, `internet`, and for a Service
+  `gateway-ai`), `{ application: <name> }`, `internet`, and for a Service
   alone `apiserver`, `anywhere` or an address.
 - **A flow exists only when both sides declare it**: the provider's `to` names
   the consumer and the consumer's `consumes` names the provider. The chart
@@ -34,11 +36,12 @@ One block, `connections`, the same for a Service and an Application:
 - **A capability is consumed by its name** and injects its env (an
   `exposes` entry with `capability.env`).
 - **What `consumes` resolves against is a file in the chart**,
-  `files/catalog.yaml`, generated from the tree (`make generate`, checked by
+  `files/generated/catalog.yaml`, generated from the tree (`make generate`, checked by
   `make check`), never a `lookup`: `helm template`, the unit tests and an
   application's CI see what a deploy sees.
 - **Two words are grants, not consents**: `records` and `checked-units`,
-  given by name in `files/grants.yaml` to the portal and the prober
+  given by name in `policy/applications.yaml` (projected into
+  `files/generated/grants.yaml`) to studio-os and the prober
   ([ADR-035](035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md)).
 - **A scrape is consent too**: `scrape: /path` on an entry whose `to` names
   `victoria-metrics`.
@@ -50,12 +53,11 @@ One block, `connections`, the same for a Service and an Application:
 
 - Revises [ADR-011](011-every-namespace-is-default-deny.md) (the vocabulary
   moves into the manifest) and replaces item 10 of ADR-029.
-- A Service's port is its pod's port everywhere: on the Service, the route and
-  the policy. An Application's Service also answers on 80 (`v1-http`,
-  `hazard: temporary`) while anything written against the old `app` chart
-  dials it there.
+- A port is the pod's port everywhere, for a Service and an Application
+  alike: on the Service, the route and the policy. The second port 80 an
+  Application's Service carried for the old `app` chart's callers is gone.
 - A host an Application routes is granted twice: in its manifest, and in
-  `applicationHosts` of `charts/cluster/values.yaml`, which the ownership
-  policy reads. Two repositories change for one new host.
+  `policy/applications.yaml`, which the ownership policy reads. Two
+  repositories change for one new host.
 - `except: [/prefix]` keeps a path off a route, so a listener behind it (an
   MCP server) is reached only by whom another entry admits.

@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-07-26
 
+Revised 2026-12-16: the rotation procedure has its own guide.
+
 Written 2026-10-24 from the comments in `src/ansible/roles/{security,tailscale}`
 and the k3s templates (commit 2885ec2, extended by the 2026-10-24 audit) that
 this record replaces.
@@ -77,7 +79,7 @@ answered a neighbouring machine.
   moves, then `sshd -t` on the effective config, with a rescue that removes
   the drop-in rather than restart into a lockout. The CI deploy key's public
   half is installed here (rotation:
-  [Operate](../guides/operate.md#rotating-credentials)).
+  [Rotate a credential](../guides/rotate-a-credential.md)).
 - **Tailscale is joined by one script**, `tailscale-autoauth.sh`, run by a
   unit at every boot (a node-key expiry leaves tailscaled "Logged out" after
   a reboot, and a logged-out node NXDOMAINs the registry, so every pod

@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Revised 2026-12-16: the host unit is of kind `Host`, named `host` in the namespace `host` with uids `host-*`; the cleanup is the Grafana unit's hook; a written folder or group name fails the render.
+
 The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
@@ -33,11 +35,10 @@ therefore land in the same nested folders, by title, with no folder uid written.
   chart; a group that writes another folder fails the render.
 - **The platform's dashboards and rules are the host level**: `Host`, top level,
   as Infisical's `/host` and the tree's `src/kubernetes/host/` (revised
-  2026-12-15, chart 2.3.0; it was `Services/telemetry/platform`). The helmfile
-  passes `context.level: host` for that folder alone, the chart derives `Host`
-  from it, and an Application refuses a level. The unit keeps its name, release
-  and namespace (`platform` in `platform-telemetry`), so its dashboard uids, rule
-  uids and Record do not change. The prober is an Application:
+  2026-12-15, chart 2.3.0; it was `Services/telemetry/platform`). The unit is
+  of kind `Host`, from which the chart derives the folder; its name, release
+  and namespace are `host`, and its dashboard and rule uids `host-<kind>` and
+  `host-<problem>` (they were `platform*` until chart 3.0.0). The prober is an Application:
   `Applications/studio-prober`, its `Studio` dashboard included.
 - **No name says the unit twice** (revised 2026-12-15, chart 2.3.0): the folder
   names the unit, so nothing under it repeats it. A dashboard is titled by its
@@ -56,7 +57,8 @@ therefore land in the same nested folders, by title, with no folder uid written.
   units' files (or one named `contact-point-slack`) would overwrite each other.
 - **The tree is rebuilt from files**: no folder uid, no API call creates it, so
   an empty database rebuilds the same tree. After each deploy,
-  `roles/releases` (`files/grafana-folders.py`) deletes rules no file provides,
+  `roles/releases` runs the Grafana unit's hook (`hooks/folders.py`), which
+  deletes rules no file provides,
   merges twin folders and removes every emptied folder, deepest first. A twin
   that holds content of its own (rules, dashboards: a provisioned dashboard
   refuses the API's DELETE) is left and named, never forced: it empties when its
@@ -75,13 +77,11 @@ therefore land in the same nested folders, by title, with no folder uid written.
 - A silence or a policy matching `grafana_folder` must name the path. The
   platform's alerts carry `grafana_folder: Host`, and studio-alerts titles them
   `Host · <problem>`.
-- 2.3.0 refuses every `folder:`: since signews-api and studio-prober stopped
-  writing their flat one, nothing accepts it. Until every application deploys
-  with 2.3.0, a group may still write `name: <its file's name>`, which 2.2.0
-  requires and 2.3.0 derives anyway (`hazard: temporary`); then any `name` fails.
+- The chart refuses every written `folder:` and every written group `name`:
+  both are derived, and every application deploys with 3.0.x.
 - Slack keeps naming the unit: studio-alerts titles a message
   `<last segment of grafana_folder> · <rule title>` (`signews-api · Event-loop
-  lag high`, `Host · Export older than 30 hours`), the same text as before,
+  lag high`, `Host · Nightly export overdue`), the same text as before,
   since it already dropped a title's copy of the unit. A rule whose title
   changes starts new alert instances (`alertname` is a label), so one that
   fires during the change resolves and fires again, once.

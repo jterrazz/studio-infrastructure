@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Revised 2026-12-16: the fix is applied on the node, and the spec's path is `specs/specs/host/dns/`.
+
 The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
@@ -54,7 +56,7 @@ The k3s role renders kubelet's `resolv-conf` itself,
 - **A tailnet name, if a pod ever needs one, is a CoreDNS stanza**
   forwarding `tail77a797.ts.net` to `100.100.100.100` through the node, not
   a search domain every lookup pays for.
-- **The host contract proves it** (`specs/host/dns/resolvers.test.ts`):
+- **The host contract proves it** (`specs/specs/host/dns/resolvers.test.ts`):
   kubelet's file holds the declared upstreams and no search domain, and each
   upstream and CoreDNS answer fresh names, A and AAAA, with no refusal and
   no timeout.
@@ -63,8 +65,8 @@ The k3s role renders kubelet's `resolv-conf` itself,
 
 - A resolver that refuses this network fails the deploy's host contract the
   day it starts, instead of a third of the alerts.
-- The fix ships with the host layer (`make deploy`), which CI never runs:
-  until then the new host spec fails every platform deploy.
+- The fix ships with the host layer (`make deploy`), which CI never runs; it
+  was applied to the node by hand on 2026-12-15, ahead of the next host deploy.
 - The k3s role restarts k3s and CoreDNS when the file changes; a pod takes
   the new search list at its next rollout.
 - The node itself still resolves `*.ts.net` through MagicDNS, untouched.

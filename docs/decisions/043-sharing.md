@@ -3,6 +3,8 @@
 **Status:** Proposed
 **Date:** 2026-12-16
 
+Revised 2026-12-16: what the record announced is in the tree (chart 3.0.0): the grammar and the context collector ship in the chart, `Host` is a kind, the catalog is a list of Records, the gateway's servers are generated, and `main.yaml` is the one pipeline.
+
 ## Context
 
 [ADR-016](016-every-fact-has-one-home.md) gives each fact one home. A
@@ -21,17 +23,19 @@ keep a unit's Declaration with its owner, put consent in Policy and version
 a Contract with its producer. A Mechanism implements those decisions.
 A Proof follows the thing it exercises.
 
-The published manifest chart carries the contract across repositories.
-It will carry the naming rules and the code that collects deployment
-context. A change to either costs a chart version. Host becomes a unit
-kind with its own namespace, alongside Service and Application in the
-schema. The service catalog will use the Record shape. From those Records
-we can generate the gateway's MCP server list while keeping admission a
-separate policy decision.
+The published manifest chart carries the contract across repositories:
+the schema, the naming rules (`files/names.yaml`) and the code that collects
+deployment context (`deployer/context.sh`). A change to either costs a chart
+version. Host is a unit kind with its own namespace, alongside Service and
+Application in the schema. The service catalog is a list of Records
+(`files/generated/catalog.yaml`). From those Records `make generate` writes
+the gateway's MCP server list, while admission stays a separate policy
+decision. What the platform grants an application is one table,
+`src/kubernetes/policy/applications.yaml`.
 
-The same rule applies to automation. One main workflow will express the
+The same rule applies to automation. One workflow, `main.yaml`, expresses the
 dependencies between checks, images, deployment, publication and verification
-for a single commit. It will call the same checks as a contributor.
+for a single commit. It calls the same make targets as a contributor.
 
 ## Consequences
 

@@ -2,6 +2,9 @@
 
 **Status:** Accepted
 **Date:** 2026-05-11
+
+Revised 2026-12-16: the tailnet inventory is `tailnet.yml`, and the data root is `/srv/studio/volumes`, linked to `~/studio/volumes` on the Mac.
+
 Revised 2026-12-15: the upstreams are `dns_upstreams` (1.1.1.1, 8.8.8.8); Quad9 refuses this network ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)).
 
 Written 2026-10-24 from the comments in `src/ansible/` (inventories, `site.yml`,
@@ -52,18 +55,18 @@ no provisioning state and no `target` branch anywhere.
   play runs over. Without the stub resolver, Tailscale writes
   `nameserver 100.100.100.100` itself and the deploy dies at
   `helm registry login`. Diagnosis on a live VM is
-  [Operate](../guides/operate.md#dns-on-the-vm).
+  [Operate](../guides/operate.md#dns-on-the-node).
 - **Three inventories, one group.** `orbstack.yml` reaches the VM through
   OrbStack's SSH proxy (`root@<vm>@orb`; `orb` is an ssh-config alias no
   client can present, so anything needing an address uses the tailnet name);
-  `ci.yml` reaches it over Tailscale by MagicDNS with the CI deploy key;
+  `tailnet.yml` reaches it over Tailscale by MagicDNS with the CI deploy key;
   `k3d.yml` targets the upgrade test's throwaway cluster. All three name the
   group `cluster` (not `production`, which collided with the environment
   concept), so group_vars and selectors stay portable.
-- **Data lives on the Mac.** `/var/lib/k8s-data`, baked into every PV, is a
-  symlink into OrbStack's share of the Mac home
-  (`~/.studio-infrastructure/data`), created by `deploy.sh` before the VM,
-  so the data survives `make destroy`.
+- **Data lives on the Mac.** `/srv/studio/volumes`, the root of every
+  persistent PV, is a symlink into OrbStack's share of the Mac home
+  (`~/studio/volumes`), created by `deploy.sh` before the VM, so the data
+  survives `make destroy`.
 - **The records Pulumi made are converged by the platform deploy**
   (`dns_records`, see [the private-hostnames record](012-private-hostnames-are-wildcard-zones.md)).
 

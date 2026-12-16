@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
+Revised 2026-12-16: the snapshot reads `/srv/studio/volumes` and writes `snapshot-<stamp>.tar.gz.age` under `backups/` beside the volumes.
+
 Revised 2026-12-14: the snapshot is monthly with three kept, and the nightly
 exports of [ADR-031](031-every-volume-is-exported-nightly-without-stopping-anything.md)
 carry the day-to-day.
@@ -23,7 +25,9 @@ most of its bytes were the registry, which git can rebuild.
 - **The node takes the snapshot**, `roles/backup`: a systemd timer on the first
   Sunday of the month at 03:30 (`Persistent=true`, so a run the Mac slept
   through happens on wake) stops the workloads with `k3s-killall.sh`, tars
-  `/var/lib/k8s-data`, starts k3s again, and keeps the three newest. Consistent
+  `/srv/studio/volumes` into `backups/` beside it on the Mac
+  (`snapshot-<stamp>.tar.gz.age`), starts k3s again, and keeps the three
+  newest. Consistent
   beats live: two to four minutes of downtime a month against databases
   captured mid-write.
 - **Encrypted with age to a public key** committed in

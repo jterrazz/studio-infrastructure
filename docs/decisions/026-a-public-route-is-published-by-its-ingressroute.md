@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
+Revised 2026-12-16: the route template is the manifest chart's, keyed on `to:`; external-dns left its 0.21 pin for chart 1.24.0 with the legacy annotation prefix.
+
 ## Context
 
 Until 2026-10-25 a public hostname was three things kept in step by hand: a
@@ -24,7 +26,8 @@ public.
   `allow-traefik-ingress` admits cloudflared to 8090 only and the tailnet's
   svclb pods to 8000/8443 only, so a request from the edge has no private
   route to match. `private-access` and the Cf-Ray clause are gone. The choice
-  lives in one template, `common.ingressRoute`, keyed on the entry's `public:`.
+  lives in one template, `charts/manifest/templates/routes.yaml`, keyed on the
+  entry's `to:` (`internet` or `tailnet`).
 - **The tunnel has one rule.** Its remote config is a single catch-all to
   `http://traefik-tunnel.kube-system.svc.cluster.local:80`, converged by the
   `cloudflare` role. The hop is plain HTTP: the edge terminates TLS (ADR-001),
@@ -32,17 +35,20 @@ public.
   cloudflared's forwarded headers, so apps still see `X-Forwarded-Proto: https`.
 - **external-dns writes each public record.** It watches IngressRoutes carrying
   `external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com`, which
-  `common.ingressRoute` stamps on public routes alone, and writes a proxied
+  the manifest chart stamps on public routes alone, and writes a proxied
   CNAME from every host to `tunnel.jterrazz.com`, in whichever of our zones
   holds it. `tunnel.jterrazz.com` is the tunnel's one alias, a `dns_records`
   entry derived from the connector token; Cloudflare follows a proxied CNAME
   to it across zones of the account, so no app chart knows the tunnel id.
-- **upsert-only, and pinned to 0.21.** external-dns 0.22 and 0.23 generate no
-  endpoint from a traefik.io IngressRoute. On its first start under `sync`,
-  0.23 therefore deleted every public record it owned, and every public host
-  was down for about two minutes until they were recreated by hand. Under
-  upsert-only an empty source changes nothing; the price is that a removed
-  route leaves its CNAME behind, which resolves to a tunnel that answers 404.
+- **upsert-only, with the legacy annotation prefix.** From 0.22 external-dns
+  reads only the `external-dns.kubernetes.io/` prefix, so it generated no
+  endpoint from our routes. On its first start under `sync`, 0.23 therefore
+  deleted every public record it owned, and every public host was down for
+  about two minutes until they were recreated by hand. Under upsert-only an
+  empty source changes nothing; the price is that a removed route leaves its
+  CNAME behind, which resolves to a tunnel that answers 404. It was pinned to
+  0.21 until 2026-12-16; the chart now runs 1.24.0 with
+  `--enable-legacy-annotation-prefix`, a migration aid upstream will remove.
 - **Two Cloudflare tokens.** `CLOUDFLARE_DNS01_TOKEN` (DNS:Edit on
   `jterrazz.com`) is cert-manager's alone; `CLOUDFLARE_RECORDS_TOKEN` (DNS:Edit
   on the public zones, Tunnel:Edit) serves the `cloudflare` role and
@@ -50,7 +56,8 @@ public.
 
 ## Consequences
 
-- A new public host is an `ingress` entry with `public: true` and nothing else:
+- A new public host is an `exposes` entry `to: [internet]` with its `host`,
+  granted to an application in `policy/applications.yaml`, and nothing else:
   its record appears within seconds of the deploy (proved live with a probe
   route, 2026-10-25). A host in a zone the records token cannot edit fails in
   external-dns's log, not in the app's deploy.
@@ -60,7 +67,8 @@ public.
   exactly one of `tunnel` and `websecure`, no private-zone host is on `tunnel`,
   no tunnel route has TLS, and a route is published exactly when it is on the
   tunnel (`cluster/traefik/entrypoints.test.ts`).
-- Lifting the external-dns pin needs a `--dry-run` against the live routes
-  first. Done on the rehearsal on 2026-12-15: the cause was the annotation
-  prefix (0.22 reads `external-dns.kubernetes.io/` only), and 0.24 with
-  `--enable-legacy-annotation-prefix` generates the same 9 endpoints as 0.21.
+- An external-dns upgrade needs a `--dry-run` against the live routes first.
+  The rehearsal of 2026-12-15 found the cause of the 0.23 incident (the
+  annotation prefix) and proved that 0.24 with the legacy flag generates the
+  same 9 endpoints as 0.21. Moving the routes' annotation to the new prefix,
+  before upstream drops the flag, is open.

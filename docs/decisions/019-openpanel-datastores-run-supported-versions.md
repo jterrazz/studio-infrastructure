@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-16: PostgreSQL is 18, pinned by digest, after a verified dump and restore; the stores are fenced by their unit's `connections`.
+
 Written 2026-10-24 from the comments in `src/kubernetes/services/openpanel/`
 (commit 9f49d38 for ClickHouse; the PostgreSQL move of 2026-09-19) that this
 record replaces.
@@ -30,13 +32,13 @@ live data covers, and no further.
   loaded, row counts matched, no server error. Patch bumps within 26.3 are
   free; a minor bump re-runs that test. The 26.1 copy kept as the rollback
   was deleted on 2026-10-25, a day of clean ingest later.
-- **PostgreSQL: `17-alpine`.** The only statement reaching above 14 is
-  Prisma 6's supported-databases list (9.6 to 18), the ORM rather than the
-  application. Moved from 14 on 2026-09-19 by dump and restore
-  ([the OpenPanel README](../../src/kubernetes/services/analytics/openpanel/README.md#the-postgresql-major-migration));
-  its 14 copy is gone. Not 18: its image moved the
-  default data layout; 17 is supported until 2029. The tag floats to the
-  latest 17 patch.
+- **PostgreSQL: `18-alpine`, pinned by digest.** The only statement reaching
+  above 14 is Prisma 6's supported-databases list (9.6 to 18), the ORM rather
+  than the application. Moved from 14 to 17 on 2026-09-19 and from 17 to 18
+  on 2026-12-16, each time by a verified dump and restore
+  ([Upgrade a datastore](../guides/upgrade-a-datastore.md)), never an image
+  swap: the 18 image moved the default data layout. The digest is the one the
+  cluster runs, so the engine never changes under its data on a restart.
 - **Redis: latest 7.x, not 8.** Neither OpenPanel nor BullMQ publishes a
   statement supporting Redis 8, which would be two uncited assumptions under
   the job queue. 7.4 is a minor inside the line upstream pins, verified to
@@ -48,8 +50,9 @@ runs upstream's self-hosting config verbatim (console logging and no heavy
 system log tables, which is also the fix for upstream issue #324, ClickHouse
 pegged at ~140% CPU once logrotate broke its file handle) and its default
 no-auth user; Redis and ClickHouse hold no credential. Each store is
-reachable only from its namespace and dials nothing but DNS: its `network:`
-block is the only thing in front of an unauthenticated database.
+reachable only from its own unit's pods and dials nothing but DNS: its
+unit's `connections` are the only thing in front of an unauthenticated
+database.
 
 ## Consequences
 
@@ -58,5 +61,5 @@ block is the only thing in front of an unauthenticated database.
   kept rollback directory are what stand in for that.
 - A ClickHouse minor bump, or any move past 26.4, needs a fresh test on a copy
   of the data, and is a decision rather than a Renovate merge.
-- Renovate holds ClickHouse to 26.3, PostgreSQL to manual majors and Redis
-  below 8 (`renovate.json`).
+- Renovate holds ClickHouse to 26.3 and Redis below 8, and opens no
+  PostgreSQL update: a major is a procedure (`renovate.json`).

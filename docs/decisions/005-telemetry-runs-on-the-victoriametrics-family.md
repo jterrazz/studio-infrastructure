@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-07-26
 
+Revised 2026-12-16: the namespace is `services-telemetry`, the offsets sit under `/var/lib/studio`, the datasource uids name the Victoria stores, and rules ship as `telemetry/alerts` files.
+
 Revised 2026-12-15: each store's volume is its unit's `storage`, rendered by `<name>-manifest` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 
 Written 2026-10-24 from the comments in `src/kubernetes/services/{otel-collector,
@@ -44,10 +46,10 @@ reads all three through core or signed datasources.
   under `/var/log/pods` root-owned with group-restricted modes; the image's
   10001 cannot open them, and a collector that starts fine and ships nothing
   is the worst failure shape here. Tightened, verify by content:
-  `kubectl logs -n platform-telemetry deploy/otel-collector | grep -i 'permission denied'`.
-- **Offsets on a node-local hostPath**, not an emptyDir (deleted with the pod,
-  which is exactly the `helm upgrade` case) and not `/var/lib/k8s-data`
-  (bbolt over virtiofs, for data worthless after a repave; losing it costs one
+  `kubectl logs -n services-telemetry deploy/otel-collector | grep -i 'permission denied'`.
+- **Offsets on a node-local hostPath** (`/var/lib/studio/otelcol`), not an
+  emptyDir (deleted with the pod, which is exactly the `helm upgrade` case)
+  and not `/srv/studio/volumes` (bbolt over virtiofs, for data worthless after a repave; losing it costs one
   gap). `start_at: beginning` is safe only because `storage:` is set: offsets
   make it apply to never-seen files alone. `end` would silently drop every
   line written while the collector was down.
@@ -118,15 +120,15 @@ reads all three through core or signed datasources.
 
 ### Grafana
 
-- **The datasource uids `prometheus`, `loki` and `tempo` are frozen** though
-  the types behind them changed: every dashboard and every app-shipped alert
-  rule references a datasource by uid. `deleteDatasources` runs first on
-  every provisioning to free those uids from the old rows (matched by name),
-  and stays for a from-scratch Grafana on a restored `grafana.db`.
-- **Alert rules live with the app that emits the metric**: the app chart
-  renders `spec.alerts` into a ConfigMap labelled `grafana_alert=1`, which a
-  sidecar picks up from any namespace. Nothing in this repo applies app alert
-  rules; one that did would outlive the app it watches.
+- **The datasource uids are `victoria-metrics`, `victoria-logs` and
+  `victoria-traces`, and they are frozen**: every dashboard and every alert
+  rule a unit ships references a datasource by uid.
+- **Alert rules live with the unit that emits the metric**: the manifest chart
+  renders each file of its `telemetry/alerts/` into a ConfigMap labelled
+  `grafana_alert=1`, which a sidecar picks up from any namespace
+  ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+  Nothing in this repo applies an application's rules; one that did would
+  outlive the app it watches.
 - VictoriaLogs is a plugin, signed and served from the Grafana catalog, so it
   installs with no unsigned-plugin allowlisting, at every pod start; metrics
   and traces need none.
