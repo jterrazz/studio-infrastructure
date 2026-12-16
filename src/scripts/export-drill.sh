@@ -2,7 +2,7 @@
 # outside: the restore drill for the node's nightly exports (roles/backup, ADR-031), run on the Mac:
 # every export of one night is decrypted and loaded into a throwaway container (PostgreSQL,
 # ClickHouse) or opened (SQLite, file archives), and its row counts are compared with the ones the
-# export recorded at the source. Restoring for real: docs/guides/operate.md.
+# export recorded at the source. Restoring for real: docs/guides/back-up-and-restore.md.
 #
 #   ./src/scripts/export-drill.sh                      # the newest night
 #   ./src/scripts/export-drill.sh --night 20261215T023000Z

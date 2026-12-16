@@ -97,7 +97,7 @@ test-upgrade: specs/node_modules/.install
 	@test -n "$(KUBECONFIG)"
 	cd specs && CLUSTER_KUBECTL= npx vitest --run --no-file-parallelism specs/cluster specs/admission
 
-check: check-versions check-alerts check-scripts check-ansible check-charts check-workflows check-secrets check-docs check-specs ## Run the checks CI runs on the tree
+check: check-versions check-alerts check-reference check-scripts check-ansible check-charts check-workflows check-secrets check-docs check-specs ## Run the checks CI runs on the tree
 
 tools: ## Refresh pip and Galaxy inputs after editing versions.yaml
 	./src/scripts/tools.sh generate
@@ -160,3 +160,10 @@ test-alert-engine: ## Exercise provisioning, evaluation and webhook delivery in 
 
 check-names: ## Compare the service tree and its Records with the published grammar
 	./src/scripts/check-names.sh
+
+.PHONY: reference check-reference
+reference: ## Rewrite the generated regions of docs/reference from their source files
+	python3 src/scripts/reference.py
+
+check-reference: ## Refuse a reference page that is behind its source
+	python3 src/scripts/reference.py --check

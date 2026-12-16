@@ -46,7 +46,7 @@ runtime:
       # bring it back to the server's own size.
       memoryLimit: 2560Mi
 
-  # hazard: a major is a dump and restore (docs/guides/operate.md), never an image swap.
+  # hazard: a major is a dump and restore (docs/guides/upgrade-a-datastore.md), never an image swap.
   paperclip-postgres:
     # invariant: by digest, the one the cluster runs (2026-12-14): a tag that moves is an engine
     # that changes under a data directory on a restart nobody chose.

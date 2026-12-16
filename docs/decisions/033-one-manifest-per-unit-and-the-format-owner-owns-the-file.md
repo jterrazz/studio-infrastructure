@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Revised 2026-12-16: `Host` is a third kind, the `observability/` refusal and the frozen `app` chart for spwn-web are gone, and applications pin 3.0.x.
+
 The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
@@ -28,7 +30,8 @@ matter: that tool owns their schema.
   strict schema (`apiVersion: studio.jterrazz.com/v2`, an unknown key fails
   the render at every level). `kind: Service` is a third-party tool of this
   repository; `kind: Application` is the founder's code, in its own repository
-  under `.infrastructure/` ([ADR-037](037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
+  under `.infrastructure/` ([ADR-037](037-third-party-tools-are-services-and-the-founders-code-is-an-application.md));
+  `kind: Host` is the one unit of what no service owns, which runs nothing.
   Its sections, always in this order: `identity`, `runtime`, `storage`,
   `connections`, `health`, `environments`.
 - **Whoever owns a format owns its file.** Beside the manifest:
@@ -37,8 +40,6 @@ matter: that tool owns their schema.
   - `upstream/`: a third-party tool's own files (its chart's `values.yaml`, its
     config, its `Dockerfile`), mounted or passed as they are;
   - `README.md`: what the code cannot say (a service's only).
-
-  No alias: the helmfile refuses a unit that still holds `observability/`.
 - **One chart renders a manifest**, `charts/manifest`, for both kinds.
   `charts/cluster` keeps the cluster's own objects. `charts/app`,
   `charts/platform` and `charts/common` are gone from the tree.
@@ -53,8 +54,9 @@ matter: that tool owns their schema.
   `services/<capability>/<service>/manifest.yaml`, two when `runtime.chart`
   names an upstream chart (`<service>-manifest`, then `<service>`).
 - **The chart is published by version and never overwritten.** Any change to
-  `charts/manifest` bumps its `version:`; an application pins one (2.0.0 is
-  the first) and gets a change by moving its pin.
+  `charts/manifest` bumps its `version:`; an application pins one (2.0.0 was
+  the first, 3.0.x carries today's names) and gets a change by moving its
+  pin.
 
 ## Consequences
 
@@ -63,8 +65,7 @@ matter: that tool owns their schema.
 - What a Service exposes reaches an Application through the chart's generated
   catalog, so an application sees a provider's change only at the version it
   pins ([ADR-034](034-a-flow-exists-when-both-sides-consent.md)).
-- `charts/app` stays published in the registry, frozen, for `spwn-web` alone,
-  which this restructure may not touch (`legacyChartApps`, `hazard: temporary`
-  in `charts/cluster/values.yaml`).
-- studio-actions and every application repository must say `telemetry/` and
-  pin 2.0.0 before they deploy through this chart.
+- Every application deploys through this chart, spwn-web included since
+  2026-12-15; the `app` chart is gone from the registry too.
+- studio-actions and every application repository say `telemetry/` and pin a
+  published version of this chart.

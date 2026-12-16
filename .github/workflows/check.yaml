@@ -131,7 +131,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - run: src/scripts/tools.sh helm helmfile helm-unittest kubeconform
-      - run: make check-charts check-alerts test-alert-engine
+      - run: make check-charts check-alerts check-reference test-alert-engine
         # hazard: the hosted runner's Docker Hub login can fail even for public test images.
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/public-images

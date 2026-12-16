@@ -1,7 +1,9 @@
 # ADR-032: A capability is the one name of a platform service
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-045](045-names-and-paths-follow-one-grammar.md)
 **Date:** 2026-12-15
+
+Revised 2026-12-16: the namespace is `services-<capability>` (it was `platform-<capability>`), no application is shared, the host level is a unit, volumes follow the same words, and the consumed contract is `gateway-ai`.
 
 The owner accepted it on 2026-12-15 ("accept them all").
 
@@ -29,7 +31,7 @@ every service that provides it. There are seven: `networking`, `secrets`,
 | Where              | A platform service                       |
 | ------------------ | ---------------------------------------- |
 | Folder             | `src/kubernetes/services/<capability>/<service>/` |
-| Namespace          | `platform-<capability>`                  |
+| Namespace          | `services-<capability>`                  |
 | Infisical folder   | `/services/<capability>/<service>` ([ADR-036](036-the-infisical-tree-mirrors-the-repository.md)) |
 | Release            | `<service>`, the folder's own name       |
 | Unit name          | `identity.name`, which must equal the folder's name |
@@ -44,18 +46,23 @@ every service that provides it. There are seven: `networking`, `secrets`,
 - **The one exception is k3s' own**: Traefik runs in `kube-system`, where k3s
   installs it, and its unit says so (`runtime.bundled.namespace`).
 - **An application keeps its own name** ([ADR-023](023-names-follow-the-owner-and-one-name-runs-through-everything.md)):
-  `<app>-<environment>`, or `<app>` when shared, and `/applications/<app>`.
+  `<app>-<environment>` and `/applications/<app>`.
+- **What no service owns is the host level**, one unit of kind `Host`:
+  `src/kubernetes/host/`, the namespace `host`, Infisical `/host`.
 
 ## Consequences
 
-- Plan and OpenKnowledge move to `platform-workspace`; Paperclip, the MCP
-  gateway and cli-proxy-api to `platform-ai`. The volumes do not move: a
-  directory keeps the name it had, written in `storage.<volume>.path`.
+- Plan and OpenKnowledge live in `services-workspace`; Paperclip, the MCP
+  gateway (agentgateway) and cli-proxy-api in `services-ai`. A volume's
+  directory follows the same words,
+  `/srv/studio/volumes/services/<capability>/<service>/<volume>`, and is
+  still written in `storage.<volume>.path`.
 - Merging the agents and the gateways into `ai` puts the gateway's upstream
   credentials beside Paperclip. Three walls keep them apart: one Infisical
   folder per service, no pod reads another's Secret, and every namespace is
   default-deny inside (a flow is declared by both sides, [ADR-034](034-a-flow-exists-when-both-sides-consent.md)).
 - The word an application consumes is the name of an `exposes` entry that
-  carries a `capability:` block (`telemetry`, `intelligence`), not always the
-  folder's capability: `intelligence` is provided by `ai/cli-proxy-api`. Two
-  meanings of one word remain, and are written down here rather than hidden.
+  carries a `capability:` block (`telemetry`, `gateway-ai`), not always the
+  folder's capability: `gateway-ai` is provided by `ai/cli-proxy-api`. The
+  folder's word is the capability; the consumed word is a contract, named
+  like the host its clients configure.

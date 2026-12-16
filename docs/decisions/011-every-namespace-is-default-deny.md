@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-08-30
 
+Revised 2026-12-16: the baseline is default-deny in both directions for every derived namespace, with no same-namespace allowance; every flow is a consented `connections` entry.
+
 Written 2026-10-24 from the comments in `src/kubernetes/cluster/network-policies/`,
 the charts' `network:` blocks and the service values that this record
 replaces (the per-service split landed in 1814709).
@@ -23,12 +25,13 @@ drifted from the services they described.
 
 ## Decision
 
-Two layers. The `cluster` chart renders each platform namespace's baseline
-from `charts/cluster/values.yaml`: default-deny ingress, DNS egress for every
-pod (from `namespaceSelector: {}`, since a pod resolves before it knows who
-answers), and per namespace, by flag, same-namespace ingress, same-namespace
-egress and the HTTPS/API-server egress. A rule for an upstream workload no
-release of ours renders (cert-manager, kube-system's) is a file under
+Two layers. The `cluster` chart renders the baseline of every service
+namespace and of `host`, which the helmfile derives from the tree:
+default-deny in both directions, and DNS egress for every pod (to
+`namespaceSelector: {}`, since a pod resolves before it knows who answers).
+Nothing else is granted by namespace: two units of one namespace exchange
+nothing until both manifests declare the flow. kube-system's rules, for
+workloads no release of ours renders, are a file under
 `charts/cluster/templates/network-policies/`. Every rule that names one
 workload is declared by that service, in the `connections` block of its manifest, in one peer vocabulary
 rendered by `charts/manifest` (`templates/_flows.tpl`).
@@ -50,13 +53,12 @@ The rules carry the traps already paid for:
   writing Secrets while its fetch keeps working, which reads as "auth broke",
   and makes every cert-manager process exit at startup. A running pod keeps
   working through conntrack, so the break shows only at the next recreate.
-- **Store-facing flows stay namespace-local.** Every legitimate client of a
-  telemetry store lives in its namespace, so allow-same-namespace carries
-  them and the stores get no cross-namespace ingress; only the collector's
-  two OTLP ports and Grafana's 3000 are reachable from outside. The
-  collector's ingest is deliberately namespace-wide: NetworkPolicy has no
-  globbing, app namespaces carry only their names, and its catalog entry has
-  no client label yet. VictoriaMetrics' scrape egress is deliberately
+- **Store-facing flows are named, one by one.** A telemetry store admits the
+  units its `exposes ... to:` lists (Grafana, the collector, and on
+  VictoriaMetrics' query port the prober and studio-os), and sharing its
+  namespace grants nothing. The collector's two OTLP ports are open to
+  `applications`, every application namespace, selected by its tier label.
+  VictoriaMetrics' scrape egress is deliberately
   unrestricted: targets are discovered at runtime, a scraper only GETs
   `/metrics`, and each target namespace enforces its own ingress.
 - **kube-system was the last namespace to get a policy**, because a wrong
@@ -69,12 +71,12 @@ The rules carry the traps already paid for:
 
 ## Consequences
 
-- A new service declares its flows beside its values, and a typo'd peer fails
+- A new service declares its flows in its manifest, and a typo'd peer fails
   to render rather than producing a policy that admits nothing.
-- An app declares its clients with `exposeTo`; the platform-services catalog
-  stamps a client label the target selects on, so a new consumer needs no
-  edit on the target.
+- A flow needs both sides: the provider's `exposes ... to:` and the
+  consumer's `consumes`, resolved against the generated catalog
+  ([ADR-034](034-a-flow-exists-when-both-sides-consent.md)).
 - The registry (Zot, no extensions enabled) makes no outbound call; its
-  release is `network.isolated`, so it has no internet egress.
-- Narrowing the collector's ingest means adding a client label to its catalog
-  entry, landed only after every app has redeployed carrying it.
+  manifest consumes nothing, so it has no egress but DNS.
+- Narrowing the collector's ingest means replacing `applications` in its
+  `to:` with the applications it serves.

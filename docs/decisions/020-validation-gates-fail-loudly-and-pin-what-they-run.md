@@ -2,9 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-24
-Revised 2026-12-16: the tool pins now live in `versions.yaml`.
-
-Revised 2026-12-16: local and hosted checks use the same required make targets.
+Revised 2026-12-16: the tool pins now live in `versions.yaml`; local and hosted checks use the same required make targets; one `main.yaml` pipeline runs Check, then Deploy, for a push to main; `.gitleaks.toml` exists, for two ignored report directories alone.
 
 Revised 2026-12-15: the vendored schemas sit with the chart they judge, with the Record's generated from its CRD ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 
@@ -23,9 +21,11 @@ anything.
 ## Decision
 
 `check.yaml` runs on pull requests AND on every push to main (a direct
-push or an admin bypass would otherwise deploy unvalidated), cancels a stale
-run of a pull request (a push's run is what Deploy starts from, so it is never
-cancelled; the deploy workflows never cancel either), and follows four rules.
+push or an admin bypass would otherwise deploy unvalidated): on main it is
+the first job of `main.yaml`, the one pipeline of a commit, whose Deploy
+`needs` it. It cancels a stale run of a pull request (a push's run is what
+Deploy starts from, so it is never cancelled; the deploy never cancels
+either), and follows these rules.
 
 - **Fail on the unknown.** kubeconform tries vendored schemas first
   (`src/kubernetes/charts/manifest/ci/kubeconform/`, overrides for CRDs whose catalog copy lags the
@@ -71,12 +71,12 @@ Secrets scanning is the one deliberate scope limit: gitleaks runs with
 and holds credentials since rotated; scanning it would fail forever, and the
 remedies (a filter-repo rewrite, a baseline of historical findings) were
 ruled out. The gate stops NEW secrets, with `--redact` so a true positive
-does not leak again into a public log. There is no `.gitleaks.toml`: a
+does not leak again into a public log. No credential pattern is exempt: a
 fixture that tripped a rule was rewritten to an obviously non-secret form
-(the registry credentials in the app chart's fixture, decode-and-match
+(the registry credentials in the chart's fixture, decode-and-match
 assertions in its tests), which keeps every scanner quiet, GitHub's
-included. The scanner excludes only ignored local check reports and the
-Ansible collection cache. No credential pattern is exempt.
+included. `.gitleaks.toml` excludes only ignored local check reports and
+the Ansible collection cache.
 
 ## Consequences
 

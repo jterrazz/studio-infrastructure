@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
+Revised 2026-12-16: the Infisical folders follow the tree, the relay's namespace is `studio-alerts-prod`, and the severities and the fallback route are amended by ADR-044.
+
 ## Context
 
 Grafana sent alerts to Slack through an incoming webhook with its default
@@ -42,15 +44,18 @@ every link it sent pointed at `http://localhost:3000`.
   two weeks from expiry) → `#alerts-warning`, never a ping. No `info` level: an
   alert asks for an action, and what needs none is a dashboard or a digest.
 - **An alert about the relay cannot go through it.** Grafana's notification
-  policy routes anything labelled with the relay's namespace to the plain Slack
-  webhook, kept for that alone. Grafana gets `root_url`, so every link is
+  policy routes anything labelled with the relay's namespace
+  (`studio-alerts-prod`) to the plain Slack webhook, kept for that alone
+  until an external heartbeat has witnessed the chain for 48 hours
+  ([ADR-044](044-only-actionable-service-failures-notify.md)). Grafana gets `root_url`, so every link is
   absolute.
 
 ## Consequences
 
-- The bot token and the channel live in Infisical `/studio-alerts`, the one
-  folder the app may read (ADR-017); the webhook URL stays in
-  `/studio-infrastructure/grafana` for the fallback route.
+- The bot token and the channel live in Infisical
+  `/applications/studio-alerts`, the one folder the app may read (ADR-017);
+  the webhook URL stays in `/services/telemetry/grafana` for the fallback
+  route, which exists only while `SLACK_WEBHOOK_URL` is set.
 - The NetworkPolicy is the relay's only authentication: Grafana's namespace
   alone may reach it.
 - Slack failing answers Grafana a 502, and Grafana retries; a relay that is

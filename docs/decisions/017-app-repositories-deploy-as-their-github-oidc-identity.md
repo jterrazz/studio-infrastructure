@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-16: the label is `studio.jterrazz.com/repository`, a volume sits under `/srv/studio/volumes/applications/`, the audience lives in `files/names.yaml`, and a host is granted in `policy/applications.yaml`.
+
 Revised 2026-10-27: the ownership label is `studio.jterrazz.com/repository`; the policy
 also holds an app namespace to the app its labels state and that app to the repository,
 and an app's InfisicalSecret to `/<app>` in its own environment ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
@@ -27,30 +29,31 @@ The apiserver trusts GitHub Actions' OIDC issuer directly, and what an
 identity may do is RBAC plus one ValidatingAdmissionPolicy.
 
 - **Identity.** A workflow of `jterrazz/<repo>` on `main` or a `v*` tag
-  (deploy-docker deploys the `deploy: release` environments from one), asking for
-  audience `k3s_oidc_audience`, authenticates as user `github:jterrazz/<repo>`
+  (the `deploy: release` environments deploy from one), asking for the
+  audience `cluster.oidcAudience` of `files/names.yaml`, authenticates as user `github:jterrazz/<repo>`
   in group `github-actions:jterrazz`. The token is minted per job and expires
   with it; nothing is stored. The claim rules are the whole trust boundary:
   without the `repository_owner` rule any public repository could mint an
   accepted token, without the ref rule any branch could deploy. The audience
-  is hand-synced with `studio-actions/actions/connect-cluster`.
+  has one home, `files/names.yaml`, which the published manifest chart
+  carries to studio-actions and the k3s template reads.
 - **RBAC.** Cluster-wide, the group gets `app-deployer` (namespaces
   get/create/update/patch, PersistentVolumes, RoleBindings, and `bind` on
   `app-namespace-admin` only). Inside a namespace, the repository binds
-  `app-namespace-admin` to itself (the app chart's kinds, Helm's release
+  `app-namespace-admin` to itself (the manifest chart's kinds, Helm's release
   Secrets, the reads `--wait` needs; no exec, no RBAC, no Pod Security
   labels). Nothing grants a read across namespaces: admission sees writes,
   never reads, so a cluster-wide `list secrets` would leak every Secret
   whatever the policy says.
-- **Ownership, by policy.** There is no list of apps: a repository creates
-  its namespaces on its first deploy and owns them through the
-  `app.jterrazz.com/repository` label (the bare name, since a label value
+- **Ownership, by policy.** A repository creates its namespaces on its first
+  deploy and owns them through the `studio.jterrazz.com/repository` label
+  (the bare name, since a label value
   cannot hold a `/`). For any write by a `github:` identity: a namespaced
   object's namespace must carry its label; a Namespace or PersistentVolume
   must carry it on create, keep it on update and delete, and cannot move it;
   a Namespace may not opt out of Pod Security; a PersistentVolume is a
-  hostPath at `/var/lib/k8s-data/<name minus -data>`, never the node's root
-  or another app's directory; a RoleBinding binds `app-namespace-admin` to the
+  hostPath under `/srv/studio/volumes/applications/<app>/<environment>/`,
+  never the node's root, a service's directory or another app's; a RoleBinding binds `app-namespace-admin` to the
   requester and nobody else. The existing namespaces and volumes were
   labelled once by hand on 2026-10-24, from each Deployment's repository
   annotation.
@@ -59,9 +62,10 @@ identity may do is RBAC plus one ValidatingAdmissionPolicy.
 
 - No credential to rotate or leak; a repository's reach ends at the
   namespaces it created.
-- Residual risk, written down rather than hidden: nothing owns a HOST. A
-  repository can declare an IngressRoute or Certificate for any name in our
-  zones from its own namespace; closing that needs a cross-object lookup,
-  which CEL admission cannot do.
+- A host is owned since 2026-12-15: an application routes only the hosts
+  `policy/applications.yaml` grants it, which the ownership policy reads as a
+  parameter ([ADR-039](039-an-application-writes-only-what-its-own-manifest-renders.md)).
+  Until then a repository could declare an IngressRoute for any name in our
+  zones from its own namespace.
 - How an app deploy authenticates, from the app's side, is
   [the deploy contract](../reference/deploy-contract.md#how-a-deploy-authenticates).

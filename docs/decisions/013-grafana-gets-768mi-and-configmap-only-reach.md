@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-09-19
 
+Revised 2026-12-16: the namespace is `services-telemetry`, the database sits under `/var/lib/studio/volumes`, and the contact point is a key of `grafana-secrets`.
+
 Written 2026-10-24 from the comments in `src/kubernetes/services/grafana/`
 (commit d91f722 for the memory limit, a43327c for the RBAC) that this record
 replaces.
@@ -41,9 +43,9 @@ Two neighbouring facts were found the same way:
   starts in rollback mode and needs the pragma again:
 
   ```bash
-  kubectl scale deploy grafana -n platform-telemetry --replicas=0
-  sqlite3 /var/lib/grafana-node-local/grafana.db "PRAGMA journal_mode=WAL;"
-  kubectl scale deploy grafana -n platform-telemetry --replicas=1
+  kubectl scale deploy grafana -n services-telemetry --replicas=0
+  sqlite3 /var/lib/studio/volumes/services/telemetry/grafana/data/grafana.db "PRAGMA journal_mode=WAL;"
+  kubectl scale deploy grafana -n services-telemetry --replicas=1
   ```
 
 - **One sized `resources` block for every sidecar.** All five sidecar
@@ -54,8 +56,8 @@ Two neighbouring facts were found the same way:
 - **The sidecars read ConfigMaps only**, bound to a narrower ClusterRole of
   this repo's; the chart renders none. A sidecar left on the default `both`
   lists Secrets cluster-wide and gets a 403 on every loop. Alert delivery,
-  the one Secret Grafana needs (`grafana-alerting`, the Slack contact point),
-  is mounted by the kubelet instead, so Grafana holds no Secret RBAC at all; a
+  the one Secret Grafana needs (the Slack contact point, a key of
+  `grafana-secrets`), is mounted by the kubelet instead, so Grafana holds no Secret RBAC at all; a
   subPath mount does not follow updates, so a new `SLACK_WEBHOOK_URL` lands at
   the next pod restart.
 - **revisionHistoryLimit 3**, not the chart's 10: ten ReplicaSets per

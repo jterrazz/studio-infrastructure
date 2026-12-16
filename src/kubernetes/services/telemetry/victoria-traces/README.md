@@ -1,26 +1,67 @@
 # VictoriaTraces
 
-The traces store: the applications' spans, kept 30 days, queried through the Jaeger API.
+The traces store: the applications' spans, kept 30 days, read through the Jaeger API.
+It answers inside the cluster alone, on port 10428. It is what a person opens to see
+where one request spent its time.
 
 ## Why it is here
 
-The VictoriaMetrics family's store for traces, knowingly pre-1.0
-([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
+The VictoriaMetrics family's store for traces, so the three signals share one family,
+one operating model and one datasource style in Grafana ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)). It replaced Tempo.
+
+## How it works
+
+Applications send OTLP spans to the collector, which drops parentless client spans and
+forwards the rest. Grafana reads the store as a Jaeger datasource. VictoriaMetrics
+scrapes its counters.
 
 ## Boundaries
 
-- Written by the collector alone, read by Grafana and scraped by VictoriaMetrics.
-- No ingestion check: with no traffic there are no traces, and zero is legitimate.
+- Written by the collector alone, read by Grafana, scraped by VictoriaMetrics.
+- It has no hostname and no authentication: the NetworkPolicy is its boundary.
+- A crash can lose recent spans: in-memory data is flushed every 300 seconds.
+
+## What was rejected
+
+- **Tempo.** A second family to operate for one signal.
+- **An ingestion check.** With no traffic there are no traces, and zero is legitimate.
+  A check that fails at night teaches the reader to ignore it.
+- **Keeping every span.** Parentless client spans, one per outgoing fetch of a polling
+  loop, were 99% of everything stored. They are dropped at the collector.
+- **Backing traces up.** Telemetry is disposable (`backup: none`).
+
+## What can go wrong
+
+- **It is pre-1.0, knowingly.** The chart is 0.1.x. A breaking change in a minor is
+  possible; this is accepted for traces alone and is never a licence for the two
+  stores that are 1.x.
+- **The store starts empty** if the claim name in `upstream/values.yaml`
+  (`victoria-traces-data`) and the manifest's volume stop agreeing.
+- **A healthy store with no trace of a request** usually means the application did not
+  export, or the collector dropped the span as an orphan.
 
 ## Not in code
 
-- `upstream/values.yaml` mounts `victoria-traces-data` by name: renaming either
-  starts the store empty.
-- `backup: none`: the monthly cold snapshot is the only copy.
+- The data is on the Mac share, `/srv/studio/volumes/services/telemetry/victoria-traces/data`.
+  The monthly snapshot is its only copy.
+- Langfuse receives its own filtered copy of model spans from the collector; it does
+  not read this store.
 - Its pod mounts a ServiceAccount token it does not need.
 
 ## Alerts
 
-Check readiness and writable storage. Search for a recent trace from the affected
-application and compare its spans with collector failures. Confirm a fresh
-complete trace after recovery.
+This unit owns no rule file.
+
+### answers
+
+Why: a store that does not answer loses the spans sent meanwhile for good, and Grafana's
+trace panels error. Nothing else reports it, since no ingestion check exists.
+
+Respond: check the pod and its volume. Recovery is `/health` answering and a fresh
+complete trace from an application.
+
+### storage-writable
+
+Why: explains missing traces. The store turns read-only when its disk is nearly full.
+
+Respond: free disk on the Mac, then confirm the flag clears by itself.

@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-08-30
-Revised 2026-12-16: the tool pins now live in `versions.yaml`.
+Revised 2026-12-16: the tool pins now live in `versions.yaml`; a service's namespace is `services-<capability>`, the host unit is derived beside the services, the namespaces come from the tree and `policy/cluster.yaml`, and the helmfile reads no secret from the environment.
 
 Written 2026-10-24 from the comments in `src/kubernetes/helmfile.yaml.gotmpl`,
 `src/ansible/roles/platform/` and `group_vars` (commit 4b69385, and the Helm 4
@@ -29,21 +29,20 @@ nothing rendered the whole set before a deploy touched the cluster.
 `src/kubernetes/helmfile.yaml.gotmpl` is the only place every platform release
 is assembled, and it lists none: it reads each
 `services/<capability>/<service>/manifest.yaml` and derives the release name
-(the folder), the namespace (`platform-<capability>`), the chart (`charts/manifest`,
+(the folder), the namespace (`services-<capability>`), the chart (`charts/manifest`,
 plus the upstream chart a manifest's `runtime.chart` pins) and the chart
-repositories. Ansible holds no chart fact; it applies the file on the node,
-and `make diff` reads it from the Mac.
+repositories. The host level is one more unit, `host/manifest.yaml`, of kind
+`Host`, released as `host` in the namespace `host`. Ansible holds no chart
+fact; it applies the file on the node, and `make diff` reads it from the Mac.
 
 - **It lives in `src/kubernetes/`**, because the node only ever receives that
   subtree (staged to `/tmp/k8s-manifests`) and every path in it is relative.
 - **The `.gotmpl` suffix is load-bearing**: helmfile 1.x renders the state
-  file as a Go template only when the extension says so, and two values come
+  file as a Go template only when the extension says so, and one value comes
   from the environment at parse time through `requiredEnv`: `NODE_NAME`, the
   hostPath PV's nodeAffinity target (Ansible passes the inventory host, the
-  Makefile the VM name, so the file names no machine), and
-  `GRAFANA_ADMIN_PASSWORD`, set as an inline values map, never `--set`, which
-  would put it in argv for `ps` to read. `inherit:` replaces YAML anchors,
-  which helmfile 1.x dropped.
+  Makefile the VM name, so the file names no machine). No secret crosses the
+  environment: a release reads its own from the Secret its unit syncs.
 - **Passes in dependency order**, selected by a `pass:` label.
   `pass: cluster` first (the namespaces, baselines, RBAC and admission), then
   `pass: operators`
@@ -55,8 +54,9 @@ and `make diff` reads it from the Mac.
   then an unselected pass, so a release with no `pass:` label is still applied.
   Redeploying one release is `helmfile apply -l name=<release>`, not an
   Ansible tag.
-- **Namespaces are never created by helm**: `charts/cluster/values.yaml`
-  declares them with their Pod Security labels, and helm's
+- **Namespaces are never created by helm**: the helmfile derives them from
+  the service folders, with the Pod Security level `policy/cluster.yaml` sets,
+  the `cluster` chart renders them with their labels, and helm's
   `--create-namespace` would win the race with an unlabelled one.
 - **A pass is done only when no release is failed.** helm-diff compares with
   the LAST revision, failed or not, so a retry of a failed release sees no

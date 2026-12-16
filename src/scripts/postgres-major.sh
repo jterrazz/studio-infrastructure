@@ -13,7 +13,7 @@
 #       the recorded one, then starts the writers.
 #
 # The dump stays on this Mac, 0600, under $OUT_DIR; the moved directory stays on the node beside
-# the volume until removed by hand. Rollback: docs/guides/operate.md (PostgreSQL major).
+# the volume until removed by hand. Rollback: docs/guides/upgrade-a-datastore.md.
 # invariant: no secret is read: the dump and the load run inside the pod as POSTGRES_USER, over
 # the local socket.
 # KUBECTL and NODE_SH aim it elsewhere (the rehearsal: kubectl with its kubeconfig, and

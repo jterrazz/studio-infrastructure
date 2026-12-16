@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
+Revised 2026-12-16: the owner is the unit and the shared dashboards are the `host` unit's (uids `host-<kind>`); a title is the kind alone, since the folder names the unit.
+
 Revised 2026-10-26: what this repository runs is owned by `studio-infrastructure`, the
 repository's name, like every app's (studio-os ADR-012); its uids are
 `studio-infrastructure-<kind>`.
@@ -38,15 +40,17 @@ nothing else.
   returning to it (`pipeline`), never because a dashboard grew long. A panel
   nobody reads is deleted, not moved.
 - **The file name is the kind, and the identity is derived from it.**
-  `charts/manifest` (`templates/telemetry.yaml`) stamps uid `<owner>-<kind>`, title `<owner> / <Kind>`,
-  tags `[<owner>, <kind>]`, the folder of its owner in the tree
-  (`Services/<capability>/<service>`, `Applications/<app>`, ADR-041), a link to every dashboard of the
-  owner and, for an app, a link to `studio-infrastructure / Workload` on its prod
-  namespace. The owner is the app's name, or `studio-infrastructure` for what this
-  repository runs: node, cluster and platform services together, like the
-  repository. Whatever the file says about its own identity is overwritten, and
-  a catch-all kind (`overview`, `misc`, `general`, `main`) fails the render.
-- **What every workload shares lives once, in `studio-infrastructure`.** `Node` (the
+  `charts/manifest` (`templates/telemetry.yaml`) stamps uid `<unit>-<kind>`,
+  title `<Kind>` (the folder already names the unit), tags `[<unit>, <kind>]`,
+  the folder of its unit in the tree (`Host`,
+  `Services/<capability>/<service>`, `Applications/<app>`, ADR-041), a link
+  to every dashboard of the unit and, for a unit that runs workloads, a link
+  to `Workload` (uid `host-workload`) on its own namespace. The owner is the
+  unit: an application, a service, or `host` for what no service owns (node,
+  cluster, ingress). Whatever the file says about its own identity is
+  overwritten, and a catch-all kind (`overview`, `misc`, `general`, `main`,
+  `dashboard`) fails the render.
+- **What every workload shares lives once, in the `host` unit.** `Node` (the
   machine), `Cluster` (what is broken, where capacity goes), `Workload` (one
   container's resources against its requests and limits, restarts and logs,
   for any namespace) and `Ingress` (rate, errors and latency per app, from
@@ -58,7 +62,7 @@ nothing else.
   client address is the visitor's real IP once Traefik trusts cloudflared's
   `X-Forwarded-For`, and a query string can carry a token. It is the per-path
   signal apps without instrumentation lack: jterrazz-web, signews-web,
-  spwn-web and studio-console have nothing else, so their `service`
+  spwn-web and studio-os have nothing else, so their `service`
   dashboards are their routes, paths and latency read from it.
 - **One reading order.** A top row of four to six numbers with thresholds, then
   symptoms before causes; a description and a unit on every panel; datasources

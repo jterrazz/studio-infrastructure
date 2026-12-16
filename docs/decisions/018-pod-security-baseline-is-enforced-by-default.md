@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-16: the levels live in `policy/cluster.yaml`, and the privileged namespace is `services-telemetry`.
+
 Written 2026-10-24 from the comments in `src/kubernetes/cluster/namespaces.yaml`,
 the app chart's hardening tests and the k3s Pod Security template (commit 4584007) that this record summarises; the template keeps its comments, since
 it is rendered onto the node.
@@ -26,8 +28,9 @@ all (audit 2026-10-24).
   audited until every image declares its seccomp profile. kube-system is
   exempt: k3s' svclb
   and helm-install pods need NET_ADMIN.
-- **Platform namespaces are declared in one file** with the same levels;
-  `platform-telemetry` alone enforces `privileged`, because node-exporter and
+- **Service namespaces are derived from the tree**, with the level
+  `policy/cluster.yaml` sets: `baseline` by default, and
+  `services-telemetry` alone enforces `privileged`, because node-exporter and
   the log collector need the host network and hostPath, which baseline
   forbids. Never `kubectl create ns`, and never helm's
   `--create-namespace`, which would create an unlabelled namespace first and
@@ -39,12 +42,12 @@ all (audit 2026-10-24).
   narrows it for the whole cluster: a pod asking for the host network, PID or
   IPC namespace, a hostPath volume or a privileged container is admitted only
   in `kube-system` or under the `node-exporter` and `otel-collector`
-  ServiceAccounts of `platform-telemetry`. A namespace grouped by privilege
+  ServiceAccounts of `services-telemetry`. A namespace grouped by privilege
   instead of by domain was rejected: it would split the telemetry stack and
   name a namespace after a property instead of its contents.
 - **An app cannot opt out**: the ownership policy refuses a `privileged`
   level on a namespace an app creates.
-- **The app chart fails at render** when an app loosens its securityContext
+- **The manifest chart fails at render** when an app loosens its securityContext
   past what baseline admits, so the app's own CI log says why, instead of an
   admission error inside a `helm --atomic` rollback.
 

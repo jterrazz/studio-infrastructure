@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Revised 2026-12-16: the prober runs in `studio-prober-prod`, studio-os is the second reader, the grants' source is `policy/applications.yaml`, and the readers query VictoriaMetrics through its read-only port.
+
 The owner accepted it on 2026-12-15 ("accept them all").
 
 ## Context
@@ -26,9 +28,9 @@ unit or make it look healthy.
 | ---------------------------- | --------------------------------------------------------- | ----------------------------------- |
 | Declare what healthy means   | the unit, in `health` of its manifest                     | run a check or alert                |
 | Publish the declaration      | `charts/manifest`, one `Record` per unit                  | hold a list of units                |
-| Run the checks               | `studio-prober`, one Application in `studio-prober`       | hold a credential of any unit       |
+| Run the checks               | `studio-prober`, one Application in `studio-prober-prod`  | hold a credential of any unit       |
 | Store and alert              | VictoriaMetrics and Grafana; one generic rule, the prober's | know a unit by name               |
-| Show                         | `studio-portal`, and Grafana                              | store a state of its own            |
+| Show                         | `studio-os`, and Grafana                                  | store a state of its own            |
 
 - **`health.probes`** are the kubelet's (restart and readiness); `alive` never
   depends on another service. **`health.checks`** are the prober's (alerting):
@@ -46,9 +48,10 @@ unit or make it look healthy.
   fields to that namespace for every writer, the platform's deploy included.
 - **Records are listed, never got or watched**: the ClusterRole
   `record-reader` grants `list records` and nothing else, bound to the
-  ServiceAccounts of the Applications `files/grants.yaml` names. The prober
-  and the portal are the only readers, and read nothing but Records (and,
-  for verdicts, VictoriaMetrics).
+  ServiceAccounts of the Applications `policy/applications.yaml` grants
+  `records` (projected into `files/generated/grants.yaml`). The prober and
+  studio-os are the only readers, and read nothing but Records (and, for
+  verdicts, VictoriaMetrics).
 
 ## Consequences
 
@@ -56,12 +59,12 @@ unit or make it look healthy.
   `mcp` check, with nothing written.
 - The prober applies `for` itself, so one Grafana rule serves every check.
 - `context.prober` is gone; the prober is admitted from its grant.
-- VictoriaMetrics' port takes deletions as well as queries, with no key: the
-  readers it admits for verdicts could write. A read-only door (vmauth) is
-  open work.
-- On 2026-12-15 neither reader reads Records yet: both list ConfigMaps, and
-  each must change before it deploys. Until the prober runs, the rules of
-  `telemetry/platform` are what alerts.
+- VictoriaMetrics' own port takes deletions as well as queries, with no key,
+  so the two readers are admitted on its `query` port alone: a vmauth beside
+  the store forwards the query API and nothing else.
+- Both readers list Records. The rules of the `host` unit
+  alert on what has a named culprit; the prober's one rule on every declared
+  check.
 
 ## An external monitor reads one verdict (amended 2026-12-16)
 

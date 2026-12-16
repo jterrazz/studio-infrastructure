@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Revised 2026-12-16: the override table and its readers are gone, the deploy's list is `deploy-secrets.yml`, and the operator syncs a unit's whole folder.
+
 The owner accepted it on 2026-12-15 ("accept them all").
 
 Revised 2026-12-15: the folders are moved and the old ones deleted; the table is `{}`, and removing the code that reads it is in [TODO.md](../../TODO.md).
@@ -29,23 +31,23 @@ reader lives in this repository:
 ```
 
 - **Nobody writes a path.** A workload lists the keys it reads
-  (`secrets: [KEY]`, `secretFiles`), and the chart syncs exactly those keys
-  from the unit's derived folder into `<unit>-secrets`.
+  (`secrets: [KEY]`, `secretFiles`), and the operator syncs the unit's
+  derived folder into `<unit>-secrets`: a declared key that is missing fails
+  the pod loudly.
 - **A unit reads its own folder and no other.** For an Application the
   ownership policy enforces it, in the namespace's own environment (`prod` for
   a shared one); for a Service the chart derives it and nothing else names
   one.
 - **The deploy's own secrets** stay one list, `infisical_secrets` in
-  `group_vars/all/secrets.yml` ([ADR-015](015-deploy-secrets-are-fetched-once-by-ansible.md)),
+  `group_vars/all/deploy-secrets.yml` ([ADR-015](015-deploy-secrets-are-fetched-once-by-ansible.md)),
   each entry at a derived path. cert-manager's DNS-01 token is under `/host`:
   the deploy writes it into a Secret before the operator that would sync it
   exists.
 - **CI's registry accounts** stay in the project `studio-ci`, which CI reads
   over GitHub OIDC.
-- **Until the founder moves the folders**, one table maps each derived folder
-  to where the keys are today: `src/kubernetes/secrets-path-overrides.yaml`
-  (`hazard: temporary`), read by the chart, the ownership policy and Ansible.
-  Removing it is the last step of the restructure.
+- **No folder is anywhere but its derived place.** The table that mapped each
+  derived folder to where its keys were (`secrets-path-overrides.yaml`) went
+  with the last folder move, and the code that read it with chart 3.0.0.
 
 ## Consequences
 
@@ -55,5 +57,5 @@ reader lives in this repository:
   syncs `/host`.
 - `BACKUP_AGE_IDENTITY` is read by nothing but the drill and `--verify`, from
   the Mac.
-- A folder the founder has not moved yet is invisible in the derived name:
-  only the override table says where it is.
+- One key sits outside the tree by design: the registry pairs of `studio-ci`,
+  a project of their own.

@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-29
 
+Revised 2026-12-16: the key is `runtime.<workload>.migrate` of the manifest ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)); it was `spec.migrate` of the app chart.
+
 The owner accepted it on 2026-11-01 ("ok").
 
 ## Context
@@ -18,11 +20,11 @@ runtime, which has no shell, cannot run either form.
 
 ## Decision
 
-1. **`spec.migrate` is the startup task**, an argv the app chart runs as the
-   pod's one init container, `migrate`: the app's image, env, secrets,
-   volumes, securityContext and resources, the argv as the container's
-   `command`, so no shell is involved. Empty (the default) renders nothing; an
-   environment's list replaces the base one. App chart 7.1.0.
+1. **`runtime.<workload>.migrate` is the startup task**, an argv the manifest
+   chart runs as the pod's one init container, `migrate`: the workload's image,
+   env, secrets, volumes, securityContext and resources, the argv as the
+   container's `command`, so no shell is involved. Empty (the default) renders
+   nothing; an environment's list replaces the base one.
 2. **An image starts the app and nothing else**: three stages, a distroless
    runtime, `USER 1000:1000`, an exec-form `ENTRYPOINT`, an allowlist
    `.dockerignore`, no `HEALTHCHECK`
