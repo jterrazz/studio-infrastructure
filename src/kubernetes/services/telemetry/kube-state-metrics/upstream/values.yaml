@@ -26,3 +26,41 @@ collectors:
 service:
   annotations:
     prometheus.io/port: "8080"
+
+# invariant: only the custom resource and its condition. Never list Secrets.
+rbac:
+  extraRules:
+    - apiGroups: ["secrets.infisical.com"]
+      resources: [infisicalsecrets]
+      verbs: [list, watch]
+
+customResourceState:
+  enabled: true
+  config:
+    kind: CustomResourceStateMetrics
+    spec:
+      resources:
+        - groupVersionKind:
+            group: secrets.infisical.com
+            version: v1alpha1
+            kind: InfisicalSecret
+          metricNamePrefix: studio_infisical
+          labelsFromPath:
+            object_namespace: [metadata, namespace]
+            name: [metadata, name]
+          metrics:
+            - name: object
+              help: Declared secret synchronization.
+              each:
+                type: Info
+                info:
+                  labelsFromPath:
+                    name: [metadata, name]
+            - name: sync
+              help: Whether the operator is ready to synchronize this object.
+              each:
+                type: StateSet
+                stateSet:
+                  path: [status, conditions, "[type=secrets.infisical.com/ReadyToSyncSecrets]", status]
+                  labelName: state
+                  list: ["True", "False", "Unknown"]

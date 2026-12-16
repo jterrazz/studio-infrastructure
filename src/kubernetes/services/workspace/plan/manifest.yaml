@@ -190,14 +190,14 @@ health:
   checks:
     - name: web-answers
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: web
         path: /login
         contentType: text/html
     - name: api-answers
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: api
         path: /
@@ -205,7 +205,7 @@ health:
           status: ok
     - name: objects-ready
       level: detail
-      severity: critical
+      severity: warning
       http:
         workload: plan-objects
         path: /health/ready
@@ -213,7 +213,7 @@ health:
           ready: true
     - name: postgres
       level: detail
-      severity: critical
+      severity: warning
       metric:
         query: min(kube_deployment_status_replicas_available{namespace="platform-workspace",deployment="plan-postgres"})
         below: 1

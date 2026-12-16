@@ -57,14 +57,14 @@ health:
   checks:
     - name: registry-ready
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: registry
         path: /readyz
     # hazard: a 200 here would be anonymous reads.
     - name: api-requires-auth
       level: detail
-      severity: critical
+      severity: warning
       http:
         connection: registry
         path: /v2/

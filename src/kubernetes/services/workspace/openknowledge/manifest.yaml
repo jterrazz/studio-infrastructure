@@ -125,7 +125,7 @@ health:
     # would answer 401 to the prober.
     - name: editor-ready
       level: service
-      severity: critical
+      severity: warning
       http:
         workload: openknowledge-server
         path: /readyz
@@ -136,7 +136,7 @@ health:
     # pull must not take the editor off its route.
     - name: github-sync
       level: service
-      severity: critical
+      severity: warning
       for: 15m
       http:
         workload: openknowledge-server
@@ -148,7 +148,7 @@ health:
           lastPullOkUtc: 15m
     - name: mcp
       level: service
-      severity: critical
+      severity: warning
       mcp:
         connection: mcp
         minTools: 1

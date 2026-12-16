@@ -74,7 +74,7 @@ health:
     # would, and would spend it on every probe. The two log rules of telemetry/alerts stay the proof.
     - name: models-listed
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: intelligence
         path: /v1/models

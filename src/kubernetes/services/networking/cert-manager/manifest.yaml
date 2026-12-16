@@ -38,13 +38,13 @@ health:
   checks:
     - name: certificates-ready
       level: service
-      severity: critical
+      severity: warning
       metric:
         query: min(certmanager_certificate_ready_status{condition="True"})
         below: 1
     - name: issuer-ready
       level: detail
-      severity: critical
+      severity: warning
       metric:
         query: min(certmanager_clusterissuer_ready_status{condition="True"})
         below: 1

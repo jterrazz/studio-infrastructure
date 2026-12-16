@@ -23,25 +23,24 @@ connections:
   consumes: [apiserver]
 
 health:
-  # hazard: platform-pod-crashloop and platform-deployment-unavailable read this unit's metrics
-  # with `noDataState: OK`: if it stops, they go quiet. Hence critical.
+  # hazard: rules over sparse series can go quiet when this exporter stops.
   checks:
     - name: cluster-state-fresh
       level: service
-      severity: critical
+      severity: warning
       metric:
         query: count(kube_pod_info)
         below: 1
     - name: volumes-bound
       level: detail
-      severity: critical
+      severity: warning
       metric:
         query: count(kube_persistentvolume_status_phase{phase!="Bound"} == 1)
         above: 0
         absent: ok
     - name: volumes-retained
       level: detail
-      severity: critical
+      severity: warning
       metric:
         query: count(kube_persistentvolume_info{reclaim_policy!="Retain"})
         above: 0

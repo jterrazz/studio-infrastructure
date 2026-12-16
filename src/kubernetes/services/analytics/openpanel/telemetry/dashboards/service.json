@@ -1,0 +1,46 @@
+{
+  "description": "One means a failed receipt check with at least 100 successful GETs in six hours.",
+  "editable": true,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Site events missing under traffic",
+      "description": "One means a failed receipt check with at least 100 successful GETs in six hours.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - max(studio_check_success{unit=\"openpanel\",check=\"site-events\"})) * (sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",method=\"GET\",code=~\"2..\"}[6h])) >= bool 100)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "Site event gap",
+          "range": true
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser"
+}

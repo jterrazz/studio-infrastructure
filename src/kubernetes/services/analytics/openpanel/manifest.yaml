@@ -223,7 +223,7 @@ health:
     # invariant: a check's path is the workload's own, past the prefix its route strips.
     - name: ingest-ready
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: api
         path: /healthcheck
@@ -241,21 +241,31 @@ health:
         expect: "200,307"
     - name: clickhouse
       level: detail
-      severity: critical
-      http:
+      severity: warning
+      http: &clickhouse
         workload: op-clickhouse
         path: /ping
+    # invariant: read the latest site event through the same Service as the ping.
+    # Only the traffic-aware rule pages the owner. Never submit synthetic events.
+    - name: site-events
+      level: detail
+      severity: warning
+      http:
+        <<: *clickhouse
+        path: /?query=SELECT%20formatDateTime%28max%28created_at%29%2C%27%25Y-%25m-%25dT%25H%3A%25i%3A%25SZ%27%2C%27UTC%27%29%20AS%20received%20FROM%20openpanel.events%20WHERE%20created_at%3E%3Dnow%28%29-INTERVAL%201%20DAY%20AND%20domain%28origin%29%3D%27www.jterrazz.com%27%20FORMAT%20JSONEachRow
+        maxAge:
+          received: 6h
     # invariant: a datastore with no HTTP is judged on what is already collected: a tcp check would
     # open a flow to each to learn what its exec probe already says.
     - name: postgres
       level: detail
-      severity: critical
+      severity: warning
       metric:
         query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="op-postgres"})
         below: 1
     - name: redis
       level: detail
-      severity: critical
+      severity: warning
       metric:
         query: min(kube_deployment_status_replicas_available{namespace="platform-analytics",deployment="op-redis"})
         below: 1

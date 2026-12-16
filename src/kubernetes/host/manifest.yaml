@@ -20,8 +20,8 @@ health:
     # invariant: the real consequence of a broken registry, or of an upstream one: the reason has
     # no image label, so it is filed here and not under zot.
     - name: images-pullable
-      level: detail
-      severity: critical
+      level: service
+      severity: warning
       for: 10m
       metric:
         query: sum(kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull"})
