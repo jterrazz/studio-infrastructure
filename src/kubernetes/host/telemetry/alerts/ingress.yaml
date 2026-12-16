@@ -1,0 +1,112 @@
+apiVersion: 1
+groups:
+- orgId: 1
+  interval: 1m
+  rules:
+  - uid: host-ingress-errors-burning
+    title: Public request budget burning
+    condition: C
+    for: 0s
+    noDataState: NoData
+    execErrState: Error
+    labels:
+      severity: warning
+    annotations:
+      summary: '{{ $labels.journey }} exceeds three percent server errors on both windows.'
+      action: Compare the public monitor with recent deploys and inspect failing routes.
+      value: '{{ $values.B.Value }} (1 means over 3% in 6h and 30m with at least 20 errors in 6h)'
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      __dashboardUid__: host-ingress
+      __panelId__: '50'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: "WITH (\n  longTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\
+          \ \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"\
+          }[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"\
+          }[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"\
+          }[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"\
+          }[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"\
+          }[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"\
+          }[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"\
+          }[30m])), \"journey\", \"jterrazz-web\")\n),\n  longErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"\
+          ,code=~\"5..\"}[6h])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"\
+          ,code=~\"5..\"}[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"\
+          ,code=~\"5..\"}[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"\
+          ,code=~\"5..\"}[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"\
+          ,code=~\"5..\"}[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"\
+          ,code=~\"5..\"}[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"\
+          ,code=~\"5..\"}[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"\
+          ,code=~\"5..\"}[30m])), \"journey\", \"jterrazz-web\")\n)\n)\n((longErrors or 0 * longTotal) / clamp_min(longTotal, 1) > bool 0.03)\n* ((shortErrors or 0 * shortTotal) / clamp_min(shortTotal,\
+          \ 1) > bool 0.03)\n* ((longErrors or 0 * longTotal) >= bool 20)"
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: host-ingress-series-missing
+    title: Public route metrics missing
+    condition: C
+    for: 5m
+    noDataState: NoData
+    execErrState: Error
+    labels:
+      severity: warning
+    annotations:
+      summary: No request counters for {{ $labels.journey }} for fifteen minutes.
+      action: Check Traefik scrape targets and compare service names with the public routes.
+      value: '{{ humanize $values.B.Value }} (alert over zero)'
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      __dashboardUid__: host-ingress
+      __panelId__: '53'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: "(\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)),\
+          \ \"journey\", \"signews-api\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"\
+          }[15m]) or vector(0)), \"journey\", \"signews-mobile\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"\
+          }[15m]) or vector(0)), \"journey\", \"signews-web\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"\
+          }[15m]) or vector(0)), \"journey\", \"jterrazz-web\")\n)"
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0

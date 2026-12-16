@@ -36,6 +36,7 @@ touches.
 
 | Page                                                | Holds                                                         |
 | --------------------------------------------------- | ------------------------------------------------------------- |
+| [slo](reference/slo.md) | Public journeys, request budgets and external availability |
 | [manifest](reference/manifest.md)                   | Every key of a `manifest.yaml`, read off the schema           |
 | [records](reference/records.md)                     | The Record: its shape, who writes it, who may list it         |
 | [services](reference/services.md)                   | What runs on the cluster that is not an application, by capability |

@@ -43,3 +43,6 @@ living at the repository's root
   Confirm the last run has no failures and the last success advances. Verify
   the monthly snapshot separately. Local success says nothing about offsite
   recovery. Missing samples call for checking the textfile collector first.
+- **Public ingress**. Use the [journey objectives](../../../docs/reference/slo.md)
+  to distinguish a missing counter from excess 5xx. Check the external result
+  before attributing an outage to a release.
