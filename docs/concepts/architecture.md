@@ -28,15 +28,15 @@ are filed by what they bring.
 ## Two kinds of unit
 
 Everything that runs is a **unit**: one folder, one `manifest.yaml`, one
-release, one identity. A unit is one of two kinds, decided by who wrote its
-code ([ADR-037](../decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
+release, one identity. There are three kinds of unit ([ADR-037](../decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
 
 | Kind          | What it is                     | Lives in                                               | Deployed by                       | Namespace                      |
 | ------------- | ------------------------------ | ------------------------------------------------------ | --------------------------------- | ------------------------------ |
+| `Host` | node, cluster and ingress telemetry | `src/kubernetes/host/` | this repository’s Deploy | `host` |
 | `Service`     | a third-party tool             | `src/kubernetes/services/<capability>/<service>/` here | this repository's Deploy, from main | `services-<capability>`       |
-| `Application` | the founder's code             | its own repository, `.infrastructure/`                 | its own CI, as its GitHub identity | `<app>-<env>`, or `<app>` when shared |
+| `Application` | the founder's code             | its own repository, `.infrastructure/`                 | its own CI, as its GitHub identity | `<app>-<env>` |
 
-Both kinds write the same file and get the same treatment: one schema, one
+Services and applications write the same file and get the same treatment: one schema, one
 chart, one Record, one way to declare health and flows. What differs is only
 who deploys and where the image comes from: a Service pins an upstream image
 (or builds one here from `image/Dockerfile` when the tool ships none); an
@@ -79,7 +79,7 @@ Grafana folder `Host`.
 
 ```text
 Grafana
-├── Host                                   cluster · ingress · node · workload, the platform-* rules
+├── Host                                   cluster · ingress · node · workload, the host-* rules
 ├── Services/<capability>/<service>        a third-party tool's own
 └── Applications/<app>                     the founder's code
 ```
@@ -220,43 +220,25 @@ service | application`, and an app namespace also `studio.jterrazz.com/repositor
 platform contract select on. Every key the estate invents is under
 `studio.jterrazz.com/`.
 
-Two words carry more than one meaning:
+The platform layer runs through `playbooks/platform.yml`. Its services live
+in `services-<capability>`. The `host` unit owns the dashboards and rules for
+the node, cluster and ingress. The cluster publishes its Record in `host`.
 
-- **platform** is the layer above k3s: `playbooks/platform.yml`,
-  `make deploy-platform`, the `platform-*` namespaces, and the unit
-  `platform` at the host level (`src/kubernetes/host/`, Grafana's `Host`) that
-  holds the dashboards and rules of the node, the cluster and the ingress,
-  which no single service owns.
-- **capability** is a folder under `services/`, and also an `exposes` entry
-  that injects env into its consumers (`telemetry`, `gateway-ai`): the
-  second is consumed by name, and `gateway-ai` is provided by a service of
-  the `ai` capability.
+A capability groups services in the tree. A service can also expose a named
+connection to a consumer. For example, the `ai` capability contains the
+provider of the `gateway-ai` connection.
 
 ## The tree
 
-```text
-src/
-├── ansible/        playbooks/site.yml      base → security → resolved → tailscale → k3s → backup → platform
-│                   playbooks/platform.yml  cluster → cloudflare → helm → releases → publish, what CI runs
-│                   inventories/            orbstack.yml · ci.yml · k3d.yml, and group_vars/all/
-├── kubernetes/     helmfile.yaml.gotmpl    every release, derived from services/ and host/ (ADR-009)
-│                   charts/                 manifest · cluster
-│                   services/<capability>/<service>/   one unit each
-│                   host/                   the host level: the unit platform (Grafana's Host)
-└── scripts/        deploy.sh · helmfile.sh · render-diff.sh · generate.sh · chart.sh · backup.sh · export-drill.sh
-specs/specs/        the platform contract on @jterrazz/test (ADR-022)
-docs/               this manual and its decisions
-skills/             the agent skills other repositories load
-```
-
-## What is still temporary
-
-Each clause below is marked `hazard: temporary` where it lives, and
-[TODO.md](../../TODO.md) says what removes it:
-
-- `v1-http`: an Application's Service also answers on port 80 while anything
-  written against the `app` chart dials it there;
-- a rule group's `name: <its file's name>`, which `charts/manifest` 2.3.0
-  still accepts, since 2.2.0 requires it;
-- `files/secrets-path-overrides.yaml` in `charts/manifest`: an empty table
-  the chart still reads, until its next version.
+- `src/ansible/playbooks/site.yml` runs `host.yml`, then `platform.yml`.
+  CI runs only the platform playbook. It prepares the node for the releases,
+  bootstraps credentials and applies the helmfile in dependency order.
+- `src/kubernetes/policy/applications.yaml` declares each application's hosts
+  and grants. `policy/cluster.yaml` sets environments and pod security.
+- `src/kubernetes/charts/manifest/files/names.yaml` defines the names shared
+  by the chart and its consumers. `make generate` writes the catalog of
+  Records, grants and gateway configuration. Edit the sources, then regenerate.
+- `src/kubernetes/services/<capability>/<service>/` and `src/kubernetes/host/`
+  hold the manifests from which the helmfile derives the releases.
+- `src/scripts/` holds the deployment, generation and verification tools.
+  `specs/specs/` exercises the cluster contract.

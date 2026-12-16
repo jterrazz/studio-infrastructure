@@ -10,7 +10,7 @@ Adding one, step by step, is [Add an application](../guides/add-an-application.m
 - **One manifest**, `.infrastructure/manifest.yaml`, `kind: Application`,
   rendered by `charts/manifest` at the version studio-actions pins.
   Every key is [the manifest reference](manifest.md).
-- **`deploy:` on every environment**, or at the root of a shared app:
+- **`deploy:` on every environment**.
   `push` deploys it on every push to main and on the weekly rebuild,
   `release` on a `v*` tag, with the image built for that tag. An environment
   that names neither fails the schema, so nothing deploys by default.
@@ -69,7 +69,7 @@ an application writes only what its own manifest renders. A repository:
    a public host is covered by Cloudflare's edge, a private one by its zone's
    wildcard, which the platform issues;
 5. may sync only its own Infisical folder `/applications/<app>`, in its
-   namespace's own environment (`prod` for a shared app), and the registry pull
+   namespace's own environment, and the registry pull
    pair through the chart's exact template;
 6. may write a NetworkPolicy only in the chart's shape, and only its own
    Record, whose checks dial its own namespace.

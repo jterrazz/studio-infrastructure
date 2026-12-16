@@ -1,5 +1,9 @@
 # Manifest chart
 
+## 3.0.2
+
+The embedded catalog records prometheus-node-exporter chart 6.0.1.
+
 ## 3.0.1
 
 An Application exposes only its declared ports. Grafana calls the alert relay on

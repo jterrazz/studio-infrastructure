@@ -15,7 +15,7 @@ repository, plus `studio-ci` for what CI reads:
 | ----------------------------------- | -------------------------------------------------------------- | ----------------------- |
 | `/host`                             | the node's own: Tailscale, cert-manager's DNS-01 token, the backups' key | `prod`         |
 | `/services/<capability>/<service>`  | one Service's, derived from its folder                         | `prod`                  |
-| `/applications/<app>`               | one Application's                                              | each it deploys to; `prod` for a shared app |
+| `/applications/<app>`               | one Application's                                              | each environment it deploys to |
 | `studio-ci`, `/`                    | the registry's two accounts                                    | `prod`                  |
 
 A unit never names its folder: the chart derives it from the unit's kind,

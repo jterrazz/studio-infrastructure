@@ -1,9 +1,8 @@
 # The manifest chart
 
-One chart renders one `manifest.yaml`: a **Service** of this repository
-(`services/<capability>/<service>/manifest.yaml`, deployed by the helmfile) or an
-**Application** of its own repository (`.infrastructure/manifest.yaml`, deployed by its CI).
-Both are a _unit_: one release, one identity, one set of rules.
+One manifest describes one unit. The helmfile deploys the Host and
+Services from this repository. An application's CI deploys its own
+`.infrastructure/manifest.yaml`. The catalog is a list of Records.
 
 This page says what the chart **renders** from a manifest and why. What each key means is
 [the manifest reference](../../../../docs/reference/manifest.md), read off
@@ -12,8 +11,9 @@ This page says what the chart **renders** from a manifest and why. What each key
 
 | Kind        | Namespace                                         | Release               | Secrets folder                 |
 | ----------- | ------------------------------------------------- | --------------------- | ------------------------------ |
+| Host        | `host` | `host` | `/host` |
 | Service     | `services-<capability>`, from the folder above it | `<service>`           | `/services/<capability>/<svc>` |
-| Application | `<app>-<environment>`, or `<app>` when shared     | the namespace's name  | `/applications/<app>`          |
+| Application | `<app>-<environment>`     | the namespace's name  | `/applications/<app>`          |
 
 An Application's `environments.<name>` is one release each, its block merged into the base
 (maps key by key, a list replaces).
@@ -49,7 +49,7 @@ What a workload gets without asking:
 | `migrate`        | an argv run as an init container of the same image, before the workload                 |
 | `files`          | `<path in the pod>: <file in the unit's folder>`, mounted from a ConfigMap, one file each |
 | `hostAliases`    | `<address>: [names]`, written to the pod's `/etc/hosts`: for a server that answers only to a name it resolves itself (OpenKnowledge), never a way to reach another unit |
-| Port 80          | **temporary**: an Application's Service also answers on 80, on the workload's port, as the published `app` chart served it; a Service's does not |
+| Service ports | Only the declared ports are exposed. |
 
 Env merges by key (an environment's value wins) and an environment that names a workload
 the base does not declare fails the render: a typo never starts a second workload.
@@ -185,7 +185,7 @@ nested in Grafana, or `Host` for the `kind: Host` unit in `src/kubernetes/host/`
 A group that sets its own name or folder fails the render
 ([ADR-041](../../../../docs/decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 They are provisioned from the primary
-release alone (`prod`, or a shared unit), so a staging release never doubles an alert, and
+release alone (`prod` for applications), so a staging release never doubles an alert, and
 every environment still renders them, so a bad file fails staging first.
 
 ## Versions
@@ -193,14 +193,14 @@ every environment still renders them, so a bad file fails staging first.
 The chart is published as `oci://registry.internal.jterrazz.com/charts/manifest` by
 version (`src/ansible/roles/publish`), and a version is frozen from the commit that records
 it in `../manifest.digests`: one line per version, the digest of the chart as `helm package`
-writes it (`src/scripts/chart-digest.sh`: every packaged file's sha256, sorted by path, then
+writes it (`src/scripts/chart.sh digest`: every packaged file's sha256, sorted by path, then
 the sha256 of that list; the README, `tests/` and `ci/` are not packaged).
-`src/scripts/tests/chart-pin.test.sh` (`make check`, Check) fails a tree whose packaged
+`src/scripts/chart.sh` (`make check`, Check) fails a tree whose packaged
 chart is not its version's line, and the publisher refuses a version whose digest is not
 recorded or that the registry holds with other content. **Any change to a packaged file
 bumps `version:` and appends a line; an application gets it by moving its pin.**
 
-An application pins the pair, version and digest (studio-actions, `scripts/chart.sh`): its
+An application pins the pair, version and digest (studio-actions, `chart.lock`): its
 CI pulls the version, digests the archive the same way and refuses it on any difference.
 Nothing else is pinned, so a commit of this repository that changes no packaged file never
 breaks an application's build.
