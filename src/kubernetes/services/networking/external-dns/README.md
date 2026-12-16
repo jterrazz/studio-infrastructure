@@ -20,8 +20,10 @@ follows the route, so nobody keeps a list of public hostnames
 
 ## Not in code
 
-- The chart is held at 1.21.1 (app 0.21.0): 0.22 and 0.23 generate no endpoint from a
-  Traefik IngressRoute (2026-10-25). `renovate.json` holds the pin.
+- From app 0.22 external-dns reads only the `external-dns.kubernetes.io/` annotation prefix;
+  the routes still carry `external-dns.alpha.kubernetes.io/target`, so
+  `--enable-legacy-annotation-prefix` is on. That was the 2026-10-25 "no endpoint" symptom.
+  Move the routes to the new prefix before upstream removes the flag.
 - Its token, `CLOUDFLARE_RECORDS_TOKEN`, edits DNS on every public zone and the tunnel;
   the deploy reads the same token for the records of no release.
 - A new public zone needs its zone in Cloudflare and in the token's scope first

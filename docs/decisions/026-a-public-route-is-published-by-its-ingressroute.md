@@ -61,4 +61,6 @@ public.
   no tunnel route has TLS, and a route is published exactly when it is on the
   tunnel (`cluster/traefik/entrypoints.test.ts`).
 - Lifting the external-dns pin needs a `--dry-run` against the live routes
-  first; `renovate.json` holds it below 1.22 until then.
+  first. Done on the rehearsal on 2026-12-15: the cause was the annotation
+  prefix (0.22 reads `external-dns.kubernetes.io/` only), and 0.24 with
+  `--enable-legacy-annotation-prefix` generates the same 9 endpoints as 0.21.
