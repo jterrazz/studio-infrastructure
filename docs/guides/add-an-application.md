@@ -112,16 +112,29 @@ its hosts against the grants.
 
 ## 4. Its data, if any
 
-An Application writes `storage.<volume>.path` relative to its own
-directory, `/srv/studio/volumes/applications/<app>/<environment>`, and
-admission refuses any other root. The volume is `hostPath.type: Directory`:
-since chart 3.0.0 it refuses a directory that does not exist, so the
-directory is created on the node before the first deploy of each
-environment:
+Before the first deploy of a **new** environment with storage, the platform
+operator runs this from the infrastructure checkout on the cluster Mac, as
+the account that owns `~/studio`. Use the reviewed manifest at the revision
+about to ship and the chart version pinned by studio-actions. Keep CI idle.
 
 ```bash
-orb -m studio-infrastructure -u root mkdir -p /srv/studio/volumes/applications/<app>/<environment>/<path>
+make init-app-volumes APP=my-app ENVIRONMENT=prod \
+  MANIFEST=../my-app/.infrastructure/manifest.yaml
 ```
+
+The command renders the Application's Record locally, including environment
+overrides. Each `storage.<volume>.path` is relative to the application's
+environment. A dot means the volume name. Check the printed paths against
+the intended mounts. The command checks the VM link, then creates the
+directories on the Mac at mode 0700. OrbStack presents them to the pod as
+its own files. The deployer needs no node access.
+
+Only a fresh environment gets new directories. An existing namespace, PV
+or environment directory makes this a verification pass. If a directory is
+missing, stop and check the mount, migration and backups. Never use this
+command for recovery or a rename. A new volume in a running environment
+needs a planned storage change. Ordinary deploys keep `Directory` and fail
+on missing data.
 
 A workload with a volume deploys with `Recreate`: SQLite on one node takes
 no second writer, so each deploy is a few seconds of 503 (measured at 15 to
@@ -150,6 +163,6 @@ and installs the release. Its Record appears in its namespace.
 | The manifest gate refuses a host | the host is not granted | add it to `policy/applications.yaml`, deploy the platform first |
 | Admission denies the deploy | the release holds an object or a shape the manifest would not render | read the denial: it names the rule; never widen the policy to pass |
 | `consumes` fails to render | the provider does not admit the application, or the pinned chart predates the consent | add the consent, publish, move the pin |
-| The pod waits on its volume | the directory does not exist | create it on the node (step 4) |
+| The pod waits on its volume | the directory does not exist | inspect the share and restore missing data (step 4) |
 | `InfisicalSecret` not `Ready` | the folder is missing in that environment | the founder creates it; staging and prod are separate |
 | CI cannot join the tailnet | the GitHub environment or the Tailscale policy does not admit the ref | deploy from `main` or a `v*` tag |

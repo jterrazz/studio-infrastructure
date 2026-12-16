@@ -129,7 +129,7 @@ The `deploy-app` action of studio-actions does the first two before
 - **A volume's directory must exist before the first deploy.** A volume is a
   hostPath of type `Directory`: a missing directory stops the pod instead of
   starting the application on an empty one. The deployer has no access to the
-  node, so the directory is created on the node first.
+  node, so the operator runs [the first install](../guides/add-an-application.md#4-its-data-if-any) on the Mac.
 - **Renaming an application creates a second release** in a new namespace,
   and the old one keeps running until it is uninstalled and its namespace
   deleted. Its data directory is moved to the new name by hand before the

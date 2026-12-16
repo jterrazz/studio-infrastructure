@@ -167,3 +167,7 @@ reference: ## Rewrite the generated regions of docs/reference from their source 
 
 check-reference: ## Refuse a reference page that is behind its source
 	python3 src/scripts/reference.py --check
+
+.PHONY: init-app-volumes
+init-app-volumes: ## Prepare a new application's data on the Mac (APP=... ENVIRONMENT=... MANIFEST=...)
+	python3 src/kubernetes/host/init-app-volumes.py
