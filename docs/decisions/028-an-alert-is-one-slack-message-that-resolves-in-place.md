@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
+Revised 2026-12-16: clarify retry and grouping semantics (ADR-044).
+
 ## Context
 
 Grafana sent alerts to Slack through an incoming webhook with its default
@@ -24,7 +26,7 @@ every link it sent pointed at `http://localhost:3000`.
   green when it resolves, with a reply in its thread for the record.
 - **The relay keeps no state.** Each message carries Slack message metadata
   naming its incident; the relay finds it again with `conversations.history`
-  from the incident's start. A restart loses nothing.
+  from the incident's start. A lost reply acknowledgement can duplicate a thread entry.
 - **A message reads in one glance.** Colour and dot say open or resolved; the
   title is `<app> · <problem>`; one sentence says the impact; fields give the
   environment, since when, and the value against its threshold; buttons open
@@ -35,8 +37,8 @@ every link it sent pointed at `http://localhost:3000`.
   acts on; `value` renders the evaluated number with its unit and threshold
   (`{{ humanizePercentage $values.B.Value }} free (alert under 10%)`).
 - **Two levels, one channel each.** `critical`: users are affected now, or
-  will be within hours without action (a full disk, a Deployment down, the
-  gateway answering 503, its Claude login refused) → `#alerts-critical`, the
+  will be within hours without action (a full disk, a public API outage or
+  a delayed production pipeline) → `#alerts-critical`, the
   first post mentions `@here`. `warning`: degraded or drifting, no impact yet,
   handled during the day (memory, a crash loop, a stale backup, a certificate
   two weeks from expiry) → `#alerts-warning`, never a ping. No `info` level: an
@@ -48,12 +50,18 @@ every link it sent pointed at `http://localhost:3000`.
 
 ## Consequences
 
-- The bot token and the channel live in Infisical `/studio-alerts`, the one
+- The bot token and the channel live in Infisical `/applications/studio-alerts`, the one
   folder the app may read (ADR-017); the webhook URL stays in
-  `/studio-infrastructure/grafana` for the fallback route.
+  `/services/telemetry/grafana` for the fallback route.
 - The NetworkPolicy is the relay's only authentication: Grafana's namespace
   alone may reach it.
-- Slack failing answers Grafana a 502, and Grafana retries; a relay that is
-  down is noticed through the fallback route, not through itself.
+- Slack failing answers Grafana a 502, and a later group interval may
+  repeat the batch, including a resolution. A short incident can disappear
+  before delivery. The relay waits for every required operation. A pending
+  thread reply remains marked in Slack until acknowledged.
+- Query errors warn once per source per batch. Missing data warns per rule.
+  Both routes precede the heartbeat. A dedicated receiver uses the same
+  webhook as ordinary alerts. Its renewal requires a fresh cycle, a positive
+  threshold and Slack access. There are no quiet hours.
 - The relay's message format is its repository's to change; this record fixes
   only what each element is for.

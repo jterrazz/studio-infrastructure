@@ -21,6 +21,7 @@ touches.
 
 | Page                                                | Holds                                                                               |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [Connect alert monitors](guides/connect-alert-monitors.md) | Set up public checks, heartbeats, Slack and email |
 | [develop](guides/develop.md)                        | How a change is made: what it owes, the config rules, the conventions, DNS          |
 | [test](guides/test.md)                              | What proves a change: the tree-side checks, the upgrade test, the platform contract |
 | [release](guides/release.md)                        | How a change reaches the cluster: the platform, the chart, images, telemetry files  |

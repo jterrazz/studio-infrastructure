@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import runpy
+import re
 import subprocess
 import tempfile
 import uuid
@@ -48,11 +49,19 @@ def provision(tmp):
         rule["data"][2]["model"]["conditions"][0]["evaluator"] = {"type": "gt", "params": [0]}
         probes.append(rule)
     groups.append(dict(orgId=1, name="proof", folder="Tests", interval="10s", rules=probes))
-    contact = dict(orgId=1, name="fake", receivers=[dict(uid="fake", type="webhook",
-                   settings={"url": "http://receiver:8000/grafana"})])
-    policy = dict(orgId=1, receiver="fake", group_by=["alertname"], group_wait="0s", group_interval="10s")
-    (tmp / "alerting/test.yaml").write_text(json.dumps(dict(apiVersion=1, groups=groups,
-                                            contactPoints=[contact], policies=[policy])))
+    template = Path(__file__).parents[1] / "upstream/contact-point-slack.yaml"
+    local = re.sub(r"(?s){{- with .*?{{- end }}", "", template.read_text())
+    policy = tmp / "policy.yaml"
+    policy.write_text(local.replace("studio-alerts.studio-alerts.svc.cluster.local", "receiver:8000"))
+    config = proof["read"](policy)
+    root, = config["policies"]
+    error, missing, beat, warning = root["routes"]
+    assert error["group_by"] == ["alertname", "datasource_uid"]
+    assert missing["object_matchers"] == [["alertname", "=", "DatasourceNoData"]]
+    assert beat["repeat_interval"] == "5m" and warning["repeat_interval"] == "24h"
+    assert root["group_wait"] == "0s" and root["group_interval"] == "1m"
+    config["groups"] = groups
+    (tmp / "alerting/test.yaml").write_text(json.dumps(config))
     (tmp / "expected").write_text(json.dumps(sorted(rule["uid"] for g in groups for rule in g["rules"])))
 
 

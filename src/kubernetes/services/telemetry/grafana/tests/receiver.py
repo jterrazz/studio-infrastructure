@@ -12,7 +12,10 @@ class Receiver(BaseHTTPRequestHandler):
         batch = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         for alert in batch["alerts"]:
             labels = alert["labels"]
-            if labels["grafana_folder"] == "Tests":
+            if labels["alertname"] == "Alert chain heartbeat" and batch["receiver"] == "studio-alerts-heartbeat":
+                if alert["status"] == "firing" and alert["values"]["C"] == 1 and abs(time.time() - alert["values"]["B"]) < 120:
+                    Path("fresh").touch()
+            if labels["grafana_folder"] == "Tests" and batch["receiver"] == "studio-alerts":
                 Path(labels["alertname"] + "-" + alert["status"]).touch()
         self.send_response(200)
         self.end_headers()
@@ -28,7 +31,7 @@ def api(path, method="GET"):
 
 
 def wait(condition):
-    for _ in range(90):
+    for _ in range(150):
         try:
             if condition():
                 return
@@ -44,13 +47,16 @@ def loaded():
 
 
 def notified():
-    return all(Path(name + "-firing").exists() for name in ("DatasourceError", "DatasourceNoData", "alive"))
+    return Path("fresh").exists() and all(Path(name + "-firing").exists() for name in ("DatasourceError", "DatasourceNoData", "alive"))
 
 
 if len(sys.argv) == 1:
     HTTPServer(("", 8000), Receiver).serve_forever()
 else:
     wait(loaded)
+    metric = f"studio_prober_last_cycle_timestamp_seconds {int(time.time())}\n".encode()
+    with urlopen("http://vm:8428/api/v1/import/prometheus", data=metric, timeout=5) as response:
+        assert response.status == 204
     wait(notified)
     api("admin/provisioning/alerting/reload", "POST")
     wait(loaded)
