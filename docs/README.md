@@ -11,6 +11,7 @@ touches.
 | Page                                     | Holds                                                                                    |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
 | [architecture](concepts/architecture.md) | The capability rule, units and their folder, who does what, the layers, traffic, names   |
+| [sharing](concepts/sharing.md)           | The six families, who owns a shared fact and where its proof belongs                     |
 | [connections](concepts/connections.md)   | Who may talk to whom: two-sided consent, the words, capabilities, the catalog, routes    |
 | [health](concepts/health.md)             | Probes and checks, the path of a check, and the boundaries of each role                  |
 | [mcp](concepts/mcp.md)                   | The one MCP door: who declares what, client identity, what it does not do                |
