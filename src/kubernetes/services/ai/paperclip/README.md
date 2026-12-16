@@ -17,7 +17,7 @@ tailnet ─► paperclip.internal.jterrazz.com ─► Traefik ─► paperclip �
 
 It is here because the agents need one place that holds their company, their tasks
 and their schedules, on the founder's machine. Its boundary: the tailnet and signed-in
-users for people, one ssh target for its agents (it is not behind `mcp-gateway` yet). What
+users for people, one ssh target for its agents (it is not behind `agentgateway` yet). What
 is not in code, the agent company and agent-mac, is below.
 
 The agents run on **agent-mac** (`jterrazz-mac-mini-new`, user `jterrazz.ops`,

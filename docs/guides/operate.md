@@ -47,8 +47,8 @@ getent hosts registry.internal.jterrazz.com ; tailscale status
 
 Logs are queried in Grafana's VictoriaLogs datasource in
 [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/), not LogQL:
-`{k8s.namespace.name="platform-analytics"}`, `{app="op-api"} error`,
-`{app="op-api"} | stats by (k8s.container.name) count()`. The stream fields are
+`{k8s.namespace.name="platform-analytics"}`, `{app="openpanel-api"} error`,
+`{app="openpanel-api"} | stats by (k8s.container.name) count()`. The stream fields are
 `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` and `app`; every
 other attribute filters without narrowing the scan.
 
@@ -107,6 +107,25 @@ curl -s localhost:9153/metrics | grep 'coredns_proxy_request_duration_seconds_co
   cannot be adopted at all: delete it right before the deploy, an outage for
   that workload. Never do this to `zot`: the deploy workflow logs in to it
   first, so recreate it with `make deploy-platform` from the Mac.
+- **Renaming a stateless unit** changes its release. Before merging, copy
+  its Infisical folder to the derived path. Transfer any object that keeps
+  its name to the new release. For agentgateway, record both ServiceAccount
+  UIDs and run these two commands in order (L7).
+
+  ```bash
+  kubectl -n platform-ai annotate sa mcp-client-founder mcp-client-agents meta.helm.sh/release-name=agentgateway --overwrite
+  kubectl -n platform-ai annotate sa mcp-client-founder mcp-client-agents helm.sh/resource-policy=keep --overwrite
+  ```
+
+  Set `priority: 1000` on both old IngressRoutes so requests stay on the
+  old pod until the new one is ready. Add a temporary NetworkPolicy on each
+  destination that still needs to admit the old unit label. The destination
+  can receive its new policy before the gateway switches.
+
+  After Deploy succeeds, verify the new owner and the `keep` annotation
+  on both accounts before running `helm -n platform-ai uninstall mcp-gateway --wait`.
+  Check both UIDs against the ones recorded before the move. Remove the
+  temporary policies, check both clients and retire the old Infisical folder.
 
 ### Test the tailnet path from a peer
 
@@ -246,7 +265,7 @@ both halves; it reads no secret (it dumps and loads inside the pod, as
 | --- | --- | --- |
 | plan | `platform-workspace/plan-postgres` | `plan-api plan-worker plan-web` |
 | paperclip | `platform-ai/paperclip-postgres` | `paperclip` |
-| openpanel | `platform-analytics/op-postgres` | `op-api op-worker op-dashboard` |
+| openpanel | `platform-analytics/openpanel-postgres` | `openpanel-api openpanel-worker openpanel-dashboard` |
 
 Rollback, at any point: scale the writers and PostgreSQL to 0, move the
 directory named in `<namespace>-<deployment>.moved` back to `pgdata`, revert
@@ -288,7 +307,7 @@ hold the databases (`DROP DATABASE openpanel` first, or an emptied volume):
 age -d -i <identity file> openpanel-clickhouse.clickhouse.tar.age \
   > /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
 chown 101:101 /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
-kubectl exec -n platform-analytics deploy/op-clickhouse -- \
+kubectl exec -n platform-analytics deploy/openpanel-clickhouse -- \
   clickhouse-client --query "RESTORE ALL FROM File('restore.tar')"
 rm /var/lib/k8s-data/openpanel/clickhouse/backups/restore.tar
 ```

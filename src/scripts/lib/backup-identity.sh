@@ -8,12 +8,9 @@ identity() {
         printf '%s\n' "$BACKUP_AGE_IDENTITY"
         return
     fi
-    local root env_file token folder
+    local root env_file token
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
     env_file="$root/.env"
-    # hazard: temporary, the lookup: the host's folder is /host, read today from wherever the
-    # override table says it still is (src/kubernetes/secrets-path-overrides.yaml).
-    folder=$(yq '."/host" // "/host"' "$root/src/kubernetes/secrets-path-overrides.yaml")
     # shellcheck disable=SC1090
     [ -f "$env_file" ] && { set -a; . "$env_file"; set +a; }
     token=$(jq -n --arg id "${INFISICAL_CLIENT_ID:?}" --arg secret "${INFISICAL_CLIENT_SECRET:?}" \
@@ -23,5 +20,5 @@ identity() {
     curl -sf -G https://eu.infisical.com/api/v3/secrets/raw/BACKUP_AGE_IDENTITY \
         -H @<(printf 'Authorization: Bearer %s\n' "$token") \
         --data-urlencode workspaceSlug=studio-infrastructure --data-urlencode environment=prod \
-        --data-urlencode secretPath="$folder" | jq -r .secret.secretValue
+        --data-urlencode secretPath=/host | jq -r .secret.secretValue
 }

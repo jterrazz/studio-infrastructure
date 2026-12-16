@@ -104,7 +104,8 @@ above. `secretFiles: { <path>: <secret>/<key> }` mounts a Secret the deploy itse
 
 `context.secretsPathOverrides` and `files/secrets-path-overrides.yaml` are what is left of
 the table that pointed a derived folder elsewhere while the secrets moved: both are `{}`,
-and their removal is in [TODO.md](../../../../TODO.md).
+nothing hands the chart a table any more, and their removal waits for the next version
+([TODO.md](../../../../TODO.md)).
 
 ## Connections
 

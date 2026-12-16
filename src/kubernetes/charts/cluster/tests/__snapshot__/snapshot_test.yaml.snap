@@ -134,7 +134,7 @@ matches the recorded render:
               (
                 (object.spec.authentication.universalAuth.secretsScope.projectSlug == 'studio-infrastructure' &&
                  variables.appIsTheRepository &&
-                 object.spec.authentication.universalAuth.secretsScope.secretsPath in variables.secretsPaths &&
+                 object.spec.authentication.universalAuth.secretsScope.secretsPath == '/applications/' + variables.app &&
                  variables.secretsEnv != '' &&
                  object.spec.authentication.universalAuth.secretsScope.envSlug == variables.secretsEnv) ||
                 (object.spec.authentication.universalAuth.secretsScope.projectSlug == variables.registryProject &&
@@ -188,12 +188,6 @@ matches the recorded render:
           name: secretsEnv
         - expression: '''studio-ci'''
           name: registryProject
-        - expression: '{}'
-          name: secretsPathOverrides
-        - expression: |-
-            ['/applications/' + variables.app] + (('/applications/' + variables.app) in variables.secretsPathOverrides
-              ? [variables.secretsPathOverrides['/applications/' + variables.app]] : [])
-          name: secretsPaths
         - expression: 'variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []'
           name: hosts
         - expression: '[variables.repo] + (variables.repo in variables.repositoryApps ? variables.repositoryApps[variables.repo] : [])'
@@ -632,7 +626,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-ai
   9: |
     apiVersion: networking.k8s.io/v1
@@ -673,7 +667,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-analytics
   12: |
     apiVersion: networking.k8s.io/v1
@@ -714,7 +708,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-networking
   15: |
     apiVersion: networking.k8s.io/v1
@@ -755,7 +749,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-registry
   18: |
     apiVersion: networking.k8s.io/v1
@@ -796,7 +790,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-secrets
   21: |
     apiVersion: networking.k8s.io/v1
@@ -837,7 +831,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: privileged
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-telemetry
   24: |
     apiVersion: networking.k8s.io/v1
@@ -878,7 +872,7 @@ matches the recorded render:
         pod-security.kubernetes.io/audit: restricted
         pod-security.kubernetes.io/enforce: baseline
         pod-security.kubernetes.io/warn: restricted
-        studio.jterrazz.com/tier: platform
+        studio.jterrazz.com/tier: service
       name: platform-workspace
   27: |
     apiVersion: networking.k8s.io/v1

@@ -1,8 +1,3 @@
-{{- /* hazard: temporary, with the table: only an Application's entries reach the policy. */ -}}
-{{- $overrides := dict -}}
-{{- range $derived, $current := .Values.secretsPathOverrides -}}
-{{- if hasPrefix "/applications/" $derived }}{{ $_ := set $overrides $derived $current }}{{ end -}}
-{{- end -}}
 {{- /* hazard: an Application granted `records` shows the whole estate and has no authentication
        of its own: the websecure entrypoint, which only the tailnet reaches, is its gate, so a
        public host granted to it is refused here, before any deploy could route one. */ -}}
@@ -96,15 +91,6 @@ spec:
     # invariant: the Infisical project CI reads, whose root holds the registry pull pair (ADR-015).
     - name: registryProject
       expression: "'studio-ci'"
-    # hazard: temporary: the folders applications read until theirs are moved to /applications/<app>
-    # (src/kubernetes/secrets-path-overrides.yaml, through the helmfile); empty afterwards.
-    - name: secretsPathOverrides
-      expression: {{ $overrides | toJson | quote }}
-    - name: secretsPaths
-      expression: >-
-        ['/applications/' + variables.app] +
-        (('/applications/' + variables.app) in variables.secretsPathOverrides
-          ? [variables.secretsPathOverrides['/applications/' + variables.app]] : [])
     - name: hosts
       expression: "variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []"
     # invariant: the apps the repository may act as, for an object no namespace speaks for.
@@ -280,7 +266,7 @@ spec:
           (
             (object.spec.authentication.universalAuth.secretsScope.projectSlug == 'studio-infrastructure' &&
              variables.appIsTheRepository &&
-             object.spec.authentication.universalAuth.secretsScope.secretsPath in variables.secretsPaths &&
+             object.spec.authentication.universalAuth.secretsScope.secretsPath == '/applications/' + variables.app &&
              variables.secretsEnv != '' &&
              object.spec.authentication.universalAuth.secretsScope.envSlug == variables.secretsEnv) ||
             (object.spec.authentication.universalAuth.secretsScope.projectSlug == variables.registryProject &&

@@ -56,7 +56,6 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CHART="$ROOT/src/kubernetes/charts/manifest"
 RECORD="$ROOT/src/kubernetes/charts/manifest.digests"
-TABLE="$ROOT/src/kubernetes/secrets-path-overrides.yaml"
 command -v yq > /dev/null || { echo "✗ yq is required"; exit 1; }
 
 checks=0
@@ -75,9 +74,6 @@ helm package "$CHART" --destination "$work" > /dev/null
 mkdir "$work/x"
 tar -xzf "$work/manifest-$version.tgz" -C "$work/x"
 actual=$(digest --unpacked "$work/x/manifest")
-# shellcheck disable=SC2016
-app_lines_tree=$(yq -o json -I0 'with_entries(select(.key | test("^/applications/")))' "$TABLE")
-app_lines_chart=$(yq -o json -I0 '. // {}' "$CHART/files/secrets-path-overrides.yaml")
 
 echo "chart pin (manifest $version)"
 check "every version is recorded once" equals "$(awk '!/^#/ && NF { print $1 }' "$RECORD" | LC_ALL=C sort | uniq -d)" ""
@@ -85,7 +81,6 @@ check "manifest $version is recorded in charts/manifest.digests" test -n "$recor
 check "the packaged chart is the one recorded for $version (a changed packaged file is a bump)" equals "$actual" "$recorded"
 check "the digest does not depend on the archive (the .tgz reads the same)" equals "$(digest "$work/manifest-$version.tgz")" "$actual"
 check "the README is not packaged (a docs commit never moves the digest)" test ! -e "$work/x/manifest/README.md"
-check "the chart's secrets table is the tree table's /applications/* lines" equals "$app_lines_chart" "$app_lines_tree"
 
 check "the publisher checks the same package" equals "$("$0" check "$CHART" "$version")" "$actual"
 

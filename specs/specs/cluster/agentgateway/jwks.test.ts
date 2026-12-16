@@ -25,7 +25,7 @@ function asJwks(text: string): Jwks {
     };
 }
 
-const CONFIG = `${REPOSITORY_ROOT}src/kubernetes/services/ai/mcp-gateway/upstream/config.yaml`;
+const CONFIG = `${REPOSITORY_ROOT}src/kubernetes/services/ai/agentgateway/upstream/config.yaml`;
 
 // invariant: the one JWKS of the file, the line under `jwks: |-` (upstream/config.yaml).
 function committedJwks(config: string): Jwks {

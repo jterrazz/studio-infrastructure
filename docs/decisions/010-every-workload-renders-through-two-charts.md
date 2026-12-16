@@ -89,8 +89,8 @@ unwatched.
 Each OpenPanel workload is an app-chart release loading the shared
 non-secret env from `_common.yaml` first, each syncing its own copy of the
 Infisical folder; `openpanel-platform` owns the storage and both
-certificates, because op-api and op-dashboard answer on one hostname. The
-private host routes `/api/*` to op-api and the rest to op-dashboard; the
+certificates, because openpanel-api and openpanel-dashboard answer on one hostname. The
+private host routes `/api/*` to openpanel-api and the rest to openpanel-dashboard; the
 public `analytics.jterrazz.com` carries `/api/track` alone, so the dashboard,
 admin and export stay off the internet.
 
@@ -99,7 +99,7 @@ which a pod cannot hairpin to, so it rested on three workarounds: the host in
 `private_hostnames_via_traefik`, a Traefik egress rule (on 8443, the
 containerPort, since a policy is evaluated after DNAT), and
 `access: cluster-internal` routes. `API_URL_SSR` (honoured since 2.3.0) sends
-those fetches to op-api's Service instead; the workarounds were retired on
+those fetches to openpanel-api's Service instead; the workarounds were retired on
 2026-09-19 after `/onboarding` rendered with no `[tRPC SSR Error]`. If an
 image ever drops it, all three come back together, never one at a time,
 with `platform-analytics` admitted by `allow-traefik-ingress`.
@@ -117,5 +117,5 @@ Its operating rules, adding a user among them, are in the
 - An app chart change reaches production on the next unrelated app deploy,
   which is why the snapshots exist.
 - The op-* images run as the `node` user (uid 1000) their image ships, like
-  every app; op-api's enrichment egress cannot be narrowed until someone
+  every app; openpanel-api's enrichment egress cannot be narrowed until someone
   enumerates what it dials.
