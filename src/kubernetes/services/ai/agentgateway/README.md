@@ -1,115 +1,128 @@
-# MCP gateway
+# agentgateway
 
-agentgateway ([agentgateway.dev](https://agentgateway.dev), Apache-2.0, a Linux
-Foundation project), the MCP gateway, private on the tailnet at
-`gateway-mcp.internal.jterrazz.com`. Every MCP server the founder and his agents use sits
-behind it, in groups; a client is a Kubernetes ServiceAccount, admitted to the groups its
-rules open and the tools they allow, nothing else. The concept is
-[MCP](../../../../../docs/concepts/mcp.md); the decision, and why not ToolHive, Obot or
-ContextForge, is
-[ADR-038](../../../../../docs/decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md).
+The MCP gateway: the one door to every MCP server the founder and his agents use,
+private on the tailnet at `https://gateway-mcp.internal.jterrazz.com`. It is for whoever
+asks "what can this agent reach, and who decided". A client is a Kubernetes
+ServiceAccount, admitted to the groups its rules open and the tools they allow, nothing
+else. The software is agentgateway ([agentgateway.dev](https://agentgateway.dev),
+Apache-2.0, a Linux Foundation project): one Rust binary, no database, no session.
 
-The host names the contract a client configures, never the software. The unit is named
-after its software, as every Service is (ADR-037): it was `mcp-gateway` until 2026-12-15,
-a name that only repeated its role beside the host. Its former host,
-`agentgateway.internal.jterrazz.com`, was served beside the new one until nothing called it
-(2026-12).
+## Why it is here
 
-```text
-founder's Claude Code ─┐ token of mcp-client-founder           ┌─► openknowledge
-Paperclip's agents ────┼─► gateway-mcp.internal…/studio/mcp ───┤   (inactive: plan, github, grafana)
-mcporter, CLIs ────────┘ token of mcp-client-agents            └
-the prober (in cluster) ── its projected token, tools/list only
-                          gateway-mcp.internal…/home/mcp ────►  (inactive: gmail, calendar, drive)
+Agents need tools, and tools are MCP servers scattered across units and vendors, some
+with no authentication at all (OpenKnowledge's server writes, deletes and imports). One
+door gives three things at once: a single place that answers what each agent can reach,
+reviewed in a pull request; one identity per client instead of a shared password; and
+upstream credentials that a client never sees. The decision is
+[ADR-038](../../../../../docs/decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md);
+the concept is [Gateways](../../../../../docs/concepts/gateways.md#the-mcp-door).
+
+**The host names the contract, the unit names the software.** A client configures
+`gateway-mcp`, a word that survives a change of gateway software. The unit is named
+after its software, as every Service is
+([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)):
+it was `mcp-gateway` until December 2026, a role name that read as an anagram of its host.
+
+## How it works
+
+```mermaid
+flowchart LR
+  F["Founder's Claude Code<br/>token of mcp-client-founder"] --> G
+  A["Paperclip's agents, CLIs<br/>token of mcp-client-agents"] --> G
+  P["studio-prober<br/>tools/list only"] -.->|"pending"| G
+
+  G["agentgateway<br/>gateway-mcp.internal /studio/mcp"] --> OK["openknowledge"]
+  G -.->|"inactive"| PL["plan, github, grafana"]
+  H["/home/mcp<br/>not served yet"] -.->|"inactive"| GO["gmail, calendar, drive"]
 ```
 
-One workload, `agentgateway`: one Rust binary, whose whole catalogue is
-`generated/config.yaml`, mounted read-only. No database, no state, no session.
+1. **A unit declares that it serves MCP**: an `exposes` entry `kind: mcp` with
+   `to: [agentgateway]`. That is all it knows.
+2. **The gateway's policy is one hand-written file**, `upstream/policy.yaml`: the groups,
+   who enters each, which tools each client may call.
+3. **`make generate` joins the two** into `generated/config.yaml`, the file the pod
+   mounts read-only: the targets of the `studio` group are the servers the catalog of
+   Records lists, minus those waiting in `upstream/inactive.yaml`.
+4. **A client presents a ServiceAccount token** of audience `gateway-mcp`. The gateway
+   checks it offline against the cluster's public key, written in the config. It never
+   calls the API server and never passes the token on to a server.
+
+### The catalogue
+
+- **A group** is an entry of `mcp.endpoints`: a path (`/studio/mcp`), its servers and two
+  rule lists. Its servers are multiplexed into one, each tool prefixed by its server's
+  name (`openknowledge_search`). A group with no server answers 500, so `home` waits,
+  whole, in `upstream/inactive.yaml`.
+- **Who enters a group** is its `authorization` rules, a namespace and a ServiceAccount:
+  anyone else gets 403; a missing, forged, expired or wrongly addressed token 401.
+- **What a client may call** is its `mcpAuthorization` rules, in CEL. A tool no rule
+  allows is neither listed nor callable (`unknown resource`).
+
+| Client               | `studio`                                                                      | `home`     |
+| -------------------- | ----------------------------------------------------------------------------- | ---------- |
+| `mcp-client-founder` | every tool                                                                    | every tool |
+| `mcp-client-agents`  | OpenKnowledge, the tools its allow-list names one by one (no `delete`, `move`, `restore_version`, `import`, `install`, nor any tool a new version adds) | none (403) |
+| `studio-prober`      | `tools/list` alone                                                            | `tools/list` alone |
 
 ## Boundaries
 
-- It is the only way to an MCP server: each upstream's MCP entry is `to: [agentgateway]`
-  and left off every route (`except`). OpenKnowledge's `/mcp` answers 404 on the
-  tailnet. Plan's server stays on its `api` route, behind Plan's own key, until the
-  gateway holds that key (`upstream/inactive.yaml`).
-- It holds the upstreams' credentials; a client never sees one, and its own token never
-  reaches a server.
-- It hosts no stdio server and brokers no OAuth to SaaS servers; Paperclip's agents use
-  Paperclip's API natively, the founder its OAuth endpoint (`/mcp/paperclip`).
-- One dead upstream leaves its group without an error (`failOpen`): the gateway's
-  `mcp` check, once the prober carries its token, is what sees it (Health, below).
+- **It is the only way to an MCP server.** Each upstream's MCP entry is
+  `to: [agentgateway]` and left off every route (`except`). OpenKnowledge's `/mcp`
+  answers 404 on the tailnet. Plan's server stays on its `api` route, behind Plan's own
+  key, until the gateway holds that key.
+- **An MCP server never has a host of its own**: it is a path of `gateway-mcp`.
+- It hosts no stdio server and brokers no OAuth to SaaS servers. Paperclip's agents use
+  Paperclip's API natively.
+- claude.ai's web connectors stay outside: every client runs on the tailnet.
+- The UI edits nothing: the config is a read-only mount, so a save fails. A change is a
+  pull request here.
 
-## The catalogue is the config
+## What was rejected
 
-`generated/config.yaml` is the answer to "what can each agent reach":
+- **ToolHive** (trial of 2026-12-14, v0.79.1, installed in an isolated namespace then
+  uninstalled): an operator, 14 CRDs and a proxy per server, and it refuses to set the
+  `Host` a guarded server needs. The one thing it does better, hosting a stdio server,
+  had a single candidate that is not needed.
+- **Obot and ContextForge**: weighed in ADR-038 and set aside for the same weight
+  against one static file.
+- **Hashed API keys in the config** (the state before 2026-12-15): nothing expired, and
+  a hash sat in git. ServiceAccount tokens expire and store nothing here.
+- **The host `mcp` or `agentgateway`**: the founder chose `gateway-mcp` so the two doors
+  of the `ai` capability, `gateway-ai` and `gateway-mcp`, read as a pair. The former
+  host `agentgateway.internal.jterrazz.com` was served beside the new one, without a
+  redirect because clients POST, until nothing called it.
+- **`failClosed` groups**: one dead upstream would take every tool of its group down.
 
-- **A group** is an entry of `mcp.endpoints`: its path (`/studio/mcp`), its servers, and
-  its two rule lists. Its servers are multiplexed into one, their tools prefixed by the
-  server's name (`openknowledge_search`). A group with no server answers 500, so the
-  `home` group waits, whole, in `upstream/inactive.yaml`.
-- **A client** is a ServiceAccount: `mcp-client-founder` and `mcp-client-agents`, rendered
-  in `services-ai` from `connections.clients`, and the prober's own (`studio-prober` in
-  its namespace). Its token has audience `gateway-mcp`, the host's word, and is checked offline against
-  the cluster's public key, written in the file (`jwtAuth.jwks`).
-- **Who enters a group** is its `authorization` rules (namespace and ServiceAccount):
-  anyone else gets 403, a missing, forged, expired or wrongly addressed token 401.
-- **What a client may call** is its `mcpAuthorization` rules, in CEL
-  (`mcp.tool.target`, `mcp.tool.name` without the prefix, `mcp.methodName`). A tool no
-  rule allows is neither listed nor callable (`unknown resource`). Today:
+## What can go wrong
 
-  | Client               | `studio`                                                                 | `home` |
-  | -------------------- | ------------------------------------------------------------------------ | ------ |
-  | `mcp-client-founder` | every tool                                                               | every tool |
-  | `mcp-client-agents`  | OpenKnowledge, the 14 tools its allow-list names (not `delete`, `move`, `restore_version`, `import`, `install`, nor any tool a new version adds) | none (403) |
-  | `studio-prober`      | `tools/list` alone                                                       | `tools/list` alone |
+- **A rebuilt cluster signs with another key.** Rebuilt without
+  `/var/lib/rancher/k3s/server/tls/service.key`, every client gets 401 until `jwks` in
+  `upstream/policy.yaml` is replaced with `kubectl get --raw /openid/v1/jwks`. The spec
+  under `specs/specs/cluster/agentgateway` compares the committed key with the live one.
+- **Tokens die with their namespace.** A token names its ServiceAccount's namespace, and
+  the entry rule matches it. The move from `platform-ai` to `services-ai` on 2026-12-16
+  therefore came with a new mint of both clients (19 tools for the founder, 14 for the agents, verified after it).
+- **Tokens last one year.** Those minted in December 2026 expire in December 2027; an
+  expired token is a plain 401, with nothing to warn before.
+- **`failOpen` hides a dead upstream.** A dead server leaves its group without an error,
+  and nothing sees it gone through the gateway yet: the prober cannot mount a projected
+  token of audience `gateway-mcp` (TODO.md). OpenKnowledge keeps its own direct check.
+- **One Unix user reads both tokens.** Every client runs on the agent workstation as
+  `jterrazz.ops`, so the split names who called what; it is not isolation (TODO.md, the
+  agents' own account).
+- **A literal dollar sign must be doubled**: agentgateway expands environment variables
+  across the whole file.
 
-- **An upstream's credential** (Plan's key, a GitHub token) lives in Infisical
-  `/services/ai/agentgateway`, is mounted under `/secrets/` by `secretFiles` and reaches
-  the server through `backendAuth`; Grafana's token is its own server's.
+## Not in code
 
-`src/kubernetes/services/ai/agentgateway/tests/config.test.sh` (`make check`, Check) holds the files to the
-tree: every server a unit declares is a target or inactive, at its unit's Service, port
-and path; the gateway consumes each; the rules name the clients the manifest renders;
-no key hash is left. Adding a server is [Expose an MCP](../../../../../docs/guides/expose-an-mcp.md).
-agentgateway sends a hostname target its own name as Host, over any header rule: a server
-that guards its Host must accept its own Service name (OpenKnowledge does, through
-`OK_BIND`). It expands environment variables across the whole file: a literal dollar
-sign is written doubled. Validate before pushing, with the pinned binary and every file
-under `/secrets/` present: `agentgateway -f config.yaml --validate-only`.
+### Clients
 
-## Inactive servers
-
-`upstream/inactive.yaml` holds the servers whose credential does not exist yet, each
-with the exact Infisical key and folder, where to create it, and the narrowest scope
-that works. Nothing mounts it. What the founder creates:
-
-| Server   | Key                             | Infisical folder                  | Scope                                                                                     |
-| -------- | ------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------- |
-| plan     | `PLAN_API_KEY`                  | `/services/ai/agentgateway`        | a personal key of a dedicated user `agentgateway`, member of the agents' teams alone       |
-| github   | `GITHUB_MCP_TOKEN`              | `/services/ai/agentgateway`        | fine-grained PAT, chosen repositories; Metadata, Contents, Actions read; Issues, Pull requests read and write |
-| grafana  | `GRAFANA_SERVICE_ACCOUNT_TOKEN` | `/services/telemetry/grafana-mcp` | a service account `mcp-grafana`, role Viewer; the server runs `--disable-write`           |
-| gmail, calendar, drive | `GOOGLE_ADC_JSON` | `/services/ai/agentgateway`        | an `authorized_user` file: `gmail.readonly`, `calendar.events.readonly`, `calendar.calendarlist.readonly`, `drive.readonly` |
-
-### Activate a server
-
-One pull request, after the key exists in Infisical:
-
-1. its `target` joins its group's `targets` in `config.yaml` (for `home`, the group from
-   `inactive.yaml`'s `groups` first), and its `rules` join the group's `mcpAuthorization`;
-2. its key joins `secretFiles` in `manifest.yaml` (`/secrets/<KEY>: <KEY>`), unless the
-   server holds it;
-3. what its `manifest:` line says: a `consumes` (`internet` for GitHub and Google), the
-   unit `services/telemetry/grafana-mcp` from `unitManifest`, Plan's `except: [/mcp]`;
-4. the entry leaves `inactive.yaml`; `make check` proves the rest.
-
-## Clients
-
-A client's token is minted on studio-vm-linux, where every client runs, by the cluster's admin,
-straight into `~/.config/studio-mcp/keys.env` (0600, sourced by `~/.zprofile`), never
-printed. One year; an expired token is a plain 401.
+A client's token is minted on the agent workstation, where every client runs, by the
+cluster's admin, straight into `~/.config/studio-mcp/keys.env` (0600, sourced by
+`~/.zprofile`), never printed.
 
 ```sh
-# value: one line per client; a failed mint writes nothing (the line is appended only when T is set).
+# value: one line per client; a failed mint writes nothing.
 mint() { T=$(ssh jterrazz.agent@100.122.88.89 "export PATH=\$HOME/.orbstack/bin:\$PATH; \
   orb -m studio-infrastructure sudo k3s kubectl -n services-ai create token $1 \
   --audience gateway-mcp --duration 8760h </dev/null") && [ -n "$T" ] \
@@ -127,21 +140,19 @@ claude mcp add --scope user --transport http studio https://gateway-mcp.internal
   --header 'Authorization: Bearer ${MCP_TOKEN_FOUNDER}'
 ```
 
-**mcporter** (`~/.mcporter/mcporter.json`): the token stays a reference, resolved at
-run time, so a generated CLI holds none.
+**mcporter** (`~/.mcporter/mcporter.json`): the token stays a reference, resolved at run
+time, so a generated CLI holds none.
 
 ```sh
 npx mcporter config add studio https://gateway-mcp.internal.jterrazz.com/studio/mcp \
   --header 'Authorization=Bearer ${MCP_TOKEN_FOUNDER}' --scope home
 npx mcporter list studio --status --json --exit-code   # counts.ok, and an exit code
-npx mcporter list studio                                # the tools, with their signatures
 npx mcporter call studio.openknowledge_search query="…"
-npx mcporter generate-cli studio --bundle ~/bin/studio.js
 ```
 
-**Paperclip's agents** (the `claude_local` adapter on studio-vm-linux): a config file of their
-own, and the adapter's extra arguments. Paperclip adds `--strict-mcp-config` when it
-injects servers of its own, which drops the user scope: the file is what survives it.
+**Paperclip's agents** (the `claude_local` adapter): a config file of their own, and the
+adapter's extra arguments. Paperclip adds `--strict-mcp-config` when it injects servers
+of its own, which drops the user scope: the file is what survives it.
 
 ```sh
 cat > ~/.config/studio-mcp/agents.mcp.json <<'EOF'
@@ -150,57 +161,80 @@ EOF
 chmod 600 ~/.config/studio-mcp/agents.mcp.json
 ```
 
-Each agent: `adapterConfig.extraArgs` gains `--mcp-config
-/Users/jterrazz.ops/.config/studio-mcp/agents.mcp.json`, and `MCP_TOKEN_AGENTS` reaches its
-process (the runs source `keys.env`).
+Each agent's `adapterConfig.extraArgs` gains `--mcp-config` with that file's absolute
+path, and `MCP_TOKEN_AGENTS` reaches its process because the runs source `keys.env`.
 
 **Revoking** a client is removing its ServiceAccount from the group's `authorization`
-rule: validation is offline, so deleting the ServiceAccount revokes nothing. A lost
-token is a new one minted and the rule's name changed. Every client runs on studio-vm-linux as
-`jterrazz.ops`, so one Unix user can read both tokens: the split names who called what,
-it is not isolation.
+rule: validation is offline, so deleting the ServiceAccount revokes nothing. A lost token
+is a new one minted and the rule's name changed.
 
-**The prober** carries a projected token (`audience: gateway-mcp`) once its manifest and
-the chart can mount one; until then its `mcp` checks dial each server directly.
+### Inactive servers
 
-## The UI
+`upstream/inactive.yaml` holds the servers whose credential does not exist yet, each with
+its exact Infisical key and folder, where to create it and the narrowest scope that
+works. Nothing mounts the file. What the founder creates:
 
-`https://gateway-mcp.internal.jterrazz.com/ui`, user `admin@jterrazz.com`, the password
-`UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on studio-vm-linux. Its htpasswd line lives
-in Infisical, `/services/ai/agentgateway` `UI_HTPASSWD`, mounted as a file. The UI shows
-the groups, their servers and policies, the raw config, and a playground. It edits
-nothing: the config is a read-only ConfigMap mount, so a save fails; a change is a pull
-request here.
+| Server                 | Key                             | Infisical folder                  | Scope                                                              |
+| ---------------------- | ------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| plan                   | `PLAN_API_KEY`                  | `/services/ai/agentgateway`       | a personal key of a dedicated user, member of the agents' teams alone |
+| github                 | `GITHUB_MCP_TOKEN`              | `/services/ai/agentgateway`       | fine-grained token, chosen repositories; read, plus issues and pull requests write |
+| grafana                | `GRAFANA_SERVICE_ACCOUNT_TOKEN` | `/services/telemetry/grafana-mcp` | a service account `mcp-grafana`, role Viewer; the server runs `--disable-write` |
+| gmail, calendar, drive | `GOOGLE_ADC_JSON`               | `/services/ai/agentgateway`       | an `authorized_user` file with read-only scopes                    |
 
-## Health
+Activating one is a single pull request, after the key exists in Infisical:
 
-- `gateway-answers`: `/health`, a direct response of the config: listener up, file loaded.
-- `config-synchronized`: `agentgateway_config_synchronized` from the scrape of `15020`.
-- `/metrics` on `15020` (scraped): `agentgateway_requests_total{reason}` (`JwtAuth`,
-  `Authorization`, `MCP`, `Upstream`) and `agentgateway_mcp_requests_total{server,
-  resource}`, each with `client`, the ServiceAccount, refusals included.
-- The committed JWKS against the cluster's: `specs/specs/cluster/agentgateway`
-  (`make smoke`). Rebuilt without `/var/lib/rancher/k3s/server/tls/service.key`, the
-  cluster signs with another key and every client gets 401 until `jwks` is replaced
-  with `kubectl get --raw /openid/v1/jwks`.
+1. the entry leaves `upstream/inactive.yaml`, and its `rules` join its group's
+   `mcpAuthorization` in `upstream/policy.yaml` (for `home`, the group itself first);
+2. its key joins `secretFiles` in `manifest.yaml` (`/secrets/<KEY>: <KEY>`), unless the
+   server holds it;
+3. what its `manifest:` line says: a `consumes`, the new unit for Grafana's server,
+   Plan's `except: [/mcp]`;
+4. `make generate`, then `make check`, which holds the three files to the tree.
 
-## Not in code
+The generator writes a target's address alone today. A server that needs a credential at
+the door (`backendAuth`), a query string or an external URL also needs its `target` block
+carried into the generated file, which is the first change such an activation owes. The
+Google servers were proven against a fake token endpoint only: try one call by hand
+before creating the key.
 
-- The client tokens, in `~/.config/studio-mcp/keys.env` on studio-vm-linux (above).
-- Its upstreams' and the UI's secrets, in `/services/ai/agentgateway`.
-- claude.ai's web connectors stay outside: every client runs on the tailnet.
+### The UI
 
-## Operations
+`https://gateway-mcp.internal.jterrazz.com/ui`, user `admin@jterrazz.com`. Its htpasswd
+line is `UI_HTPASSWD` in Infisical `/services/ai/agentgateway`, mounted as a file; the
+password itself is kept on the agent workstation, in `keys.env`. The UI shows the groups,
+their servers and policies, the raw config and a tool playground.
+
+### Operations
 
 ```bash
 kubectl logs -n services-ai deploy/agentgateway --tail=50     # one line per request, with `client`
 kubectl port-forward -n services-ai deploy/agentgateway 15000  # the admin port: config_dump, never exposed
 ```
 
-- **Upgrade**: bump the tag; `agentgateway -f config.yaml --validate-only`.
+- **Upgrade**: bump the tag, then validate with the pinned binary and every file under
+  `/secrets/` present: `agentgateway -f config.yaml --validate-only`.
+- **Metrics** on port 15020 (scraped): `agentgateway_requests_total{reason}` and
+  `agentgateway_mcp_requests_total{server, resource}`, each with `client`, the
+  ServiceAccount, refusals included. Who called what is read there, never guessed.
+- A hostname target is sent its own name as `Host`: a server that guards its Host must
+  accept its own Service name (OpenKnowledge does, through `OK_BIND`).
 
 ## Alerts
 
-For a failed gateway check, read the configuration synchronization result and the
-last rejected route. Compare the running revision with the expected one. Verify
-the health endpoint and a permitted tool listing without invoking a tool.
+An internal tool: the founder and his agents are its only users and notice an outage by
+using it, so nothing here is critical. The alert spares the diagnosis, not the discovery.
+
+### gateway-answers
+
+Why: `/health` is a direct response of the gateway's own config, so a failure means the listener is down or the file did not load, and every agent has lost every tool. A warning: internal users only.
+
+Respond: read the pod's log for the rejected config line, then compare the mounted
+revision with the last deploy. Recovered when `/health` answers and a permitted
+`tools/list` returns, without calling a tool.
+
+### config-synchronized
+
+Why: explains a gateway that answers but serves an old catalogue: the metric says whether the file on disk is the one loaded. A detail shown in Studio OS, it notifies nobody.
+
+Respond: restart the Deployment if the mount changed and the metric stays at zero; brief
+absences during a rollout are expected.
