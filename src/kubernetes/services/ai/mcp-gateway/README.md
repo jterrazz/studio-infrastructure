@@ -60,7 +60,7 @@ One workload, `mcp-gateway`: one Rust binary, whose whole catalogue is
   `/services/ai/mcp-gateway`, is mounted under `/secrets/` by `secretFiles` and reaches
   the server through `backendAuth`; Grafana's token is its own server's.
 
-`src/scripts/tests/mcp-gateway.test.sh` (`make check`, Check) holds the files to the
+`src/kubernetes/services/ai/mcp-gateway/tests/config.test.sh` (`make check`, Check) holds the files to the
 tree: every server a unit declares is a target or inactive, at its unit's Service, port
 and path; the gateway consumes each; the rules name the clients the manifest renders;
 no key hash is left. Adding a server is [Expose an MCP](../../../../../docs/guides/expose-an-mcp.md).

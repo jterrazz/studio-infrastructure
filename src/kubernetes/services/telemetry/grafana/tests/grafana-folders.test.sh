@@ -4,19 +4,19 @@
 # API that refuses what Grafana refuses (a folder holding a provisioned dashboard or a rule: 400),
 # from the states production has known, its units renamed to synthetic ones (the platform names no
 # application it does not grant; the shapes are what count):
-#   - production on 2026-12-15: two root `example-prober`, one holding only the provisioned
-#     dashboard, the other the 5 rules; two orphaned `example-retired` rules; flat folders;
+#   - production on 2026-12-15: two root `contract-probe-prober`, one holding only the provisioned
+#     dashboard, the other the 5 rules; two orphaned `contract-probe-retired` rules; flat folders;
 #   - after the units render into their derived paths (charts/manifest 2.2.0): flat folders empty;
 #   - an empty-state rebuild whose race made twins that hold dashboards (`Applications` twice,
-#     `Applications/example-api` twice: dashboards in one, the rule in the other);
+#     `Applications/contract-probe-api` twice: dashboards in one, the rule in the other);
 #   - a twin holding a dashboard made by hand (not provisioned): never deleted with its folder;
 #   - the platform unit's move to the host level (charts/manifest 2.3.0): `Services/telemetry/platform`
 #     to `Host`, its rules moved before its dashboards, then both, then a rebuild racing `Host` twins.
 # Each run exits 0, deletes nothing that holds content, and a second run deletes nothing.
 #
-#   ./src/scripts/tests/grafana-folders.test.sh
+#   ./src/kubernetes/services/telemetry/grafana/tests/grafana-folders.test.sh
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
 SCRIPT="$ROOT/src/ansible/roles/releases/files/grafana-folders.py"
 for tool in python3 helmfile yq jq; do
     command -v "$tool" > /dev/null || { echo "✗ $tool is required"; exit 1; }
@@ -133,7 +133,7 @@ run() { local code=0; "${sidecar_env[@]}" python3 "$SCRIPT" > "$work/$1.out" 2> 
 q() { python3 -c "import json,sys; s=json.load(open('$work/state.json')); print($1)"; }
 tree() { q '" ".join(sorted(f["title"] + "@" + str(next((p["title"] for p in s["folders"] if p["uid"] == f["parent"]), "")) for f in s["folders"]))'; }
 
-PROBER_RULES="example-check-failing example-prober-silent example-prober-blind example-prober-empty example-prober-refusing"
+PROBER_RULES="contract-probe-check-failing contract-probe-prober-silent contract-probe-prober-blind contract-probe-prober-empty contract-probe-prober-refusing"
 
 echo "grafana-folders.py"
 # outside: 1. production, 2026-12-15, after infra#32's deploy moved platform and cli-proxy-api
@@ -142,74 +142,74 @@ state '{"folders": [
   {"uid": "pl", "title": "platform", "parent": "te"}, {"uid": "ai", "title": "ai", "parent": "sv"},
   {"uid": "cp", "title": "cli-proxy-api", "parent": "ai"},
   {"uid": "oldpl", "title": "platform", "parent": null}, {"uid": "oldcp", "title": "cli-proxy-api", "parent": null},
-  {"uid": "si", "title": "example-retired", "parent": null},
-  {"uid": "sa", "title": "example-api", "parent": null}, {"uid": "jw", "title": "example-web", "parent": null},
-  {"uid": "ag7crwuhnfx1cd", "title": "example-prober", "parent": null},
-  {"uid": "ag7crwuimehvkb", "title": "example-prober", "parent": null}],
+  {"uid": "si", "title": "contract-probe-retired", "parent": null},
+  {"uid": "sa", "title": "contract-probe-api", "parent": null}, {"uid": "jw", "title": "contract-probe-web", "parent": null},
+  {"uid": "ag7crwuhnfx1cd", "title": "contract-probe-prober", "parent": null},
+  {"uid": "ag7crwuimehvkb", "title": "contract-probe-prober", "parent": null}],
  "dashboards": [
   {"uid": "platform-node", "title": "platform / Node", "folder": "pl", "provisioned": true},
   {"uid": "cli-proxy-api-service", "title": "cli-proxy-api / Service", "folder": "cp", "provisioned": true},
-  {"uid": "example-api-service", "title": "example-api / Service", "folder": "sa", "provisioned": true},
-  {"uid": "example-web-service", "title": "example-web / Service", "folder": "jw", "provisioned": true},
-  {"uid": "example-prober-studio", "title": "example-prober / Studio", "folder": "ag7crwuhnfx1cd", "provisioned": true}],
+  {"uid": "contract-probe-api-service", "title": "contract-probe-api / Service", "folder": "sa", "provisioned": true},
+  {"uid": "contract-probe-web-service", "title": "contract-probe-web / Service", "folder": "jw", "provisioned": true},
+  {"uid": "contract-probe-prober-studio", "title": "contract-probe-prober / Studio", "folder": "ag7crwuhnfx1cd", "provisioned": true}],
  "rules": [
   {"uid": "platform-node-disk", "folder": "pl"}, {"uid": "cli-proxy-api-refresh-failing", "folder": "cp"},
-  {"uid": "example-retired-refresh-failing", "folder": "si"}, {"uid": "example-retired-callers-failing", "folder": "si"},
-  {"uid": "example-api-eventloop-lag", "folder": "sa"},
-  {"uid": "example-check-failing", "folder": "ag7crwuimehvkb"}, {"uid": "example-prober-silent", "folder": "ag7crwuimehvkb"},
-  {"uid": "example-prober-blind", "folder": "ag7crwuimehvkb"}, {"uid": "example-prober-empty", "folder": "ag7crwuimehvkb"},
-  {"uid": "example-prober-refusing", "folder": "ag7crwuimehvkb"}]}'
+  {"uid": "contract-probe-retired-refresh-failing", "folder": "si"}, {"uid": "contract-probe-retired-callers-failing", "folder": "si"},
+  {"uid": "contract-probe-api-eventloop-lag", "folder": "sa"},
+  {"uid": "contract-probe-check-failing", "folder": "ag7crwuimehvkb"}, {"uid": "contract-probe-prober-silent", "folder": "ag7crwuimehvkb"},
+  {"uid": "contract-probe-prober-blind", "folder": "ag7crwuimehvkb"}, {"uid": "contract-probe-prober-empty", "folder": "ag7crwuimehvkb"},
+  {"uid": "contract-probe-prober-refusing", "folder": "ag7crwuimehvkb"}]}'
 # shellcheck disable=SC2086
-provide platform-node-disk cli-proxy-api-refresh-failing example-api-eventloop-lag $PROBER_RULES
+provide platform-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag $PROBER_RULES
 run prod
 check "authenticates with the rendered alerts sidecar environment" equals "$(cat "$work/prod.code")" 0
 check "production's state: nothing on stderr" equals "$(cat "$work/prod.err")" ""
-check "the example-prober twin with the provisioned dashboard is left, and says why" has "$work/prod.out" "^left twin folder example-prober (ag7crwuhnfx1cd) beside ag7crwuimehvkb: it holds dashboards"
+check "the contract-probe-prober twin with the provisioned dashboard is left, and says why" has "$work/prod.out" "^left twin folder contract-probe-prober (ag7crwuhnfx1cd) beside ag7crwuimehvkb: it holds dashboards"
 check "no DELETE reached a folder holding a provisioned dashboard" lacks "$work/prod.out" "kept folder"
-check "the orphaned example-retired rules are deleted" has "$work/prod.out" "^deleted rule example-retired-callers-failing"
+check "the orphaned contract-probe-retired rules are deleted" has "$work/prod.out" "^deleted rule contract-probe-retired-callers-failing"
 check "the emptied flat folders are deleted" equals "$(grep -c '^deleted empty folder' "$work/prod.out")" 3
-check "the tree after production's first run" equals "$(tree)" "Services@ ai@Services cli-proxy-api@ai example-api@ example-prober@ example-prober@ example-web@ platform@telemetry telemetry@Services"
+check "the tree after production's first run" equals "$(tree)" "Services@ ai@Services cli-proxy-api@ai contract-probe-api@ contract-probe-prober@ contract-probe-prober@ contract-probe-web@ platform@telemetry telemetry@Services"
 check "the deploy task reads it as changed (a deletion)" has "$work/prod.out" "^deleted "
 check "no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
 run prod2
 check "second run: exits 0" equals "$(cat "$work/prod2.code")" 0
 check "second run: deletes nothing (idempotent)" lacks "$work/prod2.out" "^deleted "
-check "second run: names the twin it leaves" has "$work/prod2.out" "^left twin folder example-prober (ag7crwuhnfx1cd)"
+check "second run: names the twin it leaves" has "$work/prod2.out" "^left twin folder contract-probe-prober (ag7crwuhnfx1cd)"
 
-# outside: 2. the applications deployed on 2.2.0: example-prober, example-api and example-web render into
+# outside: 2. the applications deployed on 2.2.0: contract-probe-prober, contract-probe-api and contract-probe-web render into
 # Applications/<app>; their flat folders, the twins included, are empty
 state "$(q 'json.dumps(s)' | python3 -c '
 import json, sys
 s = json.load(sys.stdin)
-s["folders"] += [{"uid": "ap", "title": "Applications", "parent": None}, {"uid": "apsp", "title": "example-prober", "parent": "ap"},
-                 {"uid": "apsa", "title": "example-api", "parent": "ap"}, {"uid": "apjw", "title": "example-web", "parent": "ap"}]
+s["folders"] += [{"uid": "ap", "title": "Applications", "parent": None}, {"uid": "apsp", "title": "contract-probe-prober", "parent": "ap"},
+                 {"uid": "apsa", "title": "contract-probe-api", "parent": "ap"}, {"uid": "apjw", "title": "contract-probe-web", "parent": "ap"}]
 move = {"ag7crwuhnfx1cd": "apsp", "ag7crwuimehvkb": "apsp", "sa": "apsa", "jw": "apjw"}
 for d in s["dashboards"]: d["folder"] = move.get(d["folder"], d["folder"])
 for r in s["rules"]: r["folder"] = move.get(r["folder"], r["folder"])
 print(json.dumps(s))')"
 run moved
 check "after the applications move: exits 0" equals "$(cat "$work/moved.code")" 0
-check "the empty example-prober twin is deleted, then the other one" equals "$(grep -c 'example-prober (ag7crwu' "$work/moved.out")" 2
-check "the tree once every unit moved" equals "$(tree)" "Applications@ Services@ ai@Services cli-proxy-api@ai example-api@Applications example-prober@Applications example-web@Applications platform@telemetry telemetry@Services"
+check "the empty contract-probe-prober twin is deleted, then the other one" equals "$(grep -c 'contract-probe-prober (ag7crwu' "$work/moved.out")" 2
+check "the tree once every unit moved" equals "$(tree)" "Applications@ Services@ ai@Services cli-proxy-api@ai contract-probe-api@Applications contract-probe-prober@Applications contract-probe-web@Applications platform@telemetry telemetry@Services"
 run moved2
 check "then: a run prints nothing" equals "$(cat "$work/moved2.out")" ""
 
 # outside: 3. an empty-state rebuild whose race made twins holding dashboards, at every level
 state '{"folders": [
   {"uid": "a1", "title": "Applications", "parent": null}, {"uid": "a2", "title": "Applications", "parent": null},
-  {"uid": "a1s", "title": "example-api", "parent": "a1"}, {"uid": "a2s", "title": "example-api", "parent": "a2"},
-  {"uid": "a2w", "title": "example-site", "parent": "a2"}, {"uid": "h1", "title": "hand", "parent": null},
+  {"uid": "a1s", "title": "contract-probe-api", "parent": "a1"}, {"uid": "a2s", "title": "contract-probe-api", "parent": "a2"},
+  {"uid": "a2w", "title": "contract-probe-site", "parent": "a2"}, {"uid": "h1", "title": "hand", "parent": null},
   {"uid": "h2", "title": "hand", "parent": null}],
  "dashboards": [
-  {"uid": "example-api-service", "title": "example-api / Service", "folder": "a2s", "provisioned": true},
-  {"uid": "example-site-service", "title": "example-site / Service", "folder": "a2w", "provisioned": true},
+  {"uid": "contract-probe-api-service", "title": "contract-probe-api / Service", "folder": "a2s", "provisioned": true},
+  {"uid": "contract-probe-site-service", "title": "contract-probe-site / Service", "folder": "a2w", "provisioned": true},
   {"uid": "by-hand", "title": "made in the UI", "folder": "h2", "provisioned": false}],
- "rules": [{"uid": "example-api-eventloop-lag", "folder": "a1s"}]}'
-provide example-api-eventloop-lag
+ "rules": [{"uid": "contract-probe-api-eventloop-lag", "folder": "a1s"}]}'
+provide contract-probe-api-eventloop-lag
 run rebuilt
 check "twins holding dashboards: exits 0" equals "$(cat "$work/rebuilt.code")" 0
 check "twins holding dashboards: nothing on stderr" equals "$(cat "$work/rebuilt.err")" ""
-check "the Applications/example-api twin with the dashboard is left, and says why" has "$work/rebuilt.out" "^left twin folder example-api (a2s) beside a1s: it holds dashboards"
+check "the Applications/contract-probe-api twin with the dashboard is left, and says why" has "$work/rebuilt.out" "^left twin folder contract-probe-api (a2s) beside a1s: it holds dashboards"
 check "a twin holding a dashboard made by hand is left, its dashboard kept" equals "$(q '[d["uid"] for d in s["dashboards"] if d["folder"] == "h2"]')" "['by-hand']"
 check "no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
 check "the empty hand twin is deleted" has "$work/rebuilt.out" "^deleted empty folder hand (h1)"
@@ -227,29 +227,29 @@ s = {"folders": [
   {"uid": "sv", "title": "Services", "parent": None}, {"uid": "te", "title": "telemetry", "parent": "sv"},
   {"uid": "pl", "title": "platform", "parent": "te"}, {"uid": "ai", "title": "ai", "parent": "sv"},
   {"uid": "cp", "title": "cli-proxy-api", "parent": "ai"}, {"uid": "ap", "title": "Applications", "parent": None},
-  {"uid": "apsp", "title": "example-prober", "parent": "ap"}, {"uid": "sw", "title": "example-legacy", "parent": None}],
+  {"uid": "apsp", "title": "contract-probe-prober", "parent": "ap"}, {"uid": "sw", "title": "contract-probe-legacy", "parent": None}],
  "dashboards": [{"uid": "platform-" + k, "title": "platform / " + k.title(), "folder": boards, "provisioned": True}
                 for k in ("cluster", "ingress", "node", "workload")]
   + [{"uid": "cli-proxy-api-service", "title": "cli-proxy-api / Service", "folder": "cp", "provisioned": True},
-     {"uid": "example-prober-studio", "title": "example-prober / Studio", "folder": "apsp", "provisioned": True},
-     {"uid": "example-legacy", "title": "example-legacy", "folder": "sw", "provisioned": True}],
+     {"uid": "contract-probe-prober-studio", "title": "contract-probe-prober / Studio", "folder": "apsp", "provisioned": True},
+     {"uid": "contract-probe-legacy", "title": "contract-probe-legacy", "folder": "sw", "provisioned": True}],
  "rules": [{"uid": u, "folder": rules} for u in sys.argv[3].split()]
-  + [{"uid": "cli-proxy-api-refresh-failing", "folder": "cp"}, {"uid": "example-check-failing", "folder": "apsp"}]}
+  + [{"uid": "cli-proxy-api-refresh-failing", "folder": "cp"}, {"uid": "contract-probe-check-failing", "folder": "apsp"}]}
 if "ho" in (rules, boards): s["folders"].append({"uid": "ho", "title": "Host", "parent": None})
 print(json.dumps(s))' "$1" "$2" "$PLATFORM_RULES"
 }
 # shellcheck disable=SC2086
-provide $PLATFORM_RULES cli-proxy-api-refresh-failing example-check-failing
+provide $PLATFORM_RULES cli-proxy-api-refresh-failing contract-probe-check-failing
 state "$(prod_evening ho pl)"
 run host-mid
 check "host move, rules first: exits 0, nothing on stderr" equals "$(cat "$work/host-mid.code") $(cat "$work/host-mid.err")" "0 "
-check "host move, rules first: Services/telemetry/platform still holds the dashboards and stays" equals "$(tree)" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai example-legacy@ example-prober@Applications platform@telemetry telemetry@Services"
+check "host move, rules first: Services/telemetry/platform still holds the dashboards and stays" equals "$(tree)" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai contract-probe-legacy@ contract-probe-prober@Applications platform@telemetry telemetry@Services"
 check "host move, rules first: no rule deleted (the uids are kept)" equals "$(q 'len(s["rules"])')" 11
 state "$(prod_evening ho ho)"
 run host
 check "host move: exits 0" equals "$(cat "$work/host.code")" 0
 check "host move: platform, then telemetry, deleted; Services kept for ai" equals "$(grep '^deleted ' "$work/host.out" | tr '\n' ' ')" "deleted empty folder platform (pl) deleted empty folder telemetry (te) "
-check "host move: the tree" equals "$(tree)" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai example-legacy@ example-prober@Applications"
+check "host move: the tree" equals "$(tree)" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai contract-probe-legacy@ contract-probe-prober@Applications"
 check "host move: the 4 dashboards and 9 rules are in Host" equals "$(q 'len([d for d in s["dashboards"] if d["folder"] == "ho"]), len([r for r in s["rules"] if r["folder"] == "ho"])')" "4 9"
 check "host move: no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
 run host2

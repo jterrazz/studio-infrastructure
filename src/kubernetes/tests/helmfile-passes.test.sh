@@ -6,7 +6,7 @@
 # must reach the API server: on an empty cluster the other order fails the first deploy
 # (rehearsed 2026-12-14: cert-manager's startupapicheck, `helm list --failed`, deploy stopped).
 #
-#   ./src/scripts/tests/helmfile-passes.test.sh
+#   ./src/kubernetes/tests/helmfile-passes.test.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 for tool in helmfile yq jq; do

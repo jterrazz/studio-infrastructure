@@ -34,27 +34,20 @@ policy under test: a grant (`files/grants.yaml`, `applicationHosts`,
 
 | Check                                                                     | Proves                                                                                           |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `shellcheck` on `src/scripts/`, its `lib/` and `tests/`, and `roles/backup/files/` | the shell is not quietly wrong: quoting, unset variables, word splitting                |
-| `src/scripts/tests/studio-export.test.sh`                                 | the node's nightly export against a fake cluster: what is exported, skipped, sealed, counted, pruned, and what a failure leaves |
-| `src/scripts/tests/alert-relay-port.test.sh`                              | Grafana's contact point, the Service the chart renders for any shared Application and the old chart's port agree |
-| `src/scripts/tests/grafana-folders.test.sh`                               | the deploy authenticates with the variable names in the rendered alerts sidecar and removes orphaned rules and empty folders without losing dashboards |
-| `src/scripts/tests/helmfile-passes.test.sh`                               | each release lands in the right pass: an operator's own objects before the operator              |
-| `ansible-lint -c src/ansible/.ansible-lint src/ansible/`                  | the whole Ansible tree, roles, templates and inventories                                         |
-| `helm lint` of `cluster`, and of `manifest` against `ci/test-values.yaml` | the charts render, and render something                                                          |
-| `src/scripts/catalog.sh --check`                                          | the catalog the chart ships is the tree's                                                        |
-| `helm unittest --strict` on `manifest` and `cluster`                      | what the templates computed, every volume's directory included; `--strict` makes a typo'd assertion an error |
-| `actionlint`                                                              | the workflow files                                                                               |
-| `make check-docs`                                                         | the repository as content: the manual's shape, the Markdown, the comments, the names, no secret  |
-| `make check-specs`                                                        | the specs project against its own toolchain: types, lint, format, `@jterrazz/test`'s conventions |
+| `make check-scripts` | ShellCheck on the scripts and every shell proof, then the offline script and role tests including the nightly export against a fake cluster |
+| `make check-ansible` | ansible-lint, synthetic registry accounts and syntax checks with each playbook's inventory |
+| `make check-charts` | Both charts, the package digest, catalog freshness, the Record schema, strict unit tests, service tests including Grafana authentication against the rendered alerts sidecar, and release ordering |
+| `make check-workflows` | actionlint on the workflows |
+| `make check-secrets` | gitleaks on the working tree, excluding local tool caches and reports |
+| `make check-docs` | The manual's shape, Markdown, comments, names and credentials |
+| `make check-specs` | Types, lint, formatting and test conventions in the specs project |
 
-actionlint, helm-unittest, `make check-docs` and `make check-specs` skip softly on a
-machine without them, because CI runs every one unconditionally; any other
-missing tool fails `make check`.
+Each target requires its tools. Shell proofs are discovered under the
+owner's `tests/`. The Docker round trip is separate under `make test-export`.
+The chart checks need network access to upstream charts and schema catalogs.
 
-### What only CI runs
+### What the render test covers
 
-- **`ansible-playbook --syntax-check`** of both playbooks, each against the
-  inventory that runs it.
 - **kubeconform** over the `cluster` chart and over `manifest` rendered with
   each fixture in each environment it declares, every synthetic scenario
   included, with the Record's and the InfisicalSecret's schemas from
@@ -64,8 +57,7 @@ missing tool fails `make check`.
   test installs ([ADR-020](../decisions/020-validation-gates-fail-loudly-and-pin-what-they-run.md)).
 - **`helmfile template`** over every declared release: a bad chart version, a
   moved values file or a dangling `needs:` fails here, not mid-deploy.
-- **gitleaks** over the checked-out tree, never the history, which holds
-  rotated credentials.
+- **Raw objects** under a service's `upstream/` with both `apiVersion` and `kind`.
 
 ### The fixtures are the validation contract
 

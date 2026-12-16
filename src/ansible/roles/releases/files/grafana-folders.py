@@ -29,7 +29,7 @@ if not username or not password:
     raise SystemExit("Grafana alerts sidecar needs GRAFANA_API_USERNAME and GRAFANA_API_PASSWORD")
 AUTH = base64.b64encode(f"{username}:{password}".encode()).decode()
 RULES_DIR = os.environ.get("FOLDER", "/etc/grafana/provisioning/alerting")
-# value: Grafana beside the sidecar; another only for src/scripts/tests/grafana-folders.test.sh.
+# value: Grafana beside the sidecar; another only for src/kubernetes/services/telemetry/grafana/tests/grafana-folders.test.sh.
 GRAFANA = os.environ.get("GRAFANA_FOLDERS_URL", "http://localhost:3000")
 
 
