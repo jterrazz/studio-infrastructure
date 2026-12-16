@@ -82,6 +82,15 @@ else:
         assert response.status == 204
     log_cases()
     wait(notified)
-    api("admin/provisioning/alerting/reload", "POST")
+    assert "slack" in {item["uid"] for item in api("v1/provisioning/contact-points")}
+    target = Path("/test/alerting/test.yaml")
+    initial = target.read_bytes()
+    target.write_bytes(Path("/test/next.json").read_bytes())
+    try:
+        api("admin/provisioning/alerting/reload", "POST")
+        assert "slack" not in {item["uid"] for item in api("v1/provisioning/contact-points")}
+        api("admin/provisioning/alerting/reload", "POST")
+    finally:
+        target.write_bytes(initial)
     wait(loaded)
     print("All UIDs before and after reload, threshold, NoData and Error delivered")

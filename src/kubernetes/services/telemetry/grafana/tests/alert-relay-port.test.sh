@@ -26,17 +26,14 @@ jq -e --arg app "$app" --arg ns "$namespace" --argjson port "$port" '
     any(.spec.ports[]; .port == $port and .targetPort == $port)
 ' <<< "$service" >/dev/null || { echo "No relay Service at $app.$namespace:$port"; exit 1; }
 
-# outside: exercise the operator template with the optional Slack webhook present.
-sed '/^{{- /d; s/{{ quote . }}/https:\/\/example.invalid/' "$CONTACT" | yq -o=json '.' | \
-    jq -e --arg url "http://$app.$namespace.svc.cluster.local:$port/grafana" --arg ns "$namespace" '
-    [.contactPoints[] | select(any(.receivers[]; .type == "webhook"))] as $relays |
-    [.contactPoints[] | select(any(.receivers[]; .type == "slack")) | .name] as $direct |
-    .policies[0] as $policy |
-    if any($relays[]; .name == $policy.receiver) and
-       all($relays[].receivers[] | select(.type == "webhook"); .settings.url == $url)
-    then true else error("Every relay webhook must dial " + $url) end and
-    if any($policy.routes[]; .receiver as $r | ($direct | index($r)) != null and
-           .object_matchers == [["namespace", "=", $ns]])
-    then true else error("Slack must receive alerts for " + $ns) end
+# invariant: the old UID must be removed from existing installations as well.
+yq -o=json '.' "$CONTACT" | jq -e --arg url "http://$app.$namespace.svc.cluster.local:$port/grafana" '
+    any(.deleteContactPoints[]; .orgId == 1 and .uid == "slack") and
+    ([.contactPoints[].name] | sort == ["studio-alerts", "studio-alerts-heartbeat"]) and
+    all(.contactPoints[]; (.receivers | length) == 1 and
+        .receivers[0].type == "webhook" and .receivers[0].settings.url == $url) and
+    (.policies | length) == 1 and .policies[0].receiver == "studio-alerts" and
+    all(.policies[0] | .. | objects | select(has("receiver"));
+        .receiver == "studio-alerts" or .receiver == "studio-alerts-heartbeat")
 ' >/dev/null
-echo "Grafana calls $app.$namespace:$port and bypasses it for $namespace"
+echo "Only the relay at $app.$namespace:$port receives Grafana notifications"

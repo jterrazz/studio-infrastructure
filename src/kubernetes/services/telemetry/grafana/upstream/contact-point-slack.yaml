@@ -1,10 +1,10 @@
 # invariant: the Infisical operator's template, never Helm's. Every notification goes to
 # studio-alerts, the relay that keeps one Slack message per incident and turns it green when it
 # resolves (ADR-028).
-# hazard: an alert about the relay itself cannot travel through it, so whatever names its namespace
-# goes straight to the plain Slack webhook, when SLACK_WEBHOOK_URL is set.
-# invariant: the relay Service exposes its declared port, 8080.
 apiVersion: 1
+deleteContactPoints:
+  - orgId: 1
+    uid: slack
 contactPoints:
   - orgId: 1
     name: studio-alerts
@@ -21,17 +21,8 @@ contactPoints:
         type: webhook
         disableResolveMessage: true
         settings:
-          url: http://studio-alerts.studio-alerts.svc.cluster.local/grafana
+          url: http://studio-alerts.studio-alerts-prod.svc.cluster.local:8080/grafana
           httpMethod: POST
-{{- with .SLACK_WEBHOOK_URL.Value }}
-  - orgId: 1
-    name: slack
-    receivers:
-      - uid: slack
-        type: slack
-        settings:
-          url: {{ quote . }}
-{{- end }}
 policies:
   - orgId: 1
     receiver: studio-alerts
@@ -54,11 +45,6 @@ policies:
           - [grafana_folder, =, Services/telemetry/grafana]
           - [alertname, =, Alert chain heartbeat]
         repeat_interval: 5m
-{{- with .SLACK_WEBHOOK_URL.Value }}
-      - receiver: slack
-        object_matchers:
-          - [namespace, =, studio-alerts-prod]
-{{- end }}
       - receiver: studio-alerts
         object_matchers: [[severity, =, warning]]
         repeat_interval: 24h
