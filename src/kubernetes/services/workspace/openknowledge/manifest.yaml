@@ -36,7 +36,7 @@ runtime:
       memory: 32Mi
       memoryLimit: 128Mi
   openknowledge-server:
-    # invariant: built here from upstream/Dockerfile (.github/workflows/images.yaml), which publishes
+    # invariant: built here from image/Dockerfile (.github/workflows/images.yaml), which publishes
     # the tag this names: the npm package's version, then the image's own revision.
     image: registry.internal.jterrazz.com/openknowledge:0.89.23-1
     port: 8080

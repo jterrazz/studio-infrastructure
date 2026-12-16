@@ -9,25 +9,14 @@ and each unit's dashboards and alert rules. What each workflow does is
 
 ## The platform
 
-A merge to main deploys itself: `check.yaml` runs on the push, its Upgrade
-test included, and `deploy.yaml` starts only once that whole Check passed. It
-publishes the images the tree builds, runs `platform.yml` over the tailnet,
-then its Verify runs the jobs of `watch.yaml`, which probe the result from
-both vantages. A change the Check's Plan judges unable to move the platform
-(the manual, the scripts, a workflow other than `check.yaml`) merges and
-deploys nothing ([CI](../reference/ci.md)).
+A merge to main starts `main.yaml`. The Check jobs run first, including the
+upgrade test. When the change affects the platform, Deploy builds the images,
+applies `platform.yml` over the tailnet, publishes the chart and runs Verify
+from both vantages. Each job checks out the same commit.
 
-Watching a merge land:
-
-- **Deploy starts late**, by `workflow_run` once the Check of the merged
-  commit completes, about 7 minutes after the merge. "No Deploy running" right
-  after a merge proves nothing: wait for that commit's Check, then its Deploy.
-- **A Deploy run's listed head commit is not what it deploys.** It checks out
-  its Check's commit (`workflow_run.head_sha`), while the run list shows
-  main's tip. Read the commit in its checkout step; if a merge was skipped,
-  run Deploy by hand (`workflow_dispatch` deploys main's tip).
-- **Never deploy from the Mac while a CI Deploy runs**: two `helm upgrade`s
-  of one release leave it `pending-upgrade`.
+Follow that commit in the Main run. A manual dispatch runs the same pipeline.
+Wait for the run to finish before deploying from the Mac. Concurrent Helm
+upgrades can leave a release in `pending-upgrade`.
 
 From the Mac, `make diff` previews a deploy and `make deploy-platform` runs
 one. The host layer is never deployed by CI: a change under a host role ships
@@ -35,25 +24,18 @@ with `make deploy`.
 
 ## The manifest chart
 
-The deploy's `publish` role pushes `src/kubernetes/charts/manifest` to
-`oci://registry.internal.jterrazz.com/charts/manifest` at its `version:`.
+The Publish job runs `src/scripts/chart.sh publish`. It publishes
+`src/kubernetes/charts/manifest` to `oci://registry.internal.jterrazz.com/charts/manifest`
+and tags the commit `manifest-v<version>`. Zot accepts a version once.
+If it exists, the job verifies its digest and fails on a mismatch.
 
-- **A version is published once.** zot grants `charts/**` read and create,
-  never update; when the version already exists, the role pulls it, compares it
-  file by file with the tree's, and **fails the deploy** if they differ.
-- **So any change to the chart bumps its version**, in the same commit
-  ([Develop](develop.md#before-you-commit)).
-- **An application pins a version** (studio-actions' `scripts/chart.sh`) and
-  gets a change by moving its pin.
-- **A version that removes or renames a key** is a major, and applications
-  move to it one by one.
-
-`charts/app`, the chart applications deployed through before, deploys nothing
-any more: its last user, spwn-web, deploys a manifest.
+A change to the packaged files bumps the version and adds its digest in the
+same commit ([Develop](develop.md#before-you-commit)). In studio-actions,
+`make pin-chart VERSION=<version>` updates `chart.lock` for every application.
 
 ## Images built here
 
-A Service whose folder holds `upstream/Dockerfile` (OpenKnowledge) has its
+A Service whose folder holds `image/Dockerfile` (OpenKnowledge) has its
 image built, scanned with Trivy and pushed by `.github/workflows/images.yaml`,
 which Deploy calls before it applies the platform. The manifest names the tag,
 `<upstream version>-<revision>`; a published tag is never rebuilt, so a change

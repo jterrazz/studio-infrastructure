@@ -9,7 +9,7 @@ an agentgateway that holds the editor's password.
 
 The founder's and the agents' shared memory, as markdown in git: people edit it in the
 browser, agents through MCP, and both land in the same repository, synced both ways.
-Upstream ships an npm package and no image, so `upstream/Dockerfile` builds one
+Upstream ships an npm package and no image, so `image/Dockerfile` builds one
 ([Release](../../../../../docs/guides/release.md#images-built-here)).
 
 ## Boundaries

@@ -23,10 +23,10 @@ It collects its own garbage
 
 ## Not in code
 
-- `registry-auth` (the htpasswd) is written by `roles/releases` from the two accounts in
+- `registry-auth` (the htpasswd) is written by `roles/bootstrap` from the two accounts in
   Infisical `studio-ci`. Rotating them is
   [Operate](../../../../../docs/guides/operate.md#rotating-the-registry-password).
-- The data directory keeps the unit's old name, `/srv/studio/volumes/services/registry/zot/data`.
+- The data directory is `/srv/studio/volumes/services/registry/zot/data`.
 
 ## Alerts
 

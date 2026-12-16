@@ -673,9 +673,6 @@ api-with-storage in prod:
         - name: port-3000
           port: 3000
           targetPort: 3000
-        - name: v1-http
-          port: 80
-          targetPort: 3000
       selector:
         app.kubernetes.io/name: example-api
         studio.jterrazz.com/environment: prod
@@ -1201,9 +1198,6 @@ api-with-storage in staging:
         - name: port-3000
           port: 3000
           targetPort: 3000
-        - name: v1-http
-          port: 80
-          targetPort: 3000
       selector:
         app.kubernetes.io/name: example-api
         studio.jterrazz.com/environment: staging
@@ -1481,9 +1475,6 @@ shared-reader in prod:
       ports:
         - name: port-8080
           port: 8080
-          targetPort: 8080
-        - name: v1-http
-          port: 80
           targetPort: 8080
       selector:
         app.kubernetes.io/name: example-reader
@@ -1896,9 +1887,6 @@ shared-relay in prod:
       ports:
         - name: port-8080
           port: 8080
-          targetPort: 8080
-        - name: v1-http
-          port: 80
           targetPort: 8080
       selector:
         app.kubernetes.io/name: example-relay
@@ -2346,9 +2334,6 @@ web-public in prod:
         - name: port-3000
           port: 3000
           targetPort: 3000
-        - name: v1-http
-          port: 80
-          targetPort: 3000
       selector:
         app.kubernetes.io/name: example-web
         studio.jterrazz.com/environment: prod
@@ -2475,7 +2460,7 @@ web-tailnet-with-storage in prod:
         - connection: web
           expect: "200"
           for: 5m
-          host: example-console.internal.jterrazz.com
+          host: example-editor.internal.jterrazz.com
           internal: http://example-console.example-console-prod.svc.cluster.local:3000/health
           level: service
           match:
@@ -2483,11 +2468,11 @@ web-tailnet-with-storage in prod:
           name: console-healthy
           severity: critical
           type: http
-          url: https://example-console.internal.jterrazz.com/
+          url: https://example-editor.internal.jterrazz.com/
         - connection: web
           expect: "200"
           for: 5m
-          host: example-console.internal.jterrazz.com
+          host: example-editor.internal.jterrazz.com
           internal: http://example-console.example-console-prod.svc.cluster.local:3000/api/status
           level: service
           match:
@@ -2495,7 +2480,7 @@ web-tailnet-with-storage in prod:
           name: reads-its-store
           severity: warning
           type: http
-          url: https://example-console.internal.jterrazz.com/
+          url: https://example-editor.internal.jterrazz.com/
       consumes:
         - internet
       dashboards: []
@@ -2503,7 +2488,7 @@ web-tailnet-with-storage in prod:
       environment: prod
       exposes:
         - address: example-console.example-console-prod.svc.cluster.local:3000
-          host: example-console.internal.jterrazz.com
+          host: example-editor.internal.jterrazz.com
           internal: http://example-console.example-console-prod.svc.cluster.local:3000/
           kind: http
           name: web
@@ -2513,11 +2498,11 @@ web-tailnet-with-storage in prod:
             studio.jterrazz.com/unit: example-console
           to:
             - tailnet
-          url: https://example-console.internal.jterrazz.com/
+          url: https://example-editor.internal.jterrazz.com/
       kind: Application
       links:
         - name: Console
-          url: https://example-console.internal.jterrazz.com
+          url: https://example-editor.internal.jterrazz.com
         - name: Repository
           url: https://github.com/jterrazz/example-monorepo
       namespace: example-console-prod
@@ -2554,7 +2539,7 @@ web-tailnet-with-storage in prod:
         - websecure
       routes:
         - kind: Rule
-          match: Host(`example-console.internal.jterrazz.com`)
+          match: Host(`example-editor.internal.jterrazz.com`)
           services:
             - name: example-console
               port: 3000
@@ -2786,9 +2771,6 @@ web-tailnet-with-storage in prod:
       ports:
         - name: port-3000
           port: 3000
-          targetPort: 3000
-        - name: v1-http
-          port: 80
           targetPort: 3000
       selector:
         app.kubernetes.io/name: example-console

@@ -102,11 +102,6 @@ KEY }`, as files). The chart syncs exactly those keys from the unit's Infisical 
 into one Secret, `<unit>-secrets`. The folder is derived, never written: see the table
 above. `secretFiles: { <path>: <secret>/<key> }` mounts a Secret the deploy itself writes.
 
-`context.secretsPathOverrides` and `files/secrets-path-overrides.yaml` are what is left of
-the table that pointed a derived folder elsewhere while the secrets moved: both are `{}`,
-nothing hands the chart a table any more, and their removal waits for the next version
-([TODO.md](../../../../TODO.md)).
-
 ## Connections
 
 Why a flow needs both sides is [Connections](../../../../docs/concepts/connections.md). From
@@ -186,8 +181,8 @@ derives each dashboard's uid, title (`<Kind>`) and folder, and every rule group'
 (its file's: `runtime.yaml` is `runtime`, one group per file) and folder; no name under the
 folder repeats the unit, and a rule titled with the unit's name fails (2.3.0). The
 folder mirrors the tree: `Services/<capability>/<service>` or `Applications/<app>`,
-nested in Grafana, or `Host` for the host level (`context.level: host`, set by the helmfile
-for `src/kubernetes/host/` alone, 2.3.0); a group that writes another fails the render
+nested in Grafana, or `Host` for the `kind: Host` unit in `src/kubernetes/host/`.
+A group that sets its own name or folder fails the render
 ([ADR-041](../../../../docs/decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 They are provisioned from the primary
 release alone (`prod`, or a shared unit), so a staging release never doubles an alert, and

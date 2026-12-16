@@ -10,7 +10,7 @@ identity:
   owner: studio
   links:
     - name: Console
-      url: https://example-console.internal.jterrazz.com
+      url: https://example-editor.internal.jterrazz.com
     - name: Repository
       url: https://github.com/jterrazz/example-monorepo
 
@@ -72,5 +72,5 @@ environments:
         # invariant: tailnet-only: the websecure entrypoint alone.
         - name: web
           kind: http
-          host: example-console.internal.jterrazz.com
+          host: example-editor.internal.jterrazz.com
           to: [tailnet]

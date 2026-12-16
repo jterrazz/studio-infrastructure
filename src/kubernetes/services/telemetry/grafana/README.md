@@ -38,7 +38,7 @@ chart, so a rebuilt Grafana loses logins and history only
   The script runs in `grafana-sc-alerts` beside the rule files in `FOLDER`. It calls
   Grafana on localhost with `GRAFANA_API_USERNAME` and `GRAFANA_API_PASSWORD`, which
   the chart reads from the Grafana Secret.
-- Its contact point dials studio-alerts on port 80 until `v1-http` goes.
+- Its contact point dials studio-alerts on its declared port, 8080.
 
 ## Alerts
 
