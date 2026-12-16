@@ -22,3 +22,9 @@ One binary for scrape and storage, PromQL-compatible, light on one node
 - `upstream/values.yaml` mounts `victoria-metrics-data` by name: renaming either
   starts the store empty.
 - `backup: none`: the monthly cold snapshot is the only copy.
+
+## Alerts
+
+Check the query path, ingestion rate and read-only state. Inspect disk space
+before restarting anything. Verify recent samples, rule evaluation and a fresh
+external heartbeat.

@@ -1,7 +1,7 @@
 # Health
 
 How the estate knows it works: each unit says what healthy means, one prober
-checks it, Grafana alerts, the portal shows. Why the roles are cut this way is
+checks it, Grafana alerts, Studio OS shows. Why the roles are cut this way is
 [ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md);
 the keys are [the manifest reference](../reference/manifest.md#health), the
 published shape [Records](../reference/records.md), and adding one
@@ -16,14 +16,15 @@ published shape [Records](../reference/records.md), and adding one
   nothing it depends on: a liveness probe that fails on a database restarts a
   healthy process and hides the outage behind a crash loop (OpenPanel's did).
 - **`checks`** are the prober's: should someone be told? A check judges the
-  unit from outside its pod, through its Service, and becomes one alert when
-  it fails for its `for`.
+  unit from outside its pod, through its Service, and records a failure after
+  its confirmation period.
 
 A check is `http` (status, content type, JSON fields, a timestamp's age),
 `tcp`, `mcp` (connect, then `tools/list`, never a tool call) or `metric` (a
 query against VictoriaMetrics, below or above a threshold). Its `level` says
 whether the unit is down without it (`service`) or the check explains why
-(`detail`); its `severity` picks the Slack channel (`critical`, `warning`).
+(`detail`). Only service checks notify. Their severity selects the channel.
+See [Alerting](alerting.md) for the public verdict and external witnesses.
 
 ## The path of a check
 
@@ -37,23 +38,22 @@ manifest.yaml  health.checks ──► charts/manifest ──► Record (one per
                                         │ scraped
                                         ▼
          VictoriaMetrics ──► Grafana: one generic rule ──► studio-alerts ──► Slack
-                       └───► studio-portal: the estate, unit by unit
+                       └───► studio-os: the estate, unit by unit
 ```
 
-The prober and the portal are Applications of their own repositories
-(`jterrazz/studio-prober`, `jterrazz/studio-portal`); the portal is
-`portal.internal.jterrazz.com`, on the tailnet.
+The prober and Studio OS each read Records. Studio OS is available on the
+tailnet at `os.internal.jterrazz.com`.
 
 Nothing in it lists a unit. The chart turns each declaration into a Record;
 the prober lists Records and runs what they say; the one Grafana rule
-(shipped by the prober, over its own metric) fires per failing check, by its
+(shipped by the prober, over its own metric) fires per failing service check, by its
 labels. A unit added yesterday is checked today, a service, an application or
 an MCP server alike.
 
 What a unit gets without writing anything: a route gets an `http` check from
 its smoke contract, and a `kind: mcp` entry an `mcp` check. A fact that
 already has a rule naming its culprit (a certificate, a scrape target, a crash
-loop) stays a rule of `host/` (the unit `platform`), never also a check.
+loop) stays a rule of `host/`, never also a check.
 
 ## The boundaries
 
@@ -63,7 +63,7 @@ loop) stays a rule of `host/` (the unit `platform`), never also a check.
 | publish it              | the chart, as a Record                       | be overridden by another namespace's writer    |
 | run it                  | `studio-prober`                              | hold a credential, write, reach an undeclared port |
 | store and alert         | VictoriaMetrics, Grafana, studio-alerts      | know a unit by name                            |
-| show                    | `studio-portal`, Grafana                     | store a state of its own                       |
+| show                    | `studio-os`, Grafana                     | store a state of its own                       |
 
 These hold by construction, not by convention:
 
@@ -81,15 +81,4 @@ These hold by construction, not by convention:
   server and VictoriaMetrics, nothing else.
 - **Records are listed, never read one by one or watched**: `record-reader`
   grants `list records` alone, to the two Applications `files/grants.yaml`
-  names. The portal and the prober read nothing else of the cluster.
-
-## What is not there yet
-
-- VictoriaMetrics' port takes deletions as well as queries, with no key: the
-  two readers it admits could write. A read-only door is open work.
-- A notification failure cannot announce itself: if Slack or the relay is
-  down, the alert about it takes the same road. Only a heartbeat watched from
-  outside the machine would.
-- Some checks wait on code elsewhere (a freshness gauge in signews-api, a
-  delivery counter in studio-alerts, metrics nobody scrapes yet): the list is
-  in [TODO.md](../../TODO.md).
+  names. Studio OS and the prober read nothing else of the cluster.

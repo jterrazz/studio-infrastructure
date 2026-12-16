@@ -18,3 +18,9 @@ The VictoriaMetrics family's store for traces, knowingly pre-1.0
   starts the store empty.
 - `backup: none`: the monthly cold snapshot is the only copy.
 - Its pod mounts a ServiceAccount token it does not need.
+
+## Alerts
+
+Check readiness and writable storage. Search for a recent trace from the affected
+application and compare its spans with collector failures. Confirm a fresh
+complete trace after recovery.

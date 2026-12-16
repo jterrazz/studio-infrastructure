@@ -110,3 +110,13 @@ kubectl scale -n platform-analytics --replicas=1 deploy/op-api deploy/op-worker 
 Verify that `\dt` lists the tables, the dashboard loads its projects and a test
 event reaches ClickHouse. To roll back, scale everything to 0, move the old
 directory back to `pgdata`, restore the old image and scale up.
+
+## Alerts
+
+Check the API and dashboard separately. For missing events, compare successful
+site GETs with the latest stored event from `www.jterrazz.com`. The detail check
+reads only a UTC timestamp from ClickHouse. It can fail on an unreadable query
+too. Inspect the failure reason, ingest POST statuses, worker lag and ClickHouse
+readiness. Confirm new rows and a fresh cycle. The warning requires 100 successful
+GETs in six hours and ten minutes of confirmation. Bots can inflate traffic and
+consent can reduce events. A single event can hide partial loss.

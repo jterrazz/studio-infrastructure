@@ -47,8 +47,8 @@ no working token: a fresh volume, or a refresh token Claude no longer accepts.
   `Token refresh attempt 1 failed` with `Refresh token expired` or `invalid_grant`
   (retried after 1, 2, 4, 8 and 16 minutes, then every 30), while callers still succeed
   on the access token already issued: `cli-proxy-api upstream credential refresh failing`
-  fires here, leaving the four hours to log in. When that token expires, callers get 503
-  `auth_unavailable`: `cli-proxy-api callers failing with 503` fires past five in an hour.
+  fires after two matching lines in an hour. When that token expires, callers get 503
+  `auth_unavailable`: the POST rule counts every 5xx and warns past five in an hour.
 
 Two ways land the same token in `/data`; the running proxy picks the file up by itself,
 with no restart, and it survives every deploy because the volume does.
@@ -68,3 +68,11 @@ with no restart, and it survives every deploy because the volume does.
    kubectl -n platform-ai exec -it deploy/cli-proxy-api -c cli-proxy-api -- \
      /CLIProxyAPI/CLIProxyAPI -config /CLIProxyAPI/config.yaml -claude-login -no-browser
    ```
+
+## Alerts
+
+Check the model list and the last hour of proxy logs. More than one refresh
+failure line can describe a single attempt. More than five POST 5xx responses can
+also mean an upstream outage. Use [the login procedure](#log-in-to-claude) only
+after confirming a refused credential. Confirm fresh successful calls and both
+windows clearing.

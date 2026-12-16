@@ -168,3 +168,9 @@ kubectl exec -n platform-ai deploy/paperclip -- curl -fsS http://127.0.0.1:3100/
   instance"); the CLI's `bootstrap-ceo` does not work in the container.
 - **Upgrade**: bump the tag; the server migrates on boot, and a deploy stops
   runs in progress (30s of grace).
+
+## Alerts
+
+For a failed API check, compare readiness with PostgreSQL and the age of the
+database backup. Check the last rollout and volume events. Confirm the API
+responds and a current backup exists. Leave pending approvals alone.

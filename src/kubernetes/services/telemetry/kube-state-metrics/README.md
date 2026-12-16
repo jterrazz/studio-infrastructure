@@ -17,3 +17,9 @@ replica, a crash loop, a Job that failed
   loops may disappear when it stops.
 - It lists and watches InfisicalSecret objects. The new series carry only the
   object name, namespace and condition state. It has no access to Secret values.
+
+## Alerts
+
+Check scrape health and list permissions before investigating a wave of missing
+workload metrics. Compare pod and Infisical object counts with their sources.
+Confirm fresh series and inspect unbound volumes separately.

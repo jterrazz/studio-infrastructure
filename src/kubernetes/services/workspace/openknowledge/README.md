@@ -43,3 +43,9 @@ Upstream ships an npm package and no image, so `upstream/Dockerfile` builds one
 - The image tag is `<npm version>-<revision>`; a change to the Dockerfile ships by a new
   revision, never a rebuilt tag.
 - Its volume holds the clone; GitHub holds the truth, and the nightly export holds a copy.
+
+## Alerts
+
+Compare editor readiness, the last successful GitHub pull and the MCP tool list.
+Check sync conflicts before retrying. Verify a fresh pull and a successful read
+through the affected endpoint.

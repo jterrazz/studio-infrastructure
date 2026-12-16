@@ -148,6 +148,11 @@ help:
 .PHONY: check-alerts
 check-alerts: ## Replay Grafana thresholds and pending periods on synthetic time series
 	python3 src/scripts/check-alerts.py
+	python3 src/scripts/alerts-reference.py --check
+
+.PHONY: alerts-reference
+alerts-reference: ## Render the alert index from the owners and their Records
+	python3 src/scripts/alerts-reference.py
 
 .PHONY: test-alert-engine
 test-alert-engine: ## Exercise provisioning, evaluation and webhook delivery in isolated containers

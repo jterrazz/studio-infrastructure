@@ -15,8 +15,9 @@ hour active. Leave maintenance windows empty.
    heartbeats. Keep email enabled even when Slack is connected.
 3. In Slack create a **separate** incoming webhook for `#alerts-warning`.
    Under GitHub **Settings → Secrets and variables → Actions**, create
-   `ALERTS_WARNING_WEBHOOK_URL` for each caller and infrastructure. Keep the
-   existing Grafana webhook in place during the observation period.
+   `ALERTS_WARNING_WEBHOOK_URL` in studio-actions, studio-infrastructure,
+   studio-alerts, studio-prober, studio-os, signews-api, signews-web and
+   jterrazz-web. Keep the existing Grafana webhook in place during the observation period.
 
 ## Create six monitors
 

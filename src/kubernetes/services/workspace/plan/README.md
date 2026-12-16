@@ -64,3 +64,9 @@ database. The first account to sign up becomes the instance admin.
   `Init` ([ADR-030](../../../../../docs/decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md)).
 - **A PostgreSQL major** is a dump and restore, as for OpenPanel.
 - Logs of the migration: `kubectl logs -n platform-workspace deploy/plan-api -c migrate`.
+
+## Alerts
+
+Check the web and API results separately. Inspect object storage, PostgreSQL and
+the worker deployment to locate the failure. Confirm both endpoints recover and
+the worker has ready replicas.

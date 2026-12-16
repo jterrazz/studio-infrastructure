@@ -27,3 +27,9 @@ is the tailnet gate: it admits `100.64.0.0/10` alone and allocates no NodePort
 - `upstream/helm-chart-config.yaml` is a HelmChartConfig, applied by `roles/cluster`;
   k3s merges it into its own chart. Its access log is what `Host > Ingress` reads.
 - Its version is k3s'.
+
+## Alerts
+
+Check the process scrape and ready pods. Compare the served certificate with the
+issuer and confirm the failing journey from outside. Inspect server errors per
+route on Host and verify fresh samples after recovery.

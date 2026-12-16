@@ -10,9 +10,13 @@ is [the manifest reference](../reference/manifest.md#health).
   contract, and a `kind: mcp` entry an `mcp` check, without a line.
 - **Is it a rule instead?** A fact whose alert already names its culprit (a
   certificate's expiry, a scrape target down, a crash loop) is a rule of
-  `host/` (the unit `platform`), never also a check.
+  `host/`, never also a check.
 - **Is it a probe instead?** Restarting the pod fixes it: `health.probes`.
   Only an outside observer should be told: a check.
+
+Only service checks notify. Internal tools and staging always warn. See
+[Alerting](../concepts/alerting.md) for the external verdict. After changing
+a service manifest run `make alerts-reference` and review the generated rows.
 
 ## Pick the kind
 
@@ -34,7 +38,7 @@ health:
   checks:
     - name: github-sync
       level: service
-      severity: critical
+      severity: warning
       for: 15m
       http:
         connection: web

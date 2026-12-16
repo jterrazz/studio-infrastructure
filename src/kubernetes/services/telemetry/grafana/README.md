@@ -39,3 +39,10 @@ chart, so a rebuilt Grafana loses logins and history only
   Grafana on localhost with `GRAFANA_API_USERNAME` and `GRAFANA_API_PASSWORD`, which
   the chart reads from the Grafana Secret.
 - Its contact point dials studio-alerts on port 80 until `v1-http` goes.
+
+## Alerts
+
+Compare active rule UIDs with the delivered ConfigMaps, the sidecar files and
+scheduler lag. Check datasource health and notification failures before resending.
+Verify the latest external heartbeat and a genuine delivery. A heartbeat alone
+cannot prove a Slack write.

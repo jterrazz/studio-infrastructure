@@ -13,6 +13,7 @@ touches.
 | [architecture](concepts/architecture.md) | The capability rule, units and their folder, who does what, the layers, traffic, names   |
 | [sharing](concepts/sharing.md)           | The six families, who owns a shared fact and where its proof belongs                     |
 | [connections](concepts/connections.md)   | Who may talk to whom: two-sided consent, the words, capabilities, the catalog, routes    |
+| [alerting](concepts/alerting.md) | Who receives each signal and what a heartbeat proves |
 | [health](concepts/health.md)             | Probes and checks, the path of a check, and the boundaries of each role                  |
 | [mcp](concepts/mcp.md)                   | The one MCP door: who declares what, client identity, what it does not do                |
 | [security](concepts/security.md)         | The boundary gate by gate: where each is enforced, why, and what proves it               |
@@ -21,6 +22,8 @@ touches.
 
 | Page                                                | Holds                                                                               |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [Add an alert](guides/add-an-alert.md) | Choose a signal, test the threshold and verify the owner |
+| [Respond to an alert](guides/respond-to-an-alert.md) | Triage a failure and confirm recovery |
 | [Connect alert monitors](guides/connect-alert-monitors.md) | Set up public checks, heartbeats, Slack and email |
 | [develop](guides/develop.md)                        | How a change is made: what it owes, the config rules, the conventions, DNS          |
 | [test](guides/test.md)                              | What proves a change: the tree-side checks, the upgrade test, the platform contract |
@@ -36,6 +39,7 @@ touches.
 
 | Page                                                | Holds                                                         |
 | --------------------------------------------------- | ------------------------------------------------------------- |
+| [alerts](reference/alerts.md) | Generated index of rules, checks and runbooks |
 | [slo](reference/slo.md) | Public journeys, request budgets and external availability |
 | [manifest](reference/manifest.md)                   | Every key of a `manifest.yaml`, read off the schema           |
 | [records](reference/records.md)                     | The Record: its shape, who writes it, who may list it         |

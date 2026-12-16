@@ -44,12 +44,8 @@ Work deliberately left for later. Each line says what unblocks it.
   Tailscale ACL and GitHub environment rules the security audit listed.
 - **Checks that wait on code elsewhere**, not written as checks until then:
   signews-web and jterrazz-web `alive: /healthz` (a route in each app);
-  signews-api's last pipeline run (a gauge
-  `signews_pipeline_last_success_timestamp_seconds`); studio-alerts'
-  deliveries (a counter `studio_alerts_deliveries_total{result}`);
-  cloudflared, external-dns, Infisical and mcp-gateway (their `/metrics`
-  scraped); OpenPanel's queue depth (op-worker's metrics); an InfisicalSecret
-  that stopped syncing (a kube-state-metrics `customResourceState` entry);
+  cloudflared, external-dns, Infisical and agentgateway (their `/metrics`
+  scraped), OpenPanel's queue depth (openpanel-worker metrics) and
   disk used per hostPath volume (nothing offers it).
 - **Each machine carries its role's name.** The founder deferred the rename
   until further notice. The cluster Mac `jterrazz-mac-mini` (100.122.88.89)
