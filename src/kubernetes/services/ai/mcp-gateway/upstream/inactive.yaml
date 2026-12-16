@@ -1,6 +1,6 @@
 # invariant: the servers the gateway will hold once the founder creates their credential, and the
 # whole of what activating one takes. Nothing reads this file at runtime: it is not mounted, and
-# the gateway knows only config.yaml. src/scripts/tests/mcp-gateway.test.sh holds it to the tree:
+# the gateway knows only config.yaml. src/kubernetes/services/ai/mcp-gateway/tests/config.test.sh holds it to the tree:
 # every `exposes kind: mcp, to: [mcp-gateway]` is a target of config.yaml or an entry here, never
 # both, and an entry's `target` is what config.yaml will hold.
 #

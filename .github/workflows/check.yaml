@@ -4,7 +4,6 @@ name: Check
 # from a push's Check run, and applies only when its Upgrade test ran and passed.
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -78,16 +77,18 @@ jobs:
           sudo mv "/tmp/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck
           shellcheck --version
 
-      - name: ShellCheck
-        run: shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
-
-      # invariant: the node's nightly export against a fake cluster, with the tools the node runs it with.
-      - name: Export test
+      - name: Install actionlint
         run: |
-          # hazard: a runner image's package index goes stale between its builds: update first.
+          curl -fsSL -o /tmp/actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz
+          echo "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6  /tmp/actionlint.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/actionlint.tar.gz -C /usr/local/bin actionlint
+
+      - name: Install export test dependencies
+        run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends age sqlite3 jq
-          ./src/scripts/tests/studio-export.test.sh
+
+      - run: make check-scripts check-workflows
 
   docs:
     name: Docs
@@ -113,13 +114,7 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Install the specs project
-        working-directory: specs
-        run: npm ci
-
-      - name: Specs check
-        working-directory: specs
-        run: npx typescript check
+      - run: make check-specs
 
   ansible:
     name: Ansible
@@ -139,30 +134,11 @@ jobs:
         working-directory: src/ansible
         run: ansible-galaxy collection install -r requirements.yml
 
-      - name: Ansible Lint
-        run: ansible-lint -c src/ansible/.ansible-lint src/ansible/
-
-      - name: Registry credentials
-        working-directory: src/ansible
-        run: ansible-playbook -i localhost, roles/secrets/tests/registry.yml
-
-      - name: Syntax Check
-        working-directory: src/ansible
-        run: |
-          set -euo pipefail
-          ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
-          ansible-playbook playbooks/platform.yml -i inventories/ci.yml --syntax-check
+      - run: make check-ansible
 
   kubernetes:
     name: Kubernetes
     runs-on: ubuntu-26.04-arm
-    env:
-      # invariant: tried in order: the vendored overrides, the core kinds, the datreeio catalog;
-      # never `-ignore-missing-schemas` (ADR-020).
-      KUBECONFORM_SCHEMA_ARGS: >-
-        -schema-location src/kubernetes/charts/manifest/ci/kubeconform/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
-        -schema-location default
-        -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -192,84 +168,12 @@ jobs:
           sudo mv /tmp/kubeconform /usr/local/bin/kubeconform
           kubeconform -v
 
-      - name: Validate the cluster chart
-        run: |
-          set -euo pipefail
-          helm lint src/kubernetes/charts/cluster
-          # shellcheck disable=SC2086
-          # outside: no catalog kubeconform reads holds CustomResourceDefinition's own schema; the
-          # Record CRD is judged by the API server of the upgrade test below, which installs it.
-          helm template cluster src/kubernetes/charts/cluster \
-            | kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -skip CustomResourceDefinition -summary -
-          # invariant: the Record schema kubeconform reads is the CRD's, CEL rules aside: a
-          # change to crds/record.yaml regenerates it (the script's --write); `make check` runs it too.
-          ./src/scripts/tests/record-schema.test.sh
-
-      # invariant: default values render nothing; each fixture is one branch of the chart: an
-      # Application in every environment, a shared one, a Service of workloads, one beside an
-      # upstream chart, one k3s bundles, and each synthetic scenario (a ci/*-values.yaml with no
-      # `context`) in every environment it declares. No fixture is an application's manifest: each
-      # application renders its own in its own CI (studio-actions, scripts/manifest.sh).
-      - name: Validate the manifest chart against its fixtures
-        run: |
-          set -euo pipefail
-          chart=src/kubernetes/charts/manifest
-          digest=sha256:0000000000000000000000000000000000000000000000000000000000000000
-          helm lint "$chart" -f "$chart/ci/test-values.yaml"
-          render() {
-            echo "== $* =="
-            # shellcheck disable=SC2086
-            helm template ci-test "$chart" "$@" \
-              | kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -summary -
-          }
-          render -f "$chart/ci/test-values.yaml"
-          render -f "$chart/ci/test-values.yaml" --set context.environment=staging
-          render -f "$chart/ci/application-shared-values.yaml"
-          for fixture in service-workloads service-chart service-bundled; do
-            render -f "$chart/ci/$fixture-values.yaml"
-          done
-          for application in "$chart"/ci/*-values.yaml; do
-            [ "$(yq 'has("context")' "$application")" = false ] || continue
-            name="$(yq '.identity.name' "$application")"
-            if [ "$(yq '.scope // ""' "$application")" = shared ]; then
-              render -f "$application" --set context.environment=shared \
-                --set "context.image=registry.internal.jterrazz.com/$name@$digest"
-              continue
-            fi
-            for environment in $(yq '.environments | keys | .[]' "$application"); do
-              render -f "$application" --set "context.environment=$environment" \
-                --set "context.image=registry.internal.jterrazz.com/$name@$digest"
-            done
-          done
-
-      # invariant: the catalog the chart ships is the tree's: a manifest that changed what a unit
-      # exposes without regenerating it fails here (make catalog).
-      - name: Check the catalog is the tree's
-        run: ./src/scripts/catalog.sh --check
-
       # invariant: pinned by tag (a plugin has no digest) and unsigned, which Helm 4 refuses
       # without --verify=false; it embeds its own renderer, so the snapshots reproduce.
       - name: Install helm-unittest
         env:
           HELM_UNITTEST_VERSION: ${{ steps.versions.outputs.helm_unittest }}
         run: helm plugin install https://github.com/helm-unittest/helm-unittest --version "$HELM_UNITTEST_VERSION" --verify=false
-
-      # hazard: without `--strict` a typo'd assertion name silently never runs.
-      - name: Helm chart unit tests
-        run: helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
-
-      # invariant: a published version is frozen: the packaged chart is its recorded digest.
-      - name: Chart pin
-        run: ./src/scripts/tests/chart-pin.test.sh
-
-      # hazard: temporary, with `v1-http`: Grafana's contact point is served on either chart.
-      - name: Alert relay port
-        run: ./src/scripts/tests/alert-relay-port.test.sh
-
-      # invariant: every MCP server a unit declares is held by the gateway, or waits for its
-      # credential, at its unit's address; a client is a ServiceAccount (ADR-038).
-      - name: MCP gateway
-        run: ./src/scripts/tests/mcp-gateway.test.sh
 
       - name: Install helmfile
         run: |
@@ -281,40 +185,7 @@ jobs:
           sudo mv /tmp/helmfile /usr/local/bin/helmfile
           helmfile --version
 
-      # invariant: the deploy's Grafana task never fails on what Grafana holds (a twin folder
-      # holding a provisioned dashboard: production, 2026-12-15) and converges (ADR-041).
-      - name: Grafana folders
-        run: ./src/scripts/tests/grafana-folders.test.sh
-
-      # invariant: a bad version, moved values file or dangling `needs:` fails here, not
-      # mid-deploy; every object of every release is then held to its schema.
-      - name: Render the platform helmfile
-        env:
-          NODE_NAME: ci-render
-          GRAFANA_ADMIN_PASSWORD: ci-render
-        run: |
-          set -euo pipefail
-          # shellcheck disable=SC2086
-          # outside: a CustomResourceDefinition has no schema in any of the three locations.
-          helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
-            | kubeconform -strict -skip CustomResourceDefinition $KUBECONFORM_SCHEMA_ARGS -summary -
-
-      # invariant: a unit's own objects land before its upstream release, operators included: the
-      # order an empty cluster needs, which the upgrade test (never empty) does not prove.
-      - name: Helmfile passes
-        run: ./src/scripts/tests/helmfile-passes.test.sh
-
-      # invariant: a raw manifest is a file of a service's upstream/ with a top-level
-      # `apiVersion:` and `kind:`; no file list.
-      - name: Validate the raw service manifests
-        run: |
-          set -euo pipefail
-          manifests=()
-          while IFS= read -r file; do
-            if grep -qE '^kind: ' "$file"; then manifests+=("$file"); fi
-          done < <(grep -rlE '^apiVersion: ' --include='*.yaml' src/kubernetes/services | grep '/upstream/')
-          # shellcheck disable=SC2086
-          kubeconform -strict $KUBECONFORM_SCHEMA_ARGS -summary "${manifests[@]}"
+      - run: make check-charts
 
   secrets:
     name: Secrets
@@ -335,9 +206,7 @@ jobs:
           sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
           gitleaks version
 
-      # hazard: --no-git: the history holds rotated credentials; this gate stops new ones (ADR-020).
-      - name: Scan the working tree
-        run: gitleaks detect --source . --no-git --no-banner --redact -v
+      - run: make check-secrets
 
   # invariant: the real platform.yml on a throwaway k3d cluster, base tree then this one: it proves
   # releases apply, never that pods start; nothing leaves the runner (ADR-021).
@@ -443,18 +312,10 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Install the specs project
-        working-directory: specs
-        run: npm ci
-
-      # invariant: impersonating app identities needs an admin kubeconfig, so the admission
-      # specs run here and never on the live cluster.
       - name: Cluster and admission contract
-        working-directory: specs
         env:
           KUBECONFIG: ${{ runner.temp }}/kubeconfig
-        # hazard: one file at a time: the ownership files share their fixtures, and each removes them.
-        run: npx vitest --run --no-file-parallelism specs/cluster specs/admission
+        run: make test-upgrade
 
       - name: What the cluster holds
         if: always()

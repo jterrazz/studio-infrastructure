@@ -52,7 +52,7 @@ In `src/kubernetes/services/ai/mcp-gateway/`:
 
 Validate before pushing: `agentgateway -f config.yaml --validate-only` with the
 pinned binary, every file under `/secrets/` present. A literal `$` is written
-doubled in that file. `make check` runs `src/scripts/tests/mcp-gateway.test.sh`.
+doubled in that file. `make check` runs `src/kubernetes/services/ai/mcp-gateway/tests/config.test.sh`.
 
 ## 3. Prove it
 

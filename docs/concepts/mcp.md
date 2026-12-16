@@ -37,7 +37,7 @@ mcp-gateway (agentgateway, platform-ai)    one door: groups `studio` and `home`,
   lists and calls nothing.
 - **A server waiting on its credential** is declared by its unit all the same,
   and written whole in the gateway's `upstream/inactive.yaml`: the key, its
-  Infisical folder, its narrowest scope. `src/scripts/tests/mcp-gateway.test.sh`
+  Infisical folder, its narrowest scope. `src/kubernetes/services/ai/mcp-gateway/tests/config.test.sh`
   holds the declarations, the config and that file together.
 
 ## The door is the only way in

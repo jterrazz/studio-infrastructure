@@ -4,14 +4,14 @@
 # (roles/backup/files/studio-export.sh) runs as on the node, and export-drill.sh must then pass on
 # what it wrote and fail once a recorded count is falsified. Needs docker; touches no cluster.
 #
-#   ./src/scripts/tests/export-roundtrip.test.sh
+#   ./src/ansible/roles/backup/tests/export-roundtrip.test.sh
 #
 # outside: ROUNDTRIP_ROOT must be a directory the docker VM shares with this machine (colima and
 # OrbStack share $HOME, not macOS's /var/folders), hence the default under $HOME.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-EXPORT="$SCRIPT_DIR/../../ansible/roles/backup/files/studio-export.sh"
-DRILL="$SCRIPT_DIR/../export-drill.sh"
+EXPORT="$SCRIPT_DIR/../files/studio-export.sh"
+DRILL="$SCRIPT_DIR/../../../../scripts/export-drill.sh"
 # invariant: the images of op-postgres and op-clickhouse (src/kubernetes/services/analytics/openpanel/manifest.yaml).
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:17-alpine}"
 CLICKHOUSE_IMAGE="${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.3.77.6}"

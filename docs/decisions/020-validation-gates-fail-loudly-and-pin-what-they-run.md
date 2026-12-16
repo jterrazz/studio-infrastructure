@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-16: local and hosted checks use the same required make targets.
+
 Revised 2026-12-15: the vendored schemas sit with the chart they judge, with the Record's generated from its CRD ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 
 Written 2026-10-24 from the comments in `.github/workflows/validate.yaml`,
@@ -76,12 +78,13 @@ does not leak again into a public log. There is no `.gitleaks.toml`: a
 fixture that tripped a rule was rewritten to an obviously non-secret form
 (the registry credentials in the app chart's fixture, decode-and-match
 assertions in its tests), which keeps every scanner quiet, GitHub's
-included. An allowlist is the last resort, and none exists.
+included. The scanner excludes only ignored local check reports and the
+Ansible collection cache. No credential pattern is exempt.
 
 ## Consequences
 
-- A laptop's `make check` can soft-skip actionlint, helm-unittest and the
-  content check, because CI runs all three unconditionally.
+- A laptop needs the same tools as the tree jobs in CI. A missing tool
+  fails the corresponding make target.
 - A new CRD kind, a lagging catalog schema or a tool bump is a red build
   first and a reviewed change second.
 - Credentials already in history stay there; rotation, not scanning, is what

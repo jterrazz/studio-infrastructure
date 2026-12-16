@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+# outside: local checks populate these ignored directories with tool reports and Galaxy collections.
+[[allowlists]]
+paths = ['''^src/ansible/\.ansible/''', '''^(specs/)?\.artifacts/''']

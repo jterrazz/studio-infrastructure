@@ -9,9 +9,9 @@
 # hazard: temporary, with `v1-http` (charts/manifest, workloads.yaml): when the contact point names
 # the pod's port, this test still holds and the port-80 half of it can go with `v1-http`.
 #
-#   ./src/scripts/tests/alert-relay-port.test.sh
+#   ./src/kubernetes/services/telemetry/grafana/tests/alert-relay-port.test.sh
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
 CHART="$ROOT/src/kubernetes/charts/manifest"
 CONTACT="$ROOT/src/kubernetes/services/telemetry/grafana/upstream/contact-point-slack.yaml"
 FIXTURE="$CHART/ci/shared-relay-values.yaml"

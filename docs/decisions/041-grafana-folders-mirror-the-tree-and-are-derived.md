@@ -61,7 +61,7 @@ therefore land in the same nested folders, by title, with no folder uid written.
   that holds content of its own (rules, dashboards: a provisioned dashboard
   refuses the API's DELETE) is left and named, never forced: it empties when its
   unit renders into the derived path, and a later run removes it. The task
-  never fails on what Grafana holds (`src/scripts/tests/grafana-folders.test.sh`,
+  never fails on what Grafana holds (`src/kubernetes/services/telemetry/grafana/tests/grafana-folders.test.sh`,
   from production's two `studio-prober` folders of 2026-12-15).
 
 ## Consequences

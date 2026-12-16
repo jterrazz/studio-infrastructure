@@ -8,11 +8,11 @@
 # client named by the rules a ServiceAccount the manifest renders, and every credential file the
 # config reads mounted by the manifest.
 #
-#   ./src/scripts/tests/mcp-gateway.test.sh
+#   ./src/kubernetes/services/ai/mcp-gateway/tests/config.test.sh
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-SERVICES="$ROOT/src/kubernetes/services"
-UNIT="$SERVICES/ai/mcp-gateway"
+UNIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SERVICES="$(cd "$UNIT/../.." && pwd)"
+GRANTS="$SERVICES/../charts/manifest/files/grants.yaml"
 CONFIG="$UNIT/upstream/config.yaml"
 INACTIVE="$UNIT/upstream/inactive.yaml"
 MANIFEST="$UNIT/manifest.yaml"
@@ -105,7 +105,7 @@ named=$(grep -oE '"mcp-client-[a-z0-9-]+"' "$CONFIG" "$INACTIVE" -h | tr -d '"' 
 check "the clients the rules name are the ServiceAccounts the manifest renders" equals "$named" "$clients"
 
 # invariant: who enters a group is a namespace and a ServiceAccount, both named in every rule: the
-# founder's and the agents' accounts in platform-ai, the prober's in studio-prober, no other pair.
+# founder's and the agents' accounts in platform-ai, the prober's in its own namespace, no other pair.
 # A rule without its namespace clause admits a same-named account of any namespace.
 SA='jwt["kubernetes.io"].serviceaccount.name'
 NS='jwt["kubernetes.io"].namespace'
@@ -125,8 +125,9 @@ while IFS= read -r rule; do
     fi
 done <<< "$entry_rules"
 check "every entry rule names one namespace and its ServiceAccounts, nothing else" equals "$malformed" ""
-expected_pairs="studio-prober/studio-prober $(for client in $(yq -r '.connections.clients[]' "$MANIFEST"); do printf 'platform-ai/%s ' "$client"; done)"
-check "the accounts admitted are the manifest's clients in platform-ai and the prober in studio-prober" equals \
+reader=$(yq -er '."checked-units" | select(length == 1) | .[0]' "$GRANTS")
+expected_pairs="$reader/$reader $(for client in $(yq -r '.connections.clients[]' "$MANIFEST"); do printf 'platform-ai/%s ' "$client"; done)"
+check "the accounts admitted are the manifest's clients in platform-ai and the prober in its own namespace" equals \
     "$(sorted <<< "$admitted")" "$(sorted <<< "$expected_pairs")"
 
 # invariant: what a client may call opens with who it is, and the agents' tools are an allow-list:
@@ -140,8 +141,8 @@ while IFS= read -r rule; do
     [ -n "$rule" ] || continue
     if [[ "$rule" =~ ^"$SA"\ ==\ \"([a-z0-9-]+)\"( \&\& .+)?$ ]]; then
         who="${BASH_REMATCH[1]}"
-        case " $(yq -r '.connections.clients[]' "$MANIFEST" | tr '\n' ' ') studio-prober " in *" $who "*) ;; *) anonymous+="[$rule] ";; esac
-        [ "$who" != "studio-prober" ] || [ "$rule" = "$SA == \"studio-prober\" && mcp.methodName == \"tools/list\"" ] || prober+="[$rule] "
+        case " $(yq -r '.connections.clients[]' "$MANIFEST" | tr '\n' ' ') $reader " in *" $who "*) ;; *) anonymous+="[$rule] ";; esac
+        [ "$who" != "$reader" ] || [ "$rule" = "$SA == \"$reader\" && mcp.methodName == \"tools/list\"" ] || prober+="[$rule] "
     else
         anonymous+="[$rule] "
     fi

@@ -1,7 +1,7 @@
 # outside: one k3s cluster on an OrbStack VM on this Mac; src/scripts/deploy.sh is the entry point.
 
 .DEFAULT_GOAL := help
-.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff catalog image backup export-drill test-export smoke test-host test test-admission check-tools check lint check-docs check-specs print-helm-unittest-version
+.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff catalog image backup export-drill test-export smoke test-host test test-admission check-tools test-upgrade check check-ansible check-scripts check-charts check-workflows check-secrets lint check-docs check-specs print-helm-unittest-version
 
 VM_NAME := studio-infrastructure
 KUBECONFIG_FILE := kubeconfig.yaml
@@ -68,8 +68,8 @@ export-drill: ## Restore the newest night's exports into throwaway containers an
 
 # outside: needs docker, and pulls the PostgreSQL and ClickHouse images the cluster runs.
 test-export: ## The export and its drill, end to end, against real engines in docker (no cluster)
-	./src/scripts/tests/studio-export.test.sh
-	./src/scripts/tests/export-roundtrip.test.sh
+	./src/ansible/roles/backup/tests/studio-export.test.sh
+	./src/ansible/roles/backup/tests/export-roundtrip.test.sh
 
 smoke: specs/node_modules/.install ## The platform contract from this Mac, from the vantage its Tailscale gives it
 	cd specs && npx vitest --run $(SPECS_$(VANTAGE))
@@ -87,33 +87,41 @@ test-admission: specs/node_modules/.install ## The admission policies' cases: ap
 	cd specs && CLUSTER_KUBECTL= npx vitest --run --no-file-parallelism specs/admission
 
 check-tools: ## Check the required tools are installed
-	@for tool in ansible ansible-lint kubectl orbctl helm helmfile shellcheck node jq sqlite3 age; do \
+	@for tool in ansible ansible-lint kubectl orbctl helm helmfile kubeconform shellcheck actionlint gitleaks node jq yq sqlite3 age; do \
 		command -v $$tool >/dev/null 2>&1 && echo "✓ $$tool" || echo "✗ $$tool"; \
 	done
 
-# invariant: a missing tool fails; actionlint, helm-unittest and node are soft skips only
-# because check.yaml runs them unconditionally.
-check: ## Run the checks CI runs on the tree
-	shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/scripts/tests/*.sh src/ansible/roles/backup/files/*.sh
-	./src/scripts/tests/studio-export.test.sh
-	./src/scripts/tests/alert-relay-port.test.sh
-	./src/scripts/tests/mcp-gateway.test.sh
-	./src/scripts/tests/grafana-folders.test.sh
-	./src/scripts/tests/helmfile-passes.test.sh
+# hazard: impersonation and writes belong only on the upgrade job's disposable cluster.
+test-upgrade: specs/node_modules/.install
+	@test -n "$(KUBECONFIG)"
+	cd specs && CLUSTER_KUBECTL= npx vitest --run --no-file-parallelism specs/cluster specs/admission
+
+check: check-scripts check-ansible check-charts check-workflows check-secrets check-docs check-specs ## Run the checks CI runs on the tree
+
+# outside: the round trip needs Docker and runs under test-export.
+check-scripts: ## Lint shell scripts and run the offline script and role tests
+	shellcheck src/scripts/*.sh src/scripts/lib/*.sh src/ansible/roles/backup/files/*.sh $$(find src -name '*.test.sh')
+	@set -e; for proof in $$(find src/scripts src/ansible -name '*.test.sh' ! -name export-roundtrip.test.sh | sort); do "$$proof"; done
+
+check-ansible: ## Lint roles, exercise the registry and check both playbooks
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
 	cd src/ansible && ansible-playbook -i localhost, roles/secrets/tests/registry.yml
+	cd src/ansible && ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
+	cd src/ansible && ansible-playbook playbooks/platform.yml -i inventories/ci.yml --syntax-check
+
+check-charts: ## Test both charts, their fixtures, services and the complete helmfile
 	helm lint src/kubernetes/charts/cluster
 	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml
 	./src/scripts/catalog.sh --check
-	./src/scripts/tests/record-schema.test.sh
-	./src/scripts/tests/chart-pin.test.sh
-	@if helm plugin list 2>/dev/null | awk '$$1 == "unittest" { found = 1 } END { exit !found }'; then \
-		helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster; \
-	else \
-		echo "⚠ helm-unittest skipped: helm plugin install https://github.com/helm-unittest/helm-unittest --version $(HELM_UNITTEST_VERSION) --verify=false"; \
-	fi
-	@if command -v actionlint >/dev/null 2>&1; then actionlint; else echo "⚠ actionlint skipped: brew install actionlint"; fi
-	@if command -v npx >/dev/null 2>&1; then $(MAKE) --no-print-directory check-docs check-specs; else echo "⚠ check-docs and check-specs skipped: no node"; fi
+	helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
+	@set -e; for proof in $$(find src/kubernetes -name '*.test.sh' | sort); do "$$proof"; done
+
+check-workflows: ## Lint GitHub Actions workflows
+	actionlint
+
+# hazard: the history holds rotated credentials (ADR-020).
+check-secrets: ## Scan the working tree for credentials
+	gitleaks detect --source . --no-git --no-banner --redact
 
 # value: pinned, since `@latest` turns a green tree red the day a release adds rules.
 # hazard: `--package` plus the bin name: npm infers `typescript` from the short form, which

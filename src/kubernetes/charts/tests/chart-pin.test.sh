@@ -5,9 +5,9 @@
 # changes without a bump and a new line, and the pair an Application pins (version, digest) is
 # known before anything is published. Run by `make check` and by check.yaml.
 #
-#   ./src/scripts/tests/chart-pin.test.sh
+#   ./src/kubernetes/charts/tests/chart-pin.test.sh
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 CHART="$ROOT/src/kubernetes/charts/manifest"
 RECORD="$ROOT/src/kubernetes/charts/manifest.digests"
 TABLE="$ROOT/src/kubernetes/secrets-path-overrides.yaml"

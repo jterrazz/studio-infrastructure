@@ -2,10 +2,10 @@
 # invariant: proves the node's nightly export (roles/backup/files/studio-export.sh) against a fake
 # cluster: a stub kubectl, real jq, sqlite3, tar and age, a throwaway key. No cluster, no docker.
 #
-#   ./src/scripts/tests/studio-export.test.sh
+#   ./src/ansible/roles/backup/tests/studio-export.test.sh
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-EXPORT="$SCRIPT_DIR/../../ansible/roles/backup/files/studio-export.sh"
+EXPORT="$SCRIPT_DIR/../files/studio-export.sh"
 
 for tool in jq sqlite3 age age-keygen tar gzip; do
     command -v "$tool" > /dev/null || { echo "✗ $tool is required"; exit 1; }
