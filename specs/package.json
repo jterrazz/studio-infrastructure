@@ -7,10 +7,10 @@
         "test": "vitest --run"
     },
     "devDependencies": {
-        "@jterrazz/test": "19.0.0",
-        "@jterrazz/typescript": "12.0.0",
-        "@types/node": "24.19.2",
-        "vitest": "5.0.5"
+        "@jterrazz/test": "19.2.0",
+        "@jterrazz/typescript": "12.4.0",
+        "@types/node": "24.19.5",
+        "vitest": "5.1.2"
     },
     "engines": {
         "node": ">=24.0.0"
