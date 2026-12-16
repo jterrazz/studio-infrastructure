@@ -1,12 +1,12 @@
 # CI
 
-The five workflows of this repository, what triggers each and what each
+The six workflows of this repository, what triggers each and what each
 proves. For someone who merged a change and wants to know what happens next,
 or who reads a red run. How a change travels from a commit to the cluster is
 explained in [Delivery](../concepts/delivery.md); what each check proves is
 [Test](../guides/test.md).
 
-Source: the five files under `.github/workflows/`. An application's pipeline
+Source: the six files under `.github/workflows/`. An application's pipeline
 is not here: it lives in
 [studio-actions](https://github.com/jterrazz/studio-actions) and is described
 by [the deploy contract](deploy-contract.md).
@@ -39,6 +39,7 @@ flowchart LR
 | `deploy.yaml` | Main, or by hand (redeploys `main`) | Images, the platform layer, the chart's publication, then Verify |
 | `images.yaml` | Deploy, or by hand | builds, scans and publishes each image the tree builds itself, once per tag |
 | `watch.yaml` | daily at 07:17 UTC, Deploy (as Verify), or by hand | the platform contract against the live cluster, from the tailnet then from the internet |
+| `warn.yaml` | a failed run of one of the five workflows above on `main` | reads the [warning webhook](secrets.md#read-by-warn) over OIDC and links the failed run in Slack |
 
 ## Check
 
@@ -61,8 +62,8 @@ public test images. A registry login on the runner can fail before
 PostgreSQL or Grafana even starts.
 
 The plan says the platform changed when the diff touches `versions.yaml`,
-`src/ansible/`, `src/kubernetes/`, `specs/` or one of the five workflows. A
-manual run always says so. A change confined to `docs/` runs the tree checks alone. A README
+`src/ansible/`, `src/kubernetes/`, `specs/` or one of Main, Check, Deploy, Images and Watch. A
+manual run always says so. A change confined to `docs/` and `warn.yaml` runs the tree checks alone. A README
 under `src/kubernetes/` counts as a platform change too.
 
 The upgrade test proves that releases apply, never that pods start. It runs

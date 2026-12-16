@@ -153,7 +153,13 @@ decision of 2026-12-16.
 | --- | --- | --- |
 | Rules and service checks | Grafana, webhook, `studio-alerts`, Slack Web API | the machine, Grafana, the relay, cluster DNS, Slack |
 | External monitors and missed heartbeats | Better Stack's own Slack app, and email | the internet; neither the machine nor the relay |
-| A failed workflow on `main`, a failed Watch | an incoming webhook held by GitHub | GitHub and Slack; not the cluster |
+| A failed workflow on `main`, a failed Watch | Warn posts directly to `#alerts-warning` | GitHub, Infisical and Slack |
+
+On 16 December 2026 the studio chose to keep CI warnings independent of
+the cluster. Warn uses GitHub OIDC to fetch `ALERTS_WARNING_WEBHOOK_URL`
+from `studio-ci` in Infisical. It sends a link to the failed run directly
+to Slack, even when Grafana or the relay is down. All callers share one
+rotation point. A cancelled run or one that never starts sends nothing.
 
 ### One message per incident
 
