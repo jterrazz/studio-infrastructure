@@ -1,0 +1,24 @@
+name: Warn
+
+on:
+  workflow_run:
+    workflows: [Main, Check, Deploy, Images, Watch]
+    branches: [main]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  warn:
+    name: Warn
+    if: >-
+      (github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event))
+    permissions:
+      id-token: write
+    runs-on: ubuntu-26.04-arm
+    steps:
+      # hazard: a workflow_run job has OIDC access. Never check out the triggering revision.
+      - name: Notify Slack
+        uses: jterrazz/studio-actions/actions/notify-failure@99eb97dcef62d1f001422dee5561c4f99dde978b

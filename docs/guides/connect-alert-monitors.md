@@ -2,7 +2,7 @@
 
 How the founder sets up what watches the estate from outside the machine: six
 monitors, two heartbeats, and a webhook for failed workflows. These settings
-live in Better Stack, Slack and GitHub, where no pull request can put them.
+live in Better Stack, Slack, Infisical and GitHub, where no pull request can put them.
 
 > **For:** the founder; nobody else holds these accounts.
 > **Before:** [Alerting](../concepts/alerting.md#who-watches-the-chain).
@@ -34,8 +34,7 @@ delivery. Set the destinations below before enabling the senders.
 | Change | Needs |
 | --- | --- |
 | [Relay #18](https://github.com/jterrazz/studio-alerts/pull/18) | `HEARTBEAT_URL` and the fresh delivery signal |
-| [Infrastructure #88](https://github.com/jterrazz/studio-infrastructure/pull/88) | the relay, `WATCH_HEARTBEAT_URL` and `ALERTS_WARNING_WEBHOOK_URL` |
-| [Actions #25](https://github.com/jterrazz/studio-actions/pull/25) | warning webhook in the calling repositories |
+| [Infrastructure #88](https://github.com/jterrazz/studio-infrastructure/pull/88) | the relay and `WATCH_HEARTBEAT_URL` |
 | [Infrastructure #91](https://github.com/jterrazz/studio-infrastructure/pull/91) | independent tests and 48 continuous hours of receipts |
 
 ## 1. Set delivery first
@@ -48,12 +47,16 @@ delivery. Set the destinations below before enabling the senders.
    for incident openings and recoveries. Include all six monitors and both
    heartbeats. Keep email enabled even when Slack is connected: email does
    not depend on the Slack workspace.
-3. In Slack create a **separate** incoming webhook for `#alerts-warning`.
-   Under GitHub **Settings → Secrets and variables → Actions**, create
-   `ALERTS_WARNING_WEBHOOK_URL` in studio-actions, studio-infrastructure,
-   studio-alerts, studio-prober, studio-os, signews-api, signews-web and
-   jterrazz-web. Keep the existing Grafana webhook in place during the
-   observation period.
+3. In Slack create a dedicated incoming webhook for `#alerts-warning`.
+   Save it once in Infisical, project `studio-ci`, environment `prod`,
+   path `/`, key `ALERTS_WARNING_WEBHOOK_URL`. Each warning job reads it
+   through GitHub OIDC. Keep it out of repository secrets. Keep the
+   existing Grafana webhook in place during the observation period.
+4. To check a rotation, dispatch **Warn** on `main` in studio-actions
+   with the test box checked. Expect one message marked `[TEST]` and
+   HTTP 200 with `ok`, as in the
+   [delivery test](https://github.com/jterrazz/studio-actions/actions/runs/49907370312).
+   Record the run link only.
 
 ## 2. Create six monitors
 

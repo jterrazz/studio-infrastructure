@@ -22,7 +22,7 @@ Two Infisical projects. `studio-infrastructure` mirrors the repository;
 | `/host` | the node's own: the tailnet join, the certificate token, the backups' key | `prod` |
 | `/services/<capability>/<service>` | one Service's, derived from its folder | `prod` |
 | `/applications/<app>` | one Application's | each environment it deploys to |
-| `studio-ci`, `/` | the registry's push and pull accounts | `prod` |
+| `studio-ci`, `/` | the registry accounts and CI warning webhook | `prod` |
 
 A unit never writes its folder: the chart derives it from the unit's kind,
 capability and name ([Names](names.md)), and the admission policy refuses an
@@ -33,6 +33,14 @@ unit moves its folder.
 A separate project is the narrowest boundary for an identity federated from
 outside, and the push account must not sit in the folder the registry itself
 reads.
+
+## Read by Warn
+
+The warning job reads `ALERTS_WARNING_WEBHOOK_URL` in `studio-ci`, environment
+`prod`, path `/`, with the existing GitHub OIDC identity. Only that key is
+exported to the job. No repository holds a GitHub secret for this webhook.
+[Connect alert monitors](../guides/connect-alert-monitors.md) covers rotation
+and the delivery test.
 
 ## Read by the deploy
 

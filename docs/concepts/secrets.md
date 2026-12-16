@@ -28,7 +28,7 @@ Infisical project studio-infrastructure
   /services/<capability>/<service>     one service's
   /applications/<app>                  one application's, per environment
 Infisical project studio-ci
-  /                                    the registry's push and pull accounts
+  /                                    the registry accounts and CI warning webhook
 ```
 
 A unit lists the **keys** it reads (`runtime.<workload>.secrets`), never the
@@ -49,7 +49,7 @@ flowchart LR
   inf -- "2. synced by the operator" --> sec["<unit>-secrets<br/>in the unit's namespace"]
   sec --> pod["The unit's pods"]
 
-  inf -- "3. read over GitHub OIDC" --> appci["An application's CI:<br/>registry push account"]
+  inf -- "3. read over GitHub OIDC" --> appci["CI jobs<br/>registry push account or warning webhook"]
 ```
 
 1. **Fetched by the deploy.** A few secrets are needed before the operator
@@ -65,7 +65,8 @@ flowchart LR
 
 3. **Read by CI.** An application's pipeline pushes its image with the
    registry's push account, read from `studio-ci` with the job's own OIDC
-   token. This requires no stored registry password in the app repository.
+   token. Warn uses the same identity to read just the Slack webhook.
+   Each job requests its own keys by name. Neither needs a repository secret.
 
 ## Who holds an identity
 
@@ -73,7 +74,7 @@ flowchart LR
 | --- | --- | --- |
 | the deploy's machine identity | `.env` on the Mac, this repository's GitHub secrets | the whole `studio-infrastructure` project |
 | the operator's credentials | a Secret in `services-secrets`, written by the deploy | what each `InfisicalSecret` asks, checked by admission for applications |
-| `studio-ci` | nobody: federated from GitHub for `main` and version tags | the registry accounts |
+| `studio-ci` | nobody: federated from GitHub for `main` and version tags | the registry accounts and CI warning webhook |
 
 The founder never hands a secret's value to an agent. During the migration
 every move in Infisical was verified by comparing hashes, never by reading a
