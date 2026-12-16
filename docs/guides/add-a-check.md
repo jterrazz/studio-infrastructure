@@ -62,4 +62,4 @@ health:
 `make check` renders it (an unknown key or a second target fails), and
 `kubectl get record <unit> -n <namespace> -o yaml` shows it resolved after the
 deploy. Within a minute its series `studio_check_success{check="<name>"}` is in
-VictoriaMetrics, and the portal (`portal.internal.jterrazz.com`) shows it.
+VictoriaMetrics, and os (`os.internal.jterrazz.com`) shows it.

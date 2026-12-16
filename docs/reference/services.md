@@ -59,11 +59,11 @@ the only list, and a folder missing here is a page to fix.
 | Unit                                                                   | What it is                                                                              |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | [paperclip](../../src/kubernetes/services/ai/paperclip/README.md)        | the agents' control plane; the agents run on agent-mac                                  |
-| [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md) | the `intelligence` capability: the model gateway applications call                     |
+| [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md) | the `gateway-ai` capability, the AI gateway applications call                         |
 | [mcp-gateway](../../src/kubernetes/services/ai/mcp-gateway/README.md)    | agentgateway, the one door to every MCP server ([ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)) |
 
 ## Not here
 
-The applications the estate runs are each in their own repository; the portal
+The applications the estate runs are each in their own repository. The os app
 lists them, live, from their Records. The platform names one only in its own
 grants ([architecture](../concepts/architecture.md#the-platform-knows-an-application-by-its-grants-and-its-records)).

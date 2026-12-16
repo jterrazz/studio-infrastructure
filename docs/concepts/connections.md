@@ -34,7 +34,7 @@ connections:
 Why both sides: several stores authenticate nothing (VictoriaMetrics,
 ClickHouse, Redis, the model gateway), so the network is their boundary, and a
 boundary a consumer can open for itself is none. The provider decides who it
-serves; the consumer states what it depends on, which is also what the portal
+serves; the consumer states what it depends on, which is also what os
 draws.
 
 ## The words
@@ -54,7 +54,7 @@ draws.
 | a capability               | its provider, plus the env it injects                         | anyone           |
 | `{ application: <name> }`  | an Application, which no catalog lists                        | anyone           |
 | `internet`                 | the public internet, private ranges left out                  | anyone           |
-| `records`, `checked-units` | a grant, by name ([Health](health.md))                        | the portal, the prober |
+| `records`, `checked-units` | a grant, by name ([Health](health.md))                        | os, the prober |
 | `apiserver`, `anywhere`, an address | the API server, any address, one address with ports  | a Service only   |
 
 ## Capabilities
@@ -62,8 +62,12 @@ draws.
 An `exposes` entry with a `capability.env` block makes its name something
 others consume, and inject: `consumes: [telemetry]` gives a workload
 `OTEL_EXPORTER_OTLP_ENDPOINT` and egress to the collector; `consumes:
-[intelligence]` gives `STUDIO_INTELLIGENCE_BASE_URL` and egress to
-cli-proxy-api. The application writes a word, never an address.
+[gateway-ai]` gives `GATEWAY_AI_BASE_URL` and egress to cli-proxy-api. The
+application writes a word, never an address. A capability is named by its
+contract, the word its host carries, never by the software that provides it
+(`gateway-ai`, not `cli-proxy-api`); during a rename the former name stays a
+second entry that injects both variables, until no consumer writes it
+(`intelligence`, `STUDIO_INTELLIGENCE_BASE_URL`: TODO.md, Retired names).
 
 ## The catalog
 
@@ -86,6 +90,17 @@ outside expects. A `*.zone` host issues that zone's wildcard certificate.
 An application's host is also granted to it in `applicationHosts`
 (`charts/cluster/values.yaml`), which the ownership policy reads: nothing else
 stops one app from answering for another's name.
+
+A host names the contract its client configures (`gateway-ai`, `gateway-mcp`,
+`registry`) or the product a person opens (`grafana`, `plan`), never the
+software behind it. Renaming one never breaks a client, in two deploys: the
+old host first gains a twin entry, `retired-<its first label>`; then the
+original entry moves to the new host (in one deploy, the moved route leaves the
+host unrouted for about 2 s). The twin is served beside the new host and never
+redirected when its clients POST (an API, an MCP door), and probed by
+nothing of ours (`smoke: false`). Its route,
+`<unit>-retired-<label>`, is counted by Host > Ingress, Retired hosts, and the
+entry goes once it has counted no request for 7 days.
 
 ## Inside a namespace
 

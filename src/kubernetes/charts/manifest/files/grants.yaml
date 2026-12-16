@@ -7,5 +7,7 @@
 #                  it checks, and nothing else.
 # invariant: an Application here is `scope: shared`, so its namespace and ServiceAccount are both
 # named after it; the chart refuses one that is not.
-records: [studio-portal, studio-prober]
+# hazard: temporary: studio-portal reads until its release is uninstalled (studio-os took it over,
+# 2026-12-16); the removal pull request drops it with the release.
+records: [studio-os, studio-portal, studio-prober]
 checked-units: [studio-prober]

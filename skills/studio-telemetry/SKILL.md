@@ -27,7 +27,7 @@ spans, metrics) is the `studio-telemetry` skill's, not this one's.
   named by the file (`telemetry/alerts/runtime.yaml` is `runtime`), with no
   `folder`; a rule's title says the problem alone (`Event-loop lag high`).
 - **Do not copy what the platform already shows.** CPU, memory, restarts and
-  a container's logs are `Host > Workload` (uid `platform-workload`, linked
+  a container's logs are `Host > Workload` (uid `host-workload`, linked
   from every app dashboard); request rate, errors and latency of a routed app
   are `Host > Ingress`. An app dashboard holds what is its own: its
   domain, its dependencies, its runtime.

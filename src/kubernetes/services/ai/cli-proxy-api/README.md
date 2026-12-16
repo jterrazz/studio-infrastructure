@@ -1,13 +1,16 @@
 # cli-proxy-api
 
-The `intelligence` capability: the model gateway every application calls, holding the
+The `gateway-ai` capability, the AI gateway: the model gateway every application calls, holding the
 estate's one Claude subscription login. Private at `intelligence.internal.jterrazz.com`
 for the founder, and in the cluster for the applications that consume it.
 
 ## Why it is here
 
-One login, many callers: applications write `consumes: [intelligence]` and get
-`STUDIO_INTELLIGENCE_BASE_URL`, never a provider key. It runs upstream's own image,
+One login, many callers: applications write `consumes: [gateway-ai]` and get
+`GATEWAY_AI_BASE_URL`, never a provider key. `intelligence` and
+`STUDIO_INTELLIGENCE_BASE_URL`, the former names, still resolve and are injected beside the
+new ones until no application consumes `intelligence` ([TODO](../../../../../TODO.md),
+Retired names). It runs upstream's own image,
 so it is a Service: nothing of its code is the founder's
 ([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
 

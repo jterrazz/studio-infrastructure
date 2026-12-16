@@ -126,7 +126,7 @@ tuning on this host spends fewer fsyncs, never fewer bytes: a guest fsync is a
 ## DNS has exactly three owners
 
 - **Private**: one wildcard per private zone, `*.internal.jterrazz.com` for
-  products and platform services (`console.internal`, `grafana.internal`) and
+  products and platform services (`os.internal`, `grafana.internal`) and
   `*.staging.jterrazz.com` for staging environments. A new private host needs
   no change here, only `to: [tailnet]` on its `exposes` entry: CoreDNS answers
   both zones in-cluster, the public wildcards outside.

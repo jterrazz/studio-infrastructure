@@ -25,7 +25,7 @@ const MAY_LIST_EVERY_SECRET: Record<string, string> = {
         'cert-manager writes each certificate into the namespace that asked',
     'platform-networking:cert-manager-cainjector':
         'the cainjector reads CA Secrets to patch webhook configurations',
-    'platform-secrets:infisical-secre-controller-manager':
+    'platform-secrets:infisical-controller-manager':
         'the Infisical operator writes the Secrets of every app namespace',
 };
 

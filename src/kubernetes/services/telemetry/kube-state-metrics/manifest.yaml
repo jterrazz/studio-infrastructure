@@ -23,7 +23,7 @@ connections:
   consumes: [apiserver]
 
 health:
-  # hazard: platform-pod-crashloop and platform-deployment-unavailable read this unit's metrics
+  # hazard: host-pod-crashloop and host-deployment-unavailable read this unit's metrics
   # with `noDataState: OK`: if it stops, they go quiet. Hence critical.
   checks:
     - name: cluster-state-fresh

@@ -19,8 +19,8 @@ OUT_DIR="$HOME/.studio-infrastructure/backups"
 case "${1:-}" in
     "")
         section "Snapshot"
-        orb -m "$MACHINE" -u root systemctl start studio-backup.service
-        orb -m "$MACHINE" -u root journalctl -u studio-backup -n 1 -o cat
+        orb -m "$MACHINE" -u root systemctl start studio-snapshot.service
+        orb -m "$MACHINE" -u root journalctl -u studio-snapshot -n 1 -o cat
         ;;
     --export)
         section "Export"
@@ -29,7 +29,7 @@ case "${1:-}" in
         orb -m "$MACHINE" -u root journalctl -u studio-export -n 1 -o cat
         ;;
     --verify)
-        latest=$(find "$OUT_DIR" -name 'k8s-data-*.tar.gz.age' | sort | tail -1)
+        latest=$(find "$OUT_DIR" -maxdepth 1 -name 'snapshot-*.tar.gz.age' | sort | tail -1)
         [ -n "$latest" ] || { error "No snapshot in $OUT_DIR"; exit 1; }
         section "Verifying $(basename "$latest")"
         identity | orb -m "$MACHINE" -u root bash -c \

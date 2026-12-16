@@ -176,7 +176,7 @@ matches the recorded render:
           name: isNetworkPolicy
         - expression: '["prod","staging"]'
           name: environments
-        - expression: '{"jterrazz-web":["www.jterrazz.com","jterrazz.com","blog.jterrazz.com"],"signews-api":["signews.jterrazz.com","signews-next.jterrazz.com","signews.internal.jterrazz.com","signews.staging.jterrazz.com"],"signews-web":["sig.news"],"spwn-web":["spwn.sh"],"studio-console":["console.internal.jterrazz.com"],"studio-portal":["portal.internal.jterrazz.com"]}'
+        - expression: '{"jterrazz-web":["www.jterrazz.com","jterrazz.com","blog.jterrazz.com"],"signews-api":["signews.jterrazz.com","signews-next.jterrazz.com","signews.internal.jterrazz.com","signews.staging.jterrazz.com"],"signews-web":["sig.news"],"spwn-web":["spwn.sh"],"studio-console":["console.internal.jterrazz.com"],"studio-os":["os.internal.jterrazz.com","console.internal.jterrazz.com","portal.internal.jterrazz.com"],"studio-portal":["portal.internal.jterrazz.com"]}'
           name: applicationHosts
         - expression: '[]'
           name: recordReaders
