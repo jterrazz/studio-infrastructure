@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 
+Revised 2026-12-16 to record the founder’s external monitor coverage.
+
 ## Context
 
 A stopped Mac takes the probes, the rules and their delivery path down with
@@ -12,10 +14,11 @@ the same person twice.
 
 ## Decision
 
-Amend ADR-028 and ADR-035. An external monitor checks each public journey
-and the public verdict. A separate heartbeat witnesses fresh probe data,
+Amend ADR-028 and ADR-035. Five monitors cover the public verdict and the
+active public sites. The retiring `signews-next` host stays available to the
+App Store build without a monitor. **Alerting** witnesses fresh probe data,
 Grafana, the relay and Slack access. Only successful scheduled Watch runs
-renew the daily heartbeat. Email remains independent of Slack.
+renew **Infrastructure**. Email remains independent of Slack.
 
 Only service checks notify. Critical means current public harm or imminent
 irreversible loss. Internal tools and staging warn. Diagnostics retain

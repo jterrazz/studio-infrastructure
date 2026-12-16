@@ -83,7 +83,7 @@ does not, with a known gesture.
 ```mermaid
 flowchart TB
   subgraph OUT["Outside the machine"]
-    BS["External monitor (pending)<br/>6 monitors, 2 heartbeats"]
+    BS["Better Stack<br/>5 monitors, 2 heartbeats"]
     GH["GitHub Actions<br/>Check, Verify, Watch"]
     SL["Slack<br/>#alerts-critical, #alerts-warning"]
     ME(("Founder"))
@@ -110,8 +110,8 @@ flowchart TB
   BS -->|"GET /healthz and the public sites"| HZ
   BS -->|"its own Slack app"| SL
   GH -->|"specs from two vantages"| U
-  RL -.->|"heartbeat"| BS
-  GH -.->|"daily heartbeat"| BS
+  RL -.->|"Alerting"| BS
+  GH -.->|"Infrastructure"| BS
   SL --> ME
   BS -->|email| ME
 ```
@@ -207,23 +207,22 @@ must watch its producer.
 ### Who watches the chain
 
 Nothing on the machine can announce the machine's death, and an alert about
-the relay cannot travel through the relay. The design calls for three external witnesses.
+the relay cannot travel through the relay. Better Stack can email the
+founder even when Slack is down.
 
-- **The public verdict.** The external monitor requests
-  `https://health.jterrazz.com/healthz` and alerts on anything but a 200,
-  a timeout included ([Health](health.md#the-public-verdict)).
-- **The alert-chain heartbeat.** Every five minutes the chain renews a
-  heartbeat at the external monitor: a recent prober cycle, a fresh Grafana
-  evaluation, no recent delivery failure, the relay, and Slack's identity and
-  channel reads. When it stops, the monitor tells the founder by email. It
-  proves reads, never a write.
-- **The Watch heartbeat.** Only a green scheduled run of the Watch workflow
-  renews a daily heartbeat.
+- **Five public monitors.** Studio health expects HTTP 200 and `"status":"ok"`
+  from [the public verdict](health.md#the-public-verdict). Signews API,
+  Signews web, Portfolio and Public site cover the other URLs. The retiring
+  `signews-next.jterrazz.com` still serves the App Store build without a monitor.
+- **Alerting** expects a ping every five minutes with fifteen minutes of
+  grace. A recent prober cycle, a fresh Grafana evaluation, no recent
+  delivery failure and successful Slack identity and channel reads allow
+  the relay to ping. A ping proves reads only.
+- **Infrastructure** expects a ping every 24 hours with two hours of grace.
+  Only a successful scheduled run of the Watch workflow renews it.
 
-These are the target paths. The two heartbeats and workflow webhook
-still depend on [external setup and the pending changes](../guides/connect-alert-monitors.md#rollout-status).
-On 2026-12-16 Grafana's running fallback still matched the old relay
-namespace. Do not rely on it for a relay outage.
+The founder created both heartbeats on 2026-12-16. Verify delivery before
+retiring the direct Slack route ([rollout status](../guides/connect-alert-monitors.md#rollout-status)).
 
 ## What was rejected
 

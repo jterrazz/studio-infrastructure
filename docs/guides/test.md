@@ -268,8 +268,7 @@ are green in os.
 - **A stale vendored InfisicalSecret schema** still validates
   ([External pairs](../reference/external-pairs.md)).
 - **End-to-end alert delivery in production.** The engine test proves the
-  chain in containers; the external heartbeat that would witness the live
-  chain waits on the founder's monitors
+  chain in containers. Verify **Alerting** and **Infrastructure** separately
   ([Connect alert monitors](connect-alert-monitors.md)).
 
 ## If it goes wrong
