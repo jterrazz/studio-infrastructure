@@ -83,7 +83,7 @@ runtime:
   plan-postgres:
     # invariant: by digest, the one the cluster runs (2026-12-14): a tag that moves is an engine
     # that changes under a data directory on a restart nobody chose.
-    image: postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     port: 5432
     # outside: the alpine image's `postgres` user.
     securityContext:
@@ -106,7 +106,7 @@ runtime:
   # itself, so nothing outside the unit reaches it.
   plan-objects:
     # hazard: upstream's compose and chart pin this tag beside each Plan release; follow theirs.
-    image: rustfs/rustfs:1.0.0@sha256:8cc9801755448b71a786705ce76692c77e14936cccd87cf2fc31842e58f4d1ff
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     port: 9000
     env:
       RUSTFS_VOLUMES: /data

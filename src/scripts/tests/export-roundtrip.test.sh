@@ -14,7 +14,7 @@ EXPORT="$SCRIPT_DIR/../../ansible/roles/backup/files/studio-export.sh"
 DRILL="$SCRIPT_DIR/../export-drill.sh"
 # invariant: the images of op-postgres and op-clickhouse (src/kubernetes/services/analytics/openpanel/manifest.yaml).
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:17-alpine}"
-CLICKHOUSE_IMAGE="${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.3.60.2}"
+CLICKHOUSE_IMAGE="${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.3.77.6}"
 
 for tool in docker jq sqlite3 age age-keygen; do
     command -v "$tool" > /dev/null || { echo "✗ $tool is required"; exit 1; }
