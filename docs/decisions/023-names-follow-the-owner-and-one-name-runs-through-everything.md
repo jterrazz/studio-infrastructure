@@ -1,6 +1,6 @@
 # ADR-023: Names follow the owner, and one name runs through everything
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-045](045-names-and-paths-follow-one-grammar.md)
 **Date:** 2026-10-25
 
 Revised 2026-12-16: namespaces are `services-<capability>`, `host` and `<app>-<env>` for every application; labels are `studio.jterrazz.com/tier: service | application`; paths and folders follow `files/names.yaml`; a private host names a product or a contract (`os`, `gateway-ai`, `gateway-mcp`).

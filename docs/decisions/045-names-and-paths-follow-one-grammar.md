@@ -1,13 +1,13 @@
 # ADR-045: Names and paths follow one grammar, and the exceptions are written
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-16
 
 Written 2026-12-16 from the founder's decisions of 2026-12-15 and 2026-12-16
-and from the tree that implements them (manifest chart 3.0.x). It restates,
-as one rule, what [ADR-023](023-names-follow-the-owner-and-one-name-runs-through-everything.md)
+and from the tree that implements them (manifest chart 3.0.x). It supersedes
+[ADR-023](023-names-follow-the-owner-and-one-name-runs-through-everything.md)
 and [ADR-032](032-a-capability-is-the-one-name-of-a-platform-service.md)
-decided in parts, and adds hostnames, paths and the exceptions.
+and extends their rules to hostnames, paths and the exceptions.
 
 ## Context
 

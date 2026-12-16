@@ -1,6 +1,6 @@
 # ADR-032: A capability is the one name of a platform service
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-045](045-names-and-paths-follow-one-grammar.md)
 **Date:** 2026-12-15
 
 Revised 2026-12-16: the namespace is `services-<capability>` (it was `platform-<capability>`), no application is shared, the host level is a unit, volumes follow the same words, and the consumed contract is `gateway-ai`.

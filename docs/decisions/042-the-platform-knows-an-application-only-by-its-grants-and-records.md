@@ -1,7 +1,7 @@
 # ADR-042: The platform knows an application only by its grants and its Records
 
-**Status:** Proposed
-**Date:** 2026-12-15
+**Status:** Accepted
+**Date:** 2026-12-16
 
 Revised 2026-12-16: the three policy homes are one table, `src/kubernetes/policy/applications.yaml`, and the second Record reader is studio-os.
 

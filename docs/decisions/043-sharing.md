@@ -1,6 +1,6 @@
 # ADR-043: Sharing by family and the placement rule
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-16
 
 Revised 2026-12-16: what the record announced is in the tree (chart 3.0.0): the grammar and the context collector ship in the chart, `Host` is a kind, the catalog is a list of Records, the gateway's servers are generated, and `main.yaml` is the one pipeline.

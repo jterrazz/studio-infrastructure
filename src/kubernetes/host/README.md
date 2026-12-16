@@ -126,9 +126,9 @@ is back above 10% and stays there.
 
 Why: the Mac's disk holds every volume and every backup, so under 10% free threatens the data and its only copies at once. This rule sent 2,299 notifications in October 2026: the risk is real, not theoretical.
 
-Respond: on the Mac, compare `~/studio/volumes` with `~/studio/backups`. Old pinned
-backups and signews-api's `main.sqlite.bak-*` files are the usual growth. Never delete a
-volume directory to make room.
+Respond: on the Mac, compare `~/studio/volumes` with `~/studio/backups`. Check
+signews-api's `main.sqlite.bak-*` files for growth. Never delete a volume
+directory to make room.
 
 ### host-node-memory
 
