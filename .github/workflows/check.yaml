@@ -217,6 +217,11 @@ jobs:
           ansible-playbook playbooks/platform.yml -i inventories/k3d.yml
           -e "@$RUNNER_TEMP/k3d-vars.yml" -e grafana_admin_password=ci-dummy --skip-tags cloudflare,publish
 
+      - name: Rehearse the volume move · prepare
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+        run: src/scripts/tests/namespace-upgrade.sh prepare
+
       - name: Upgrade to this tree
         working-directory: src/ansible
         run: >-
@@ -224,6 +229,11 @@ jobs:
           -e "@$RUNNER_TEMP/k3d-vars.yml"
           -e platform_cluster_values=charts/cluster/tests/fixtures/policy/applications.yaml
           --skip-tags cloudflare
+
+      - name: Rehearse the volume move · verify
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+        run: src/scripts/tests/namespace-upgrade.sh verify
 
       # invariant: a host deploy's dry run (`site.yml --tags <role> --check`) passes through this
       # play's always-tagged staging, so that path runs to its end here; its roles are skipped,

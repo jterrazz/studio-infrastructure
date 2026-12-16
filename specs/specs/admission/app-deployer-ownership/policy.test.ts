@@ -19,9 +19,9 @@ import {
     namespace,
     NS_A,
     NS_B,
+    OBSOLETE_LABELS,
     PAIRED,
     record,
-    SHARED_LABELS,
 } from './__setup__/objects.ts';
 
 const CASES: Case[] = [
@@ -32,7 +32,10 @@ const CASES: Case[] = [
     ],
     [
         'creates a namespace labelled as itself',
-        create(namespace(`${A}-prod`, { ...appLabels(A, 'prod'), [KEY]: A })),
+        {
+            ...create(namespace(`${B}-prod`, { ...appLabels(B, 'prod'), [KEY]: B })),
+            as: B,
+        },
         'admitted',
     ],
     [
@@ -44,7 +47,7 @@ const CASES: Case[] = [
         'creates a shared namespace that also states an environment',
         create(
             namespace(`${A}-prod`, {
-                ...SHARED_LABELS,
+                ...OBSOLETE_LABELS,
                 'studio.jterrazz.com/environment': 'prod',
                 [KEY]: A,
             }),
@@ -58,7 +61,13 @@ const CASES: Case[] = [
     ],
     [
         "creates a shared namespace for another repository's app, to read its prod folder",
-        create(namespace(B, { ...SHARED_LABELS, 'studio.jterrazz.com/app': B, [KEY]: A })),
+        create(
+            namespace(B, {
+                ...OBSOLETE_LABELS,
+                'studio.jterrazz.com/app': B,
+                [KEY]: A,
+            }),
+        ),
         `denied: an app namespace states an app named ${A}, or one the policy pairs with it`,
     ],
     [
@@ -87,17 +96,17 @@ const CASES: Case[] = [
         NAMING_DENIAL,
     ],
     [
-        // hazard: a repository named `platform-x` would otherwise name a namespace every
-        // `platform-*` rule of the cluster reads as the platform's own.
+        // hazard: a repository named `services-x` would otherwise name a namespace every
+        // `services-*` rule of the cluster reads as the platform's own.
         "creates a namespace under the platform's prefix",
         {
             ...create(
-                namespace('platform-probe-prod', {
-                    ...appLabels('platform-probe', 'prod'),
-                    [KEY]: 'platform-probe',
+                namespace('services-probe-prod', {
+                    ...appLabels('services-probe', 'prod'),
+                    [KEY]: 'services-probe',
                 }),
             ),
-            as: 'platform-probe',
+            as: 'services-probe',
         },
         RESERVED_DENIAL,
     ],

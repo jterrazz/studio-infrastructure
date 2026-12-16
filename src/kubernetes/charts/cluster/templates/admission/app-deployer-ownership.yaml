@@ -134,6 +134,8 @@ spec:
     - expression: >-
         !variables.isNamespace || object == null || (
           has(object.metadata.labels) && 'studio.jterrazz.com/app' in object.metadata.labels && (
+            'studio.jterrazz.com/tier' in object.metadata.labels &&
+            object.metadata.labels['studio.jterrazz.com/tier'] == 'application' &&
             'studio.jterrazz.com/environment' in object.metadata.labels &&
             !('studio.jterrazz.com/scope' in object.metadata.labels) &&
                 object.metadata.labels['studio.jterrazz.com/environment'] in variables.environments &&
@@ -147,7 +149,7 @@ spec:
           object.metadata.name == 'default' || object.metadata.name.startsWith('kube-') ||
           object.metadata.name == 'host' || object.metadata.name.startsWith('services-')
         )
-      message: an app namespace is never default, kube-* host or services-*
+      message: an app namespace is never default, kube-*, host or services-*
     # hazard: a hostPath is the node's filesystem: an app's volume is a directory of its own
     # instance, /srv/studio/volumes/applications/<app>/<environment> or below, named <instance>-<volume>, and reserved for
     # a claim of that instance's namespace, the only one that can then bind it.

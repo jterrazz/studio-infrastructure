@@ -60,7 +60,7 @@ async function podsOfTheCluster(): Promise<Pod[]> {
 
 const TIER = 'studio.jterrazz.com/tier';
 const APP = 'studio.jterrazz.com/app';
-const PLATFORM_NAMESPACE = /^(?:default|kube-.+|platform-.+)$/u;
+const PLATFORM_NAMESPACE = /^(?:default|kube-.+|host|services-.+)$/u;
 
 // hazard: the upgrade test's k3d cluster deploys no app, so a peer naming apps (Grafana's egress to
 // studio-alerts, the collector's ingress from every app namespace, a provider's `to: [<app>]`) cannot

@@ -16,7 +16,7 @@ It collects its own garbage
   Secret of every namespace). Writes: the push account's two rotation names alone,
   `deploy` and `deploy-next`.
 - `charts/**` is read and create, never update or delete: a published chart version is
-  final. `charts/app` is frozen as last published, for spwn-web.
+  final.
 - It does not stop one repository pushing over another's image: one push account serves
   them all.
 - Its volume is `backup: none`: every image is rebuilt from its repository.

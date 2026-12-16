@@ -158,8 +158,8 @@ block but the public internet (charts/cluster): what it would refuse at admissio
 {{- if kindIs "map" $consumed -}}{{- range $consumed.ports -}}{{- $ports = append $ports (dict "port" (int .)) -}}{{- end -}}{{- end -}}
 {{- $rules = list (dict "to" (list (dict "ipBlock" (dict "cidr" "0.0.0.0/0" "except" (list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "100.64.0.0/10" "198.19.0.0/16" "169.254.0.0/16")))) "ports" $ports) -}}
 {{- else if or (eq $name "records") (eq $name "checked-units") -}}
-{{- /* hazard: a grant, never a word any Application may write: the portal and the prober alone
-       (files/generated/grants.yaml), each production so its ServiceAccount is <app>/<app>. */ -}}
+{{- /* hazard: a grant, never a word any Application may write: os and the prober alone
+       (files/generated/grants.yaml), each production so its ServiceAccount is <app>-prod/<app>. */ -}}
 {{- if not (has $unit.name (index $grants $name | default list)) -}}
 {{- fail (printf "connections.consumes.%s: granted to %s alone (files/generated/grants.yaml); %s is not" $name (index $grants $name | default list | join ", ") $unit.name) -}}
 {{- end -}}

@@ -45,7 +45,6 @@ runtime:
 storage:
   data:
     size: 100Mi
-    # outside: the directory keeps the name the unit had as an application, studio-intelligence.
     path: /srv/studio/volumes/services/ai/cli-proxy-api/data
 
 connections:

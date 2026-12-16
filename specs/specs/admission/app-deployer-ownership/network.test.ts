@@ -82,7 +82,9 @@ const CASES: Case[] = [
         'lets its pods reach the internet with one private range left in',
         create(
             networkPolicy([
-                { to: [{ ipBlock: { cidr: '0.0.0.0/0', except: PRIVATE_RANGES.slice(1) } }] },
+                {
+                    to: [{ ipBlock: { cidr: '0.0.0.0/0', except: PRIVATE_RANGES.slice(1) } }],
+                },
             ]),
         ),
         POLICY_DENIAL,

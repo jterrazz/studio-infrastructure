@@ -35,7 +35,9 @@ const CASES: Case[] = [
         create(
             route(
                 { name: A, port: 3000 },
-                { middleware: { name: 'services-networking-rate-limit@kubernetescrd' } },
+                {
+                    middleware: { name: 'services-networking-rate-limit@kubernetescrd' },
+                },
             ),
         ),
         ROUTE_DENIAL,
@@ -105,7 +107,9 @@ const CASES: Case[] = [
         create(
             route(
                 { name: A, port: 3000 },
-                { match: `Host(\`${HOST}\`) || Host(\`grafana.internal.jterrazz.com\`)` },
+                {
+                    match: `Host(\`${HOST}\`) || Host(\`grafana.internal.jterrazz.com\`)`,
+                },
             ),
         ),
         HOST_DENIAL,
@@ -125,7 +129,11 @@ const CASES: Case[] = [
         create(
             route(
                 { name: A, port: 3000 },
-                { spec: { tls: { domains: [{ main: 'grafana.internal.jterrazz.com' }] } } },
+                {
+                    spec: {
+                        tls: { domains: [{ main: 'grafana.internal.jterrazz.com' }] },
+                    },
+                },
             ),
         ),
         ENTRYPOINT_DENIAL,
@@ -143,12 +151,20 @@ const CASES: Case[] = [
     ],
     [
         'forwards the authentication of its route to an address it names',
-        create(middleware({ forwardAuth: { address: 'http://grafana.services-telemetry:3000' } })),
+        create(
+            middleware({
+                forwardAuth: { address: 'http://grafana.services-telemetry:3000' },
+            }),
+        ),
         MIDDLEWARE_DENIAL,
     ],
     [
         "forwards its route's requests to an address it names, in a chain",
-        create(middleware({ chain: { middlewares: [{ name: 'security-headers@file' }] } })),
+        create(
+            middleware({
+                chain: { middlewares: [{ name: 'security-headers@file' }] },
+            }),
+        ),
         MIDDLEWARE_DENIAL,
     ],
 ];
