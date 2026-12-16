@@ -35,6 +35,74 @@
           "range": true
         }
       ]
+    },
+    {
+      "id": 2,
+      "title": "Ingest responses by method and status",
+      "description": "Separate preflight, client refusals and server failures. These counts include every site using the public intake. A 2xx alone does not establish a stored event.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (method, code) (increase(traefik_service_requests_total{service=~\"platform-analytics-openpanel-ingest-[0-9a-f]{20}@kubernetescrd\"}[1h]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{method}} {{code}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Site traffic and event freshness",
+      "description": "Successful site GETs in six hours. The alert requires at least one hundred and a failed event freshness check.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",method=\"GET\",code=~\"2..\"}[6h]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "Successful site GETs",
+          "range": true
+        }
+      ]
     }
   ],
   "schemaVersion": 41,
