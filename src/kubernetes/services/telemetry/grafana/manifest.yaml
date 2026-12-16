@@ -15,7 +15,7 @@ runtime:
     repository: https://grafana-community.github.io/helm-charts
     name: grafana
     # hazard: grafana.db migrates on first boot, irreversibly; rollback is a data restore.
-    version: 15.0.0
+    version: 15.1.0
     # invariant: a .gotmpl, so the helmfile renders the admin password from the deploy's environment.
     values: upstream/values.yaml.gotmpl
     # invariant: the operator's template, not Helm's: the contact points, with the Slack webhook
@@ -56,7 +56,7 @@ health:
     # invariant: /api/health answers 503 when the database does not; /healthz would not notice.
     - name: ui-answers
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: web
         path: /api/health
@@ -64,7 +64,7 @@ health:
           database: ok
     - name: rules-loaded
       level: service
-      severity: critical
+      severity: warning
       metric:
         query: sum(grafana_alerting_rule_group_rules{state="active"})
         below: 1
@@ -72,7 +72,7 @@ health:
     # same road. Only a heartbeat watched from outside the machine covers that.
     - name: notifications-delivered
       level: service
-      severity: critical
+      severity: warning
       for: 0m
       metric:
         query: sum(increase(grafana_alerting_notifications_failed_total[15m]))

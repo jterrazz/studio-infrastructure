@@ -1238,6 +1238,142 @@
         "w": 12,
         "h": 8
       }
+    },
+    {
+      "id": 50,
+      "title": "Public request budget burning",
+      "description": "One when both windows exceed the rate and volume guard.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "WITH (\n  longTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"jterrazz-web\")\n),\n  longErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"jterrazz-web\")\n)\n)\n((longErrors or 0 * longTotal) / clamp_min(longTotal, 1) > bool 0.03)\n* ((shortErrors or 0 * shortTotal) / clamp_min(shortTotal, 1) > bool 0.03)\n* ((longErrors or 0 * longTotal) >= bool 20)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{journey}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "title": "Successful requests over thirty days",
+      "description": "Share of non-5xx responses at Traefik. Goal 99.5 percent. Unknown without traffic.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - (WITH (requests = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"jterrazz-web\")\n), failures = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"jterrazz-web\")\n))\n((failures or 0 * requests) / (requests > 0)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{journey}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "title": "Remaining request budget",
+      "description": "Fraction of the 0.5 percent budget left. Negative means exhausted.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - (WITH (requests = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"jterrazz-web\")\n), failures = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"jterrazz-web\")\n))\n((failures or 0 * requests) / (requests > 0))) / 0.005",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{journey}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "title": "Public route metrics missing",
+      "description": "One when an expected public journey has no series.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-api\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-mobile\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-web\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"jterrazz-web\")\n)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{journey}}",
+          "range": true
+        }
+      ]
     }
   ],
   "refresh": "1m",

@@ -112,7 +112,7 @@ health:
   checks:
     - name: api-healthy
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: web
         path: /api/health
@@ -130,7 +130,7 @@ health:
           databaseBackup.status: ok
     - name: postgres
       level: detail
-      severity: critical
+      severity: warning
       metric:
         query: min(kube_deployment_status_replicas_available{namespace="platform-ai",deployment="paperclip-postgres"})
         below: 1

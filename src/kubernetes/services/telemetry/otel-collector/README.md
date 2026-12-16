@@ -25,3 +25,9 @@ An application writes one endpoint and never a store: `consumes: [telemetry]` gi
 - `LANGFUSE_BASIC_AUTH` is base64 of `pk:sk` of the Langfuse project, in
   `/services/telemetry/otel-collector`.
 - Its pods read every container's log file on the node, which `host-access` admits.
+
+## Alerts
+
+Compare sent points and log records independently. Inspect queue occupancy, failed
+sends and destination capacity. Verify both export rates recover and the backlog
+drains.

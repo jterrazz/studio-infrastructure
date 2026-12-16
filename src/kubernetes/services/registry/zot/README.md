@@ -27,3 +27,9 @@ It collects its own garbage
   Infisical `studio-ci`. Rotating them is
   [Operate](../../../../../docs/guides/operate.md#rotating-the-registry-password).
 - The data directory keeps the unit's old name, `/var/lib/k8s-data/registry/zot`.
+
+## Alerts
+
+Check readiness, writable storage and network access. The authenticated API must
+challenge an anonymous request. Verify the expected 401 and the next image pull.
+Avoid retrying a release while the registry is unreachable.

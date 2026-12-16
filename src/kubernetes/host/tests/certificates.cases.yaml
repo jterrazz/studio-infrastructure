@@ -1,0 +1,8 @@
+host-certificate-expiring:
+  series:
+    certmanager_certificate_expiration_timestamp_seconds{name="edge"}: 947894400x89 960000000x10
+  expect:
+    60m: []
+    61m:
+    - name: edge
+    90m: []

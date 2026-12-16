@@ -43,13 +43,13 @@ health:
   checks:
     - name: exporting-metrics
       level: service
-      severity: critical
+      severity: warning
       metric:
         query: sum(rate(otelcol_exporter_sent_metric_points[10m]))
         below: 0.01
     - name: exporting-logs
       level: service
-      severity: critical
+      severity: warning
       metric:
         query: sum(rate(otelcol_exporter_sent_log_records[10m]))
         below: 0.01
@@ -63,6 +63,6 @@ health:
       level: detail
       severity: warning
       metric:
-        query: sum(rate(otelcol_exporter_send_failed_metric_points[10m])) + sum(rate(otelcol_exporter_send_failed_log_records[10m]))
+        query: (sum(rate(otelcol_exporter_send_failed_metric_points[10m])) or vector(0)) + (sum(rate(otelcol_exporter_send_failed_log_records[10m])) or vector(0))
         above: 0
         absent: ok

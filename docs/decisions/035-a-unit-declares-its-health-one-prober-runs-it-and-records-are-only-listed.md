@@ -78,8 +78,20 @@ unit on that port and keeps 8080 for the metrics store. The relay accepts
 GET on one exact path, fixes the upstream method and URI and discards the
 request body and headers except the edge client address used for throttling.
 
-The prober alone decides whether a critical check has fired or the cycle
+The prober alone decides whether a critical service has failed or the cycle
 is stale. The relay never caches a successful verdict. A timeout or missing
 upstream fails closed. The external monitor checks this URL independently
 so the prober never consumes its own verdict. The cost is one small proxy
 and a chart release to put its identity in the consumers' catalog.
+
+## Service verdicts and diagnostic details (amended 2026-12-16)
+
+A service check can notify. A detail check keeps its severity and history
+for diagnosis. A critical service failure, stale discovery or loss of a
+known critical service makes the external verdict fail. Internal tools and
+staging warn. The production pipeline can be critical before a missed
+publication is visible. The prober remembers critical identities only
+while it runs. Verify coverage on restart and after changing a Record.
+
+The [alerting policy](../concepts/alerting.md) also covers independent rules,
+external monitors and the limits of a heartbeat.

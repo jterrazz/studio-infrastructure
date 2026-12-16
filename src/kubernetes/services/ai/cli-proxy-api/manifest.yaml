@@ -17,7 +17,7 @@ runtime:
     # outside: upstream's own image, run as it ships; it declares no user, the chart gives it 1000.
     # invariant: by digest, the one the cluster ran (2026-12-15): this pod holds the model login,
     # so a re-pushed tag must not reach it unreviewed.
-    image: eceasy/cli-proxy-api:v8.1.27@sha256:e3f99bc030c78a8300dfa2ec0e408a3c7afd8e4d94ab8c0ee7f0012802089663
+    image: eceasy/cli-proxy-api:v8.1.29@sha256:7cda7d890f8b72c0502779ebb51579940075baeec4de7aeae5d4458a6c6d2402
     port: 8317
     command: ["/CLIProxyAPI/CLIProxyAPI", "-config", "/CLIProxyAPI/config.yaml"]
     # hazard: no client key exists on purpose (`api-keys` is empty), so `exposes ... to:` and the
@@ -100,7 +100,7 @@ health:
     # would, and would spend it on every probe. The two log rules of telemetry/alerts stay the proof.
     - name: models-listed
       level: service
-      severity: critical
+      severity: warning
       http:
         connection: gateway-ai
         path: /v1/models

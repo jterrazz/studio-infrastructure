@@ -200,3 +200,9 @@ kubectl port-forward -n platform-ai deploy/agentgateway 15000  # the admin port:
 ```
 
 - **Upgrade**: bump the tag; `agentgateway -f config.yaml --validate-only`.
+
+## Alerts
+
+For a failed gateway check, read the configuration synchronization result and the
+last rejected route. Compare the running revision with the expected one. Verify
+the health endpoint and a permitted tool listing without invoking a tool.

@@ -1,0 +1,33 @@
+host-export-stale:
+  series:
+    studio_export_last_success_timestamp_seconds: 946684800x1919 946800000x10
+  expect:
+    30h: []
+    31h: []
+    31h1m:
+    - {}
+    32h: []
+host-snapshot-stale:
+  series:
+    studio_snapshot_last_success_timestamp_seconds: 943574400x89 946684800x10
+  expect:
+    1h: []
+    61m:
+    - {}
+    90m: []
+host-export-failed:
+  series:
+    studio_export_last_run_failed: 0 1 0
+  expect:
+    0m: []
+    1m:
+    - {}
+    2m: []
+host-export-missed:
+  series:
+    studio_export_last_run_timestamp_seconds: 946591200x7 946684800
+  expect:
+    5m: []
+    6m:
+    - {}
+    8m: []

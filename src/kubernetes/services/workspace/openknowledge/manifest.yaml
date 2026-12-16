@@ -19,7 +19,7 @@ runtime:
   # hazard: the server below has no authentication of its own, and its HTTP API writes, deletes,
   # renames and restores: nothing but this workload may be routed to it.
   openknowledge:
-    image: ghcr.io/agentgateway/agentgateway:v1.8.1
+    image: ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
     port: 8080
     args: ["-f", "/app/config.yaml"]
     files:
@@ -38,7 +38,7 @@ runtime:
   openknowledge-server:
     # invariant: built here from upstream/Dockerfile (.github/workflows/images.yaml), which publishes
     # the tag this names: the npm package's version, then the image's own revision.
-    image: registry.internal.jterrazz.com/openknowledge:0.89.22-1
+    image: registry.internal.jterrazz.com/openknowledge:0.89.23-1
     port: 8080
     # invariant: upstream/startup.sh, once per pod start, before the server.
     migrate: ["/bin/sh", "/opt/openknowledge/startup.sh"]
@@ -125,7 +125,7 @@ health:
     # would answer 401 to the prober.
     - name: editor-ready
       level: service
-      severity: critical
+      severity: warning
       http:
         workload: openknowledge-server
         path: /readyz
@@ -136,7 +136,7 @@ health:
     # pull must not take the editor off its route.
     - name: github-sync
       level: service
-      severity: critical
+      severity: warning
       for: 15m
       http:
         workload: openknowledge-server
@@ -148,7 +148,7 @@ health:
           lastPullOkUtc: 15m
     - name: mcp
       level: service
-      severity: critical
+      severity: warning
       mcp:
         connection: mcp
         minTools: 1

@@ -82,8 +82,8 @@
     },
     {
       "type": "stat",
-      "title": "Degraded",
-      "description": "Deployments with fewer available replicas than they ask for.",
+      "title": "Unavailable",
+      "description": "Workloads with desired replicas and none ready.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -94,7 +94,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "count(kube_deployment_status_replicas_available < kube_deployment_spec_replicas) or vector(0)",
+          "expr": "sum(max by (namespace, deployment) ((kube_deployment_spec_replicas > bool 0) * (kube_deployment_status_replicas_available == bool 0)) or max by (namespace, statefulset) ((kube_statefulset_replicas > bool 0) * (kube_statefulset_status_replicas_ready == bool 0)) or max by (namespace, daemonset) ((kube_daemonset_status_desired_number_scheduled > bool 0) * (kube_daemonset_status_number_available == bool 0))) or vector(0)",
           "legendFormat": "",
           "refId": "A"
         }
@@ -146,8 +146,8 @@
     },
     {
       "type": "stat",
-      "title": "Restarts, 1h",
-      "description": "Container restarts in the last hour.",
+      "title": "Restarts, 30 min",
+      "description": "Container restarts in thirty minutes.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -158,7 +158,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum(increase(kube_pod_container_status_restarts_total[1h])) or vector(0)",
+          "expr": "sum(increase(kube_pod_container_status_restarts_total[30m])) or vector(0)",
           "legendFormat": "",
           "refId": "A"
         }
@@ -216,7 +216,7 @@
     {
       "type": "stat",
       "title": "OOM killed",
-      "description": "Containers whose last stop was an out-of-memory kill: their limit is too low.",
+      "description": "Last termination was an OOM kill within the hour.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -227,7 +227,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "count(kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"}) or vector(0)",
+          "expr": "sum(max by (namespace, pod, container, uid) (kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} * on (namespace, pod, container, uid) (time() - kube_pod_container_status_last_terminated_timestamp < bool 3600))) or vector(0)",
           "legendFormat": "",
           "refId": "A"
         }
@@ -829,6 +829,108 @@
         "w": 24,
         "h": 9
       }
+    },
+    {
+      "id": 31,
+      "title": "Certificate lifetime",
+      "description": "Days left before expiry.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min by (namespace, name) ((certmanager_certificate_expiration_timestamp_seconds - time()) / 86400)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{namespace}} {{name}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "title": "Scrape health",
+      "description": "One for a successful scrape.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min by (job, namespace, pod, instance) (up)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{job}} {{instance}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "title": "Job failed or stalled",
+      "description": "{{ $labels.namespace }}/{{ $labels.job_name }} failed or stayed active over an hour.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (namespace, job_name) (kube_job_failed{condition=\"true\"} or ((kube_job_status_active > bool 0) * (time() - kube_job_status_start_time > bool 3600)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{namespace}} {{job_name}}",
+          "range": true
+        }
+      ]
     }
   ],
   "refresh": "1m",

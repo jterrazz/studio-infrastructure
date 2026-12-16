@@ -1,0 +1,33 @@
+host-ingress-errors-burning:
+  series:
+    traefik_service_requests_total{service="signews-api-prod-signews-api-0-0123456789abcdef0123@kubernetescrd",code="500"}: 0+1x10 10x50
+    ? traefik_service_requests_total{service="signews-api-prod-signews-api-public-0123456789abcdef0123@kubernetescrd",code="500"}
+    : 0x10 1+1x9 10x40
+    ? traefik_service_requests_total{service="signews-api-prod-signews-api-public-0123456789abcdef0123@kubernetescrd",code="200"}
+    : 0+2x60
+    ? traefik_service_requests_total{service="signews-api-prod-signews-api-internal-0123456789abcdef0123@kubernetescrd",code="500"}
+    : 0+3x60
+    traefik_service_requests_total{service="signews-api-prod-signews-api-mcp-0123456789abcdef0123@kubernetescrd",code="500"}: 0+3x60
+    ? traefik_service_requests_total{service="signews-api-prod-signews-api-public-next-0123456789abcdef0123@kubernetescrd",code="500"}
+    : 0+1x19 19x41
+    traefik_service_requests_total{service="signews-web-prod-signews-web-web-0123456789abcdef0123@kubernetescrd",code="500"}: 0+3x60
+    traefik_service_requests_total{service="signews-web-prod-signews-web-web-0123456789abcdef0123@kubernetescrd",code="200"}: 0+97x60
+    traefik_service_requests_total{service="jterrazz-web-prod-jterrazz-web-www-0123456789abcdef0123@kubernetescrd",code="200"}: 0+1x60
+  expect:
+    19m: []
+    20m:
+    - journey: signews-api
+    55m: []
+host-ingress-series-missing:
+  series:
+    ? traefik_service_requests_total{service="signews-api-prod-signews-api-api-next-0123456789abcdef0123@kubernetescrd",code="500"}
+    : '0x60'
+    ? traefik_service_requests_total{service="signews-api-prod-signews-api-public-0123456789abcdef0123@kubernetescrd",code="500"}
+    : '0x60'
+    traefik_service_requests_total{service="signews-web-prod-signews-web-web-0123456789abcdef0123@kubernetescrd",code="500"}: '0x60'
+    traefik_service_requests_total{service="jterrazz-web-prod-jterrazz-web-www-0123456789abcdef0123@kubernetescrd",code="500"}: 0x2 stale _x25 1x30
+  expect:
+    5m: []
+    25m:
+    - journey: jterrazz-web
+    32m: []
