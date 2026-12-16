@@ -1,10 +1,24 @@
 # Connect alert monitors
 
-The founder owns these settings. In Better Stack select the studio team
-and verify capacity for six monitors and two heartbeats. Keep every day and
-hour active. Leave maintenance windows empty.
+How the founder sets up what watches the estate from outside the machine: six
+monitors, two heartbeats, and a webhook for failed workflows. These settings
+live in Better Stack, Slack and GitHub, where no pull request can put them.
 
-## Set delivery first
+> **For:** the founder; nobody else holds these accounts.
+> **Before:** [Alerting](../concepts/alerting.md#who-watches-the-chain).
+> **Next:** [Respond to an alert](respond-to-an-alert.md).
+
+## When to use this
+
+Once, to activate the external layer, and again whenever a public host or a
+heartbeat changes. The cluster's own rules run without it, but until each
+item below is configured and tested, a stopped machine tells nobody.
+
+In Better Stack select the studio team and verify capacity for six monitors
+and two heartbeats. Keep every day and hour active. Leave maintenance windows
+empty: notifications leave at every hour.
+
+## 1. Set delivery first
 
 1. Confirm the founder's address and email notifications in incident
    settings. Select the founder as responder. If using an escalation policy,
@@ -12,14 +26,16 @@ hour active. Leave maintenance windows empty.
 2. Connect the studio workspace through the [Slack integration](https://betterstack.com/docs/uptime/slack/).
    Authorize the app, invite it to `#alerts-critical` and select that channel
    for incident openings and recoveries. Include all six monitors and both
-   heartbeats. Keep email enabled even when Slack is connected.
+   heartbeats. Keep email enabled even when Slack is connected: email does
+   not depend on the Slack workspace.
 3. In Slack create a **separate** incoming webhook for `#alerts-warning`.
    Under GitHub **Settings → Secrets and variables → Actions**, create
    `ALERTS_WARNING_WEBHOOK_URL` in studio-actions, studio-infrastructure,
    studio-alerts, studio-prober, studio-os, signews-api, signews-web and
-   jterrazz-web. Keep the existing Grafana webhook in place during the observation period.
+   jterrazz-web. Keep the existing Grafana webhook in place during the
+   observation period.
 
-## Create six monitors
+## 2. Create six monitors
 
 In [Monitors](https://betterstack.com/docs/uptime/uptime-monitor/), choose
 **Create monitor** once per row. Use GET every three minutes, validate TLS,
@@ -36,10 +52,15 @@ confirmation and recovery. Select the destinations above and save each one.
 | Portfolio | `https://www.jterrazz.com/` | Any |
 | Public site | `https://spwn.sh/` | Any |
 
-Wait for a green check on each URL. An unexpected redirect needs investigation.
-Leave the mobile monitor active while installed clients use that address.
+Wait for a green check on each URL. An unexpected redirect needs
+investigation. Leave the mobile monitor active while installed clients use
+that address: the App Store build still calls it.
 
-## Create two heartbeats
+The first monitor is the one that reports a dead machine: any answer but a
+200 is an alert, a timeout included
+([Health](../concepts/health.md#the-public-verdict)).
+
+## 3. Create two heartbeats
 
 1. In [Heartbeats](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/)
    choose **Create heartbeat**. Name it **Alert chain**, set **Expect a
@@ -47,8 +68,8 @@ Leave the mobile monitor active while installed clients use that address.
    email and Slack, then save. The deadline is twenty minutes after a ping.
 2. Store its private URL directly in Infisical, project `studio-infrastructure`,
    environment `prod`, folder `/applications/studio-alerts`, key `HEARTBEAT_URL`.
-   Create it **before** the relay rollout. Never paste either URL into a PR,
-   chat, log or shell history.
+   Create it **before** the relay rollout. Never paste either URL into a pull
+   request, a chat, a log or shell history.
 3. Repeat for **Watch** with period 24 hours and grace two hours. Put that URL
    in the infrastructure repository's Actions secret `WATCH_HEARTBEAT_URL`.
    Only a green scheduled run renews it. The daily schedule is 07:17 UTC.
@@ -56,16 +77,47 @@ Leave the mobile monitor active while installed clients use that address.
    release procedure to refresh the mounted policy. Confirm first receipt for
    each heartbeat in Better Stack. Never seed a healthy status by hand.
 
-## Prove delivery before removing the direct route
+The code that sends these pings is pending: pull request #88 in this
+repository and its counterparts in studio-alerts and studio-actions. The
+secrets come first so that the rollout finds them.
 
-Use an authorized rehearsal and independent email. Confirm an opening, update,
-resolution and thread in both Slack channels. Exercise a stopped relay, DNS
-loss, Slack refusal, unavailable metrics and a missing watchdog one at a time.
+## Prove it
+
+Use an authorized rehearsal and independent email. Confirm an opening, an
+update, a resolution and its thread in both Slack channels. Then exercise one
+fault at a time:
+
+- a stopped relay;
+- DNS loss in the cluster;
+- a Slack refusal;
+- unavailable metrics;
+- a missing watchdog.
+
 For each fault, verify that pings stop, an incident arrives by email and
 recovery follows a genuine fresh ping. Check the scheduled Watch deadline
 independently. Record times and outcomes only.
 
-Then record at least 48 continuous healthy hours with both witnesses active.
-Restart the observation period after any unexplained gap. Keep the direct
-route if a test or receipt is missing. Remove its unused contact only after
-the new routing tree is loaded. Revoke its webhook last.
+## Then retire the direct route
+
+Grafana still sends alerts about the relay straight to a plain Slack webhook.
+That route shares cluster DNS and Slack with what it backs up, so it goes,
+but only on evidence (pull request #91).
+
+1. Record at least 48 continuous healthy hours with both witnesses active.
+   Restart the observation period after any unexplained gap.
+2. Keep the direct route if a test or a receipt is missing.
+3. Remove its unused contact only after the new routing tree is loaded.
+4. Revoke its webhook last. The separate CI webhook stays.
+
+## If it goes wrong
+
+- **A monitor is red on a redirect.** The host answers 301 or 308 where a 200
+  was expected: check the URL against the unit's route before loosening the
+  monitor.
+- **The health monitor flaps at a prober release.** The prober answers
+  `stale` during its first cycle, under a minute, so a three-minute monitor
+  rarely sees it. A flap that repeats is a real finding.
+- **A heartbeat never arrives after the rollout.** The secret was created
+  after the pod started, or Grafana still holds the old policy: see step 3.4.
+- **Email arrives, Slack does not.** The app is not in the channel, or the
+  monitor is not in the integration's list.
