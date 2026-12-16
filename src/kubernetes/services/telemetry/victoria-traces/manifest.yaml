@@ -12,7 +12,7 @@ runtime:
     repository: https://victoriametrics.github.io/helm-charts/
     name: victoria-traces-single
     # hazard: pre-1.0 knowingly; never a licence for the 1.x stores (ADR-005).
-    version: 0.1.11
+    version: 0.1.13
     values: upstream/values.yaml
 
 # hazard: upstream/values.yaml mounts victoria-traces-data by name; rename either and the store starts empty.

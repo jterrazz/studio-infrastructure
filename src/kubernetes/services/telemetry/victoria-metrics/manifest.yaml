@@ -11,7 +11,7 @@ runtime:
   chart:
     repository: https://victoriametrics.github.io/helm-charts/
     name: victoria-metrics-single
-    version: 0.48.0
+    version: 0.53.0
     values: upstream/values.yaml
 
 # hazard: upstream/values.yaml mounts victoria-metrics-data by name; rename either and the store starts empty.
