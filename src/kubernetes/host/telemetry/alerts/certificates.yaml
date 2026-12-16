@@ -1,21 +1,22 @@
-# invariant: the host level's rules on cert-manager's certificates, renewed at 30 days. One rule
-# group, named by this file (ADR-041); noDataState is OK only where no series is the healthy state,
-# and no rule sets execErrState: OK.
 apiVersion: 1
 groups:
 - orgId: 1
   interval: 1m
   rules:
-  - uid: platform-certificate-expiring
-    title: Certificate within 14 days of expiry
+  - uid: host-certificate-expiring
+    title: Certificate approaching expiry
     condition: C
     for: 1h
-    noDataState: Alerting
+    noDataState: NoData
     labels:
       severity: warning
     annotations:
       summary: '{{ $labels.namespace }}/{{ $labels.name }} expires in under 14 days: cert-manager renews at 30, so renewal has failed.'
       value: '{{ humanize $values.B.Value }} days left (cert-manager renews at 30)'
+      action: Inspect the certificate and the issuer challenge.
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      __dashboardUid__: host-cluster
+      __panelId__: '31'
     data:
     - refId: A
       relativeTimeRange:
@@ -44,3 +45,4 @@ groups:
             type: lt
             params:
             - 14
+    execErrState: Error

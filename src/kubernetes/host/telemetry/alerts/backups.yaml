@@ -1,23 +1,22 @@
-# invariant: the host level's rules on the monthly snapshot and the nightly exports. One rule group,
-# named by this file (ADR-041); noDataState is OK only where no series is the healthy state, and no
-# rule sets execErrState: OK.
 apiVersion: 1
 groups:
 - orgId: 1
   interval: 1m
   rules:
-  - uid: platform-backup-stale
-    title: Snapshot older than 36 days
+  - uid: host-snapshot-stale
+    title: Snapshot overdue
     condition: C
     for: 1h
-    noDataState: Alerting
+    noDataState: NoData
     labels:
       severity: warning
     annotations:
       summary: 'The last successful monthly snapshot is over 36 days old: run make backup ARGS=--verify, and read the studio-backup unit''s journal.'
       value: '{{ humanize $values.B.Value }} days since the last snapshot (alert over 36)'
-      __dashboardUid__: platform-node
+      __dashboardUid__: host-node
       __panelId__: '7'
+      action: Check the snapshot journal and verify the newest archive.
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
     data:
     - refId: A
       relativeTimeRange:
@@ -46,18 +45,21 @@ groups:
             type: gt
             params:
             - 36
-  - uid: platform-export-stale
-    title: Export older than 30 hours
+    execErrState: Error
+  - uid: host-export-stale
+    title: Nightly export overdue
     condition: C
     for: 1h
-    noDataState: Alerting
+    noDataState: NoData
     labels:
       severity: warning
     annotations:
       summary: 'No nightly export has succeeded for every volume in over 30 hours, so a loss now costs more than a day: read the studio-export unit''s journal, then run make backup ARGS=--export.'
-      value: '{{ humanize $values.B.Value }} hours since the last complete export (alert over 30)'
-      __dashboardUid__: platform-node
+      value: '{{ humanizeDuration $values.B.Value }} since the last complete export (limit 30h)'
+      __dashboardUid__: host-node
       __panelId__: '16'
+      action: Compare the export index with eligible volumes and inspect the timer.
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
     data:
     - refId: A
       relativeTimeRange:
@@ -66,7 +68,7 @@ groups:
       datasourceUid: victoria-metrics
       model:
         refId: A
-        expr: (time() - max(studio_export_last_success_timestamp_seconds)) / 3600
+        expr: time() - max(studio_export_last_success_timestamp_seconds)
         instant: true
     - refId: B
       datasourceUid: __expr__
@@ -85,4 +87,91 @@ groups:
         - evaluator:
             type: gt
             params:
-            - 30
+            - 108000
+    execErrState: Error
+  - uid: host-export-failed
+    title: Incomplete nightly export
+    condition: C
+    for: 0s
+    noDataState: NoData
+    execErrState: Error
+    labels:
+      severity: warning
+    annotations:
+      summary: The last run left one or more volumes unprotected.
+      action: Inspect failed index rows and retry the affected export.
+      value: '{{ humanize $values.B.Value }} (alert over zero)'
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      __dashboardUid__: host-node
+      __panelId__: '30'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: max(studio_export_last_run_failed)
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: host-export-missed
+    title: Nightly export run missing
+    condition: C
+    for: 5m
+    noDataState: NoData
+    execErrState: Error
+    labels:
+      severity: warning
+    annotations:
+      summary: No export run has completed in twenty-six hours.
+      action: Inspect the timer and process before starting another run.
+      value: '{{ humanizeDuration $values.B.Value }} since the last run (limit 26h)'
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#alerts
+      __dashboardUid__: host-node
+      __panelId__: '32'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: time() - max(studio_export_last_run_timestamp_seconds)
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 93600

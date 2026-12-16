@@ -1,21 +1,55 @@
 host-pod-crashloop:
   series:
-    'kube_pod_container_status_restarts_total{pod="api"}': '0 3 4x40'
+    kube_pod_container_status_restarts_total{pod="api",container="web"}: 0 3 4x40
+    kube_pod_container_status_restarts_total{pod="api",container="db"}: 0 2x41
   expect:
     1m: []
-    2m: [{pod: api}]
+    2m:
+    - pod: api
+      container: web
     35m: []
 host-deployment-unavailable:
   series:
-    'kube_deployment_status_replicas_unavailable{deployment="api"}': '0 1x18 0'
-  expect:
-    15m: []
-    16m: [{deployment: api}]
-    20m: []
-host-scrape-target-down:
-  series:
-    'up{job="api"}': '1 0x13 1'
+    kube_deployment_spec_replicas{deployment="api"}: 2x14
+    kube_deployment_status_replicas_available{deployment="api"}: 1 0x11 2
+    kube_statefulset_replicas{statefulset="db"}: 1x14
+    kube_statefulset_status_replicas_ready{statefulset="db"}: 1 0x11 1
+    kube_daemonset_status_desired_number_scheduled{daemonset="off"}: '0x14'
+    kube_daemonset_status_number_available{daemonset="off"}: '0x14'
   expect:
     10m: []
-    11m: [{job: api}]
+    11m:
+    - deployment: api
+    - statefulset: db
+    13m: []
+host-scrape-target-down:
+  series:
+    up{job="api"}: 1 0x13 1
+  expect:
+    10m: []
+    11m:
+    - job: api
     15m: []
+host-container-oom-killed:
+  series:
+    kube_pod_container_status_last_terminated_reason{pod="grafana",container="sidecar",uid="a",reason="OOMKilled"}: 0 1x61
+    kube_pod_container_status_last_terminated_timestamp{pod="grafana",container="sidecar",uid="a"}: 946684860x63
+  expect:
+    0m: []
+    1m:
+    - pod: grafana
+      container: sidecar
+      uid: a
+    61m: []
+host-job-failing:
+  series:
+    kube_job_failed{condition="true",job_name="terminal"}: 0 1x6 0
+    kube_job_status_failed{job_name="retried"}: 2x10
+    kube_job_status_active{job_name="stuck"}: 1x7 0
+    kube_job_status_start_time{job_name="stuck"}: 946681200x10
+  expect:
+    5m: []
+    6m:
+    - job_name: terminal
+    - job_name: stuck
+    8m: []

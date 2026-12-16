@@ -283,6 +283,14 @@ check "no volume found fails the run" empty
 check "and says why" contains "$root/stderr" "no persistent volume found"
 
 echo
+# hazard: simulate a writer that returned success but omitted an eligible row.
+sed '/record .* postgres .* ok$/d' "$EXPORT" > "$root/missing-row.sh"
+EXPORT="$root/missing-row.sh"
+incomplete() { ! PATH="$root/bin:$PATH" STUB_STAMP=29990104T000000Z run; }
+check "a missing success row fails the run" incomplete
+check "the index mismatch is explicit" contains "$root/stderr" "export index differs"
+check "a partial index cannot advance global success" contains "$root/textfile/studio_export.prom" "studio_export_last_run_failed 1"
+
 if [ "$failures" -ne 0 ]; then
     echo "✗ $failures of $checks checks failed"
     exit 1

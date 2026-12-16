@@ -1007,6 +1007,108 @@
         "w": 12,
         "h": 8
       }
+    },
+    {
+      "id": 30,
+      "title": "Incomplete nightly export",
+      "description": "The last run left one or more volumes unprotected.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(studio_export_last_run_failed)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "Failed exports",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "title": "Disk filling quickly",
+      "description": "{{ $labels.mountpoint }} is below a quarter free and trending to full within three days.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (mountpoint) ((node_filesystem_avail_bytes{mountpoint=~\"/|/mnt/mac\"} / node_filesystem_size_bytes < bool 0.25) * (predict_linear(node_filesystem_avail_bytes[24h], 259200) < bool 0))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{mountpoint}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "title": "Nightly export run missing",
+      "description": "No export run has completed in twenty-six hours.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "h": 7,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - max(studio_export_last_run_timestamp_seconds)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "Time since completion",
+          "range": true
+        }
+      ]
     }
   ],
   "refresh": "1m",

@@ -250,6 +250,30 @@ while IFS='	' read -r volume kind path namespace pod container image <&3; do
     fi
 done 3< "$work/plan.tsv"
 
+# invariant: a successful command without its index row is an incomplete export.
+if ! awk -F '\t' '
+    NR == FNR {
+        if (seen[$1]++) bad = 1
+        kind[$1] = $2
+        expected[$1] = ($2 ~ /^skip:/ ? "skipped" : "ok")
+        next
+    }
+    {
+        if (!($3 in expected) || $7 != expected[$3]) bad = 1
+        if ($7 == "ok" && files[$1]++) bad = 1
+        if (!($2 == "sqlite" && kind[$3] == "files") && ($2 != kind[$3] || done[$3]++)) bad = 1
+        if ($7 == "ok" && ($6 !~ /^[0-9]+$/ || $6 < 1)) bad = 1
+    }
+    END {
+        for (volume in expected) if (!(volume in done)) bad = 1
+        exit bad
+    }
+' "$work/plan.tsv" "$work/index.tsv" && [ "$failed" -eq 0 ]; then
+    echo "export index differs from the volume plan" >&2
+    failed=1
+    record - index reconciliation - - 0 failed
+fi
+
 seal counts.tsv.age < "$work/counts.tsv"
 # invariant: index.tsv is written last: a night without one was cut short.
 cp "$work/index.tsv" "$night/index.tsv"
