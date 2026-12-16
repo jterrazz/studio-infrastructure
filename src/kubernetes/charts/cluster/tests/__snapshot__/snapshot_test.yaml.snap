@@ -41,6 +41,8 @@ matches the recorded render:
         - expression: |-
             !variables.isNamespace || object == null || (
               has(object.metadata.labels) && 'studio.jterrazz.com/app' in object.metadata.labels && (
+                'studio.jterrazz.com/tier' in object.metadata.labels &&
+                object.metadata.labels['studio.jterrazz.com/tier'] == 'application' &&
                 'studio.jterrazz.com/environment' in object.metadata.labels &&
                 !('studio.jterrazz.com/scope' in object.metadata.labels) &&
                     object.metadata.labels['studio.jterrazz.com/environment'] in variables.environments &&
@@ -53,7 +55,7 @@ matches the recorded render:
               object.metadata.name == 'default' || object.metadata.name.startsWith('kube-') ||
               object.metadata.name == 'host' || object.metadata.name.startsWith('services-')
             )
-          message: an app namespace is never default, kube-* host or services-*
+          message: an app namespace is never default, kube-*, host or services-*
         - expression: |-
             !variables.isVolume || object == null || (
               variables.volumeApps.size() > 0 &&

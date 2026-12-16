@@ -113,7 +113,7 @@ tests:
     asserts:
       - equal:
           path: spec.validations[5].message
-          value: an app namespace is never default, kube-* host or services-*
+          value: an app namespace is never default, kube-*, host or services-*
 
   - it: refuses a route that names another namespace's Service or Middleware, by any spelling
     documentSelector:
