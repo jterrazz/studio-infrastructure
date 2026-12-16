@@ -4,11 +4,11 @@ import {
     applyFixtures,
     create,
     outcomeOf,
+    PRODUCTION,
     PULL_OF_THE_PUSH_PASSWORD,
     PULL_THROUGH_THE_CHART,
     removeFixtures,
     SECRET_DENIAL,
-    SHARED,
 } from './__setup__/harness.ts';
 import type { Case } from './__setup__/harness.ts';
 import { A, infisicalSecret, NS_A, NS_B, OWN, PULL } from './__setup__/objects.ts';
@@ -30,13 +30,13 @@ const CASES: Case[] = [
         SECRET_DENIAL,
     ],
     [
-        "syncs a shared app's folder from prod into its namespace",
+        "syncs a production app's folder from prod into its namespace",
         create(
             infisicalSecret(
                 'own',
-                { ...OWN, env: 'prod', path: `/applications/${SHARED}` },
+                { ...OWN, env: 'prod', path: `/applications/${A}` },
                 { secretType: 'Opaque' },
-                { inNamespace: SHARED },
+                { inNamespace: PRODUCTION },
             ),
         ),
         'admitted',
@@ -103,7 +103,7 @@ const CASES: Case[] = [
                         universalAuth: {
                             credentialsRef: {
                                 secretName: 'infisical-credentials',
-                                secretNamespace: 'platform-secrets',
+                                secretNamespace: 'services-secrets',
                             },
                             secretsScope: {
                                 envSlug: OWN.env,
@@ -114,7 +114,7 @@ const CASES: Case[] = [
                     },
                     hostAPI: 'https://eu.infisical.com',
                     managedKubeConfigMapReferences: [
-                        { configMapName: 'config', configMapNamespace: 'platform-ai' },
+                        { configMapName: 'config', configMapNamespace: 'services-ai' },
                     ],
                 },
             },
@@ -134,7 +134,7 @@ const CASES: Case[] = [
                             universalAuth: {
                                 credentialsRef: {
                                     secretName: 'infisical-credentials',
-                                    secretNamespace: 'platform-secrets',
+                                    secretNamespace: 'services-secrets',
                                 },
                                 secretsScope: {
                                     envSlug: OWN.env,
@@ -157,7 +157,14 @@ const CASES: Case[] = [
                 'own',
                 OWN,
                 { secretType: 'Opaque' },
-                { spec: { tokenSecretReference: { secretName: 'token', secretNamespace: NS_A } } },
+                {
+                    spec: {
+                        tokenSecretReference: {
+                            secretName: 'token',
+                            secretNamespace: NS_A,
+                        },
+                    },
+                },
             ),
         ),
         SECRET_DENIAL,
@@ -167,7 +174,10 @@ const CASES: Case[] = [
         create(
             infisicalSecret('own', OWN, {
                 secretType: 'Opaque',
-                template: { data: { KEY: '{{ .KEY.Value }}' }, includeAllSecrets: true },
+                template: {
+                    data: { KEY: '{{ .KEY.Value }}' },
+                    includeAllSecrets: true,
+                },
             }),
         ),
         SECRET_DENIAL,

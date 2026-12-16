@@ -24,7 +24,7 @@ the prober (in cluster) ── its projected token, tools/list only
 ```
 
 One workload, `agentgateway`: one Rust binary, whose whole catalogue is
-`upstream/config.yaml`, mounted read-only. No database, no state, no session.
+`generated/config.yaml`, mounted read-only. No database, no state, no session.
 
 ## Boundaries
 
@@ -41,14 +41,14 @@ One workload, `agentgateway`: one Rust binary, whose whole catalogue is
 
 ## The catalogue is the config
 
-`upstream/config.yaml` is the answer to "what can each agent reach":
+`generated/config.yaml` is the answer to "what can each agent reach":
 
 - **A group** is an entry of `mcp.endpoints`: its path (`/studio/mcp`), its servers, and
   its two rule lists. Its servers are multiplexed into one, their tools prefixed by the
   server's name (`openknowledge_search`). A group with no server answers 500, so the
   `home` group waits, whole, in `upstream/inactive.yaml`.
 - **A client** is a ServiceAccount: `mcp-client-founder` and `mcp-client-agents`, rendered
-  in `platform-ai` from `connections.clients`, and the prober's own (`studio-prober` in
+  in `services-ai` from `connections.clients`, and the prober's own (`studio-prober` in
   its namespace). Its token has audience `gateway-mcp`, the host's word, and is checked offline against
   the cluster's public key, written in the file (`jwtAuth.jwks`).
 - **Who enters a group** is its `authorization` rules (namespace and ServiceAccount):
@@ -111,7 +111,7 @@ printed. One year; an expired token is a plain 401.
 ```sh
 # value: one line per client; a failed mint writes nothing (the line is appended only when T is set).
 mint() { T=$(ssh jterrazz.agent@100.122.88.89 "export PATH=\$HOME/.orbstack/bin:\$PATH; \
-  orb -m studio-infrastructure sudo k3s kubectl -n platform-ai create token $1 \
+  orb -m studio-infrastructure sudo k3s kubectl -n services-ai create token $1 \
   --audience gateway-mcp --duration 8760h </dev/null") && [ -n "$T" ] \
   && sed -i '' "/^$2=/d" ~/.config/studio-mcp/keys.env \
   && printf '%s=%s\n' "$2" "$T" >> ~/.config/studio-mcp/keys.env; unset T; }
@@ -193,8 +193,8 @@ request here.
 ## Operations
 
 ```bash
-kubectl logs -n platform-ai deploy/agentgateway --tail=50     # one line per request, with `client`
-kubectl port-forward -n platform-ai deploy/agentgateway 15000  # the admin port: config_dump, never exposed
+kubectl logs -n services-ai deploy/agentgateway --tail=50     # one line per request, with `client`
+kubectl port-forward -n services-ai deploy/agentgateway 15000  # the admin port: config_dump, never exposed
 ```
 
 - **Upgrade**: bump the tag; `agentgateway -f config.yaml --validate-only`.

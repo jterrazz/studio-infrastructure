@@ -12,7 +12,7 @@ The CRD is `src/kubernetes/charts/cluster/templates/crds/record.yaml`.
   own namespace). Nothing else writes one, and the policy `record-identity`
   judges every write, the platform's deploy included.
 - **Read** by `studio-prober` and `studio-os` alone, granted by name in
-  `charts/manifest/files/grants.yaml` (`consumes: [records]`). Their
+  `charts/manifest/files/generated/grants.yaml` (`consumes: [records]`). Their
   ServiceAccount is bound to the ClusterRole `record-reader`, which grants one
   verb: `list` on `records`. No `get`, no `watch`.
 
@@ -68,7 +68,7 @@ A check, resolved by the chart so the reader dials without resolving anything:
 - The schema above, on every write (a `POST` check is refused).
 - Through `record-identity`: `spec.namespace` is the namespace; in an app
   namespace the name is the app, `kind: Application`, `capability:
-  application`, the environment the namespace's; in `platform-<capability>`,
+  application`, the environment the namespace's; in `services-<capability>`,
   `kind: Service` of that capability; every check's target is a Service of the
   Record's own namespace.
 - Not guaranteed: the syntax of `match` keys in a Record written by hand

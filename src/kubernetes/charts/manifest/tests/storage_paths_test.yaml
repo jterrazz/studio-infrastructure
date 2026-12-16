@@ -3,7 +3,7 @@ suite: every volume keeps the directory its data is in
 # pins, by hand, the directory of the node its volume has always been. A path that moves is a
 # datastore that starts empty beside its data. A new volume adds its line here; a line here never
 # changes without a migration of the data it names.
-# invariant: an Application's directory is the chart's rule, /var/lib/k8s-data/<instance>, pinned
+# invariant: an Application's directory is the chart's rule, /srv/studio/volumes/<instance>, pinned
 # here on the synthetic ci/*-values.yaml scenarios; the platform keeps no copy of an application's
 # manifest (docs/concepts/architecture.md, the boundary).
 # invariant: every volume is kept when its claim is released, none shrinks, and a Service's
@@ -18,14 +18,14 @@ tests:
       context.capability: telemetry
     release:
       name: victoria-metrics
-      namespace: platform-telemetry
+      namespace: services-telemetry
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
           value: victoria-metrics-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/victoria-metrics }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/telemetry/victoria-metrics/data }
       - equal:
           path: spec.resources.requests.storage
           value: 20Gi
@@ -46,14 +46,14 @@ tests:
       context.capability: telemetry
     release:
       name: victoria-logs
-      namespace: platform-telemetry
+      namespace: services-telemetry
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
           value: victoria-logs-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/victoria-logs }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/telemetry/victoria-logs/data }
       - equal:
           path: spec.resources.requests.storage
           value: 20Gi
@@ -74,14 +74,14 @@ tests:
       context.capability: telemetry
     release:
       name: victoria-traces
-      namespace: platform-telemetry
+      namespace: services-telemetry
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
           value: victoria-traces-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/victoria-traces }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/telemetry/victoria-traces/data }
       - equal:
           path: spec.resources.requests.storage
           value: 10Gi
@@ -102,14 +102,14 @@ tests:
       context.capability: telemetry
     release:
       name: grafana
-      namespace: platform-telemetry
+      namespace: services-telemetry
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
           value: grafana-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/grafana-node-local }
+        documentSelector: { path: spec.hostPath.path, value: /var/lib/studio/volumes/services/telemetry/grafana/data }
       - equal:
           path: spec.resources.requests.storage
           value: 1Gi
@@ -130,14 +130,14 @@ tests:
       context.capability: registry
     release:
       name: zot
-      namespace: platform-registry
+      namespace: services-registry
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
           value: zot-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/registry/zot }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/registry/zot/data }
       - equal:
           path: spec.resources.requests.storage
           value: 20Gi
@@ -158,14 +158,14 @@ tests:
       context.capability: analytics
     release:
       name: openpanel
-      namespace: platform-analytics
+      namespace: services-analytics
     asserts:
       - hasDocuments:
           count: 6
       - equal:
           path: metadata.name
           value: openpanel-postgres
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/openpanel/postgres }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/analytics/openpanel/postgres }
       - equal:
           path: spec.resources.requests.storage
           value: 3Gi
@@ -173,7 +173,7 @@ tests:
       - equal:
           path: metadata.name
           value: openpanel-redis
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/openpanel/redis }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/analytics/openpanel/redis }
       - equal:
           path: spec.resources.requests.storage
           value: 1Gi
@@ -181,7 +181,7 @@ tests:
       - equal:
           path: metadata.name
           value: openpanel-clickhouse
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/openpanel/clickhouse }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/analytics/openpanel/clickhouse }
       - equal:
           path: spec.resources.requests.storage
           value: 10Gi
@@ -202,14 +202,14 @@ tests:
       context.capability: workspace
     release:
       name: plan
-      namespace: platform-workspace
+      namespace: services-workspace
     asserts:
       - hasDocuments:
           count: 6
       - equal:
           path: metadata.name
           value: plan-postgres
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/plan/postgres }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/workspace/plan/postgres }
       - equal:
           path: spec.resources.requests.storage
           value: 2Gi
@@ -217,7 +217,7 @@ tests:
       - equal:
           path: metadata.name
           value: plan-objects
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/plan/objects }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/workspace/plan/objects }
       - equal:
           path: spec.resources.requests.storage
           value: 5Gi
@@ -225,7 +225,7 @@ tests:
       - equal:
           path: metadata.name
           value: plan-backups
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/plan/backups }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/workspace/plan/backups }
       - equal:
           path: spec.resources.requests.storage
           value: 1Gi
@@ -246,14 +246,14 @@ tests:
       context.capability: workspace
     release:
       name: openknowledge
-      namespace: platform-workspace
+      namespace: services-workspace
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
           value: openknowledge-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/openknowledge }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/workspace/openknowledge/data }
       - equal:
           path: spec.resources.requests.storage
           value: 2Gi
@@ -274,14 +274,14 @@ tests:
       context.capability: ai
     release:
       name: paperclip
-      namespace: platform-ai
+      namespace: services-ai
     asserts:
       - hasDocuments:
           count: 4
       - equal:
           path: metadata.name
           value: paperclip-postgres
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/paperclip/postgres }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/ai/paperclip/postgres }
       - equal:
           path: spec.resources.requests.storage
           value: 2Gi
@@ -289,7 +289,7 @@ tests:
       - equal:
           path: metadata.name
           value: paperclip-home
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/paperclip/home }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/ai/paperclip/home }
       - equal:
           path: spec.resources.requests.storage
           value: 20Gi
@@ -310,14 +310,14 @@ tests:
       context.capability: ai
     release:
       name: cli-proxy-api
-      namespace: platform-ai
+      namespace: services-ai
     asserts:
       - hasDocuments:
           count: 2
       - equal:
           path: metadata.name
           value: cli-proxy-api-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/studio-intelligence }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/ai/cli-proxy-api/data }
       - equal:
           path: spec.resources.requests.storage
           value: 100Mi
@@ -346,7 +346,7 @@ tests:
       - equal:
           path: metadata.name
           value: example-api-prod-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/example-api-prod }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/applications/example-api/prod/data }
       - equal:
           path: metadata.name
           value: example-api-data
@@ -375,7 +375,7 @@ tests:
       - equal:
           path: metadata.name
           value: example-api-staging-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/example-api-staging }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/applications/example-api/staging/data }
       - equal:
           path: metadata.name
           value: example-api-data
@@ -404,7 +404,7 @@ tests:
       - equal:
           path: metadata.name
           value: example-console-prod-data
-        documentSelector: { path: spec.hostPath.path, value: /var/lib/k8s-data/example-console-prod }
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/applications/example-console/prod/data }
       - equal:
           path: metadata.name
           value: example-console-data
@@ -435,7 +435,7 @@ tests:
     values:
       - ../ci/shared-relay-values.yaml
     set:
-      context.environment: shared
+      context.environment: prod
       context.image: registry.internal.jterrazz.com/example-relay@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release:
       name: example-relay
@@ -448,7 +448,7 @@ tests:
     values:
       - ../ci/shared-reader-values.yaml
     set:
-      context.environment: shared
+      context.environment: prod
       context.image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release:
       name: example-reader

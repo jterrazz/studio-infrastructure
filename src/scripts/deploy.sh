@@ -17,7 +17,7 @@ source "$SCRIPT_DIR/lib/log.sh"
 # hazard: one string, three identities: the OrbStack machine, the inventory host and the
 # Tailscale hostname the private wildcards resolve to.
 VM_NAME="studio-infrastructure"
-VM_DATA_DIR="$HOME/.studio-infrastructure/data"
+VM_DATA_DIR="$HOME/studio/volumes"
 INVENTORY="$PROJECT_DIR/src/ansible/inventories/orbstack.yml"
 
 if [ ! -f "$PROJECT_DIR/.env" ]; then
@@ -31,7 +31,7 @@ set +a
 
 # invariant: the VM's existence is the only provisioning state (ADR-004).
 vm_up() {
-    # hazard: before the VM boots: roles/base links /var/lib/k8s-data here through /mnt/mac,
+    # hazard: before the VM boots: roles/base links /srv/studio/volumes here through /mnt/mac,
     # and a dangling link fails every hostPath mount.
     mkdir -p "$VM_DATA_DIR"
 

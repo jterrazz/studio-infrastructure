@@ -1,6 +1,17 @@
 suite: full render (snapshot)
 # hazard: a Pod Security level, an admission rule or a baseline that moves changes who may do
 # what cluster-wide; read the diff before `helm unittest -u` (ADR-011, ADR-018).
+set:
+  namespaces:
+    host: { podSecurity: baseline }
+    services-ai: { podSecurity: baseline }
+    services-secrets: { podSecurity: baseline }
+    services-networking: { podSecurity: baseline }
+    services-registry: { podSecurity: baseline }
+    services-workspace: { podSecurity: baseline }
+    services-analytics: { podSecurity: baseline }
+    services-telemetry: { podSecurity: privileged }
+  environments: [prod, staging]
 tests:
   - it: matches the recorded render
     asserts:

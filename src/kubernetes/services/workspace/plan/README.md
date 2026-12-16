@@ -37,9 +37,9 @@ compose file and a chart; the compose stack is what this manifest renders, as fo
 
 | Volume    | Size | Directory                                                  |
 | --------- | ---- | ---------------------------------------------------------- |
-| `postgres` | 2Gi  | `/var/lib/k8s-data/plan/postgres` (PGDATA in `pgdata/`)   |
-| `objects`  | 5Gi  | `/var/lib/k8s-data/plan/objects`                          |
-| `backups`  | 1Gi  | `/var/lib/k8s-data/plan/backups`, the dump taken before a migration; `backup: none` |
+| `postgres` | 2Gi  | `/srv/studio/volumes/services/workspace/plan/postgres` (PGDATA in `pgdata/`)   |
+| `objects`  | 5Gi  | `/srv/studio/volumes/services/workspace/plan/objects`                          |
+| `backups`  | 1Gi  | `/srv/studio/volumes/services/workspace/plan/backups`, the dump taken before a migration; `backup: none` |
 
 ## Not in code
 
@@ -63,7 +63,7 @@ database. The first account to sign up becomes the instance admin.
   `migrate` dumps the database to `backups`, then migrates; a failure holds the pod in
   `Init` ([ADR-030](../../../../../docs/decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md)).
 - **A PostgreSQL major** is a dump and restore, as for OpenPanel.
-- Logs of the migration: `kubectl logs -n platform-workspace deploy/plan-api -c migrate`.
+- Logs of the migration: `kubectl logs -n services-workspace deploy/plan-api -c migrate`.
 
 ## Alerts
 

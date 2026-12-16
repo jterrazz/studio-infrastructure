@@ -48,7 +48,7 @@
       Description=Encrypted snapshot of the persistent volumes (roles/backup)
       [Service]
       Type=oneshot
-      ExecStart=/usr/bin/flock /run/lock/studio-backup.lock /usr/local/bin/studio-snapshot
+      ExecStart=/usr/bin/flock /run/lock/studio-volumes.lock /usr/local/bin/studio-snapshot
   notify: Reload systemd
 
 # value: the first Sunday of the month at 03:30, when nobody reads the sites; Persistent catches a
@@ -80,7 +80,7 @@
       Type=oneshot
       Nice=10
       IOSchedulingClass=idle
-      ExecStart=/usr/bin/flock /run/lock/studio-backup.lock /usr/local/bin/studio-export
+      ExecStart=/usr/bin/flock /run/lock/studio-volumes.lock /usr/local/bin/studio-export
   notify: Reload systemd
 
 # value: 02:30, an hour before the monthly snapshot, which waits on the lock if the export runs long.

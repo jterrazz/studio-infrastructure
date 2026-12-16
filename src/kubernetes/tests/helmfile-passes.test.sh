@@ -21,9 +21,15 @@ check() {
 }
 empty() { [ -z "$1" ] || { echo "      $1"; return 1; }; }
 
-state=$(NODE_NAME=test GRAFANA_ADMIN_PASSWORD=test \
+state=$(NODE_NAME="test" \
     helmfile --file "$ROOT/src/kubernetes/helmfile.yaml.gotmpl" build 2> /dev/null | yq -o=json '.releases')
 [ "$(jq length <<< "$state")" -gt 1 ] || { echo "✗ helmfile build gave no release"; exit 1; }
+
+# hazard: the repository map in CEL accepts application lists. Helm repository URLs belong
+# to a different table, and a collision between the two invalidates the admission policy.
+check "only application names enter the ownership map" jq -e '
+  [.[] | select(.name == "cluster") | .values[] | objects | select(has("repositoryApplications"))] |
+  length == 1 and (.[0].repositoryApplications | all(.[]; type == "array"))' <<< "$state"
 
 # invariant: an upstream release is one whose chart is not a folder of this tree
 upstream_without_its_manifest=$(jq -r '
@@ -53,16 +59,10 @@ check "an operator's own objects are in the operators pass" empty "$operator_man
 check "an operator's own objects wait for no operator" empty "$operator_manifest_waiting_for_an_operator"
 check "every other unit of the manifest chart waits for every operator" empty "$later_without_the_operators"
 
-# invariant: the Grafana level is the tree's (host/ -> Host), written by the helmfile for EVERY unit,
-# so a unit's own values cannot place itself in Host: a level left unset would let them.
-level_not_written=$(jq -r '
-    .[] | select(.chart == "./charts/manifest")
-    | select([.values[]? | objects | .context? | objects | has("level")] | any | not) | .name' <<< "$state")
-check "every unit's context.level is written by the helmfile" empty "$level_not_written"
-host_units=$(jq -r '
-    .[] | select(.chart == "./charts/manifest")
-    | select([.values[]? | objects | .context.level? ] | any(. == "host")) | .name' <<< "$state" | tr '\n' ' ')
-check "only the host/ unit is at the host level" test "$host_units" = "host "
+# invariant: the host is the sole unit in its own namespace.
+host_units=$(jq -r '.[] | select(.namespace == "host") | .name' <<< "$state")
+check "only the host unit lives in the host namespace" test "$host_units" = "host"
+check "the host release has its own kind" test "$(yq -er '.kind' "$ROOT/src/kubernetes/host/manifest.yaml")" = Host
 
 echo "$checks checks, $failures failures"
 [ "$failures" = 0 ]

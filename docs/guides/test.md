@@ -25,7 +25,7 @@ application's use of it in the application's own CI.
 | an application's behaviour             | the application's repository                               | its own `make test`                     | the application           |
 
 The names of real applications appear in a test only where they are the
-policy under test: a grant (`files/grants.yaml`, `applicationHosts`,
+policy under test: a grant (`files/generated/grants.yaml`, `applicationHosts`,
 `repositoryApplications`), or a service's consent to its client.
 
 ## The tree-side checks
@@ -194,4 +194,4 @@ instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset.
   and offer host-touching pods, so they run on k3d against the same manifests.
 - **A template branch no fixture reaches** ([above](#the-fixtures-are-the-validation-contract)).
 - **A stale vendored InfisicalSecret schema** still validates
-  ([Hand-synced pairs](../reference/hand-synced-pairs.md)).
+  ([External pairs](../reference/external-pairs.md)).

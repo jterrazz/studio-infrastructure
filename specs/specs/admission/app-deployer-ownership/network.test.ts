@@ -29,7 +29,7 @@ const CASES: Case[] = [
                         {
                             namespaceSelector: {
                                 matchLabels: {
-                                    'kubernetes.io/metadata.name': 'platform-telemetry',
+                                    'kubernetes.io/metadata.name': 'services-telemetry',
                                 },
                             },
                         },
@@ -50,7 +50,7 @@ const CASES: Case[] = [
         POLICY_DENIAL,
     ],
     [
-        // invariant: `a` is granted `records` (charts/cluster/ci/admission-values.yaml); kube-router
+        // invariant: `a` is granted `records` (charts/cluster/tests/fixtures/policy/applications.yaml); kube-router
         // judges egress after DNAT, so the API server is the node's address and only its port is named.
         "lets a reader of the Records reach the API server's port, at any address",
         create(
@@ -82,7 +82,9 @@ const CASES: Case[] = [
         'lets its pods reach the internet with one private range left in',
         create(
             networkPolicy([
-                { to: [{ ipBlock: { cidr: '0.0.0.0/0', except: PRIVATE_RANGES.slice(1) } }] },
+                {
+                    to: [{ ipBlock: { cidr: '0.0.0.0/0', except: PRIVATE_RANGES.slice(1) } }],
+                },
             ]),
         ),
         POLICY_DENIAL,
@@ -101,7 +103,7 @@ const CASES: Case[] = [
         "names another unit's Service as its own, by ExternalName",
         create(
             service({
-                externalName: 'plan-postgres.platform-workspace.svc.cluster.local',
+                externalName: 'plan-postgres.services-workspace.svc.cluster.local',
                 type: 'ExternalName',
             }),
         ),

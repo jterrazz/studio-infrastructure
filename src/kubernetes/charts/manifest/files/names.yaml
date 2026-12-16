@@ -1,0 +1,11 @@
+domain: jterrazz.com
+zones: { tailnet: internal.jterrazz.com, staging: staging.jterrazz.com }
+tunnel: tunnel.jterrazz.com
+labels: studio.jterrazz.com
+github: { owner: jterrazz, id: 18480834 }
+cluster: { node: studio-infrastructure, api: https://studio-infrastructure.tail77a797.ts.net:6443, oidcAudience: studio-infrastructure }
+registry: { host: registry.internal.jterrazz.com, charts: charts }
+secrets: { api: https://eu.infisical.com, project: studio-infrastructure, ciProject: studio-ci }
+host:        { namespace: host,        secrets: /host,               folder: Host }
+service:     { namespace: services-%s, secrets: /services/%s/%s,     volumes: /srv/studio/volumes/services/%s/%s,     folder: Services/%s/%s }
+application: { namespace: "%s-%s",     secrets: /applications/%s,    volumes: /srv/studio/volumes/applications/%s/%s, folder: Applications/%s }

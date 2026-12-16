@@ -28,14 +28,14 @@ tests:
   - it: matches the recorded render of the multi-workload Service fixture
     values:
       - ../ci/service-workloads-values.yaml
-    release: { name: ci-unit, namespace: platform-workspace }
+    release: { name: ci-unit, namespace: services-workspace }
     asserts:
       - matchSnapshot: {}
 
   - it: matches the recorded render of the upstream-chart Service fixture
     values:
       - ../ci/service-chart-values.yaml
-    release: { name: ci-chart-manifest, namespace: platform-workspace }
+    release: { name: ci-chart-manifest, namespace: services-workspace }
     asserts:
       - matchSnapshot: {}
 

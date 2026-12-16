@@ -66,14 +66,14 @@ pod() { # namespace name claim image [phase]
                                { name: "main", image: $image, volumeMounts: [{ name: "data", mountPath: "/data" }] }] } }'
 }
 {
-    pv plan-postgres platform-workspace plan-postgres "$data/pg"
-    pv openpanel-clickhouse platform-analytics openpanel-clickhouse "$data/ch"
+    pv plan-postgres services-workspace plan-postgres "$data/pg"
+    pv openpanel-clickhouse services-analytics openpanel-clickhouse "$data/ch"
     pv app-prod-data app-prod app-data "$data/app-prod" prod
     pv app-staging-data app-staging app-data "$data/app-staging" staging
-    pv grafana-data platform-telemetry grafana-data "$root/grafana"
-    pv victoria-metrics-data platform-telemetry victoria-metrics-data "$data/metrics"
+    pv grafana-data services-telemetry grafana-data "$root/grafana"
+    pv victoria-metrics-data services-telemetry victoria-metrics-data "$data/metrics"
     pv declared-data platform-x declared-data "$data/declared" "" none
-    pv orphan-data platform-ai orphan-data "$data/orphan"
+    pv orphan-data services-ai orphan-data "$data/orphan"
 } | jq -s '{ items: . }' > "$root/pv.json"
 # invariant: two databases whose pods are no pods: one terminating, one failed. Added to the
 # cluster for the case that needs them, so the first run stays a run in which everything succeeds.
@@ -82,13 +82,13 @@ pod() { # namespace name claim image [phase]
     pv dead-clickhouse platform-x dead-clickhouse "$data/dead-ch"
 } | jq -s --slurpfile base "$root/pv.json" '{ items: ($base[0].items + .) }' > "$root/pv-dead.json"
 {
-    pod platform-workspace plan-postgres-0 plan-postgres postgres:17-alpine
-    pod platform-analytics openpanel-clickhouse-0 openpanel-clickhouse clickhouse/clickhouse-server:26.3.60.2
+    pod services-workspace plan-postgres-0 plan-postgres postgres:17-alpine
+    pod services-analytics openpanel-clickhouse-0 openpanel-clickhouse clickhouse/clickhouse-server:26.3.60.2
     pod app-prod app-0 app-data registry.internal.example/app@sha256:abc
     pod app-staging app-0 app-data registry.internal.example/app@sha256:abc
-    pod platform-telemetry grafana-0 grafana-data docker.io/grafana/grafana:13.2.4-distroless
-    pod platform-telemetry victoria-metrics-0 victoria-metrics-data victoriametrics/victoria-metrics:v1.153.0
-    pod platform-ai orphan-0 orphan-data ghcr.io/example/orphan:1 Pending
+    pod services-telemetry grafana-0 grafana-data docker.io/grafana/grafana:13.2.4-distroless
+    pod services-telemetry victoria-metrics-0 victoria-metrics-data victoriametrics/victoria-metrics:v1.153.0
+    pod services-ai orphan-0 orphan-data ghcr.io/example/orphan:1 Pending
 } | jq -s '{ items: . }' > "$root/pods.json"
 {
     pod platform-x dead-postgres-0 dead-postgres postgres:17-alpine | jq '.metadata.deletionTimestamp = "2026-12-14T00:00:00Z"'
@@ -272,7 +272,7 @@ rm -f "$root/pod-calls"
 never() { ! PATH="$root/bin:$PATH" STUB_STAMP=29990103T000000Z STUB_LATE=plan-postgres-0 EXPORT_SETTLE=0 run; }
 check "a pod that never comes up fails the run" never
 night=$(newest)
-check "the wait names it" contains "$root/stderr" "not ready after 0s: platform-workspace/plan-postgres-0"
+check "the wait names it" contains "$root/stderr" "not ready after 0s: services-workspace/plan-postgres-0"
 check "the volume is failed as a database" equals "$(status_of plan-postgres postgres)" failed
 check "its directory is not archived in its place" equals "$(find "$night" -name 'plan-postgres.*' | wc -l | tr -d ' ')" 0
 

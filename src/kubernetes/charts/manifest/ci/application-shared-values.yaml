@@ -10,8 +10,9 @@ identity:
   description: The shared-scope fixture.
   owner: studio
 
-scope: shared
-deploy: push
+environments:
+  prod:
+    deploy: push
 
 runtime:
   ci-shared:
@@ -29,7 +30,7 @@ connections:
       to: [ci-test-app]
 
 context:
-  environment: shared
+  environment: prod
   image: registry.internal.jterrazz.com/ci-shared@sha256:1111111111111111111111111111111111111111111111111111111111111111
   telemetry:
     dashboards:

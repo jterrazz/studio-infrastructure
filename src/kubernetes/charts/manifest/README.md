@@ -12,11 +12,11 @@ This page says what the chart **renders** from a manifest and why. What each key
 
 | Kind        | Namespace                                         | Release               | Secrets folder                 |
 | ----------- | ------------------------------------------------- | --------------------- | ------------------------------ |
-| Service     | `platform-<capability>`, from the folder above it | `<service>`           | `/services/<capability>/<svc>` |
+| Service     | `services-<capability>`, from the folder above it | `<service>`           | `/services/<capability>/<svc>` |
 | Application | `<app>-<environment>`, or `<app>` when shared     | the namespace's name  | `/applications/<app>`          |
 
 An Application's `environments.<name>` is one release each, its block merged into the base
-(maps key by key, a list replaces); `scope: shared` makes one release for every environment.
+(maps key by key, a list replaces).
 The deployer hands the chart what a manifest cannot know, under `context`: the environment
 and image digest (an Application), the capability and node (a Service), and the content of
 every file the manifest names by path. A manifest never writes `context`.
@@ -63,12 +63,12 @@ PersistentVolume, `Retain`, pinned to the node, and its claim.
 storage:
   postgres:
     size: 10Gi
-    path: /var/lib/k8s-data/plan/postgres # a Service: absolute, always written
+    path: /srv/studio/volumes/services/workspace/plan/postgres # a Service: absolute, always written
 ```
 
 - `path` is **required**; there is no derived default. A Service writes the absolute
   directory of the node, under `/var/lib/`. An Application writes a path relative to its
-  own directory `/var/lib/k8s-data/<instance>` (`.` is the directory itself) and cannot
+  own directory `/srv/studio/volumes/<instance>` (`.` is the directory itself) and cannot
   leave it; the ownership policy refuses anything else at admission.
 - Two volumes of one unit may not share or nest a directory, and a Service's volume may
   not sit inside another unit's (read from the catalog). Both fail the render.
@@ -132,7 +132,7 @@ Why a flow needs both sides is [Connections](../../../../docs/concepts/connectio
   `studio.jterrazz.com/client`, with no pod and no binding: the identity of a caller from
   outside the cluster, whose token the unit judges itself (the MCP gateway, ADR-038). A
   Service's alone.
-- **The grants.** `records` and `checked-units`, held in `files/grants.yaml` (read by both
+- **The grants.** `records` and `checked-units`, held in `files/generated/grants.yaml` (read by both
   charts), are honoured for the Applications named there alone: the portal and the prober.
   `records` gives the unit a ServiceAccount the cluster chart binds to `record-reader`, and
   opens port 6443 at any address (kube-router judges egress after DNAT, so the API server is
@@ -142,7 +142,7 @@ Why a flow needs both sides is [Connections](../../../../docs/concepts/connectio
 
 ### How `consumes` is resolved: the catalog
 
-`files/catalog.yaml` lists what every Service exposes: its namespace, pod labels, ports,
+`files/generated/catalog.yaml` lists what every Service exposes: its namespace, pod labels, ports,
 consumers, the capabilities it provides, its volumes' directories. `src/scripts/catalog.sh`
 generates it from the tree (`make catalog`); `make check` refuses a copy that is behind.
 It is a file in the chart, not a `lookup` against the cluster, so `helm template`, the unit
@@ -208,8 +208,7 @@ bumps `version:` and appends a line; an application gets it by moving its pin.**
 An application pins the pair, version and digest (studio-actions, `scripts/chart.sh`): its
 CI pulls the version, digests the archive the same way and refuses it on any difference.
 Nothing else is pinned, so a commit of this repository that changes no packaged file never
-breaks an application's build. `charts/app`, the chart applications deployed through
-before, stays in the registry as last published.
+breaks an application's build.
 
 ## Fixtures and tests
 

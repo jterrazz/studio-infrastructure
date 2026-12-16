@@ -26,7 +26,7 @@ folder.
 ## Read by the deploy
 
 `src/ansible/roles/secrets`, the first role of both playbooks, fetches the list
-`infisical_secrets` of `group_vars/all/secrets.yml` on the controller (the Mac
+`infisical_secrets` of `group_vars/all/deploy-secrets.yml` on the controller (the Mac
 or the runner), and stops on a missing key before anything deploys
 ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
 What it fetches is what the cluster's own operator cannot provide: the tokens
@@ -48,7 +48,7 @@ deploy writes `registry-auth`. The operator syncs the pull account into
 
 The Infisical identity itself (`INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`)
 comes from `.env` locally and from the repository's GitHub secrets in CI; the
-deploy writes it into `platform-secrets/infisical-credentials` for the
+deploy writes it into `services-secrets/infisical-credentials` for the
 operator.
 
 `studio-ci` is a project of its own because CI reads it over GitHub OIDC:

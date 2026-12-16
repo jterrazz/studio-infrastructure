@@ -48,7 +48,7 @@ touches.
 | [dockerfile](reference/dockerfile.md)               | The image an application ships: stages, runtime, uid, entrypoint |
 | [secrets](reference/secrets.md)                     | The Infisical tree: every secret, where it lives, who reads it |
 | [ci](reference/ci.md)                               | The four workflows and what triggers each                     |
-| [hand-synced-pairs](reference/hand-synced-pairs.md) | The facts written down twice, each with what catches a drift  |
+| [hand-synced-pairs](reference/external-pairs.md) | The facts written down twice, each with what catches a drift  |
 
 The decisions stand in [decisions/](decisions/), numbered and chronological,
 beside their mold `_template.md`; one that is superseded says by which. What a

@@ -2,7 +2,7 @@
 # invariant: what may touch the node, named workload by workload. A pod asking for the host
 # network, PID or IPC namespace, a hostPath volume or a privileged container is
 # admitted in kube-system (k3s' own) and, elsewhere, only under the ServiceAccounts
-# below. Pod Security can only say this per namespace: platform-telemetry has to be
+# below. Pod Security can only say this per namespace: services-telemetry has to be
 # `privileged` for node-exporter and the log collector, and without this policy
 # Grafana or VictoriaMetrics could take the node too (ADR-018).
 apiVersion: admissionregistration.k8s.io/v1
@@ -31,11 +31,11 @@ spec:
     - name: allowed
       expression: >-
         namespaceObject.metadata.name == 'kube-system' ||
-        (namespaceObject.metadata.name == 'platform-telemetry' &&
+        (namespaceObject.metadata.name == 'services-telemetry' &&
          object.spec.?serviceAccountName.orValue('default') in ['node-exporter', 'otel-collector'])
   validations:
     - expression: "!variables.touchesHost || variables.allowed"
-      messageExpression: "'pod ' + object.metadata.?name.orValue(object.metadata.?generateName.orValue('')) + ' asks for host access, which only node-exporter and otel-collector in platform-telemetry may have'"
+      messageExpression: "'pod ' + object.metadata.?name.orValue(object.metadata.?generateName.orValue('')) + ' asks for host access, which only node-exporter and otel-collector in services-telemetry may have'"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

@@ -27,7 +27,7 @@ source "$SCRIPT_DIR/lib/log.sh"
 MACHINE="${ORB_MACHINE:-studio-infrastructure}"
 read -r -a KUBECTL <<< "${KUBECTL:-orb -m $MACHINE -u root k3s kubectl}"
 read -r -a NODE_SH <<< "${NODE_SH:-orb -m $MACHINE -u root}"
-OUT_DIR="${OUT_DIR:-$HOME/.studio-infrastructure/backups/postgres-major}"
+OUT_DIR="${OUT_DIR:-$HOME/studio/backups/postgres-major}"
 
 action="${1:-}"; ns="${2:-}"; pg="${3:-}"
 [ -n "$action" ] && [ -n "$ns" ] && [ -n "$pg" ] && [ $# -ge 4 ] \

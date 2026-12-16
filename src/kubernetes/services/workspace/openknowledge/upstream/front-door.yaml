@@ -20,9 +20,9 @@ routes:
   gateways: main
   matches: [{path: {pathPrefix: /mcp}}]
   policies:
-    urlRewrite: {authority: {full: openknowledge-server.platform-workspace.svc.cluster.local}}
+    urlRewrite: {authority: {full: openknowledge-server.services-workspace.svc.cluster.local}}
   backends:
-  - host: openknowledge-server.platform-workspace.svc.cluster.local:8080
+  - host: openknowledge-server.services-workspace.svc.cluster.local:8080
 
 # invariant: everything else, the editor and its API (writes, deletes, renames, restores): 401
 # without the password. The Host stays Traefik's, the external URL the server consents to.
@@ -37,4 +37,4 @@ routes:
       htpasswd: {file: /secrets/WEB_HTPASSWD}
     urlRewrite: {authority: none}
   backends:
-  - host: openknowledge-server.platform-workspace.svc.cluster.local:8080
+  - host: openknowledge-server.services-workspace.svc.cluster.local:8080

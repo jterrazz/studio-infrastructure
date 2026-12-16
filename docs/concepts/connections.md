@@ -70,7 +70,7 @@ second entry that injects both variables, until no consumer writes it.
 
 ## The catalog
 
-What `consumes` resolves against is `charts/manifest/files/catalog.yaml`: every
+What `consumes` resolves against is `charts/manifest/files/generated/catalog.yaml`: every
 Service's namespace, labels, ports, consumers, capabilities and volume
 directories, generated from the tree by `make generate` and refused by
 `make check` when stale. It is a file in the chart, not a `lookup` of the live

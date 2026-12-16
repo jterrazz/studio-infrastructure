@@ -1,21 +1,29 @@
 name: Main
 
-# invariant: verify trust from the future entry point before moving deployment under it.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: main
+  cancel-in-progress: false
 
 jobs:
-  access:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-26.04-arm
-    steps:
-      - name: Join the tailnet
-        uses: jterrazz/studio-actions/actions/connect-infra@36af77e013195a675fcd6c0045fdf16316afd4aa # studio-actions #23
-      - name: Check the tailnet session
-        run: tailscale status --json | jq -e '.BackendState == "Running"'
+  check:
+    uses: ./.github/workflows/check.yaml
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.platform == 'true'
+    permissions:
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yaml
+    secrets:
+      CI_DEPLOY_SSH_PRIVATE: ${{ secrets.CI_DEPLOY_SSH_PRIVATE }}
+      INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}

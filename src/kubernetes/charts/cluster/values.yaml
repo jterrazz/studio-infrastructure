@@ -1,56 +1,8 @@
-# invariant: every platform namespace, platform-<capability>: one per folder of services/. An
-# app's namespace is created by the app's own deploy, labelled tier application (ADR-017, ADR-023).
-# invariant: the baseline is the same everywhere: nothing enters a pod, and it dials nothing but
-# DNS. Every flow beyond that is a unit's own policy, rendered from the `connections` of its
-# manifest (charts/manifest/README.md); nothing here names a workload.
-namespaces:
-  platform-networking:
-    podSecurity: baseline
-  platform-secrets:
-    podSecurity: baseline
-  platform-registry:
-    podSecurity: baseline
-  platform-telemetry:
-    # invariant: node-exporter and the log collector need the host, which baseline forbids;
-    # host-access admits those two alone (ADR-018).
-    podSecurity: privileged
-  platform-analytics:
-    podSecurity: baseline
-  platform-workspace:
-    podSecurity: baseline
-  platform-ai:
-    podSecurity: baseline
-
-# invariant: the environments an application may deploy to; a namespace <app>-<environment> and a
-# volume's instance are judged against this list, never against a pattern (app-deployer-ownership).
-environments: [prod, staging]
-
-# hazard: an entry is a grant: the hosts each application may route, which is what keeps one
-# repository from serving another's hostname, or a platform one. An application's manifest declares
-# the host, this table consents to it; a host missing here fails that application's deploy at
-# admission, loudly.
-applicationHosts:
-  jterrazz-web: [www.jterrazz.com, jterrazz.com, blog.jterrazz.com]
-  signews-api:
-    - signews.jterrazz.com
-    - signews-next.jterrazz.com
-    - signews.internal.jterrazz.com
-    - signews.staging.jterrazz.com
-  signews-web: [sig.news]
-  # hazard: tailnet-only, and the websecure entrypoint is os's only authentication: it has none of
-  # its own and shows the whole estate. Never a public host.
-  studio-os: [os.internal.jterrazz.com]
-  spwn-web: [spwn.sh]
-
-# hazard: an entry is a grant: an app is named after its repository, and a repository listed here
-# may also deploy the apps it names, which no other repository may (the ownership policy refuses a
-# namespace, a volume or a secrets folder of one). An app named after its own repository needs no
-# entry.
+# invariant: the helmfile supplies namespace ownership and application policy.
+namespaces: {}
+environments: []
+applicationHosts: {}
 repositoryApplications: {}
-
-# hazard: a grant: the Applications that may consume `records` and `checked-units`; the helmfile
-# fills it from charts/manifest/files/grants.yaml, the one home of both lists.
 grants:
   records: []
   checked-units: []
-

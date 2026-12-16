@@ -80,5 +80,5 @@ These hold by construction, not by convention:
   lists Records, and an egress that reaches the ports checks name, the API
   server and VictoriaMetrics, nothing else.
 - **Records are listed, never read one by one or watched**: `record-reader`
-  grants `list records` alone, to the two Applications `files/grants.yaml`
+  grants `list records` alone, to the two Applications `files/generated/grants.yaml`
   names. Studio OS and the prober read nothing else of the cluster.

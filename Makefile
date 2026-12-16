@@ -1,11 +1,11 @@
 # outside: one k3s cluster on an OrbStack VM on this Mac; src/scripts/deploy.sh is the entry point.
 
 .DEFAULT_GOAL := help
-.PHONY: help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff generate check-generated chart backup export-drill test-export smoke test-host test test-admission check-tools test-upgrade check check-ansible check-scripts check-charts check-workflows check-secrets lint check-docs check-specs check-versions tools
+.PHONY: check-names help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff generate check-generated chart backup export-drill test-export smoke test-host test test-admission check-tools test-upgrade check check-ansible check-scripts check-charts check-workflows check-secrets lint check-docs check-specs check-versions tools
 
 VM_NAME := studio-infrastructure
 KUBECONFIG_FILE := kubeconfig.yaml
-NODE_FQDN := $(shell awk '/ansible_host:/ {print $$2; exit}' src/ansible/inventories/ci.yml)
+NODE_FQDN := $(shell awk '/ansible_host:/ {print $$2; exit}' src/ansible/inventories/tailnet.yml)
 
 # outside: the suite reaches the cluster and the node through OrbStack, with no tailnet;
 # `CLUSTER_KUBECTL=` falls back to $$KUBECONFIG, then ./kubeconfig.yaml.
@@ -112,11 +112,11 @@ check-scripts: ## Lint shell scripts and run the offline script and role tests
 
 check-ansible: ## Lint roles, exercise the registry and check both playbooks
 	ansible-lint -c src/ansible/.ansible-lint src/ansible/
-	cd src/ansible && ansible-playbook -i localhost, roles/secrets/tests/registry.yml
+	cd src/ansible && ansible-playbook -i localhost, roles/deploy_secrets/tests/registry.yml
 	cd src/ansible && ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
-	cd src/ansible && ansible-playbook playbooks/platform.yml -i inventories/ci.yml --syntax-check
+	cd src/ansible && ansible-playbook playbooks/platform.yml -i inventories/tailnet.yml --syntax-check
 
-check-charts: check-generated chart ## Test both charts, their fixtures, services and the complete helmfile
+check-charts: check-generated check-names chart ## Test both charts, their fixtures, services and the complete helmfile
 	helm lint src/kubernetes/charts/cluster
 	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml
 	helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
@@ -157,3 +157,6 @@ alerts-reference: ## Render the alert index from the owners and their Records
 .PHONY: test-alert-engine
 test-alert-engine: ## Exercise provisioning, evaluation and webhook delivery in isolated containers
 	python3 src/kubernetes/services/telemetry/grafana/tests/engine.py
+
+check-names: ## Compare the service tree and its Records with the published grammar
+	./src/scripts/check-names.sh

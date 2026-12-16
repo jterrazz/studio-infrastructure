@@ -1,20 +1,20 @@
-suite: a shared Application is one release, in namespace <app>
+suite: a production-only Application owns its environment
 values:
   - ../ci/application-shared-values.yaml
 release:
   name: ci-shared
-  namespace: ci-shared
+  namespace: ci-shared-prod
 tests:
-  - it: names the volume and its directory <app>, with no environment
+  - it: names the volume and its directory <app>, with its environment
     template: templates/storage.yaml
     documentSelector: { path: kind, value: PersistentVolume }
     asserts:
       - equal:
           path: metadata.name
-          value: ci-shared-data
+          value: ci-shared-prod-data
       - equal:
           path: spec.hostPath.path
-          value: /var/lib/k8s-data/ci-shared
+          value: /srv/studio/volumes/applications/ci-shared/prod/data
 
   - it: reads prod's secrets, since it serves prod too
     template: templates/secrets.yaml
@@ -35,18 +35,18 @@ tests:
           path: metadata.name
           value: ci-shared-registry-infisical
 
-  - it: reports environment shared to the pods and their telemetry
+  - it: reports environment prod to the pods and their telemetry
     template: templates/workloads.yaml
     documentSelector: { path: kind, value: Deployment }
     asserts:
       - equal:
           path: spec.template.metadata.labels["studio.jterrazz.com/environment"]
-          value: shared
+          value: prod
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: OTEL_RESOURCE_ATTRIBUTES
-            value: deployment.environment=shared,deployment.environment.name=shared
+            value: deployment.environment=prod,deployment.environment.name=prod
 
   - it: provisions the dashboards, linked to the workload in namespace <app>
     template: templates/telemetry.yaml
@@ -54,7 +54,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["ci-shared-service.json"]
-          pattern: /d/host-workload\?var-namespace=ci-shared\\u0026var-container=ci-shared
+          pattern: /d/host-workload\?var-namespace=ci-shared-prod\\u0026var-container=ci-shared
 
   - it: provisions the alert rules
     template: templates/telemetry.yaml
@@ -63,12 +63,12 @@ tests:
       - exists:
           path: data["ci-shared.runtime.yaml"]
 
-  - it: fails for any environment but shared
+  - it: refuses an undeclared staging release
     set:
-      context.environment: prod
+      context.environment: staging
     asserts:
       - failedTemplate:
-          errorMessage: 'ci-shared is `scope: shared`: its one environment is `shared`, got "prod"'
+          errorPattern: 'environment "staging" is not declared'
 
   - it: injects no capability env and opens nothing beyond DNS and its own unit when it consumes nothing
     template: templates/network-policy.yaml
@@ -132,7 +132,7 @@ tests:
 
   - it: refuses an Application an absolute volume path, which would leave its own directory
     set:
-      storage.data.path: /var/lib/k8s-data/another-app
+      storage.data.path: /srv/studio/volumes/another-app
     asserts:
       - failedTemplate: {}
 

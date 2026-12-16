@@ -25,13 +25,13 @@ function asJwks(text: string): Jwks {
     };
 }
 
-const CONFIG = `${REPOSITORY_ROOT}src/kubernetes/services/ai/agentgateway/upstream/config.yaml`;
+const CONFIG = `${REPOSITORY_ROOT}src/kubernetes/services/ai/agentgateway/generated/config.yaml`;
 
-// invariant: the one JWKS of the file, the line under `jwks: |-` (upstream/config.yaml).
+// invariant: the one JWKS of the file, the line under `jwks: |-` (generated/config.yaml).
 function committedJwks(config: string): Jwks {
     const match = /jwks: \|-\r?\n\s+(?<json>\{.*\})\s*$/mu.exec(config);
     if (match?.groups?.json === undefined) {
-        throw new Error('upstream/config.yaml holds no inline JWKS under `jwks: |-`');
+        throw new Error('generated/config.yaml holds no inline JWKS under `jwks: |-`');
     }
 
     return asJwks(match.groups.json);

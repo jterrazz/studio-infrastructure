@@ -125,7 +125,7 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: platform-telemetry
+              kubernetes.io/metadata.name: services-telemetry
       ports:
         - port: 9153
           protocol: TCP

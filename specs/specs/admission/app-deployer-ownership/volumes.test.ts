@@ -4,8 +4,8 @@ import {
     applyFixtures,
     create,
     outcomeOf,
+    PRODUCTION,
     removeFixtures,
-    SHARED,
     VOLUME_DENIAL,
 } from './__setup__/harness.ts';
 import type { Case } from './__setup__/harness.ts';
@@ -13,14 +13,18 @@ import { A, B, KEY, NS_A, NS_B, volume } from './__setup__/objects.ts';
 
 const CASES: Case[] = [
     [
-        "creates its shared instance's volume, for a claim of that namespace",
-        create(volume(`${A}-data`, `/var/lib/k8s-data/${A}`, A, { claimedIn: SHARED })),
+        "creates its production instance's volume, for a claim of that namespace",
+        create(
+            volume(`${A}-prod-data`, `/srv/studio/volumes/applications/${A}/prod/data`, A, {
+                claimedIn: PRODUCTION,
+            }),
+        ),
         'admitted',
     ],
     [
         "creates a second volume under its instance's directory",
         create(
-            volume(`${A}-staging-cache`, `/var/lib/k8s-data/${A}-staging/cache`, A, {
+            volume(`${A}-staging-cache`, `/srv/studio/volumes/applications/${A}/staging/cache`, A, {
                 claimedIn: NS_A,
             }),
         ),
@@ -29,39 +33,60 @@ const CASES: Case[] = [
     [
         "creates its volume for a claim of its instance's namespace",
         create(
-            volume(`${A}-staging-data`, `/var/lib/k8s-data/${A}-staging`, A, { claimedIn: NS_A }),
+            volume(`${A}-staging-data`, `/srv/studio/volumes/applications/${A}/staging/data`, A, {
+                claimedIn: NS_A,
+            }),
         ),
         'admitted',
     ],
     [
         // hazard: an unclaimed volume is bound by whichever claim asks first, from any namespace.
         'creates a volume that names no claim',
-        create(volume(`${A}-staging-data`, `/var/lib/k8s-data/${A}-staging`, A)),
+        create(
+            volume(`${A}-staging-data`, `/srv/studio/volumes/applications/${A}/staging/data`, A),
+        ),
         VOLUME_DENIAL,
     ],
     [
         'creates a volume at the root of the node',
-        create(volume(`${A}-data`, '/', A, { claimedIn: SHARED })),
+        create(volume(`${A}-prod-data`, '/', A, { claimedIn: PRODUCTION })),
         VOLUME_DENIAL,
     ],
     [
         "creates a volume at another app's directory",
-        create(volume(`${A}-data`, `/var/lib/k8s-data/${B}`, A, { claimedIn: SHARED })),
+        create(
+            volume(`${A}-prod-data`, `/srv/studio/volumes/applications/${B}/prod/data`, A, {
+                claimedIn: PRODUCTION,
+            }),
+        ),
         VOLUME_DENIAL,
     ],
     [
         "creates a volume inside another app's directory, under a name of its own",
-        create(volume(`${A}-data`, `/var/lib/k8s-data/${B}/${A}`, A, { claimedIn: SHARED })),
+        create(
+            volume(`${A}-prod-data`, `/srv/studio/volumes/applications/${B}/prod/data/${A}`, A, {
+                claimedIn: PRODUCTION,
+            }),
+        ),
         VOLUME_DENIAL,
     ],
     [
         "creates a volume named after another app's instance",
-        create(volume(`${B}-extra`, `/var/lib/k8s-data/${B}/extra`, A, { claimedIn: SHARED })),
+        create(
+            volume(`${B}-extra`, `/srv/studio/volumes/applications/${B}/prod/data/extra`, A, {
+                claimedIn: PRODUCTION,
+            }),
+        ),
         VOLUME_DENIAL,
     ],
     [
         'creates a volume labelled as another unit',
-        create(volume(`${A}-data`, `/var/lib/k8s-data/${A}`, A, { claimedIn: SHARED, unit: B })),
+        create(
+            volume(`${A}-prod-data`, `/srv/studio/volumes/applications/${A}/prod/data`, A, {
+                claimedIn: PRODUCTION,
+                unit: B,
+            }),
+        ),
         VOLUME_DENIAL,
     ],
     [
@@ -69,7 +94,7 @@ const CASES: Case[] = [
         // an app named `<a>-web` in `prod` owns it.
         'creates a volume at the directory of an app whose name starts with its own',
         create(
-            volume(`${A}-web-prod-data`, `/var/lib/k8s-data/${A}-web-prod`, A, {
+            volume(`${A}-web-prod-data`, `/srv/studio/volumes/applications/${A}-web/prod/data`, A, {
                 claimedIn: `${A}-web-prod`,
             }),
         ),
@@ -78,7 +103,9 @@ const CASES: Case[] = [
     [
         "creates a volume of its own for a claim of another app's namespace",
         create(
-            volume(`${A}-staging-data`, `/var/lib/k8s-data/${A}-staging`, A, { claimedIn: NS_B }),
+            volume(`${A}-staging-data`, `/srv/studio/volumes/applications/${A}/staging/data`, A, {
+                claimedIn: NS_B,
+            }),
         ),
         VOLUME_DENIAL,
     ],
@@ -87,8 +114,8 @@ const CASES: Case[] = [
         // own, and claimed from the platform's namespace, whose data the directory would then be.
         'creates a volume of its own name for a claim of a platform namespace',
         create(
-            volume(`${A}-staging-data`, `/var/lib/k8s-data/${A}-staging`, A, {
-                claimedIn: 'platform-workspace',
+            volume(`${A}-staging-data`, `/srv/studio/volumes/applications/${A}/staging/data`, A, {
+                claimedIn: 'services-workspace',
             }),
         ),
         VOLUME_DENIAL,
@@ -96,7 +123,9 @@ const CASES: Case[] = [
     [
         "creates a volume at a platform service's directory, for a claim of its own namespace",
         create(
-            volume(`${A}-staging-data`, '/var/lib/k8s-data/plan/postgres', A, { claimedIn: NS_A }),
+            volume(`${A}-staging-data`, '/srv/studio/volumes/services/workspace/plan/postgres', A, {
+                claimedIn: NS_A,
+            }),
         ),
         VOLUME_DENIAL,
     ],

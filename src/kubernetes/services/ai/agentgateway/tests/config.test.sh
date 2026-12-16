@@ -1,7 +1,7 @@
 #!/bin/bash
 # invariant: the MCP door's three files agree with the tree (ADR-038). A server is declared by the
 # unit that serves it (`exposes kind: mcp, to: [agentgateway]`); the gateway holds it in
-# upstream/config.yaml, or in upstream/inactive.yaml while its credential does not exist. A server
+# generated/config.yaml, or in upstream/inactive.yaml while its credential does not exist. A server
 # written twice, or in neither, or at another address than its unit's, is how a group silently
 # loses a server: failOpen drops a target that answers nothing, and no client sees an error.
 # invariant: the identity rules hold: no key hash, a ServiceAccount token judged strictly, each
@@ -12,8 +12,8 @@
 set -euo pipefail
 UNIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVICES="$(cd "$UNIT/../.." && pwd)"
-GRANTS="$SERVICES/../charts/manifest/files/grants.yaml"
-CONFIG="$UNIT/upstream/config.yaml"
+GRANTS="$SERVICES/../charts/manifest/files/generated/grants.yaml"
+CONFIG="$UNIT/generated/config.yaml"
 INACTIVE="$UNIT/upstream/inactive.yaml"
 MANIFEST="$UNIT/manifest.yaml"
 command -v yq > /dev/null || { echo "✗ yq is required"; exit 1; }
@@ -36,7 +36,7 @@ for manifest in "$SERVICES"/*/*/manifest.yaml; do
         [ -n "$workload" ] || continue
         [ "$workload" != "-" ] || workload=$(yq -r '.runtime | keys | .[0]' "$manifest")
         [ "$port" != "-" ] || port=$(yq -r ".runtime[\"$workload\"].port" "$manifest")
-        declared+="$capability/$unit $workload.platform-$capability.svc.cluster.local:$port$path"$'\n'
+        declared+="$capability/$unit $workload.services-$capability.svc.cluster.local:$port$path"$'\n'
     done < <(yq -r '.connections.exposes[]? | select(.kind == "mcp" and ((.to // []) | contains(["agentgateway"]))) | [(.workload // "-"), (.port // "-"), (.path // "/")] | @tsv' "$manifest")
 done
 declared=$(printf '%s' "$declared" | sed '/^$/d' | LC_ALL=C sort)
@@ -105,7 +105,7 @@ named=$(grep -oE '"mcp-client-[a-z0-9-]+"' "$CONFIG" "$INACTIVE" -h | tr -d '"' 
 check "the clients the rules name are the ServiceAccounts the manifest renders" equals "$named" "$clients"
 
 # invariant: who enters a group is a namespace and a ServiceAccount, both named in every rule: the
-# founder's and the agents' accounts in platform-ai, the prober's in its own namespace, no other pair.
+# founder's and the agents' accounts in services-ai, the prober's in its own namespace, no other pair.
 # A rule without its namespace clause admits a same-named account of any namespace.
 SA='jwt["kubernetes.io"].serviceaccount.name'
 NS='jwt["kubernetes.io"].namespace'
@@ -126,8 +126,8 @@ while IFS= read -r rule; do
 done <<< "$entry_rules"
 check "every entry rule names one namespace and its ServiceAccounts, nothing else" equals "$malformed" ""
 reader=$(yq -er '."checked-units" | select(length == 1) | .[0]' "$GRANTS")
-expected_pairs="$reader/$reader $(for client in $(yq -r '.connections.clients[]' "$MANIFEST"); do printf 'platform-ai/%s ' "$client"; done)"
-check "the accounts admitted are the manifest's clients in platform-ai and the prober in its own namespace" equals \
+expected_pairs="$reader-prod/$reader $(for client in $(yq -r '.connections.clients[]' "$MANIFEST"); do printf 'services-ai/%s ' "$client"; done)"
+check "the accounts admitted are the manifest's clients in services-ai and the prober in its own namespace" equals \
     "$(sorted <<< "$admitted")" "$(sorted <<< "$expected_pairs")"
 
 # invariant: what a client may call opens with who it is, and the agents' tools are an allow-list:

@@ -69,7 +69,7 @@ matches the recorded render of the Application fixture, in prod:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: ci-collector-chart
@@ -78,7 +78,7 @@ matches the recorded render of the Application fixture, in prod:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: ci-collector-chart
@@ -87,7 +87,7 @@ matches the recorded render of the Application fixture, in prod:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-analytics
+                  kubernetes.io/metadata.name: services-analytics
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: ci-provider-api
@@ -122,7 +122,7 @@ matches the recorded render of the Application fixture, in prod:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -134,16 +134,16 @@ matches the recorded render of the Application fixture, in prod:
                   studio.jterrazz.com/app: ci-test-client
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-analytics
+                  kubernetes.io/metadata.name: services-analytics
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: ci-provider
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-analytics
+                  kubernetes.io/metadata.name: services-analytics
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -152,7 +152,7 @@ matches the recorded render of the Application fixture, in prod:
         - from:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -194,7 +194,7 @@ matches the recorded render of the Application fixture, in prod:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: ci-collector-chart
@@ -203,7 +203,7 @@ matches the recorded render of the Application fixture, in prod:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: ci-collector-chart
@@ -212,7 +212,7 @@ matches the recorded render of the Application fixture, in prod:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-analytics
+                  kubernetes.io/metadata.name: services-analytics
               podSelector:
                 matchLabels:
                   app.kubernetes.io/name: ci-provider-api
@@ -257,6 +257,7 @@ matches the recorded render of the Application fixture, in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app
+      namespace: ci-test-app-prod
     spec:
       capability: application
       checks:
@@ -344,6 +345,10 @@ matches the recorded render of the Application fixture, in prod:
           internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
           kind: http
           name: api
+          port: 3000
+          selector:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
           to:
             - internet
           url: https://ci-test-app.jterrazz.com/api
@@ -352,6 +357,10 @@ matches the recorded render of the Application fixture, in prod:
           internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
           kind: http
           name: internal
+          port: 3000
+          selector:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
           to:
             - tailnet
           url: https://ci-test-app.internal.jterrazz.com/
@@ -360,6 +369,10 @@ matches the recorded render of the Application fixture, in prod:
           internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/mcp
           kind: mcp
           name: mcp
+          port: 3000
+          selector:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
           to:
             - internet
           url: https://ci-test-app.jterrazz.com/mcp
@@ -367,14 +380,22 @@ matches the recorded render of the Application fixture, in prod:
           internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
           kind: http
           name: old
+          port: 3000
           redirectTo: https://ci-test-app.jterrazz.com
+          selector:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
           to:
             - internet
         - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
           internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
           kind: http
           name: legacy
+          port: 3000
           redirectTo: https://ci-test-app.jterrazz.com/moved
+          selector:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
           to:
             - internet
         - address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
@@ -382,6 +403,10 @@ matches the recorded render of the Application fixture, in prod:
           internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
           kind: http
           name: probe
+          port: 3000
+          selector:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
           to:
             - tailnet
           url: https://ci-test-app-probe.internal.jterrazz.com/
@@ -390,12 +415,20 @@ matches the recorded render of the Application fixture, in prod:
           internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/track
           kind: http
           name: ingest
+          port: 3000
+          selector:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
           to:
             - internet
           url: https://ci-test-app-ingest.jterrazz.com/api/track
         - address: ci-test-app.ci-test-app-prod.svc.cluster.local:9000
           kind: tcp
           name: rpc
+          port: 9000
+          selector:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
           to:
             - ci-test-client
             - ci-provider
@@ -407,7 +440,11 @@ matches the recorded render of the Application fixture, in prod:
       namespace: ci-test-app-prod
       owner: studio
       repository: jterrazz/ci-test-app
+      selector:
+        studio.jterrazz.com/unit: ci-test-app
       title: CI test app
+      volumePaths:
+        - /srv/studio/volumes/applications/ci-test-app/prod/data
       volumes:
         - data
       workloads:
@@ -685,7 +722,7 @@ matches the recorded render of the Application fixture, in prod:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-infrastructure
@@ -714,7 +751,7 @@ matches the recorded render of the Application fixture, in prod:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-ci
@@ -751,8 +788,8 @@ matches the recorded render of the Application fixture, in prod:
         name: ci-test-app-data
         namespace: ci-test-app-prod
       hostPath:
-        path: /var/lib/k8s-data/ci-test-app-prod
-        type: DirectoryOrCreate
+        path: /srv/studio/volumes/applications/ci-test-app/prod/data
+        type: Directory
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
   20: |
@@ -919,7 +956,7 @@ matches the recorded render of the Application fixture, in prod:
                 - name: OTEL_RESOURCE_ATTRIBUTES
                   value: deployment.environment=prod,deployment.environment.name=prod
                 - name: OTEL_EXPORTER_OTLP_ENDPOINT
-                  value: http://ci-collector.platform-telemetry:4318
+                  value: http://ci-collector.services-telemetry:4318
                 - name: NODE_OPTIONS
                   value: --max-old-space-size=384
                 - name: DATABASE_URL
@@ -1002,7 +1039,7 @@ matches the recorded render of the Application fixture, in prod:
                 - name: OTEL_RESOURCE_ATTRIBUTES
                   value: deployment.environment=prod,deployment.environment.name=prod
                 - name: OTEL_EXPORTER_OTLP_ENDPOINT
-                  value: http://ci-collector.platform-telemetry:4318
+                  value: http://ci-collector.services-telemetry:4318
                 - name: NODE_OPTIONS
                   value: --max-old-space-size=384
                 - name: DATABASE_URL
@@ -1129,7 +1166,7 @@ matches the recorded render of the Application fixture, in prod:
                     - name: OTEL_RESOURCE_ATTRIBUTES
                       value: deployment.environment=prod,deployment.environment.name=prod
                     - name: OTEL_EXPORTER_OTLP_ENDPOINT
-                      value: http://ci-collector.platform-telemetry:4318
+                      value: http://ci-collector.services-telemetry:4318
                   image: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
                   name: ci-test-cron
                   resources:
@@ -1242,7 +1279,7 @@ matches the recorded render of the Application fixture, in staging:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -1303,6 +1340,7 @@ matches the recorded render of the Application fixture, in staging:
         studio.jterrazz.com/environment: staging
         studio.jterrazz.com/unit: ci-test-app
       name: ci-test-app
+      namespace: ci-test-app-staging
     spec:
       capability: application
       checks:
@@ -1326,6 +1364,10 @@ matches the recorded render of the Application fixture, in staging:
           internal: http://ci-test-app.ci-test-app-staging.svc.cluster.local:3000/
           kind: http
           name: internal
+          port: 3000
+          selector:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
           to:
             - tailnet
           url: https://ci-test-app.staging.jterrazz.com/
@@ -1336,7 +1378,11 @@ matches the recorded render of the Application fixture, in staging:
       namespace: ci-test-app-staging
       owner: studio
       repository: jterrazz/ci-test-app
+      selector:
+        studio.jterrazz.com/unit: ci-test-app
       title: CI test app
+      volumePaths:
+        - /srv/studio/volumes/applications/ci-test-app/staging/data
       volumes:
         - data
       workloads:
@@ -1388,7 +1434,7 @@ matches the recorded render of the Application fixture, in staging:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: staging
             projectSlug: studio-infrastructure
@@ -1417,7 +1463,7 @@ matches the recorded render of the Application fixture, in staging:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-ci
@@ -1454,8 +1500,8 @@ matches the recorded render of the Application fixture, in staging:
         name: ci-test-app-data
         namespace: ci-test-app-staging
       hostPath:
-        path: /var/lib/k8s-data/ci-test-app-staging
-        type: DirectoryOrCreate
+        path: /srv/studio/volumes/applications/ci-test-app/staging/data
+        type: Directory
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
   10: |
@@ -1735,7 +1781,7 @@ matches the recorded render of the bundled Service fixture:
         - from:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-networking
+                  kubernetes.io/metadata.name: services-networking
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: ci-tunnel
@@ -1758,6 +1804,7 @@ matches the recorded render of the bundled Service fixture:
         studio.jterrazz.com/capability: networking
         studio.jterrazz.com/unit: ci-door
       name: ci-door
+      namespace: kube-system
     spec:
       capability: networking
       checks: []
@@ -1774,6 +1821,9 @@ matches the recorded render of the bundled Service fixture:
         - address: ci-door.kube-system.svc.cluster.local:8090
           kind: tcp
           name: tunnel
+          port: 8090
+          selector:
+            app.kubernetes.io/name: ci-door
           to:
             - ci-tunnel
       kind: Service
@@ -1781,7 +1831,10 @@ matches the recorded render of the bundled Service fixture:
       namespace: kube-system
       owner: studio
       repository: ""
+      selector:
+        app.kubernetes.io/name: ci-door
       title: CI door
+      volumePaths: []
       volumes: []
       workloads: []
   3: |
@@ -1845,7 +1898,7 @@ matches the recorded render of the multi-workload Service fixture:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: ci-collector
@@ -1874,7 +1927,7 @@ matches the recorded render of the multi-workload Service fixture:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -1967,7 +2020,7 @@ matches the recorded render of the multi-workload Service fixture:
         - from:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: ci-scraper
@@ -2049,6 +2102,7 @@ matches the recorded render of the multi-workload Service fixture:
         studio.jterrazz.com/capability: workspace
         studio.jterrazz.com/unit: ci-unit
       name: ci-unit
+      namespace: services-workspace
     spec:
       capability: workspace
       checks:
@@ -2056,7 +2110,7 @@ matches the recorded render of the multi-workload Service fixture:
           expect: "200"
           for: 5m
           host: ci-api.internal.jterrazz.com
-          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/healthz
+          internal: http://ci-api.services-workspace.svc.cluster.local:3000/healthz
           level: service
           name: api
           severity: warning
@@ -2073,34 +2127,53 @@ matches the recorded render of the multi-workload Service fixture:
       description: The multi-workload fixture.
       environment: prod
       exposes:
-        - address: ci-api.platform-workspace.svc.cluster.local:3000
+        - address: ci-api.services-workspace.svc.cluster.local:3000
           host: ci-api.internal.jterrazz.com
-          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/
+          internal: http://ci-api.services-workspace.svc.cluster.local:3000/
           kind: http
           name: api
+          port: 3000
+          selector:
+            app.kubernetes.io/name: ci-api
+            studio.jterrazz.com/unit: ci-unit
           to:
             - tailnet
           url: https://ci-api.internal.jterrazz.com/
-        - address: ci-api.platform-workspace.svc.cluster.local:3000
+        - address: ci-api.services-workspace.svc.cluster.local:3000
           host: ci-ingest.jterrazz.com
-          internal: http://ci-api.platform-workspace.svc.cluster.local:3000/track
+          internal: http://ci-api.services-workspace.svc.cluster.local:3000/track
           kind: http
           name: ingest
+          port: 3000
+          selector:
+            app.kubernetes.io/name: ci-api
+            studio.jterrazz.com/unit: ci-unit
           to:
             - internet
           url: https://ci-ingest.jterrazz.com/api/track
-        - address: ci-objects.platform-workspace.svc.cluster.local:9000
+        - address: ci-objects.services-workspace.svc.cluster.local:9000
           kind: tcp
           name: objects
+          port: 9000
+          selector:
+            app.kubernetes.io/name: ci-objects
+            studio.jterrazz.com/unit: ci-unit
           to:
             - ci-scraper
             - applications
       kind: Service
       links: []
-      namespace: platform-workspace
+      namespace: services-workspace
       owner: studio
       repository: ""
+      selector:
+        studio.jterrazz.com/unit: ci-unit
       title: CI unit
+      volumePaths:
+        - /srv/studio/volumes/ci-unit/backups
+        - /srv/studio/volumes/services/registry/zot/data
+        - /srv/studio/volumes/ci-unit/objects
+        - /srv/studio/volumes/ci-unit/postgres
       volumes:
         - backups
         - legacy
@@ -2205,7 +2278,7 @@ matches the recorded render of the multi-workload Service fixture:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-infrastructure
@@ -2213,7 +2286,7 @@ matches the recorded render of the multi-workload Service fixture:
       hostAPI: https://eu.infisical.com
       managedKubeSecretReferences:
         - secretName: ci-unit-secrets
-          secretNamespace: platform-workspace
+          secretNamespace: services-workspace
           secretType: Opaque
       syncConfig:
         resyncInterval: 5m
@@ -2236,9 +2309,9 @@ matches the recorded render of the multi-workload Service fixture:
         storage: 1Gi
       claimRef:
         name: ci-unit-backups
-        namespace: platform-workspace
+        namespace: services-workspace
       hostPath:
-        path: /var/lib/k8s-data/ci-unit/backups
+        path: /srv/studio/volumes/ci-unit/backups
         type: Directory
       nodeAffinity:
         required:
@@ -2289,9 +2362,9 @@ matches the recorded render of the multi-workload Service fixture:
         storage: 20Gi
       claimRef:
         name: ci-unit-legacy
-        namespace: platform-workspace
+        namespace: services-workspace
       hostPath:
-        path: /var/lib/k8s-data/registry/zot
+        path: /srv/studio/volumes/services/registry/zot/data
         type: Directory
       nodeAffinity:
         required:
@@ -2342,9 +2415,9 @@ matches the recorded render of the multi-workload Service fixture:
         storage: 5Gi
       claimRef:
         name: ci-unit-objects
-        namespace: platform-workspace
+        namespace: services-workspace
       hostPath:
-        path: /var/lib/k8s-data/ci-unit/objects
+        path: /srv/studio/volumes/ci-unit/objects
         type: Directory
       nodeAffinity:
         required:
@@ -2395,9 +2468,9 @@ matches the recorded render of the multi-workload Service fixture:
         storage: 2Gi
       claimRef:
         name: ci-unit-postgres
-        namespace: platform-workspace
+        namespace: services-workspace
       hostPath:
-        path: /var/lib/k8s-data/ci-unit/postgres
+        path: /srv/studio/volumes/ci-unit/postgres
         type: Directory
       nodeAffinity:
         required:
@@ -2451,7 +2524,7 @@ matches the recorded render of the multi-workload Service fixture:
               "targetBlank": false,
               "title": "workload",
               "type": "link",
-              "url": "/d/host-workload?var-namespace=platform-workspace"
+              "url": "/d/host-workload?var-namespace=services-workspace"
             }
           ],
           "panels": [],
@@ -3001,7 +3074,7 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: default-deny
     spec:
@@ -3018,7 +3091,7 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: allow-dns
     spec:
@@ -3042,7 +3115,7 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared
     spec:
@@ -3071,7 +3144,7 @@ matches the recorded render of the shared Application fixture:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: ci-shared
-          studio.jterrazz.com/environment: shared
+          studio.jterrazz.com/environment: prod
       policyTypes:
         - Ingress
         - Egress
@@ -3084,9 +3157,10 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared
+      namespace: ci-shared
     spec:
       capability: application
       checks: []
@@ -3095,12 +3169,16 @@ matches the recorded render of the shared Application fixture:
         - title: Service
           uid: ci-shared-service
       description: The shared-scope fixture.
-      environment: shared
+      environment: prod
       exposes:
         - address: ci-shared.ci-shared.svc.cluster.local:8080
           internal: http://ci-shared.ci-shared.svc.cluster.local:8080/
           kind: http
           name: api
+          port: 8080
+          selector:
+            app.kubernetes.io/name: ci-shared
+            studio.jterrazz.com/unit: ci-shared
           to:
             - ci-test-app
       kind: Application
@@ -3108,7 +3186,11 @@ matches the recorded render of the shared Application fixture:
       namespace: ci-shared
       owner: studio
       repository: ""
+      selector:
+        studio.jterrazz.com/unit: ci-shared
       title: CI shared app
+      volumePaths:
+        - /srv/studio/volumes/applications/ci-shared/prod/data
       volumes:
         - data
       workloads:
@@ -3124,7 +3206,7 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared-registry-infisical
     spec:
@@ -3132,7 +3214,7 @@ matches the recorded render of the shared Application fixture:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-ci
@@ -3156,9 +3238,9 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
-      name: ci-shared-data
+      name: ci-shared-prod-data
     spec:
       accessModes:
         - ReadWriteOnce
@@ -3168,8 +3250,8 @@ matches the recorded render of the shared Application fixture:
         name: ci-shared-data
         namespace: ci-shared
       hostPath:
-        path: /var/lib/k8s-data/ci-shared
-        type: DirectoryOrCreate
+        path: /srv/studio/volumes/applications/ci-shared/prod/data
+        type: Directory
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
   7: |
@@ -3181,7 +3263,7 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared-data
     spec:
@@ -3191,7 +3273,7 @@ matches the recorded render of the shared Application fixture:
         requests:
           storage: 1Gi
       storageClassName: manual
-      volumeName: ci-shared-data
+      volumeName: ci-shared-prod-data
   8: |
     apiVersion: v1
     data:
@@ -3235,7 +3317,7 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
         grafana_dashboard: "1"
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared-dashboard-service
   9: |
@@ -3257,7 +3339,7 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
         grafana_alert: "1"
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared-alerts
   10: |
@@ -3269,7 +3351,7 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared
     spec:
@@ -3278,7 +3360,7 @@ matches the recorded render of the shared Application fixture:
       selector:
         matchLabels:
           app.kubernetes.io/name: ci-shared
-          studio.jterrazz.com/environment: shared
+          studio.jterrazz.com/environment: prod
       template:
         metadata:
           annotations:
@@ -3288,7 +3370,7 @@ matches the recorded render of the shared Application fixture:
             app.kubernetes.io/managed-by: Helm
             app.kubernetes.io/name: ci-shared
             app.kubernetes.io/part-of: ci-shared
-            studio.jterrazz.com/environment: shared
+            studio.jterrazz.com/environment: prod
             studio.jterrazz.com/unit: ci-shared
         spec:
           automountServiceAccountToken: false
@@ -3299,7 +3381,7 @@ matches the recorded render of the shared Application fixture:
                 - name: OTEL_SERVICE_NAME
                   value: ci-shared
                 - name: OTEL_RESOURCE_ATTRIBUTES
-                  value: deployment.environment=shared,deployment.environment.name=shared
+                  value: deployment.environment=prod,deployment.environment.name=prod
               image: registry.internal.jterrazz.com/ci-shared@sha256:1111111111111111111111111111111111111111111111111111111111111111
               lifecycle:
                 preStop:
@@ -3350,7 +3432,7 @@ matches the recorded render of the shared Application fixture:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: ci-shared
         app.kubernetes.io/part-of: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: ci-shared
       name: ci-shared
     spec:
@@ -3363,7 +3445,7 @@ matches the recorded render of the shared Application fixture:
           targetPort: 8080
       selector:
         app.kubernetes.io/name: ci-shared
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
 matches the recorded render of the upstream-chart Service fixture:
   1: |
     apiVersion: networking.k8s.io/v1
@@ -3394,7 +3476,7 @@ matches the recorded render of the upstream-chart Service fixture:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: ci-collector
@@ -3432,13 +3514,13 @@ matches the recorded render of the upstream-chart Service fixture:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: ci-scraper
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -3462,6 +3544,7 @@ matches the recorded render of the upstream-chart Service fixture:
         studio.jterrazz.com/capability: workspace
         studio.jterrazz.com/unit: ci-chart
       name: ci-chart
+      namespace: services-workspace
     spec:
       capability: workspace
       chart:
@@ -3472,7 +3555,7 @@ matches the recorded render of the upstream-chart Service fixture:
           expect: 302,200
           for: 5m
           host: ci-chart.internal.jterrazz.com
-          internal: http://ci-chart.platform-workspace.svc.cluster.local:3000/
+          internal: http://ci-chart.services-workspace.svc.cluster.local:3000/
           level: service
           name: web
           severity: warning
@@ -3487,28 +3570,38 @@ matches the recorded render of the upstream-chart Service fixture:
       description: The upstream-chart fixture.
       environment: prod
       exposes:
-        - address: ci-chart.platform-workspace.svc.cluster.local:3000
+        - address: ci-chart.services-workspace.svc.cluster.local:3000
           host: ci-chart.internal.jterrazz.com
-          internal: http://ci-chart.platform-workspace.svc.cluster.local:3000/
+          internal: http://ci-chart.services-workspace.svc.cluster.local:3000/
           kind: http
           name: web
+          port: 3000
+          selector:
+            app.kubernetes.io/instance: ci-chart
           to:
             - tailnet
             - ci-scraper
           url: https://ci-chart.internal.jterrazz.com/
-        - address: ci-chart.platform-workspace.svc.cluster.local:10250
+        - address: ci-chart.services-workspace.svc.cluster.local:10250
           kind: tcp
           name: webhook
+          port: 10250
+          selector:
+            app.kubernetes.io/instance: ci-chart
           to:
             - apiserver
       kind: Service
       links:
         - name: UI
           url: https://ci-chart.internal.jterrazz.com
-      namespace: platform-workspace
+      namespace: services-workspace
       owner: studio
       repository: ""
+      selector:
+        app.kubernetes.io/instance: ci-chart
       title: CI chart unit
+      volumePaths:
+        - /var/lib/ci-node-local
       volumes:
         - data
       workloads: []
@@ -3554,7 +3647,7 @@ matches the recorded render of the upstream-chart Service fixture:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-infrastructure
@@ -3562,7 +3655,7 @@ matches the recorded render of the upstream-chart Service fixture:
       hostAPI: https://eu.infisical.com
       managedKubeSecretReferences:
         - secretName: ci-chart-secrets
-          secretNamespace: platform-workspace
+          secretNamespace: services-workspace
           secretType: Opaque
           template:
             data:
@@ -3590,7 +3683,7 @@ matches the recorded render of the upstream-chart Service fixture:
         storage: 1Gi
       claimRef:
         name: ci-chart-data
-        namespace: platform-workspace
+        namespace: services-workspace
       hostPath:
         path: /var/lib/ci-node-local
         type: Directory

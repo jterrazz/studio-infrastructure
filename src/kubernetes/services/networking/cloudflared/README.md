@@ -33,11 +33,11 @@ Setting up a tunnel:
 3. Nothing else. Add no Public Hostname in the dashboard: the deploy overwrites the rules.
 
 A tunnel load-balances up to four connectors, so a second cluster with the same token
-serves at once; `kubectl scale -n platform-networking deploy/cloudflared --replicas=0`
+serves at once; `kubectl scale -n services-networking deploy/cloudflared --replicas=0`
 takes one out. Verify:
 
 ```bash
-kubectl logs -n platform-networking deploy/cloudflared --tail=30 | grep -E 'Registered|edge'
+kubectl logs -n services-networking deploy/cloudflared --tail=30 | grep -E 'Registered|edge'
 ```
 
 Rotating the token is [Operate](../../../../../docs/guides/operate.md#rotating-credentials). Its

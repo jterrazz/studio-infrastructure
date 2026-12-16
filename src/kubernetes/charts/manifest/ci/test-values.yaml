@@ -213,11 +213,11 @@ context:
       telemetry:
         unit: ci-collector
         env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.platform-telemetry:4318
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.services-telemetry:4318
     units:
       ci-collector:
         capability: telemetry
-        namespace: platform-telemetry
+        namespace: services-telemetry
         selector: { app.kubernetes.io/name: ci-collector-chart }
         exposes:
           - { name: telemetry, port: 4318, to: [applications], selector: { app.kubernetes.io/name: ci-collector-chart } }
@@ -225,7 +225,7 @@ context:
           - { name: metrics, port: 8888, to: [ci-scraper], selector: { app.kubernetes.io/name: ci-collector-chart } }
       ci-provider:
         capability: analytics
-        namespace: platform-analytics
+        namespace: services-analytics
         selector: { studio.jterrazz.com/unit: ci-provider }
         exposes:
           - name: api

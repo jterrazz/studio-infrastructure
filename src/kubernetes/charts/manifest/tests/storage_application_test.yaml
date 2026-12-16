@@ -1,5 +1,5 @@
 suite: an Application's volume stays inside its own directory
-# invariant: /var/lib/k8s-data/<app>[-<environment>], the one directory the ownership policy admits
+# invariant: /srv/studio/volumes/<app>[-<environment>], the one directory the ownership policy admits
 # an Application (charts/cluster); `.` is that directory, where every application's data is today.
 values:
   - ../ci/test-values.yaml
@@ -19,7 +19,7 @@ tests:
           value: ci-test-app-prod-data
       - equal:
           path: spec.hostPath
-          value: { path: /var/lib/k8s-data/ci-test-app-prod, type: DirectoryOrCreate }
+          value: { path: /srv/studio/volumes/applications/ci-test-app/prod/data, type: Directory }
       - equal:
           path: spec.claimRef
           value: { namespace: ci-test-app-prod, name: ci-test-app-data }
@@ -29,7 +29,7 @@ tests:
     asserts:
       - equal:
           path: spec.hostPath.type
-          value: DirectoryOrCreate
+          value: Directory
 
   - it: puts a named directory inside the environment's own
     set:
@@ -42,7 +42,7 @@ tests:
     asserts:
       - equal:
           path: spec.hostPath.path
-          value: /var/lib/k8s-data/ci-test-app-staging/database
+          value: /srv/studio/volumes/applications/ci-test-app/staging/database
 
   - it: hard-fails a volume declared without a directory, which is never derived
     set:
@@ -53,14 +53,14 @@ tests:
 
   - it: hard-fails an absolute directory, in an environment's override too
     set:
-      environments.prod.storage.data.path: /var/lib/k8s-data/another-app
+      environments.prod.storage.data.path: /srv/studio/volumes/another-app
     asserts:
       - failedTemplate:
           errorPattern: "an Application's volume stays under its own directory"
 
   - it: hard-fails an Application whose own directory holds a Service's data
     set:
-      context.catalog.units.ci-provider.volumes: [/var/lib/k8s-data/ci-test-app-prod/postgres]
+      context.catalog.units.ci-provider.volumes: [/srv/studio/volumes/applications/ci-test-app/prod/data/postgres]
     asserts:
       - failedTemplate:
           errorPattern: "is inside the directory of ci-provider"

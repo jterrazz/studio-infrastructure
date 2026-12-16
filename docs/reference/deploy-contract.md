@@ -55,15 +55,14 @@ which list no application. The rule is
 an application writes only what its own manifest renders. A repository:
 
 1. creates one namespace per environment on its first deploy, `<app>-<env>`
-   (`<app>` for a shared app), labelled `studio.jterrazz.com/tier: app`,
-   `studio.jterrazz.com/app`, `studio.jterrazz.com/environment` (or
-   `studio.jterrazz.com/scope: shared`) and `studio.jterrazz.com/repository`,
+   labelled `studio.jterrazz.com/tier: application`,
+   `studio.jterrazz.com/app`, `studio.jterrazz.com/environment` and `studio.jterrazz.com/repository`,
    and from then on owns them and nothing else; the app is the repository's
    own name, or one the policy pairs with it;
 2. grants itself `app-namespace-admin` inside each of them with a RoleBinding,
    the only way it reads or writes anything namespaced;
 3. may create a volume only under its own data directory,
-   `/var/lib/k8s-data/<app>-<env>/`, bound to a claim of its namespace, and may
+   `/srv/studio/volumes/<app>-<env>/`, bound to a claim of its namespace, and may
    not opt a namespace out of Pod Security;
 4. may route only the hosts `applicationHosts` grants it, through
    Middlewares and Services of its own namespace, and asks for no Certificate:
@@ -95,7 +94,7 @@ and deploys the image by digest.
 
 Renaming an app creates a new release in a new namespace, and the old one
 keeps running: `helm uninstall <old> -n <old>-<env> && kubectl delete ns
-<old>-<env>`. Its volume's directory, `/var/lib/k8s-data/<old>-<env>`, is moved
+<old>-<env>`. Its volume's directory, `/srv/studio/volumes/<old>-<env>`, is moved
 to the new name by hand before the first deploy under it, or the app starts
 empty.
 

@@ -1,3 +1,0 @@
----
-# hazard: hand-synced with `audience:` in studio-actions/actions/docker-deploy (ADR-017).
-k3s_oidc_audience: "studio-infrastructure"

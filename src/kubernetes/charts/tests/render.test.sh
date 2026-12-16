@@ -30,18 +30,13 @@ done
 for application in "$chart"/ci/*-values.yaml; do
   [ "$(yq 'has("context")' "$application")" = false ] || continue
   name="$(yq '.identity.name' "$application")"
-  if [ "$(yq '.scope // ""' "$application")" = shared ]; then
-    render -f "$application" --set context.environment=shared \
-      --set "context.image=registry.internal.jterrazz.com/$name@$digest"
-    continue
-  fi
   for environment in $(yq '.environments | keys | .[]' "$application"); do
     render -f "$application" --set "context.environment=$environment" \
       --set "context.image=registry.internal.jterrazz.com/$name@$digest"
   done
 done
 
-NODE_NAME=ci-render GRAFANA_ADMIN_PASSWORD=ci-render \
+NODE_NAME=ci-render \
   helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
   | validate -skip CustomResourceDefinition -
 

@@ -85,13 +85,13 @@ workload() { # namespace pod claim image
 }
 {
     volume app-postgres platform-app "$data/postgres"
-    volume openpanel-clickhouse platform-analytics "$data/clickhouse"
+    volume openpanel-clickhouse services-analytics "$data/clickhouse"
     volume app-data app-prod "$data/app"
     volume app-home platform-app "$data/home"
 } | jq -s '{ items: . }' > "$root/pv.json"
 {
     workload platform-app "$postgres" app-postgres "$POSTGRES_IMAGE"
-    workload platform-analytics "$clickhouse" openpanel-clickhouse "$CLICKHOUSE_IMAGE"
+    workload services-analytics "$clickhouse" openpanel-clickhouse "$CLICKHOUSE_IMAGE"
     workload app-prod app-0 app-data registry.internal.example/app:1
     workload platform-app home-0 app-home registry.internal.example/home:1
 } | jq -s '{ items: . }' > "$root/pods.json"

@@ -4,6 +4,8 @@ suite: what an application's deploy may write
 templates:
   - templates/admission/app-deployer-ownership.yaml
   - templates/rbac/app-deployers.yaml
+set:
+  environments: [prod, staging]
 tests:
   - it: fails closed, on every write of a GitHub Actions identity
     documentSelector:
@@ -42,7 +44,7 @@ tests:
     asserts:
       - equal:
           path: spec.validations[6].message
-          value: an app volume is <instance>-<volume>, a hostPath under /var/lib/k8s-data/<instance>, claimed from the namespace of an instance of its own app
+          value: an app volume is <instance>-<volume>, a hostPath under /srv/studio/volumes/applications/<app>/<environment>, claimed from the namespace of an instance of its own app
       - matchRegex:
           path: spec.validations[6].expression
           pattern: object\.metadata\.name\.startsWith\(variables\.volumeInstance \+ '-'\)
@@ -111,7 +113,7 @@ tests:
     asserts:
       - equal:
           path: spec.validations[5].message
-          value: an app namespace is never default, kube-* or platform-*
+          value: an app namespace is never default, kube-*, host or services-*
 
   - it: refuses a route that names another namespace's Service or Middleware, by any spelling
     documentSelector:

@@ -1,5 +1,5 @@
 apiVersion: studio.jterrazz.com/v2
-kind: Service
+kind: Host
 
 # invariant: the host as a whole: what no single service owns. It runs nothing; it carries the
 # dashboards and alert rules of the node, the cluster and the ingress, in the Grafana folder

@@ -56,11 +56,11 @@ tests:
     asserts:
       - matchSnapshot: {}
 
-  - it: "shared-relay in shared"
+  - it: "shared-relay in prod"
     values:
       - ../ci/shared-relay-values.yaml
     set:
-      context.environment: shared
+      context.environment: prod
       context.image: registry.internal.jterrazz.com/example-relay@sha256:0000000000000000000000000000000000000000000000000000000000000000
       context.repository: jterrazz/example-relay
     release:
@@ -69,11 +69,11 @@ tests:
     asserts:
       - matchSnapshot: {}
 
-  - it: "shared-reader in shared"
+  - it: "shared-reader in prod"
     values:
       - ../ci/shared-reader-values.yaml
     set:
-      context.environment: shared
+      context.environment: prod
       context.image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
       context.repository: jterrazz/example-reader
     release:

@@ -36,9 +36,9 @@ The datastore versions are
 
 | Volume       | Size | Directory                                                       |
 | ------------ | ---- | --------------------------------------------------------------- |
-| `postgres`   | 3Gi  | `/var/lib/k8s-data/openpanel/postgres` (PGDATA in `pgdata/`)    |
-| `clickhouse` | 10Gi | `/var/lib/k8s-data/openpanel/clickhouse`                        |
-| `redis`      | 1Gi  | `/var/lib/k8s-data/openpanel/redis`                             |
+| `postgres`   | 3Gi  | `/srv/studio/volumes/services/analytics/openpanel/postgres` (PGDATA in `pgdata/`)    |
+| `clickhouse` | 10Gi | `/srv/studio/volumes/services/analytics/openpanel/clickhouse`                        |
+| `redis`      | 1Gi  | `/srv/studio/volumes/services/analytics/openpanel/redis`                             |
 
 ## Not in code
 
@@ -54,8 +54,8 @@ the CORS preflight with nothing in openpanel-api's logs.
 ## Operations
 
 ```bash
-kubectl logs -n platform-analytics deploy/openpanel-api --tail=50
-kubectl exec -n platform-analytics deploy/openpanel-clickhouse -- \
+kubectl logs -n services-analytics deploy/openpanel-api --tail=50
+kubectl exec -n services-analytics deploy/openpanel-clickhouse -- \
   clickhouse-client --query "SELECT count() FROM openpanel.events"
 ```
 

@@ -18,16 +18,13 @@ storage: {}                          # what it keeps
 connections: {}                      # who reaches it, what it reaches
 health: {}                           # how it is judged
 environments: {}                     # an Application's: what differs per environment
-scope: shared                        # an Application's: one release for every environment
-deploy: push                         # a shared Application's: push | release
 ```
 
 | Rule                 | A Service                                   | An Application                                      |
 | -------------------- | ------------------------------------------- | --------------------------------------------------- |
-| `environments`       | none                                         | at least one, unless `scope: shared`                |
-| `scope`, `deploy`    | none                                         | `scope: shared` requires a root `deploy`, and no `environments` |
+| `environments`       | none                                         | at least one                |
 | `runtime.chart`, `runtime.bundled` | allowed                        | refused                                             |
-| `storage.<v>.path`   | absolute, under `/var/lib/`                  | relative to `/var/lib/k8s-data/<instance>`; `.` is that directory |
+| `storage.<v>.path`   | absolute, under `/var/lib/`                  | relative to `/srv/studio/volumes/<instance>`; `.` is that directory |
 | `consumes` an address, `apiserver`, `anywhere` | allowed            | refused                                             |
 
 `context` and `defaults` are in the schema but never in a manifest: the

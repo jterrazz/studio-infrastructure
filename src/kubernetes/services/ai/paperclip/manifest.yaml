@@ -12,7 +12,7 @@ identity:
 
 runtime:
   # invariant: one Node server, the UI and the API, which migrates its database on boot; the
-  # agents' CLIs run on agent-mac through its SSH environment, or in this container for an agent
+  # agents' CLIs run on the agent workstation through its SSH environment, or in this container for an agent
   # without one.
   paperclip:
     # hazard: 3.4 GB, the agent CLIs included; a bump is a long first pull.
@@ -72,12 +72,12 @@ runtime:
 storage:
   postgres:
     size: 2Gi
-    path: /var/lib/k8s-data/paperclip/postgres
+    path: /srv/studio/volumes/services/ai/paperclip/postgres
   # invariant: PAPERCLIP_HOME: the secrets master key, uploads, the hourly database dumps and the
   # agents' workspaces. Losing the master key loses every credential stored in the UI.
   home:
     size: 20Gi
-    path: /var/lib/k8s-data/paperclip/home
+    path: /srv/studio/volumes/services/ai/paperclip/home
 
 connections:
   exposes:
@@ -95,9 +95,9 @@ connections:
     # outside: LLM providers and git hosts; the database dials nothing.
     - name: internet
       workloads: [paperclip]
-    # value: agent-mac, jterrazz-mac-mini-new on the tailnet, where the SSH environment runs the
+    # value: the SSH environment on the tailnet, where the SSH environment runs the
     # agents; ssh only. The tailnet policy grants tag:cluster this one host and port (ADR-006).
-    - name: agent-mac
+    - name: agent-ssh
       address: 100.101.233.46
       ports: [22]
       workloads: [paperclip]
@@ -132,5 +132,5 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="platform-ai",deployment="paperclip-postgres"})
+        query: min(kube_deployment_status_replicas_available{namespace="services-ai",deployment="paperclip-postgres"})
         below: 1

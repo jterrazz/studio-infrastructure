@@ -16,7 +16,7 @@ It collects its own garbage
   Secret of every namespace). Writes: the push account's two rotation names alone,
   `deploy` and `deploy-next`.
 - `charts/**` is read and create, never update or delete: a published chart version is
-  final. `charts/app` is frozen as last published, for spwn-web.
+  final.
 - It does not stop one repository pushing over another's image: one push account serves
   them all.
 - Its volume is `backup: none`: every image is rebuilt from its repository.
@@ -26,7 +26,7 @@ It collects its own garbage
 - `registry-auth` (the htpasswd) is written by `roles/releases` from the two accounts in
   Infisical `studio-ci`. Rotating them is
   [Operate](../../../../../docs/guides/operate.md#rotating-the-registry-password).
-- The data directory keeps the unit's old name, `/var/lib/k8s-data/registry/zot`.
+- The data directory keeps the unit's old name, `/srv/studio/volumes/services/registry/zot/data`.
 
 ## Alerts
 

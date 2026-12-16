@@ -10,12 +10,12 @@ const ENVIRONMENT = 'studio.jterrazz.com/environment';
 const APP = 'studio.jterrazz.com/app';
 const SCOPE = 'studio.jterrazz.com/scope';
 
-// invariant: <app>-<environment>, or <app> for a shared app, as the labels state (ADR-029).
+// invariant: <app>-<environment>, as the labels state (ADR-029).
 function isNamedByItsLabels(name: string, labels: Record<string, string>): boolean {
     const app = labels[APP] ?? '';
     const environment = labels[ENVIRONMENT] ?? '';
-    if (labels[SCOPE] === 'shared') {
-        return environment === '' && name === app;
+    if (labels[SCOPE] !== undefined) {
+        return false;
     }
 
     return app !== '' && environment !== '' && name === `${app}-${environment}`;
@@ -31,15 +31,19 @@ describe('ownership', () => {
         const violations = namespaces.flatMap(({ metadata: { labels = {}, name } }) => {
             const tier = labels[TIER];
             if (tier === 'service') {
-                return name.startsWith('platform-') && labels[REPOSITORY] === undefined
+                return (name.startsWith('services-') || name === 'host') &&
+                    labels[SCOPE] === undefined &&
+                    labels[REPOSITORY] === undefined
                     ? []
-                    : [`${name}: a service namespace is platform-* and owned by no repository`];
+                    : [
+                          `${name}: a service namespace is services-* or host and owned by no repository`,
+                      ];
             }
             if (tier === 'application') {
                 return (labels[REPOSITORY] ?? '') !== '' && isNamedByItsLabels(name, labels)
                     ? []
                     : [
-                          `${name}: an application namespace carries its repository, and is <app>-<environment>, or <app> when shared`,
+                          `${name}: an application namespace carries its repository, and is <app>-<environment>`,
                       ];
             }
             return [`${name}: no ${TIER} label`];

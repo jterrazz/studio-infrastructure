@@ -18,7 +18,7 @@
     # `apply` hands `always` to the included tasks so a `--tags` run still has its secrets.
     - name: Fetch the deploy's secrets from Infisical
       ansible.builtin.include_role:
-        name: secrets
+        name: deploy_secrets
         apply:
           tags: [always]
       when: cloudflare_records_token is not defined
@@ -66,11 +66,11 @@
       tags: [always]
 
   roles:
-    - role: cluster
+    - role: cluster_fixups
       tags: [cluster]
     - role: cloudflare
       tags: [cloudflare]
-    - role: helm
+    - role: tools
       vars:
         helm_version: "{{ tools.helm.version }}"
         helm_diff_version: "{{ tools['helm-diff'].version }}"
@@ -78,8 +78,6 @@
       tags: [helm]
     - role: releases
       tags: [releases]
-    - role: publish
-      tags: [publish]
 
   post_tasks:
     - name: Remove the staged manifests

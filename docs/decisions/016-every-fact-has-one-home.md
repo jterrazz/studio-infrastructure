@@ -50,7 +50,7 @@ derive it from the cluster.
   `meta.repository`, stamped as `app.jterrazz.com/repository`; an app whose
   CI predates it is reported missing, never guessed.
 - **What remains doubled is a named list**, each with its checker or an
-  admission that it has none: [Hand-synced pairs](../reference/hand-synced-pairs.md).
+  admission that it has none: [External pairs](../reference/external-pairs.md).
 
 ## Consequences
 

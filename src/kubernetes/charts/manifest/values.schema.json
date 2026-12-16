@@ -16,7 +16,8 @@
     "kind": {
       "enum": [
         "Service",
-        "Application"
+        "Application",
+        "Host"
       ]
     },
     "identity": {
@@ -232,19 +233,6 @@
         ]
       }
     },
-    "scope": {
-      "enum": [
-        "",
-        "shared"
-      ]
-    },
-    "deploy": {
-      "enum": [
-        "push",
-        "release"
-      ],
-      "description": "A shared Application's: what deploys its one release."
-    },
     "defaults": {
       "type": "object",
       "additionalProperties": false,
@@ -271,9 +259,6 @@
         "capability": {
           "type": "string",
           "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"
-        },
-        "level": {
-          "enum": ["", "host"]
         },
         "nodeName": {
           "type": "string"
@@ -310,28 +295,6 @@
             "",
             "catalog"
           ]
-        },
-        "secretsPathOverrides": {
-          "type": "object",
-          "propertyNames": {
-            "pattern": "^/[^ ]*$"
-          },
-          "additionalProperties": {
-            "type": "string",
-            "pattern": "^/[^ ]*$"
-          }
-        },
-        "registry": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "server": {
-              "type": "string"
-            },
-            "infisicalProject": {
-              "type": "string"
-            }
-          }
         }
       }
     },
@@ -344,7 +307,10 @@
       "if": {
         "properties": {
           "kind": {
-            "const": "Service"
+            "enum": [
+              "Host",
+              "Service"
+            ]
           }
         }
       },
@@ -353,15 +319,11 @@
           "environments": {
             "maxProperties": 0
           },
-          "scope": {
-            "const": ""
-          },
-          "deploy": false,
           "storage": {
             "additionalProperties": {
               "properties": {
                 "path": {
-                  "pattern": "^/var/lib/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  "pattern": "^/(srv|var/lib)/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
                 }
               }
             }
@@ -394,38 +356,39 @@
                 }
               }
             }
+          },
+          "environments": {
+            "minProperties": 1
           }
         },
-        "if": {
-          "properties": {
-            "scope": {
-              "const": "shared"
-            }
-          },
-          "required": [
-            "scope"
-          ]
-        },
-        "then": {
-          "required": [
-            "deploy"
-          ],
-          "properties": {
-            "environments": {
-              "maxProperties": 0
-            }
+        "required": [
+          "environments"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "Host"
           }
-        },
-        "else": {
-          "properties": {
-            "deploy": false,
-            "environments": {
-              "minProperties": 1
+        }
+      },
+      "then": {
+        "properties": {
+          "identity": {
+            "properties": {
+              "name": {
+                "const": "host"
+              }
             }
           },
-          "required": [
-            "environments"
-          ]
+          "runtime": {
+            "maxProperties": 0
+          },
+          "storage": {
+            "maxProperties": 0
+          }
         }
       }
     }
@@ -587,7 +550,7 @@
           },
           "path": {
             "type": "string",
-            "description": "hazard: the directory of the node the data is in, always written. A Service's is absolute; an Application's is relative to its own directory, /var/lib/k8s-data/<app>[-<environment>] (`.` is that directory).",
+            "description": "hazard: the directory of the node the data is in, always written. A Service's is absolute; an Application's is relative to its own directory, /srv/studio/volumes/<app>[-<environment>] (`.` is that directory).",
             "pattern": "^(\\.|/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*|[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)$"
           },
           "backup": {

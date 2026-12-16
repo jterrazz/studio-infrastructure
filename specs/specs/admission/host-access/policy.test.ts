@@ -2,14 +2,14 @@ import { describe, expect, test } from 'vitest';
 
 import { kubectl } from '../../__setup__/kubectl.ts';
 
-// invariant: every case is a server-side dry run in platform-telemetry, whose Pod Security level is
+// invariant: every case is a server-side dry run in services-telemetry, whose Pod Security level is
 // privileged: what refuses there is the host-access policy alone, and nothing is written.
 type Probe = { container?: object; serviceAccount: string; spec?: object };
 
 const pod = ({ container = {}, serviceAccount, spec = {} }: Probe): object => ({
     apiVersion: 'v1',
     kind: 'Pod',
-    metadata: { name: 'host-access-probe', namespace: 'platform-telemetry' },
+    metadata: { name: 'host-access-probe', namespace: 'services-telemetry' },
     spec: {
         containers: [{ image: 'busybox:1.38', name: 'probe', ...container }],
         serviceAccountName: serviceAccount,
@@ -31,7 +31,7 @@ async function outcomeOf(probe: Probe): Promise<string> {
 }
 
 const DENIED =
-    'denied: pod host-access-probe asks for host access, which only node-exporter and otel-collector in platform-telemetry may have';
+    'denied: pod host-access-probe asks for host access, which only node-exporter and otel-collector in services-telemetry may have';
 
 const CASES: [string, Probe, string][] = [
     [

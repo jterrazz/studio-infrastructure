@@ -8,22 +8,22 @@ import { REPOSITORY_ROOT } from '../../../__setup__/kubectl.ts';
 export const A = 'contract-probe-a';
 export const B = 'contract-probe-b';
 export const KEY = 'studio.jterrazz.com/repository';
-// invariant: the fixtures are app namespaces like any other (ADR-023): `<app>-staging`, tier app,
-// and `<app>` for a shared one; each app is named after its repository (ADR-029). `staging` is an
+// invariant: the fixtures are app namespaces like any other (ADR-023): `<app>-staging`, tier application,
+// and `<app>-prod` for production; each app is named after its repository (ADR-029). `staging` is an
 // environment of the policy's closed list (charts/cluster, environments).
 export const NS_A = `${A}-staging`;
 export const NS_B = `${B}-staging`;
-// invariant: the one host the upgrade test grants `a` (charts/cluster/ci/admission-values.yaml).
+// invariant: the one host the upgrade test grants `a` (charts/cluster/tests/fixtures/policy/applications.yaml).
 export const HOST = 'contract-probe.internal.jterrazz.com';
 export const appLabels = (app: string, environment: string): Record<string, string> => ({
     'studio.jterrazz.com/app': app,
     'studio.jterrazz.com/environment': environment,
-    'studio.jterrazz.com/tier': 'app',
+    'studio.jterrazz.com/tier': 'application',
 });
-export const SHARED_LABELS = {
+export const OBSOLETE_LABELS = {
     'studio.jterrazz.com/app': A,
     'studio.jterrazz.com/scope': 'shared',
-    'studio.jterrazz.com/tier': 'app',
+    'studio.jterrazz.com/tier': 'application',
 };
 export const identity = (repository: string): string[] => [
     `--as=github:jterrazz/${repository}`,
@@ -31,8 +31,11 @@ export const identity = (repository: string): string[] => [
     '--as-group=system:authenticated',
 ];
 // invariant: a repository the upgrade test pairs with an app named apart from it
-// (charts/cluster/ci/admission-values.yaml, repositoryApplications); neither exists anywhere else.
-export const PAIRED = { app: 'contract-probe-console', repository: 'contract-probe-monorepo' };
+// (charts/cluster/tests/fixtures/policy/applications.yaml, repositoryApplications); neither exists anywhere else.
+export const PAIRED = {
+    app: 'contract-probe-console',
+    repository: 'contract-probe-monorepo',
+};
 
 export const namespace = (name: string, labels: Record<string, string>): object => ({
     apiVersion: 'v1',
@@ -60,7 +63,7 @@ export const volume = (
         accessModes: ['ReadWriteOnce'],
         capacity: { storage: '1Mi' },
         ...(claimedIn === undefined ? {} : { claimRef: { name: 'data', namespace: claimedIn } }),
-        hostPath: { path },
+        hostPath: { path, type: 'Directory' },
         persistentVolumeReclaimPolicy: 'Retain',
     },
 });
@@ -153,7 +156,11 @@ export const service = (spec: object, inNamespace = NS_A): object => ({
     apiVersion: 'v1',
     kind: 'Service',
     metadata: { name: 'contract-probe', namespace: inNamespace },
-    spec: { ports: [{ port: 3000 }], selector: { 'app.kubernetes.io/name': A }, ...spec },
+    spec: {
+        ports: [{ port: 3000 }],
+        selector: { 'app.kubernetes.io/name': A },
+        ...spec,
+    },
 });
 
 export const certificate = (dnsName: string): object => ({
@@ -171,13 +178,19 @@ export const binding = (inNamespace: string, role: string, user: string): object
     apiVersion: 'rbac.authorization.k8s.io/v1',
     kind: 'RoleBinding',
     metadata: { name: 'contract-probe', namespace: inNamespace },
-    roleRef: { apiGroup: 'rbac.authorization.k8s.io', kind: 'ClusterRole', name: role },
+    roleRef: {
+        apiGroup: 'rbac.authorization.k8s.io',
+        kind: 'ClusterRole',
+        name: role,
+    },
     subjects: [{ apiGroup: 'rbac.authorization.k8s.io', kind: 'User', name: user }],
 });
 
 // invariant: the registry template the manifest chart renders, read off the chart test that pins it,
 // so the policy's copy of it is checked against the chart's.
-export type Suite = { tests: { asserts?: { equal?: { path: string; value: unknown } }[] }[] };
+export type Suite = {
+    tests: { asserts?: { equal?: { path: string; value: unknown } }[] }[];
+};
 
 export function isSuite(value: unknown): value is Suite {
     return (
@@ -227,7 +240,7 @@ export const infisicalSecret = (
             universalAuth: {
                 credentialsRef: {
                     secretName: 'infisical-credentials',
-                    secretNamespace: 'platform-secrets',
+                    secretNamespace: 'services-secrets',
                 },
                 secretsScope: { envSlug: env, projectSlug: project, secretsPath: path },
             },
@@ -244,7 +257,11 @@ export const infisicalSecret = (
         ...spec,
     },
 });
-export const OWN = { env: 'staging', path: `/applications/${A}`, project: 'studio-infrastructure' };
+export const OWN = {
+    env: 'staging',
+    path: `/applications/${A}`,
+    project: 'studio-infrastructure',
+};
 // invariant: `prod` is the pull project's env slug, whatever the namespace's environment.
 export const PULL = { env: 'prod', path: '/', project: 'studio-ci' };
 export const pullReference = (template: string): Record<string, unknown> => ({

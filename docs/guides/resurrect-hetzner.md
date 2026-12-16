@@ -19,7 +19,7 @@ previous stable), or restore `pulumi/` whole. Either way it needs:
 - a second inventory beside `orbstack.yml`, group `cluster`, with the host's
   address and key;
 - the OrbStack-only steps made conditional again: the `/dev/kmsg` backfill and
-  the `/var/lib/k8s-data` symlink, which becomes a plain directory;
+  the `/srv/studio/volumes` symlink, which becomes a plain directory;
 - the host's public address back among the k3s TLS SANs.
 
 **DNS is the hazard.** The private wildcards follow `tailscale_dns_hostname`,

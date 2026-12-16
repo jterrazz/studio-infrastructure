@@ -69,7 +69,7 @@ api-with-storage in prod:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: otel-collector
@@ -78,7 +78,7 @@ api-with-storage in prod:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: otel-collector
@@ -107,7 +107,7 @@ api-with-storage in prod:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -132,6 +132,7 @@ api-with-storage in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-api
       name: example-api
+      namespace: example-api-prod
     spec:
       capability: application
       checks:
@@ -188,6 +189,10 @@ api-with-storage in prod:
           internal: http://example-api.example-api-prod.svc.cluster.local:3000/
           kind: http
           name: api
+          port: 3000
+          selector:
+            app.kubernetes.io/name: example-api
+            studio.jterrazz.com/unit: example-api
           to:
             - internet
           url: https://example-api.jterrazz.com/api
@@ -196,6 +201,10 @@ api-with-storage in prod:
           internal: http://example-api.example-api-prod.svc.cluster.local:3000/
           kind: http
           name: api-legacy
+          port: 3000
+          selector:
+            app.kubernetes.io/name: example-api
+            studio.jterrazz.com/unit: example-api
           to:
             - internet
           url: https://example-api-legacy.jterrazz.com/api
@@ -204,6 +213,10 @@ api-with-storage in prod:
           internal: http://example-api.example-api-prod.svc.cluster.local:3000/mcp
           kind: mcp
           name: mcp
+          port: 3000
+          selector:
+            app.kubernetes.io/name: example-api
+            studio.jterrazz.com/unit: example-api
           to:
             - internet
           url: https://example-api.jterrazz.com/mcp
@@ -212,6 +225,10 @@ api-with-storage in prod:
           internal: http://example-api.example-api-prod.svc.cluster.local:3000/
           kind: http
           name: internal
+          port: 3000
+          selector:
+            app.kubernetes.io/name: example-api
+            studio.jterrazz.com/unit: example-api
           to:
             - tailnet
           url: https://example-api.internal.jterrazz.com/
@@ -222,7 +239,11 @@ api-with-storage in prod:
       namespace: example-api-prod
       owner: studio
       repository: jterrazz/example-api
+      selector:
+        studio.jterrazz.com/unit: example-api
       title: Example API
+      volumePaths:
+        - /srv/studio/volumes/applications/example-api/prod/data
       volumes:
         - data
       workloads:
@@ -381,7 +402,7 @@ api-with-storage in prod:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-infrastructure
@@ -410,7 +431,7 @@ api-with-storage in prod:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-ci
@@ -447,8 +468,8 @@ api-with-storage in prod:
         name: example-api-data
         namespace: example-api-prod
       hostPath:
-        path: /var/lib/k8s-data/example-api-prod
-        type: DirectoryOrCreate
+        path: /srv/studio/volumes/applications/example-api/prod/data
+        type: Directory
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
   14: |
@@ -521,7 +542,7 @@ api-with-storage in prod:
                 - name: OTEL_RESOURCE_ATTRIBUTES
                   value: deployment.environment=prod,deployment.environment.name=prod
                 - name: OTEL_EXPORTER_OTLP_ENDPOINT
-                  value: http://otel-collector.platform-telemetry:4318
+                  value: http://otel-collector.services-telemetry:4318
                 - name: NODE_OPTIONS
                   value: --max-old-space-size=576
                 - name: EXAMPLE_PROVIDER_KEY
@@ -595,7 +616,7 @@ api-with-storage in prod:
                 - name: OTEL_RESOURCE_ATTRIBUTES
                   value: deployment.environment=prod,deployment.environment.name=prod
                 - name: OTEL_EXPORTER_OTLP_ENDPOINT
-                  value: http://otel-collector.platform-telemetry:4318
+                  value: http://otel-collector.services-telemetry:4318
                 - name: NODE_OPTIONS
                   value: --max-old-space-size=576
                 - name: EXAMPLE_PROVIDER_KEY
@@ -729,7 +750,7 @@ api-with-storage in staging:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: otel-collector
@@ -738,7 +759,7 @@ api-with-storage in staging:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: otel-collector
@@ -767,7 +788,7 @@ api-with-storage in staging:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -792,6 +813,7 @@ api-with-storage in staging:
         studio.jterrazz.com/environment: staging
         studio.jterrazz.com/unit: example-api
       name: example-api
+      namespace: example-api-staging
     spec:
       capability: application
       checks:
@@ -819,6 +841,10 @@ api-with-storage in staging:
           internal: http://example-api.example-api-staging.svc.cluster.local:3000/
           kind: http
           name: api
+          port: 3000
+          selector:
+            app.kubernetes.io/name: example-api
+            studio.jterrazz.com/unit: example-api
           to:
             - tailnet
           url: https://example-api.staging.jterrazz.com/api
@@ -829,7 +855,11 @@ api-with-storage in staging:
       namespace: example-api-staging
       owner: studio
       repository: jterrazz/example-api
+      selector:
+        studio.jterrazz.com/unit: example-api
       title: Example API
+      volumePaths:
+        - /srv/studio/volumes/applications/example-api/staging/data
       volumes:
         - data
       workloads:
@@ -896,7 +926,7 @@ api-with-storage in staging:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: staging
             projectSlug: studio-infrastructure
@@ -925,7 +955,7 @@ api-with-storage in staging:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-ci
@@ -962,8 +992,8 @@ api-with-storage in staging:
         name: example-api-data
         namespace: example-api-staging
       hostPath:
-        path: /var/lib/k8s-data/example-api-staging
-        type: DirectoryOrCreate
+        path: /srv/studio/volumes/applications/example-api/staging/data
+        type: Directory
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
   10: |
@@ -1038,7 +1068,7 @@ api-with-storage in staging:
                 - name: OTEL_RESOURCE_ATTRIBUTES
                   value: deployment.environment=staging,deployment.environment.name=staging
                 - name: OTEL_EXPORTER_OTLP_ENDPOINT
-                  value: http://otel-collector.platform-telemetry:4318
+                  value: http://otel-collector.services-telemetry:4318
                 - name: NODE_OPTIONS
                   value: --max-old-space-size=576
                 - name: EXAMPLE_PROVIDER_KEY
@@ -1114,7 +1144,7 @@ api-with-storage in staging:
                 - name: OTEL_RESOURCE_ATTRIBUTES
                   value: deployment.environment=staging,deployment.environment.name=staging
                 - name: OTEL_EXPORTER_OTLP_ENDPOINT
-                  value: http://otel-collector.platform-telemetry:4318
+                  value: http://otel-collector.services-telemetry:4318
                 - name: NODE_OPTIONS
                   value: --max-old-space-size=576
                 - name: EXAMPLE_PROVIDER_KEY
@@ -1177,7 +1207,7 @@ api-with-storage in staging:
       selector:
         app.kubernetes.io/name: example-api
         studio.jterrazz.com/environment: staging
-shared-reader in shared:
+shared-reader in prod:
   1: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
@@ -1187,7 +1217,7 @@ shared-reader in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-reader
         app.kubernetes.io/part-of: example-reader
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-reader
       name: default-deny
     spec:
@@ -1204,7 +1234,7 @@ shared-reader in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-reader
         app.kubernetes.io/part-of: example-reader
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-reader
       name: allow-dns
     spec:
@@ -1228,7 +1258,7 @@ shared-reader in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-reader
         app.kubernetes.io/part-of: example-reader
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-reader
       name: example-reader
     spec:
@@ -1251,7 +1281,7 @@ shared-reader in shared:
         - from:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: victoria-metrics
@@ -1260,7 +1290,7 @@ shared-reader in shared:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: example-reader
-          studio.jterrazz.com/environment: shared
+          studio.jterrazz.com/environment: prod
       policyTypes:
         - Ingress
         - Egress
@@ -1273,22 +1303,27 @@ shared-reader in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-reader
         app.kubernetes.io/part-of: example-reader
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-reader
       name: example-reader
+      namespace: example-reader
     spec:
       capability: application
       checks: []
       consumes: []
       dashboards: []
       description: A synthetic shared reader of the estate.
-      environment: shared
+      environment: prod
       exposes:
         - address: example-reader.example-reader.svc.cluster.local:8080
           internal: http://example-reader.example-reader.svc.cluster.local:8080/
           kind: http
           name: metrics
+          port: 8080
           scrape: /metrics
+          selector:
+            app.kubernetes.io/name: example-reader
+            studio.jterrazz.com/unit: example-reader
           to:
             - victoria-metrics
       kind: Application
@@ -1298,7 +1333,10 @@ shared-reader in shared:
       namespace: example-reader
       owner: studio
       repository: jterrazz/example-reader
+      selector:
+        studio.jterrazz.com/unit: example-reader
       title: Example reader
+      volumePaths: []
       volumes: []
       workloads:
         - image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
@@ -1313,7 +1351,7 @@ shared-reader in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-reader
         app.kubernetes.io/part-of: example-reader
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-reader
       name: example-reader-registry-infisical
     spec:
@@ -1321,7 +1359,7 @@ shared-reader in shared:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-ci
@@ -1347,7 +1385,7 @@ shared-reader in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-reader
         app.kubernetes.io/part-of: example-reader
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-reader
       name: example-reader
     spec:
@@ -1356,7 +1394,7 @@ shared-reader in shared:
       selector:
         matchLabels:
           app.kubernetes.io/name: example-reader
-          studio.jterrazz.com/environment: shared
+          studio.jterrazz.com/environment: prod
       template:
         metadata:
           annotations:
@@ -1369,7 +1407,7 @@ shared-reader in shared:
             app.kubernetes.io/managed-by: Helm
             app.kubernetes.io/name: example-reader
             app.kubernetes.io/part-of: example-reader
-            studio.jterrazz.com/environment: shared
+            studio.jterrazz.com/environment: prod
             studio.jterrazz.com/unit: example-reader
         spec:
           automountServiceAccountToken: false
@@ -1378,11 +1416,11 @@ shared-reader in shared:
                 - name: PORT
                   value: "8080"
                 - name: METRICS_URL
-                  value: http://victoria-metrics.platform-telemetry.svc.cluster.local:8427
+                  value: http://victoria-metrics.services-telemetry.svc.cluster.local:8427
                 - name: OTEL_SERVICE_NAME
                   value: example-reader
                 - name: OTEL_RESOURCE_ATTRIBUTES
-                  value: deployment.environment=shared,deployment.environment.name=shared
+                  value: deployment.environment=prod,deployment.environment.name=prod
               image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
               lifecycle:
                 preStop:
@@ -1436,7 +1474,7 @@ shared-reader in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-reader
         app.kubernetes.io/part-of: example-reader
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-reader
       name: example-reader
     spec:
@@ -1449,8 +1487,8 @@ shared-reader in shared:
           targetPort: 8080
       selector:
         app.kubernetes.io/name: example-reader
-        studio.jterrazz.com/environment: shared
-shared-relay in shared:
+        studio.jterrazz.com/environment: prod
+shared-relay in prod:
   1: |
     apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
@@ -1460,7 +1498,7 @@ shared-relay in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-relay
         app.kubernetes.io/part-of: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-relay
       name: default-deny
     spec:
@@ -1477,7 +1515,7 @@ shared-relay in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-relay
         app.kubernetes.io/part-of: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-relay
       name: allow-dns
     spec:
@@ -1501,7 +1539,7 @@ shared-relay in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-relay
         app.kubernetes.io/part-of: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-relay
       name: example-relay
     spec:
@@ -1521,7 +1559,7 @@ shared-relay in shared:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: otel-collector
@@ -1530,7 +1568,7 @@ shared-relay in shared:
           to:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: otel-collector
@@ -1553,13 +1591,13 @@ shared-relay in shared:
         - from:
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: platform-telemetry
+                  kubernetes.io/metadata.name: services-telemetry
               podSelector:
                 matchLabels:
                   app.kubernetes.io/instance: grafana
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -1574,7 +1612,7 @@ shared-relay in shared:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: example-relay
-          studio.jterrazz.com/environment: shared
+          studio.jterrazz.com/environment: prod
       policyTypes:
         - Ingress
         - Egress
@@ -1587,9 +1625,10 @@ shared-relay in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-relay
         app.kubernetes.io/part-of: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-relay
       name: example-relay
+      namespace: example-relay
     spec:
       capability: application
       checks:
@@ -1616,12 +1655,16 @@ shared-relay in shared:
         - internet
       dashboards: []
       description: A synthetic shared relay only Grafana calls.
-      environment: shared
+      environment: prod
       exposes:
         - address: example-relay.example-relay.svc.cluster.local:8080
           internal: http://example-relay.example-relay.svc.cluster.local:8080/
           kind: http
           name: relay
+          port: 8080
+          selector:
+            app.kubernetes.io/name: example-relay
+            studio.jterrazz.com/unit: example-relay
           to:
             - grafana
         - address: example-relay.example-relay.svc.cluster.local:8080
@@ -1629,6 +1672,10 @@ shared-relay in shared:
           internal: http://example-relay.example-relay.svc.cluster.local:8080/
           kind: http
           name: status
+          port: 8080
+          selector:
+            app.kubernetes.io/name: example-relay
+            studio.jterrazz.com/unit: example-relay
           to:
             - tailnet
           url: https://example-relay.internal.jterrazz.com/
@@ -1639,7 +1686,10 @@ shared-relay in shared:
       namespace: example-relay
       owner: studio
       repository: jterrazz/example-relay
+      selector:
+        studio.jterrazz.com/unit: example-relay
       title: Example relay
+      volumePaths: []
       volumes: []
       workloads:
         - image: registry.internal.jterrazz.com/example-relay@sha256:0000000000000000000000000000000000000000000000000000000000000000
@@ -1657,7 +1707,7 @@ shared-relay in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-relay
         app.kubernetes.io/part-of: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-relay
       name: example-relay-status
     spec:
@@ -1679,7 +1729,7 @@ shared-relay in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-relay
         app.kubernetes.io/part-of: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-relay
       name: example-relay-infisical
     spec:
@@ -1687,7 +1737,7 @@ shared-relay in shared:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-infrastructure
@@ -1708,7 +1758,7 @@ shared-relay in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-relay
         app.kubernetes.io/part-of: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-relay
       name: example-relay-registry-infisical
     spec:
@@ -1716,7 +1766,7 @@ shared-relay in shared:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-ci
@@ -1743,7 +1793,7 @@ shared-relay in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-relay
         app.kubernetes.io/part-of: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-relay
       name: example-relay
     spec:
@@ -1752,7 +1802,7 @@ shared-relay in shared:
       selector:
         matchLabels:
           app.kubernetes.io/name: example-relay
-          studio.jterrazz.com/environment: shared
+          studio.jterrazz.com/environment: prod
       template:
         metadata:
           annotations:
@@ -1762,7 +1812,7 @@ shared-relay in shared:
             app.kubernetes.io/managed-by: Helm
             app.kubernetes.io/name: example-relay
             app.kubernetes.io/part-of: example-relay
-            studio.jterrazz.com/environment: shared
+            studio.jterrazz.com/environment: prod
             studio.jterrazz.com/unit: example-relay
         spec:
           automountServiceAccountToken: false
@@ -1773,9 +1823,9 @@ shared-relay in shared:
                 - name: OTEL_SERVICE_NAME
                   value: example-relay
                 - name: OTEL_RESOURCE_ATTRIBUTES
-                  value: deployment.environment=shared,deployment.environment.name=shared
+                  value: deployment.environment=prod,deployment.environment.name=prod
                 - name: OTEL_EXPORTER_OTLP_ENDPOINT
-                  value: http://otel-collector.platform-telemetry:4318
+                  value: http://otel-collector.services-telemetry:4318
                 - name: EXAMPLE_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -1839,7 +1889,7 @@ shared-relay in shared:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: example-relay
         app.kubernetes.io/part-of: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-relay
       name: example-relay
     spec:
@@ -1852,7 +1902,7 @@ shared-relay in shared:
           targetPort: 8080
       selector:
         app.kubernetes.io/name: example-relay
-        studio.jterrazz.com/environment: shared
+        studio.jterrazz.com/environment: prod
 web-public in prod:
   1: |
     apiVersion: networking.k8s.io/v1
@@ -1944,7 +1994,7 @@ web-public in prod:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -1969,6 +2019,7 @@ web-public in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-web
       name: example-web
+      namespace: example-web-prod
     spec:
       capability: application
       checks:
@@ -1994,6 +2045,10 @@ web-public in prod:
           internal: http://example-web.example-web-prod.svc.cluster.local:3000/
           kind: http
           name: www
+          port: 3000
+          selector:
+            app.kubernetes.io/name: example-web
+            studio.jterrazz.com/unit: example-web
           to:
             - internet
           url: https://www.example-web.jterrazz.com/
@@ -2001,14 +2056,22 @@ web-public in prod:
           internal: http://example-web.example-web-prod.svc.cluster.local:3000/
           kind: http
           name: apex
+          port: 3000
           redirectTo: https://www.example-web.jterrazz.com
+          selector:
+            app.kubernetes.io/name: example-web
+            studio.jterrazz.com/unit: example-web
           to:
             - internet
         - address: example-web.example-web-prod.svc.cluster.local:3000
           internal: http://example-web.example-web-prod.svc.cluster.local:3000/
           kind: http
           name: blog
+          port: 3000
           redirectTo: https://www.example-web.jterrazz.com/articles
+          selector:
+            app.kubernetes.io/name: example-web
+            studio.jterrazz.com/unit: example-web
           to:
             - internet
       kind: Application
@@ -2020,7 +2083,10 @@ web-public in prod:
       namespace: example-web-prod
       owner: studio
       repository: jterrazz/example-web
+      selector:
+        studio.jterrazz.com/unit: example-web
       title: Example web
+      volumePaths: []
       volumes: []
       workloads:
         - image: registry.internal.jterrazz.com/example-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
@@ -2158,7 +2224,7 @@ web-public in prod:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-ci
@@ -2377,7 +2443,7 @@ web-tailnet-with-storage in prod:
                   app.kubernetes.io/name: traefik
             - namespaceSelector:
                 matchLabels:
-                  kubernetes.io/metadata.name: studio-prober
+                  kubernetes.io/metadata.name: studio-prober-prod
               podSelector:
                 matchLabels:
                   studio.jterrazz.com/unit: studio-prober
@@ -2402,6 +2468,7 @@ web-tailnet-with-storage in prod:
         studio.jterrazz.com/environment: prod
         studio.jterrazz.com/unit: example-console
       name: example-console
+      namespace: example-console-prod
     spec:
       capability: application
       checks:
@@ -2440,6 +2507,10 @@ web-tailnet-with-storage in prod:
           internal: http://example-console.example-console-prod.svc.cluster.local:3000/
           kind: http
           name: web
+          port: 3000
+          selector:
+            app.kubernetes.io/name: example-console
+            studio.jterrazz.com/unit: example-console
           to:
             - tailnet
           url: https://example-console.internal.jterrazz.com/
@@ -2452,7 +2523,11 @@ web-tailnet-with-storage in prod:
       namespace: example-console-prod
       owner: studio
       repository: jterrazz/example-console
+      selector:
+        studio.jterrazz.com/unit: example-console
       title: Example console
+      volumePaths:
+        - /srv/studio/volumes/applications/example-console/prod/data
       volumes:
         - data
       workloads:
@@ -2501,7 +2576,7 @@ web-tailnet-with-storage in prod:
         universalAuth:
           credentialsRef:
             secretName: infisical-credentials
-            secretNamespace: platform-secrets
+            secretNamespace: services-secrets
           secretsScope:
             envSlug: prod
             projectSlug: studio-ci
@@ -2538,8 +2613,8 @@ web-tailnet-with-storage in prod:
         name: example-console-data
         namespace: example-console-prod
       hostPath:
-        path: /var/lib/k8s-data/example-console-prod
-        type: DirectoryOrCreate
+        path: /srv/studio/volumes/applications/example-console/prod/data
+        type: Directory
       persistentVolumeReclaimPolicy: Retain
       storageClassName: manual
   8: |

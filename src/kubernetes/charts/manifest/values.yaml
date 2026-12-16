@@ -27,9 +27,6 @@ health:
 
 environments: {}
 
-# invariant: "shared" is one release in namespace <app> for every environment; empty, one release
-# per `environments` key.
-scope: ""
 
 # invariant: what every workload starts from; a manifest overrides a key, never this block.
 defaults:
@@ -54,7 +51,7 @@ defaults:
 
 # invariant: set by the deployer (the helmfile here, app CI there), never written in a manifest.
 context:
-  # invariant: an Application's: a key of `environments`, or `shared`.
+  # invariant: an Application's: a key of `environments`.
   environment: ""
   # invariant: an Application's image, by digest; a workload that names its own keeps it.
   image: ""
@@ -72,11 +69,5 @@ context:
     alerts: {}
   # invariant: `catalog` renders the unit's catalog entry and nothing else (src/scripts/catalog.sh).
   emit: ""
-  # invariant: replaces files/catalog.yaml when set; the unit tests' fixture.
+  # invariant: replaces files/generated/catalog.yaml when set; the unit tests' fixture.
   catalog: {}
-  # invariant: replaces files/secrets-path-overrides.yaml when set; the unit tests' fixture.
-  secretsPathOverrides: {}
-  # invariant: no credential: the pull secret is synced from this Infisical project.
-  registry:
-    server: registry.internal.jterrazz.com
-    infisicalProject: studio-ci

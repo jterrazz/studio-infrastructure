@@ -45,8 +45,7 @@ runtime:
 storage:
   data:
     size: 100Mi
-    # outside: the directory keeps the name the unit had as an application, studio-intelligence.
-    path: /var/lib/k8s-data/studio-intelligence
+    path: /srv/studio/volumes/services/ai/cli-proxy-api/data
 
 connections:
   exposes:
@@ -56,7 +55,7 @@ connections:
       to: [signews-api]
       capability:
         env:
-          GATEWAY_AI_BASE_URL: http://cli-proxy-api.platform-ai.svc.cluster.local:8317/v1
+          GATEWAY_AI_BASE_URL: http://cli-proxy-api.services-ai.svc.cluster.local:8317/v1
     # invariant: the host names the contract a client configures, never the unit: a new gateway
     # software keeps it.
     - name: web

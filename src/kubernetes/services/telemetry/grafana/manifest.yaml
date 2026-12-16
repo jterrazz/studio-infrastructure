@@ -16,18 +16,18 @@ runtime:
     name: grafana
     # hazard: grafana.db migrates on first boot, irreversibly; rollback is a data restore.
     version: 15.1.0
-    # invariant: a .gotmpl, so the helmfile renders the admin password from the deploy's environment.
-    values: upstream/values.yaml.gotmpl
-    # invariant: the operator's template, not Helm's: the contact points, with the Slack webhook
-    # inside, as the file upstream/values.yaml.gotmpl mounts from grafana-secrets (ADR-028).
+    values: upstream/values.yaml
+    # invariant: the admin login and the contact point share the Secret the operator owns.
     secretTemplates:
+      admin-user: upstream/admin-user.txt
+      admin-password: upstream/admin-password.txt
       contact-point-slack.yaml: upstream/contact-point-slack.yaml
 
 storage:
   data:
     size: 1Gi
     # value: in the VM, off virtiofs; a repave resets logins and history only (ADR-008).
-    path: /var/lib/grafana-node-local
+    path: /var/lib/studio/volumes/services/telemetry/grafana/data
 
 connections:
   exposes:
