@@ -128,8 +128,8 @@ sidecar_env=(env -i "PATH=$PATH" "GRAFANA_FOLDERS_URL=$GRAFANA_FOLDERS_URL" "FOL
 
 # invariant: `state <json>` is all Grafana holds; `provide <uid...>` is every rule file the sidecar wrote.
 state() { python3 -c 'import json,sys; s=json.loads(sys.argv[1]); s.setdefault("log", []); json.dump(s, open(sys.argv[2], "w"))' "$1" "$work/state.json"; }
-provide() { rm -f "$work/rules"/*.yaml; printf 'groups:\n' > "$work/rules/units.yaml"; for uid in "$@"; do printf '  - uid: %s\n' "$uid" >> "$work/rules/units.yaml"; done; }
-run() { local code=0; "${sidecar_env[@]}" python3 "$SCRIPT" > "$work/$1.out" 2> "$work/$1.err" || code=$?; echo "$code" > "$work/$1.code"; }
+provide() { expected=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$@"); rm -f "$work/rules"/*.yaml; printf 'groups:\n' > "$work/rules/units.yaml"; for uid in "$@"; do printf '  - uid: %s\n' "$uid" >> "$work/rules/units.yaml"; done; }
+run() { local code=0; "${sidecar_env[@]}" python3 "$SCRIPT" "$expected" > "$work/$1.out" 2> "$work/$1.err" || code=$?; echo "$code" > "$work/$1.code"; }
 q() { python3 -c "import json,sys; s=json.load(open('$work/state.json')); print($1)"; }
 tree() { q '" ".join(sorted(f["title"] + "@" + str(next((p["title"] for p in s["folders"] if p["uid"] == f["parent"]), "")) for f in s["folders"]))'; }
 
@@ -161,6 +161,20 @@ state '{"folders": [
   {"uid": "contract-probe-prober-refusing", "folder": "ag7crwuimehvkb"}]}'
 # shellcheck disable=SC2086
 provide platform-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag $PROBER_RULES
+printf 'contactPoints:\n  - uid: contact-only\n' > "$work/rules/contact.yaml"
+saved=$expected
+expected='["unrelated"]'
+run partial
+check "a partial sidecar cannot delete rules" has "$work/partial.err" "differ from delivered"
+expected=$saved
+printf '  - uid: replaced\n' >> "$work/rules/units.yaml"
+expected=$(python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])+["replaced"]))' "$saved")
+run stale
+check "an unprovisioned UID blocks cleanup even with extra rules" has "$work/stale.err" "missing or paused"
+check "a failed comparison did not delete anything" equals "$(q 'len(s["log"])')" 0
+# shellcheck disable=SC2086
+provide platform-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag $PROBER_RULES
+printf 'contactPoints:\n  - uid: contact-only\n' > "$work/rules/contact.yaml"
 run prod
 check "authenticates with the rendered alerts sidecar environment" equals "$(cat "$work/prod.code")" 0
 check "production's state: nothing on stderr" equals "$(cat "$work/prod.err")" ""

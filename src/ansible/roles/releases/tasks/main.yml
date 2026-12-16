@@ -140,14 +140,31 @@
   changed_when: false
   when: platform_helm_wait | default(true) | bool
 
+# invariant: compare the sidecar and Grafana with the rules delivered by every owner.
+- name: Read the alert ConfigMaps the sidecar watches
+  ansible.builtin.command:
+    cmd: kubectl get configmaps --all-namespaces --selector=grafana_alert=1 -o json
+  register: grafana_alert_maps
+  changed_when: false
+  when: platform_helm_wait | default(true) | bool
+
 # hazard: nothing else removes a folder or an orphaned rule: a fresh database can race the two
 # sidecars into twin folders of one title, a unit that moves folder (charts/manifest 2.2.0, a
 # renamed owner) leaves its old one, and a removed rule file leaves its rules (ADR-041).
 - name: Bring Grafana's folders back to the tree
   ansible.builtin.command:
-    argv: [kubectl, exec, -i, -n, platform-telemetry, deploy/grafana, -c, grafana-sc-alerts, --, python3, "-"]
+    argv: [kubectl, exec, -i, -n, platform-telemetry, deploy/grafana, -c, grafana-sc-alerts, --, python3, "-", "{{ grafana_rule_ids | to_json }}"]
     stdin: "{{ lookup('ansible.builtin.file', 'grafana-folders.py') }}"
+  vars:
+    grafana_rule_ids: >-
+      {{ (grafana_alert_maps.stdout | from_json)['items']
+         | map(attribute='data') | map('dict2items') | flatten | map(attribute='value')
+         | map('from_yaml') | map(attribute='groups') | flatten
+         | map(attribute='rules') | flatten | map(attribute='uid') | list }}
   register: grafana_folders
+  retries: 5
+  delay: 10
+  until: grafana_folders.rc == 0
   # invariant: only a deletion is a change; a twin it leaves is named on every run, and is no change.
   changed_when: grafana_folders.stdout_lines | select('match', '^deleted ') | list | length > 0
   when: platform_helm_wait | default(true) | bool
