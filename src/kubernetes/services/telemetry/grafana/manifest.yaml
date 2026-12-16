@@ -15,7 +15,7 @@ runtime:
     repository: https://grafana-community.github.io/helm-charts
     name: grafana
     # hazard: grafana.db migrates on first boot, irreversibly; rollback is a data restore.
-    version: 14.9.0
+    version: 15.0.0
     # invariant: a .gotmpl, so the helmfile renders the admin password from the deploy's environment.
     values: upstream/values.yaml.gotmpl
     # invariant: the operator's template, not Helm's: the contact points, with the Slack webhook
