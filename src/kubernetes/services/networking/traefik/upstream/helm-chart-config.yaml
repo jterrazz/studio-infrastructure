@@ -101,9 +101,13 @@ spec:
     # routed app has without instrumenting anything (studio-infrastructure / Ingress, ADR-027).
     # value: buckets from 50ms to a minute: the default four (0.1, 0.3, 1.2, 5) put every p95 at
     # 95ms or 5s, and a server-rendered page or a streamed answer runs past 5s.
+    # invariant: also per router, one IngressRoute: two hosts on one Service are told apart, so a
+    # retired host's route (`<unit>-retired-<label>`) is counted down to zero before it goes
+    # (Host > Ingress, Retired hosts). Routers number the routes, about thirty.
     metrics:
       prometheus:
         addServicesLabels: true
+        addRoutersLabels: true
         buckets: "0.05,0.1,0.25,0.5,1,2.5,5,10,30,60"
 
     # invariant: a route names Services and Middlewares of its own namespace alone, so no unit

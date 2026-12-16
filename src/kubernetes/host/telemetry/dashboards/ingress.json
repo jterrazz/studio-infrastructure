@@ -1070,6 +1070,174 @@
         "w": 12,
         "h": 10
       }
+    },
+    {
+      "type": "row",
+      "title": "Retired hosts",
+      "collapsed": false,
+      "id": 17,
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Requests on each retired host, last 7 days",
+      "description": "A host being renamed stays served by a route `<unit>-retired-<label>` until it counts no request for 7 days in a row; then its entry goes (TODO.md, Retired names). Always the last 7 days, whatever the range. No row: no retired host was called.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "sum by (route) (label_replace(increase(traefik_router_requests_total{router=~\".+-retired-.+\"}[7d]), \"route\", \"$1\", \"router\", \"^(?:.+?-(?:prod|staging)|platform-[a-z]+|services-[a-z]+|studio-[a-z]+)-(.+-retired-[a-z0-9-]+)-[0-9a-f]{20}@kubernetescrd$\"))",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "requests (7 d)"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "requests (7 d)",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "No request on a retired host",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 18,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "table",
+      "title": "Last request on each retired host",
+      "description": "From Traefik's access lines (90 days): which retired host was still called over the range, how often, and when last. No caller is kept (ADR-027).",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteName:~\"-retired-\" | stats by (RequestHost) count() requests, max(_time) last_request",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "RequestHost": 0,
+              "requests": 1,
+              "last_request": 2
+            },
+            "renameByName": {
+              "RequestHost": "host",
+              "last_request": "last request"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No request on a retired host",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 19,
+      "gridPos": {
+        "x": 12,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      }
     }
   ],
   "refresh": "1m",
