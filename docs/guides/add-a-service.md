@@ -101,10 +101,14 @@ storage:
   the line to `charts/manifest/tests/storage_paths_test.yaml`.
 - **Create the directory before the first deploy.** A volume is
   `hostPath.type: Directory` and refuses a directory that does not exist,
-  and no deploy creates one on a node that holds data:
+  and no deploy creates one on a node that holds data. For a new Service
+  only, substitute the reviewed manifest and volume key. Verify the Mac
+  share is mounted and the path unused before creating it.
 
   ```bash
-  orb -m studio-infrastructure -u root mkdir -p /srv/studio/volumes/services/<capability>/<service>/data
+  manifest=src/kubernetes/services/analytics/example/manifest.yaml
+  directory=$(yq -er '.storage.data.path' "$manifest")
+  orb -m studio-infrastructure -u root mkdir -p "$directory"
   ```
 
 - **Decide its backup.** Every volume is exported nightly unless it says
@@ -137,13 +141,15 @@ storage:
 
 ```bash
 make generate      # the catalog lists every Service: regenerate it
+# invariant: bump the manifest chart and append its digest here (Develop).
 make reference     # the generated reference pages
+make alerts-reference  # include the new checks and rules
 make check         # renders it, judges it, runs the snapshots
 make render-diff   # what it adds to the cluster, and nothing else
 ```
 
-The catalog is packaged in the chart, so a new Service bumps the chart's
-version and digest ([Develop](develop.md#before-you-commit)). Read the
+The catalog is packaged in the chart. Before `make reference`, record the
+new version and digest ([Develop](develop.md#before-you-commit)). Read the
 snapshot diff before `helm unittest -u` accepts it.
 
 ## Prove it
@@ -160,7 +166,7 @@ A merge deploys it ([Release](release.md)). Then:
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
 | The helmfile fails on `identity.name` | the name differs from the folder | rename one |
-| The pod stays `ContainerCreating` with a hostPath error | the volume's directory does not exist | create it on the node (step 4) |
+| The pod stays `ContainerCreating` with a hostPath error | the volume's directory does not exist | verify the share first. Create only for a new install (step 4) |
 | The pod crash-loops on permissions | the image cannot run as uid 1000, or the directory's owner is wrong | a commented `securityContext`, or `chown` the directory |
 | `InfisicalSecret` is not `Ready` | the folder or a key is missing | the founder creates it in Infisical |
 | A consumer's render fails | this Service's `to` does not name it | add it, `make generate`, bump the chart |

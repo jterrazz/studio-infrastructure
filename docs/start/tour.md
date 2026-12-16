@@ -32,15 +32,12 @@ sequenceDiagram
   participant T as cloudflared
   participant R as Traefik
   participant W as signews-web
-  participant A as signews-api
 
   V->>CF: https://sig.news
   CF->>T: down a tunnel the cluster opened
   T->>R: entrypoint "tunnel"
   R->>W: the route for host sig.news
 
-  W->>A: fetches stories, inside the cluster
-  A-->>W: JSON
   W-->>V: the page
 ```
 
@@ -55,9 +52,10 @@ sequenceDiagram
    own repository, says `host: sig.news` and `to: [internet]`, and because
    this repository's policy file grants that hostname to that application.
    Open `src/kubernetes/policy/applications.yaml`.
-5. **The call inside.** signews-web calls signews-api. It may, because one
-   manifest says it consumes the API and the other says it exposes to the
-   site. Had either line been missing, the network would have refused.
+5. **The response.** The site returns the page through the same chain.
+   Its Record lists `internet` as its dependency. There is no direct
+   pod-to-pod flow to signews-api. For an example of a two-sided flow,
+   follow the gateway to OpenKnowledge in [Connections](../concepts/connections.md).
 
 The private side works the same way with a different door: open
 `https://grafana.internal.jterrazz.com` from a device on the tailnet and you
@@ -80,11 +78,12 @@ flowchart LR
 1. **The edit.** One number in the unit's folder. Nothing else in the
    repository names Grafana's memory.
 2. **The check.** CI renders every unit, runs the charts' tests, and
-   rehearses the upgrade on a disposable cluster: the previous commit is
+   rehearses the upgrade on a disposable cluster: the pull request base is
    deployed, then the new one on top.
 3. **The deploy.** After the merge, the same pipeline joins the tailnet and
    runs the helmfile on the node. The helmfile lists no service: it reads
-   the folders and makes one release per unit.
+   the folders. A vendor chart gets a separate companion release for the
+   policies, storage and Record.
 4. **The proof.** A test suite then questions the live cluster from inside
    the tailnet and from the plain internet: do the routes answer, are the
    private hosts really private, is every volume bound.
@@ -106,8 +105,8 @@ flowchart TB
   grafana --> relay["studio-alerts"]
   relay --> slack["Slack: one message,<br/>edited until resolved"]
 
-  prober --> healthz["health.jterrazz.com/healthz"]
-  monitor["An external monitor"] --> healthz
+  healthz["health.jterrazz.com/healthz"] -->|GET| prober
+  monitor["External monitor, once configured"] --> healthz
   monitor --> founder(["The founder"])
   slack --> founder
 ```
@@ -116,14 +115,16 @@ flowchart TB
    manifest. Nobody registered it with a monitoring system.
 2. **The probe.** The prober lists every unit's Record and runs what it
    finds. A unit deployed yesterday is checked today.
-3. **The rule.** One Grafana rule covers every check of every unit. After
+3. **The rule.** One Grafana rule covers service checks. Detail checks explain
+   failures in Studio OS. After
    the failure has lasted its confirmation time, it fires.
 4. **The message.** A small relay turns it into one Slack message that says
    who is affected and what to do first, and edits that same message when
    the problem ends.
 5. **The outside witness.** If the whole Mac were down, none of the above
-   would run. So a monitor outside the machine polls one public address,
-   which answers 200 only while no critical check is failing.
+   would run. The [external monitor](../guides/connect-alert-monitors.md)
+   must be configured separately. The public endpoint returns 200 only
+   with a fresh verdict and no confirmed critical service failure.
 
 [Health](../concepts/health.md) and [Alerting](../concepts/alerting.md)
 explain the choices, and the [alert catalogue](../reference/alerts.md) lists

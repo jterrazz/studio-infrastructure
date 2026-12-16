@@ -63,10 +63,10 @@ nothing: it is one unit.
 | host | namespace | `host` | `host` |
 | host | Infisical folder | `/host` | `/host` |
 | host | Grafana folder | `Host` | `Host` |
-| service | namespace | `services-%s` | `services-telemetry` |
-| service | Infisical folder | `/services/%s/%s` | `/services/telemetry/grafana` |
-| service | volume directory root | `/srv/studio/volumes/services/%s/%s` | `/srv/studio/volumes/services/telemetry/grafana` |
-| service | Grafana folder | `Services/%s/%s` | `Services/telemetry/grafana` |
+| service | namespace | `services-%s` | `services-analytics` |
+| service | Infisical folder | `/services/%s/%s` | `/services/analytics/openpanel` |
+| service | volume directory root | `/srv/studio/volumes/services/%s/%s` | `/srv/studio/volumes/services/analytics/openpanel` |
+| service | Grafana folder | `Services/%s/%s` | `Services/analytics/openpanel` |
 | application | namespace | `%s-%s` | `signews-api-prod` |
 | application | Infisical folder | `/applications/%s` | `/applications/signews-api` |
 | application | volume directory root | `/srv/studio/volumes/applications/%s/%s` | `/srv/studio/volumes/applications/signews-api/prod` |

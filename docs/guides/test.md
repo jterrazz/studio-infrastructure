@@ -62,13 +62,14 @@ a Service's consent to its client.
 ## 1. Run the tree-side checks
 
 `make check` (alias `make lint`) is the local form of the Check workflow's
-tree-side jobs. CI calls the same targets, so a green check here is the same
-verdict.
+tree-side jobs. CI also runs the isolated Grafana engine and, on platform
+changes, the upgrade test.
 
 | Target | Proves |
 | --- | --- |
 | `make check-versions` | the generated pip and Galaxy requirements match `versions.yaml` |
-| `make check-alerts` | every rule's threshold and pending period on synthetic series, and the generated alert catalogue is current |
+| `make check-reference` | generated reference pages match their sources |
+| `make check-alerts` | every metric rule's threshold and pending period on synthetic series, and the generated alert catalogue is current |
 | `make check-scripts` | ShellCheck on every script and shell proof, then the offline script and role tests, the nightly export against a fake cluster included |
 | `make check-ansible` | ansible-lint, the registry accounts on synthetic input, and a syntax check of each playbook with its inventory |
 | `make check-charts` | generated files fresh, names against the grammar, the chart's digest, `helm lint`, strict unit tests and snapshots of both charts, every unit's own shell proof, release ordering |
@@ -77,7 +78,8 @@ verdict.
 | `make check-docs` | the manual's layout, Markdown, prose gates, comment keywords, names, credentials |
 | `make check-specs` | types, lint, format and test conventions of the specs project |
 
-Each target needs its tools (`make check-tools` lists them). The chart
+`make check-tools` lists common dependencies. The PostgreSQL test in
+`make check-scripts` also needs a running Docker engine with free space. The chart
 checks need the network for upstream charts and schema catalogs.
 
 ### The fixtures are the validation contract
@@ -123,7 +125,7 @@ false critical alerts came from an inverted comparison and a wrong JSON
 index. Two tools exist
 ([ADR-044](../decisions/044-only-actionable-service-failures-notify.md)):
 
-- **`make check-alerts`** replays each rule on synthetic time series
+- **`make check-alerts`** replays each metric rule on synthetic time series
   written beside it (`<unit>/tests/<group>.cases.yaml`): when it must stay
   silent, when it must fire, when it must clear. It needs no cluster.
 - **`make test-alert-engine`** starts real engines in isolated containers
@@ -228,7 +230,9 @@ make test-admission KUBECONFIG=<a k3d kubeconfig>   # a throwaway cluster only
 `make smoke CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then `./kubeconfig.yaml`,
 instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset. The
 admission specs impersonate application identities and create namespaces,
-which is why they refuse to run without an explicit throwaway `KUBECONFIG`.
+so supply a
+disposable cluster only. The Makefile checks that `KUBECONFIG` is set.
+It cannot verify that the cluster is disposable.
 
 ## 4. Test the backups for real
 

@@ -12,7 +12,8 @@ Sources: `src/kubernetes/policy/applications.yaml` and
 
 **Every line is a grant.** Removing one removes a right at the next deploy;
 adding one is a decision of the platform about someone else, reviewed as such.
-An application absent from the first table deploys nothing.
+An application absent from the first table has no host or special grant.
+Admission still derives its default namespace rights from its repository.
 
 ## Applications
 

@@ -32,11 +32,9 @@ unpacking every line it scans.
   query language, so the uid is the store's own name.
 - **Backing logs up.** Telemetry is disposable (`backup: none`). It also keeps client
   addresses from leaving the machine with an offsite copy.
-- **Using it for legal logs.** The hosting obligation to keep identification data for
-  about a year applies to hosts of third-party content, which the estate is not today.
-  If an application ever opens accounts, the audit table belongs in that application's
-  database, purged at 12 months and backed up with it. 90 days here is within the
-  6 to 12 months recommended for access logs. To be validated by a lawyer on that day.
+- **Using the telemetry store as an audit log. Its retention and backups
+  serve operations. Review any audit requirement separately before
+  collecting identifying data.
 
 ## What can go wrong
 

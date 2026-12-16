@@ -46,10 +46,12 @@ flowchart LR
   answers 401 without the password. The route's smoke contract is that 401, so a lock
   that falls open fails the smoke test and the derived `web` check.
 - `/mcp` is left off the tailnet's route (`except: [/mcp]`) and passes the front door
-  without a password. Its NetworkPolicy admits the MCP gateway's pod and the prober
-  alone, and the gateway, which holds the client identities, is its whole boundary
+  without a password. The gateway checks client identities. The prober
+  also dials the front door directly. NetworkPolicy allows traffic by
+  port, so the route exclusion matters even for callers on the tailnet
   ([Gateways](../../../../../docs/concepts/gateways.md#the-mcp-door)).
-- It reaches `github.com` and nothing else outside.
+- The server uses `internet` to sync with GitHub. Its egress rule does
+  not limit connections to one domain.
 
 ## What was rejected
 
@@ -57,8 +59,8 @@ flowchart LR
   anyone on the tailnet with no login, and the API deletes pages. The security review
   of that day added the front door.
 - **A Traefik basic-auth middleware.** The lock would live in the route, outside the
-  unit, and a second route could bypass it. As a workload of the unit, nothing reaches
-  the server without passing it.
+  unit, and a second route could bypass it. The front door checks the password on
+  editor traffic before forwarding to the server.
 - **`/mcp` on a hostname.** An MCP server never has a host of its own: it is a path of
   the gateway.
 - **A distroless image.** OpenKnowledge shells out to `git` for history and sync and to

@@ -38,7 +38,7 @@ therefore land in the same nested folders, by title, with no folder uid written.
   2026-12-15, chart 2.3.0; it was `Services/telemetry/platform`). The unit is
   of kind `Host`, from which the chart derives the folder; its name, release
   and namespace are `host`, and its dashboard and rule uids `host-<kind>` and
-  `host-<problem>` (they were `platform*` until chart 3.0.0). The prober is an Application:
+  `host-<problem>` (the UID rename shipped with the 2.6.0 changes on 2026-12-16). The prober is an Application:
   `Applications/studio-prober`, its `Studio` dashboard included.
 - **No name says the unit twice** (revised 2026-12-15, chart 2.3.0): the folder
   names the unit, so nothing under it repeats it. A dashboard is titled by its
@@ -49,8 +49,12 @@ therefore land in the same nested folders, by title, with no folder uid written.
   problem (`Event-loop lag high`); one that starts with the unit's name fails,
   and so do two rules of one title in the unit. Grafana then reads
   `Applications > signews-api > runtime > Event-loop lag high` and
-  `Applications > jterrazz-web > Service`. Dashboard uids, rule uids and rule
-  ids do not move, so links and state history are kept.
+  `Applications > jterrazz-web > Service`. The title-only change preserved rule IDs.
+- **A UID change separates rule histories.** Grafana's annotations on 2026-12-16
+  still showed `platform-scrape-target-down` under ID 6 and
+  `platform-certificate-expiring` under ID 7. Their `host-*` successors
+  had IDs 28 and 22. Earlier events remain under the old IDs and do not
+  appear as a continuation of the new rules.
 - **A rules document is keyed by its unit too** (chart 2.3.0): `<unit>.<file>.yaml`
   in the unit's ConfigMap, since the alerts sidecar writes every unit's into one
   directory, beside the contact point's file: keyed by the file's name alone, two
@@ -62,8 +66,8 @@ therefore land in the same nested folders, by title, with no folder uid written.
   merges twin folders and removes every emptied folder, deepest first. A twin
   that holds content of its own (rules, dashboards: a provisioned dashboard
   refuses the API's DELETE) is left and named, never forced: it empties when its
-  unit renders into the derived path, and a later run removes it. The task
-  never fails on what Grafana holds (`src/kubernetes/services/telemetry/grafana/tests/grafana-folders.test.sh`,
+  unit renders into the derived path, and a later run removes it. Missing or paused rules and a mismatch between sidecar files and
+  ConfigMaps stop cleanup and can fail a deploy (`src/kubernetes/services/telemetry/grafana/tests/grafana-folders.test.sh`,
   from production's two `studio-prober` folders of 2026-12-15).
 
 ## Consequences

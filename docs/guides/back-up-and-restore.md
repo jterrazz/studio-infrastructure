@@ -20,29 +20,30 @@ here is the founder's: an outage is acceptable, a loss of data is not.
 
 Two copies, both taken by the node itself (the `backup` role), both encrypted
 with [age](https://age-encryption.org) to one public key. The node holds no
-secret: the private half, `BACKUP_AGE_IDENTITY`, is in Infisical `/host` and
+secret: The private half, `BACKUP_AGE_IDENTITY`, is in Infisical `/host` and
 is needed only to restore
 ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)).
 
 ```mermaid
 flowchart LR
-  V[("/srv/studio/volumes<br/>every persistent volume")]
+  V[("Mac volumes except the registry")]
 
-  V -->|"02:30 every night<br/>nothing stops"| E["Export<br/>one file per volume"]
+  V -->|"02:30 every night<br/>nothing stops"| E["Export<br/>eligible volumes"]
+  G["Grafana in VM"] --> E
   V -->|"03:30 first Sunday<br/>every workload stops"| S["Snapshot<br/>one tar of the tree"]
 
   E --> ED["~/studio/exports/&lt;stamp&gt;/<br/>seven nights kept"]
   S --> SD["~/studio/backups/snapshot-*.tar.gz.age<br/>three kept"]
 
-  ED -->|"make export-drill"| P["Proved restorable"]
-  SD -->|"make backup ARGS=--verify"| P
+  ED -->|"make export-drill"| P["Export loaded and compared"]
+  SD -->|"make backup ARGS=--verify"| Q["Snapshot listing"]
   ED -. "TODO: offsite copy" .-> O["Another provider"]
 ```
 
 | Copy | When | Holds | Stops | Kept |
 | --- | --- | --- | --- | --- |
 | export | every night at 02:30 | each volume the way its content asks, one folder per night | nothing | seven nights |
-| snapshot | the first Sunday of the month at 03:30 | a tar of the whole volume tree but the registry | every workload, two to four minutes | three |
+| snapshot | the first Sunday of the month at 03:30 | a tar of Mac volumes except the registry | every workload, two to four minutes | three |
 
 Both folders sit on the Mac, beside the data, under `~/studio/` (mode 0700).
 The node reaches them through the same share as the volumes:
@@ -57,8 +58,10 @@ The export reads the cluster each night and holds no list
 
 - a volume mounted by a PostgreSQL pod is a `pg_dumpall`;
 - by a ClickHouse pod, a `BACKUP`;
-- any other volume, a tar of its directory in which each SQLite database is a
-  consistent copy taken with the node's own `sqlite3`.
+- any other eligible volume, a tar plus separate `VACUUM INTO` copies
+  for recognised SQLite files (`.sqlite`, `.sqlite3` or `.db` up to three
+  levels deep). Check the index for a separate row for every live database.
+  A deeper file can end up in the tar without a consistent SQLite copy.
 
 A new volume is therefore exported without anyone registering it. After a
 boot or a snapshot the export waits up to ten minutes for the database pods;
@@ -79,6 +82,7 @@ it is empty and should stay so.
 | VictoriaMetrics, VictoriaLogs, VictoriaTraces | telemetry is disposable: losing history is accepted, and logs carry addresses that should not travel. The monthly snapshot is their only copy |
 | The registry (`zot`) | every image is rebuilt from its repository; it is in neither copy |
 | Queues and caches (OpenPanel's Redis) | rebuilt by their writers |
+| Plan’s pre-migration dumps | the database has its own export |
 | Staging volumes | staging data is reproducible |
 
 Two limits are known and deferred in `TODO.md`. Both copies sit on the same
@@ -113,6 +117,11 @@ is written only when every export of a night succeeded;
 | `make backup` | a snapshot now: every workload stops for two to four minutes |
 | `make backup ARGS=--verify` | decrypts the newest snapshot with `BACKUP_AGE_IDENTITY` and lists what it holds |
 
+Treat `--verify` as a listing. The remote shell reports the last command
+of a pipeline, so its success alone cannot prove decryption. Check the
+archive separately with `pipefail` before depending on it
+([Repave](repave-the-cluster.md#2-verify-recovery-before-the-outage)).
+
 The scripts read the private key from the environment, else from Infisical
 with the identity in `.env`; it travels on stdin and never in an argument,
 where `ps` would show it.
@@ -131,7 +140,7 @@ make export-drill ARGS="--only postgres,sqlite"    # the ClickHouse container ta
 ```
 
 SQLite and file archives must match exactly. A PostgreSQL or ClickHouse table
-may drift by ten rows or 2%, since the source was live between its count and
+may drift by the larger of ten rows and 2%, since the source was live between its count and
 its dump. Run the drill after any change to the export and before trusting a
 night for a migration: an alert proves a night was written, only the drill
 proves it loads. The drill runs by hand because it needs the private key and
@@ -139,10 +148,12 @@ docker; nothing alerts when nobody ran it (`TODO.md`).
 
 ## 3. Restore one thing from an export
 
-Every command below reads the private key from a file holding
-`BACKUP_AGE_IDENTITY`. `age` is on the node (`orb -m studio-infrastructure -u
-root`), which sees the exports under `/mnt/mac`. Stop the consumer first and
-start it after, each time.
+Use an isolated restore target and a verified night. Stop the consumers,
+preserve their original data and check the archive names in `index.tsv`.
+Run the examples from the night's directory with `IDENTITY_FILE` pointing
+at an operator-controlled age identity. Keep it off the node. The examples use the Mac share for file access.
+Verify that `kubectl` targets the isolated cluster before loading data. Use Bash with `set -euo pipefail`
+and `umask 077`. Start consumers only after verification.
 
 ### PostgreSQL
 
@@ -152,7 +163,7 @@ databases, so it loads into an empty server: stop the pod, move the volume's
 restores into the same or a newer major.
 
 ```bash
-age -d -i <identity file> plan-postgres.pgdumpall.sql.gz.age | gunzip \
+age -d -i "$IDENTITY_FILE" plan-postgres.pgdumpall.sql.gz.age | gunzip \
   | kubectl exec -i -n services-workspace deploy/plan-postgres -- \
       sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
 ```
@@ -165,17 +176,16 @@ and the dump then sets the role's password and fills the database. Any other
 ### ClickHouse
 
 The file is `<volume>.clickhouse.tar.age`. Put the archive back where
-ClickHouse reads backups, as its user, and restore into a server that does
-not hold the databases (`DROP DATABASE openpanel` first, or an emptied
-volume):
+ClickHouse reads backups, with read access for its user, and restore into a server that does
+not hold the databases. Keep the original volume intact.
 
 ```bash
-backups=/srv/studio/volumes/services/analytics/openpanel/clickhouse/backups
-age -d -i <identity file> openpanel-clickhouse.clickhouse.tar.age > $backups/restore.tar
-chown 101:101 $backups/restore.tar
+backups=$HOME/studio/volumes/services/analytics/openpanel/clickhouse/backups
+age -d -i "$IDENTITY_FILE" openpanel-clickhouse.clickhouse.tar.age > "$backups/restore.tar"
+test -s "$backups/restore.tar"
 kubectl exec -n services-analytics deploy/openpanel-clickhouse -- \
   clickhouse-client --query "RESTORE ALL FROM File('restore.tar')"
-rm $backups/restore.tar
+rm "$backups/restore.tar"
 ```
 
 ### SQLite
@@ -186,10 +196,14 @@ remove the old database's `-wal` and `-shm`, which belong to the file being
 replaced:
 
 ```bash
-data=/srv/studio/volumes/applications/example-api/prod/data
-age -d -i <identity file> example-api-prod-data.database_main.sqlite.sqlite.gz.age | gunzip \
-  > $data/database/main.sqlite
-rm -f $data/database/main.sqlite-{wal,shm}
+data="$HOME/studio/volumes/applications/example-api/prod/data"
+dest="$data/database/main.sqlite"
+tmp=$(mktemp "$dest.restore.XXXXXX")
+age -d -i "$IDENTITY_FILE" example-api-prod-data.database_main.sqlite.sqlite.gz.age | gunzip > "$tmp"
+test -s "$tmp"
+test "$(sqlite3 -readonly "$tmp" 'PRAGMA integrity_check')" = ok
+mv "$tmp" "$dest"
+rm -f "$dest-wal" "$dest-shm" "$dest-journal"
 ```
 
 Grafana's database is `grafana-data.grafana.db.sqlite.gz.age`, restored to
@@ -204,8 +218,8 @@ home, and what sits beside a SQLite database. It holds the volume's directory
 without its live SQLite databases, so restore those from their own export:
 
 ```bash
-age -d -i <identity file> paperclip-home.files.tar.gz.age \
-  | tar -xzf - -C /srv/studio/volumes/services/ai/paperclip/home
+age -d -i "$IDENTITY_FILE" paperclip-home.files.tar.gz.age \
+  | tar -xzf - -C "$HOME/studio/volumes/services/ai/paperclip/home"
 ```
 
 Paperclip is two exports of one night, `paperclip-postgres` and
@@ -214,15 +228,20 @@ stores, so restore both from the same stamp.
 
 ## 4. Restore the whole tree from a snapshot
 
-Reach for the snapshot when a whole tree is gone. All persistent state is
-`/srv/studio/volumes` on the node:
+Extract into an empty staging directory on the Mac. The first path
+component in the archive is `volumes/`. Check the listing and the contents
+before switching a stopped workload to the restored tree. Restore Grafana
+separately from its export. Supply the verified archive path as `SNAPSHOT`.
 
 ```bash
-age -d -i <identity file> snapshot-<stamp>.tar.gz.age | tar -xzf - -C <target>
+set -euo pipefail
+umask 077
+target=$(mktemp -d "$HOME/studio/restore.XXXXXX")
+age -d -i "$IDENTITY_FILE" "$SNAPSHOT" | tar -xzf - -C "$target"
 ```
 
 ```text
-studio/volumes/
+volumes/
 ├── services/
 │   ├── ai/         cli-proxy-api/data, paperclip/{home,postgres}
 │   ├── analytics/  openpanel/{postgres,clickhouse,redis}
@@ -244,7 +263,7 @@ against.
   `make smoke`.
 - Row counts match the night's `counts.tsv.age` (the drill prints them).
 - The next night's export succeeds: `studio_export_last_run_failed` is 0 and
-  the night's `index.tsv` shows `ok` on every line.
+  the night's `index.tsv` shows `ok` for eligible exports and `skipped` only for expected exclusions.
 
 ## If it goes wrong
 

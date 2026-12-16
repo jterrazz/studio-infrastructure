@@ -84,8 +84,8 @@ upstream chart's. Nothing is translated twice. See [Units](units.md).
 ### 6. A boundary is enforced by construction, then proved
 
 A rule that depends on good behaviour is not a boundary. A flow needs the
-consent of both ends. An application can write only what its own manifest
-renders, and the API server refuses the rest. Every namespace denies by
+consent of both ends. Admission checks ownership and object shape. The API server never
+reads the application repository. Every namespace denies by
 default. Each gate has one place that enforces it and one check that proves
 it, listed in [Security](security.md).
 
@@ -115,9 +115,9 @@ gate that cannot run fails instead of passing empty. See
 
 ### 10. An alert is a request for action
 
-A message reaches the founder only when someone outside is affected, or when
-something irreversible is hours away, and a precise gesture exists. Everything
-else is displayed, not sent. See [Alerting](alerting.md).
+Critical alerts cover outside harm or imminent loss. Warnings reach a
+separate channel at any hour. Detail checks explain the symptom in Studio OS.
+See [Alerting](alerting.md).
 
 ## How a decision is made here
 
@@ -146,8 +146,7 @@ still meet in git history:
   capability. Secrets, dashboards and namespaces took the same tree. The
   cutover was rehearsed four times, then run step by step with no row lost.
 - **15 and 16 December 2026: names, paths and alerts.** Hostnames took the
-  contract's name, volumes moved to one derived root, every datastore was
-  upgraded, the two internal consoles merged into studio-os, and the alerts
+  contract's name, volumes moved to one derived root, PostgreSQL moved to 18, the two internal consoles merged into studio-os, and the alerts
   were redesigned around action.
 
 What remains open is in [TODO.md](../../TODO.md): the offsite backup, the move

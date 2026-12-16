@@ -2,7 +2,7 @@
 
 What an application's image owes the cluster. For someone writing or
 reviewing the Dockerfile of an application the platform deploys. The manifest
-chart runs every image the same way: as uid 1000, with its probes, its
+chart runs application images as uid 1000 by default, with its probes, its
 volumes and its startup task declared in `.infrastructure/manifest.yaml`
 ([the manifest reference](manifest.md)). An image that follows the rules
 below needs nothing else from the chart.
@@ -10,9 +10,9 @@ below needs nothing else from the chart.
 Why the image only starts the application, and the chart runs everything
 around it, is
 [ADR-030](../decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md).
-This page is part of [the deploy contract](deploy-contract.md). An image this
-repository builds itself, for a service whose upstream ships none, follows
-the same rules from its unit's `image/` folder ([CI](ci.md#deploy)).
+This page is part of [the deploy contract](deploy-contract.md). For an image built
+here, see the unit's `image/` folder and README. OpenKnowledge needs
+git and a shell for its startup script ([CI](ci.md#deploy)).
 
 ## The rules
 

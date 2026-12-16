@@ -44,9 +44,10 @@ flowchart LR
 - **No client key exists on purpose** (`api-keys` is empty). The applications its `to`
   names and the tailnet route are its whole boundary: adding a caller is a line in its
   `to`, reviewed here, plus the caller's own `consumes`.
-- It reaches the model providers and nothing else.
+- It uses `internet` for the provider and the management panel download.
+  The policy does not restrict outbound traffic to named domains.
 - Its check proves it lists models, not that the subscription answers: a completion
-  would spend the subscription on every probe. The two log rules are that proof.
+  would spend the subscription on every probe. The two log rules catch refresh errors and failed real calls.
 - The image is pinned by digest: this pod holds the model login, so a re-pushed tag must
   not reach it unreviewed.
 
@@ -92,7 +93,7 @@ flowchart LR
 
 ### Log in to Claude
 
-Both rules link here. A login is needed when the volume holds no working token: a fresh
+A login is needed when the volume holds no working token: a fresh
 volume, or a refresh token Claude no longer accepts. Two ways land the same token in
 `/data`; the running proxy picks the file up by itself, with no restart.
 

@@ -38,13 +38,13 @@ flowchart LR
 
 | What | How |
 | --- | --- |
-| Any Infisical-held secret of a unit | Change it in Infisical. The operator resyncs every 5 minutes (its default; no resource sets `syncConfig`). To force it: `kubectl delete pod -n services-secrets -l control-plane=controller-manager`. Then restart the workloads that read it. |
+| Any Infisical-held secret of a unit | Change it in Infisical. The chart sets `syncConfig.resyncInterval: 5m`. Verify reconciliation before restarting anything. Then restart the workloads that read it. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n services-networking`. |
 | `CLOUDFLARE_DNS01_TOKEN` | A new token (Zone, DNS, Edit on `jterrazz.com`) in `/host`, then `make deploy-platform`, which rewrites `cloudflare-api-token`; revoke the old one. |
 | `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on every public zone; Account, Cloudflare Tunnel, Edit) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n services-networking`; revoke the old one. |
 | The registry accounts | Two accounts overlapping, never a swap: [step 2](#2-rotate-the-registry-accounts). |
 | The CI deploy SSH key | `ssh-keygen -t ed25519`, the public half into `security_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy` (a host role, so never from CI). |
-| The MCP client tokens | Mint a new ServiceAccount token with the audience `gateway-mcp`, as the agentgateway README describes; the old one dies at its expiry. |
+| The MCP client tokens | Mint a new ServiceAccount token with the audience `gateway-mcp`, as the agentgateway README describes; the old one remains valid until expiry. For a leak, change the allowed client identity as well. |
 
 Why two Cloudflare tokens: the DNS01 one is cert-manager's alone and edits
 one zone; the records one belongs to external-dns and the deploy. A leak of
@@ -60,37 +60,26 @@ one. The push account's name alternates between `deploy` and `deploy-next`,
 the two names Zot grants write to; any other name only reads. Never print a
 value: read it from Infisical and pass it through the environment.
 
-1. **Add the new account to the server by hand.** List the live names:
-
-   ```bash
-   kubectl get secret registry-auth -n services-registry \
-     -o jsonpath='{.data.htpasswd}' | base64 -d | cut -d: -f1
-   ```
-
-   Append the new name's line, the password on stdin, never as an argument:
-
-   ```bash
-   kubectl get secret registry-auth -n services-registry \
-     -o jsonpath='{.data.htpasswd}' | base64 -d > /tmp/htpasswd
-   printf '%s' "$NEW_REGISTRY_PASSWORD" | htpasswd -niB "$NEW_REGISTRY_USERNAME" >> /tmp/htpasswd
-   kubectl create secret generic registry-auth -n services-registry \
-     --from-file=htpasswd=/tmp/htpasswd --dry-run=client -o yaml | kubectl apply -f -
-   rm -f /tmp/htpasswd
-   kubectl rollout restart deploy/zot -n services-registry   # Zot reads it at start
-   ```
+1. **Add the new account on the server.** During a maintenance window,
+   have the operator append a bcrypt entry to `registry-auth` in
+   `services-registry`, keeping the existing accounts. Supply the password
+   on standard input to `htpasswd`. Keep hashes out of terminal output,
+   shared temporary files, logs and shell history. Restart Zot and confirm
+   both accounts work before changing any clients. Pause competing deploys
+   during the overlap because bootstrap rewrites this Secret.
 
 2. **Store the new pair in the `studio-ci` project** (`REGISTRY_PUSH_*` or
    `REGISTRY_PULL_*`), generated without whitespace: a netrc line cannot
    carry one.
 
-3. **Resync** with `kubectl delete pod -n services-secrets -l
-   control-plane=controller-manager`; no application redeploy is needed.
+3. **Wait for the operator's next sync** on the five-minute interval.
+   A pull credential refresh needs no application redeploy.
 
 4. **Verify every namespace is fresh**: identical versions mean one
    Infisical revision, and every resource must be `Ready`.
 
    ```bash
-   kubectl get secret registry-credentials -A \
+   kubectl get secrets -A --field-selector metadata.name=registry-credentials \
      -o custom-columns='NS:.metadata.namespace,VERSION:.metadata.annotations.secrets\.infisical\.com/version'
    kubectl get infisicalsecret -A
    ```

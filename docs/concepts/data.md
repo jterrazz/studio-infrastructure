@@ -30,23 +30,23 @@ flowchart TB
   end
 
   subgraph vm["The node"]
-    link["/srv/studio (a link into the Mac's share)"]
+    link["/srv/studio/volumes (link to Mac)"]
     local["/var/lib/studio (local to the VM)"]
   end
 
   link --- volumes
-  link --- backups
+  jobs["Backup jobs"] -->|write beside resolved volumes| backups
 ```
 
 Two roots, and the root says what survives:
 
 | Root on the node | Lives on | Survives a rebuild of the VM | Holds |
 | --- | --- | --- | --- |
-| `/srv/studio` | the Mac's disk | yes | every product's and tool's data, and the backups |
+| `/srv/studio/volumes` | the Mac share | yes | persistent data. Snapshots and exports sit beside the resolved directory on the Mac |
 | `/var/lib/studio` | the VM's own disk | no | Grafana's working database, the collector's read offsets, the export's scratch space |
 
-`make destroy && make deploy` therefore repaves the machine and finds the
-data where it was.
+A [repave](../guides/repave-the-cluster.md) preserves the share. The
+VM-local Grafana volume needs separate preparation before the platform play.
 
 ## How a volume is declared
 
@@ -77,13 +77,13 @@ flowchart LR
 
 | Copy | How | Why this way |
 | --- | --- | --- |
-| **Nightly export** | each volume exported the way its content asks: a logical dump for PostgreSQL, ClickHouse's own online backup, a safe copy for SQLite, a tar for files | a logical dump restores into a newer major version and is consistent without stopping anything ([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)) |
-| **Monthly snapshot** | the cluster is stopped and the whole volumes tree is archived | the one restore that needs no thought, and the only copy of what an export skips ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)) |
+| **Nightly export** | each eligible volume exported according to its content: a logical dump for PostgreSQL, ClickHouse's own online backup, a safe copy for SQLite, a tar for files | a logical dump restores into a newer major version and is consistent without stopping anything ([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)) |
+| **Monthly snapshot** | the cluster is stopped and the Mac volumes tree except the registry is archived | a consistent tree, including caches and telemetry on the share ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)) |
 | **Restore drill** | a night's exports are loaded into throwaway containers and their row counts compared with the source | a backup nobody has restored is a hypothesis |
 
-Exporting is the default and skipping is the declaration: a volume is left
-out only when its manifest says `backup: none`. A volume nobody thought
-about is exported, never forgotten. Everything is encrypted with `age` to a
+The exporter skips staging, volumes marked `backup: none` and any
+explicit exclusions in the backup role's inputs. The job reports the
+reason in its index. Everything is encrypted with `age` to a
 public key, so the node holds nothing that can read its own backups
 ([Secrets](secrets.md#the-one-secret-that-cannot-be-regenerated)).
 
@@ -92,16 +92,14 @@ public key, so the node holds nothing that can read its own backups
 | Data | Treatment | Why |
 | --- | --- | --- |
 | Metrics, logs, traces | not exported; in the monthly snapshot only | history is useful, not owed to anyone; losing it is accepted, being blind without knowing is not |
-| Grafana's database | on the VM's disk, lost at a rebuild | dashboards and rules are files in git; only logins and annotations are lost |
+| Grafana's database | on the VM's disk, lost at a rebuild | dashboards and rules are files in git; the nightly export also captures the database |
 | The registry | never backed up | every image is rebuilt from its repository by `make redeploy-apps` |
 | OpenPanel's Redis, Plan's pre-migration dumps | not exported | a queue and a copy of what the export already takes |
 | Staging volumes | not exported | staging holds nothing a user owns |
 
-Logs are kept 90 days and traces 30. No legal retention applies today: the
-products host no content from third parties and open no accounts. If one
-ever does, the audit trail belongs in that application's own database, backed
-up with it, never in the log store. That reading is to be confirmed by a
-lawyer the day accounts exist.
+Logs are kept 90 days and traces 30. A product that needs a durable audit
+trail should keep it with the product data. These technical retention
+settings do not establish legal obligations.
 
 ## What was rejected
 
@@ -132,7 +130,8 @@ lawyer the day accounts exist.
   PostgreSQL instances moved to 18 this way on 16 December 2026, with every
   table's row count compared.
 - **A rename.** A release's name and namespace are the identity of its
-  volume. Renaming either without moving the directory starts the unit empty.
+  volume. A missing directory blocks the mount. A wrong existing directory may
+  start the unit empty.
 
 ## Where it lives
 

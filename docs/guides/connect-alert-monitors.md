@@ -18,6 +18,26 @@ In Better Stack select the studio team and verify capacity for six monitors
 and two heartbeats. Keep every day and hour active. Leave maintenance windows
 empty: notifications leave at every hour.
 
+## Rollout status
+
+Verified on 2026-12-16. The service checks and relay changes landed in
+[studio-prober #11](https://github.com/jterrazz/studio-prober/pull/11)
+and [studio-alerts #17](https://github.com/jterrazz/studio-alerts/pull/17).
+The application changes also landed in [signews-api #39](https://github.com/jterrazz/signews-api/pull/39),
+[signews-web #22](https://github.com/jterrazz/signews-web/pull/22),
+[jterrazz-web #25](https://github.com/jterrazz/jterrazz-web/pull/25)
+and [studio-os #10](https://github.com/jterrazz/studio-os/pull/10).
+
+The following changes remain open. A merged caller alone cannot prove
+delivery. Set the destinations below before enabling the senders.
+
+| Change | Needs |
+| --- | --- |
+| [Relay #18](https://github.com/jterrazz/studio-alerts/pull/18) | `HEARTBEAT_URL` and the fresh delivery signal |
+| [Infrastructure #88](https://github.com/jterrazz/studio-infrastructure/pull/88) | the relay, `WATCH_HEARTBEAT_URL` and `ALERTS_WARNING_WEBHOOK_URL` |
+| [Actions #25](https://github.com/jterrazz/studio-actions/pull/25) | warning webhook in the calling repositories |
+| [Infrastructure #91](https://github.com/jterrazz/studio-infrastructure/pull/91) | independent tests and 48 continuous hours of receipts |
+
 ## 1. Set delivery first
 
 1. Confirm the founder's address and email notifications in incident
@@ -77,9 +97,11 @@ The first monitor is the one that reports a dead machine: any answer but a
    release procedure to refresh the mounted policy. Confirm first receipt for
    each heartbeat in Better Stack. Never seed a healthy status by hand.
 
-The code that sends these pings is pending: pull request #88 in this
-repository and its counterparts in studio-alerts and studio-actions. The
-secrets come first so that the rollout finds them.
+Check the effective notification policy in Grafana after restart. On
+2026-12-16 the live relay contact addressed `studio-alerts-prod`, but the
+direct Slack route still matched `namespace=studio-alerts`. The file on
+main already says `studio-alerts-prod`. Until the running matcher agrees,
+a relay outage can also silence its own alert.
 
 ## Prove it
 
@@ -99,7 +121,7 @@ independently. Record times and outcomes only.
 
 ## Then retire the direct route
 
-Grafana still sends alerts about the relay straight to a plain Slack webhook.
+The direct route is intended to send alerts about the relay to Slack.
 That route shares cluster DNS and Slack with what it backs up, so it goes,
 but only on evidence (pull request #91).
 

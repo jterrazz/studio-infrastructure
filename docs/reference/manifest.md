@@ -67,7 +67,7 @@ One key per workload (a kebab-case name, its Deployment's), or `chart`, or
 
 | Workload key | Holds |
 | --- | --- |
-| `image` | required for a Service. An Application's workload named like the unit takes the image its CI built |
+| `image` | required for a Service. An Application workload with no image takes `context.image` |
 | `port` | the container port, and the Service's. Absent: no Service and no default probe |
 | `replicas` | an integer, 0 or more |
 | `command`, `args` | argv lists |
@@ -108,19 +108,20 @@ Something k3s runs itself (Traefik) is declared under `bundled`.
 
 ## storage
 
-One key per volume (kebab-case). **The only section where a mistake loses
-data.**
+One key per volume (kebab-case). Verify the path against the data on
+disk. `Directory` refuses a missing directory but accepts an empty one.
 
 | Key | Holds |
 | --- | --- |
 | `size` | required. `<n>Mi`, `<n>Gi` or `<n>Ti` |
 | `path` | required. The directory of the node the data is in. A Service writes it in full; an Application writes a path under its own directory, and `.` means a directory named after the volume |
-| `backup` | `none`: the nightly export leaves the volume out, because it is rebuilt or exported by its owner |
+| `backup` | `none` excludes the volume from nightly export. Staging is skipped even without it |
 
-The directory is always written and never derived silently, so a volume can
-never start on an empty directory because a name changed. The chart checks it
-against the root [the grammar](names.md) gives the unit, and refuses two
-volumes or two units sharing one directory ([Data](../concepts/data.md)).
+For an Application the root is
+`/srv/studio/volumes/applications/<app>/<environment>`. The chart checks
+for overlapping paths in the unit and against other catalogued Services.
+`make check-names` checks the Service layout, including the node-local
+Grafana exception ([Data](../concepts/data.md)).
 
 ## connections
 
@@ -136,7 +137,7 @@ volumes or two units sharing one directory ([Data](../concepts/data.md)).
 | `host` | `http`, `mcp`: the hostname Traefik routes. `*.zone` issues that zone's wildcard certificate |
 | `path` | the route's prefix, or the MCP endpoint |
 | `except` | prefixes of the host this route does not serve, so what listens there is reached inside the cluster alone |
-| `stripPrefix` | `true`, or the prefix to strip |
+| `stripPrefix` | `false` keeps the path, `true` strips the route prefix, a string strips that prefix |
 | `redirectTo` | a redirect's target, `https://` |
 | `preservePath` | the redirect keeps the path |
 | `smoke` | `false`, or `{ path, expect, method }`: what the probe from outside expects. `method` is `GET`, `POST` or `HEAD`; `expect` lists statuses below 500. On `kind: mcp`, `false` drops the derived check, for a server that answers no one without a credential |
@@ -149,10 +150,10 @@ an object:
 
 | `consumes` key | Holds |
 | --- | --- |
-| `name` | a name as above; exactly one of `name`, `application` and `address` |
+| `name` | a name as above; use `name` with an address, or `application` for an app |
 | `application` | an Application, which no catalog lists |
 | `address` | one IPv4 address outside the cluster, with `ports`; a Service's alone |
-| `ports` | the ports of that address, or of `internet` |
+| `ports` | ports for an address, application or `internet` |
 | `workloads` | which of the unit's workloads dial it; all of them by default |
 
 `clients`, a Service's alone, lists its callers from outside the cluster: one
@@ -198,8 +199,8 @@ Each holds a required `deploy` and any of `runtime`, `storage`,
 | `deploy` | required. `push`: every push to main deploys it. `release`: a `v*` tag does. Read by the application's CI alone |
 | the four sections | a map merges key by key and the environment's value wins; a list replaces the base's |
 
-An environment that names a workload the base does not declare fails the
-render, so a typo never starts a second workload. The environments an
+A new runtime key in an overlay can create a second workload. Inspect the
+rendered names in each environment before shipping. The environments an
 application may deploy to are a closed list of the platform's
 ([Policy](policy.md)).
 
@@ -268,7 +269,7 @@ a name the manifest chooses; `[]` for the items of a list.
 | `storage` | object |  |  |  |
 | `storage.<volume>` | object |  |  |  |
 | `storage.<volume>.size` | string | required |  |  |
-| `storage.<volume>.path` | string | required |  | hazard: the directory of the node the data is in, always written. A Service's is absolute; an Application's is relative to its own directory, /srv/studio/volumes/\<app>[-\<environment>] (`.` is that directory). |
+| `storage.<volume>.path` | string | required |  | [Storage](#storage) |
 | `storage.<volume>.backup` | one of | `none` |  | Every volume is exported each night; `none` states that this one is not, because it is rebuilt (a cache, a queue, a registry) or exported by its owner. |
 | `connections` | object |  |  |  |
 | `connections.exposes` | array |  |  |  |

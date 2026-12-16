@@ -1,7 +1,7 @@
 # Repave the cluster
 
 How to delete the VM and rebuild the whole cluster from this tree, keeping
-every byte of data. A repave is the proof of the design: the VM's existence
+the volumes on the Mac. A repave is the proof of the design: the VM's existence
 is the only provisioning state, so nothing has to be imported, reconciled or
 remembered ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
 
@@ -24,7 +24,7 @@ cold deploy plus every application's rebuild.
 ```mermaid
 flowchart TB
   subgraph MAC["The Mac (survives)"]
-    D[("~/studio/volumes<br/>every persistent volume")]
+    D[("~/studio/volumes<br/>volumes on the share")]
     B[("~/studio/backups, ~/studio/exports")]
     R["zot's blobs<br/>(a volume like the others)"]
   end
@@ -53,41 +53,58 @@ While the Deployments that name their repositories still exist, write the
 list down. After the repave there is nothing left to discover it from.
 
 ```bash
-make -s redeploy-apps ARGS=--dry-run > ~/fleet-$(date +%F).txt
+fleet="$HOME/fleet-$(date +%F).txt"
+make -s redeploy-apps ARGS=--dry-run > "$fleet"
+cat "$fleet"
 ```
 
-## 2. Stop the workloads
+## 2. Verify recovery before the outage
 
-`systemctl stop k3s` leaves the containers writing; only the killall script
-stops them.
+Use [Back up and restore](back-up-and-restore.md) to check the latest
+export, including Grafana. Inspect the snapshot listing with
+`make backup ARGS=--verify`. Independently check the entire archive on the
+Mac. Set `IDENTITY_FILE` to the protected age identity file and `SNAPSHOT`
+to the archive you intend to use. Stop on any error or missing volume.
+
+```bash
+set -euo pipefail
+age -d -i "$IDENTITY_FILE" "$SNAPSHOT" | tar -tzf - > /dev/null
+```
+
+## 3. Stop the workloads
+
+`systemctl stop k3s` leaves containers writing. Stop them too.
 
 ```bash
 orb -m studio-infrastructure -u root /usr/local/bin/k3s-killall.sh
 ```
 
-## 3. Verify the last snapshot
-
-Never destroy the VM on an unverified backup. The data stays on the Mac, but
-this is the moment a mistake costs the most.
-
-```bash
-make backup ARGS=--verify
-```
-
 ## 4. Repave
 
-The VM goes, the data directory on the Mac stays. `make deploy` creates the
-VM, runs the host layer, then the platform layer.
+First verify that the Mac share still holds every expected volume.
+The registry must be there too. The snapshot excludes it. A new VM has
+no local Grafana database directory, and a `Directory` PV cannot create
+one. Create the VM as in `src/scripts/deploy.sh` and prepare that one
+disposable path before the platform play.
 
 ```bash
-make destroy && make deploy
+make destroy
+orbctl create -a arm64 debian:trixie studio-infrastructure
+grafana=src/kubernetes/services/telemetry/grafana/manifest.yaml
+directory=$(yq -er '.storage.data.path' "$grafana")
+orb -m studio-infrastructure -u root install -d -o 472 -g 472 "$directory"
+make deploy
 ```
 
-A Service's volume is `hostPath.type: Directory`: it refuses a directory that
-does not exist, because on a node that holds data a missing directory is a
-wrong path. The directories are still on the Mac after a repave, so nothing
-is created. Only a machine's very first deploy, with no data at all, passes
-`-e platform_create_volumes=true` to create them from the catalog.
+Restore Grafana's export before first use if its history matters. Never
+enable `platform_create_volumes` on a repave. It creates missing Service
+directories and can hide a missing datastore. Reserve it for the first
+installation on a machine that has never held data.
+
+The new cluster also has a new signing key. Update the public JWKS in
+the [gateway policy](../../src/kubernetes/services/ai/agentgateway/README.md),
+regenerate and release it, then replace both client tokens before testing
+the gateway. Old tokens can still pass offline checks against an old key.
 
 ## 5. Rebuild every application
 
@@ -97,8 +114,12 @@ do not compete for the node's memory. Each application's deploy recreates
 its namespaces and binds its volumes again, labelled with its repository.
 
 ```bash
-make redeploy-apps ARGS="--from $HOME/fleet-YYYY-MM-DD.txt"
+make redeploy-apps ARGS="--from $fleet"
 ```
+
+Review the saved list and dispatch only repositories within the authorised
+scope. Confirm a successful Deploy in each. The script warns and continues
+if a dispatch fails.
 
 ## Prove it
 

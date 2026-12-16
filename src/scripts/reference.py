@@ -20,7 +20,7 @@ CHART = KUBERNETES / "charts/manifest"
 PAGES = ROOT / "docs/reference"
 GITHUB = "https://github.com/jterrazz/studio-infrastructure/blob/main"
 # value: the worked examples of the names page, one unit per level.
-EXAMPLES = {"service": ("telemetry", "grafana"), "application": ("signews-api", "prod")}
+EXAMPLES = {"service": ("analytics", "openpanel"), "application": ("signews-api", "prod")}
 
 
 def read(path):
@@ -386,7 +386,9 @@ def render_manifest_keys():
                 value = value.get(part) if isinstance(value, dict) else None
             if value not in (None, "", [], {}) and not isinstance(value, dict):
                 default = code(str(value).lower() if isinstance(value, bool) else value)
-        rows.append((code(path), sort, constraint, default, plain(description)))
+        # hazard: the published schema still describes the pre-3.0 volume layout.
+        note = "[Storage](#storage)" if path == "storage.<volume>.path" else plain(description)
+        rows.append((code(path), sort, constraint, default, note))
     return table(("Key", "Type", "Allowed", "Default", "Schema's note"), rows)
 
 

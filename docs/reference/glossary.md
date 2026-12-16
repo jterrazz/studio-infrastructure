@@ -16,7 +16,7 @@ loosely before the 2026-12 restructure and are now held to one sense each.
 | **cluster** | k3s and what the `cluster` chart installs in it | the Mac |
 | **platform** | the host level plus the services: what this repository deploys | the applications |
 | **estate** | the platform plus the applications | |
-| **unit** | one folder, one `manifest.yaml`, one release: a `Host`, a `Service` or an `Application` ([Units](../concepts/units.md)) | a pod or a workload |
+| **unit** | one folder, one `manifest.yaml`, one identity: a `Host`, a `Service` or an `Application` ([Units](../concepts/units.md)) | a pod or a workload |
 | **service** | a unit that runs a third-party tool, in this repository | a Kubernetes Service; write Service of Kubernetes when that is meant |
 | **application** | a unit that runs the founder's code, in its own repository | "app" in a key, a file name or a policy |
 | **capability** | the folder above a service, which names its namespace and secrets folder: `networking`, `secrets`, `registry`, `telemetry`, `analytics`, `workspace`, `ai` | the name a consumer asks for; that is a contract |
@@ -71,7 +71,7 @@ loosely before the 2026-12 restructure and are now held to one sense each.
 | **host layer, platform layer** | the two Ansible playbooks: `host.yml` configures the node, `platform.yml` deploys the releases ([Delivery](../concepts/delivery.md)) |
 | **pass** | one of the helmfile's ordered steps: `cluster`, `operators`, `claims`, then everything else |
 | **repave** | deleting and rebuilding the node while the data directory stays ([Repave the cluster](../guides/repave-the-cluster.md)) |
-| **snapshot, export** | the monthly consistent archive of every volume, and the nightly per-volume logical export ([Data](../concepts/data.md)) |
+| **snapshot, export** | the monthly archive of Mac volumes except the registry, and the nightly export of eligible volumes ([Data](../concepts/data.md)) |
 | **drill** | restoring exports into throwaway containers and comparing row counts |
 | **vantage** | where a test stands: the tailnet or the internet. The platform contract runs from both ([Test](../guides/test.md)) |
 | **platform contract** | the TypeScript suite under `specs/`, run against the live cluster |

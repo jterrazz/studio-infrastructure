@@ -137,7 +137,7 @@ was known and switched the same day; the default stays seven days.
 - After step 3: `curl` both hosts, both answer; `make smoke` is green.
 - After step 5: the Retired hosts row shows the last request time stop
   advancing.
-- After step 6: the old host answers 404, `make render-diff` shows one
+- After step 6: the old private host answers 404 or the public name stops resolving, `make render-diff` shows one
   route removed and nothing else, and no rule or dashboard names the old
   host (`grep` the tree).
 

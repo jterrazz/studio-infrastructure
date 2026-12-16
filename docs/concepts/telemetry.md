@@ -1,8 +1,8 @@
 # Telemetry
 
 Telemetry is how the estate is seen: metrics, logs and traces from every
-unit, stored on the node, read in Grafana. One collector receives and ships
-everything, three stores of one family keep it, and every dashboard and alert
+unit, stored on the node, read in Grafana. One collector handles OTLP and pod
+logs. Three stores keep the signals, and every dashboard and alert
 rule is a file in the folder of the unit it describes. This page explains the
 path of a signal and why dashboards are organised by audience.
 
@@ -104,8 +104,8 @@ the graph that shows the same query ([Alerting](alerting.md)).
 - **Prometheus, Loki, Tempo and Alloy.** Removed in 2026 for the reasons
   above. A list that names one of them is stale, never a cue to bring it
   back.
-- **Dashboards edited in Grafana.** They would live in a database that is
-  not backed up, reviewed by nobody.
+- **Dashboards edited in Grafana.** They would live in a VM database
+  outside review, lost at a repave unless restored from an export.
 - **One large dashboard per application.** It grows until nobody reads it; a
   panel nobody reads is deleted, not moved.
 - **Backing up telemetry.** History is useful but owed to no one. It is
@@ -121,8 +121,8 @@ the graph that shows the same query ([Alerting](alerting.md)).
   checks, the prober has its own silence rule, and an empty graph is never
   read as "healthy" ([Alerting](alerting.md)).
 - **A rule's query breaks.** One broken datasource once produced 48
-  identical error alerts in a minute. Evaluation errors are reported once
-  per source, separately from thresholds.
+  identical error alerts in a minute. Grouping errors by source is part
+  of the pending [routing change](https://github.com/jterrazz/studio-infrastructure/pull/88).
 - **A unit redeploys under an old chart.** Its dashboards link to the
   `Workload` dashboard by uid; a unit pinned before a rename of that uid
   links to nothing until it redeploys.

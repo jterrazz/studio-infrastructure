@@ -28,7 +28,8 @@ holds the unit's one check.
 ```mermaid
 flowchart LR
   NE["node-exporter<br/>disk, memory, textfiles"] --> VM[("VictoriaMetrics")]
-  KSM["kube-state-metrics<br/>pods, Jobs, certificates"] --> VM
+  KSM["kube-state-metrics<br/>pods, Jobs, volumes"] --> VM
+  CM["cert-manager<br/>certificate expiry"] --> VM
   TR["Traefik<br/>requests per route"] --> VM
 
   VM --> RULES["Grafana rules<br/>telemetry/alerts"]

@@ -1,7 +1,7 @@
 # The node
 
 The node is the one machine that runs k3s: a Debian virtual machine inside
-OrbStack on a Mac mini. It holds no state worth keeping. Its existence is the
+OrbStack on a Mac mini. A rebuild replaces the signing key, Grafana database and tailnet identity. Its existence is the
 only provisioning state, and it can be destroyed and rebuilt around the data
 in a few minutes. This page explains the machine, how it is configured, and
 what its unusual position (a VM on a desktop Mac) costs.
@@ -33,7 +33,7 @@ flowchart TB
     end
   end
 
-  data -. "shared as /mnt/mac,<br/>linked at /srv/studio" .- vm
+  data -. "shared as /mnt/mac,<br/>volumes linked at /srv/studio/volumes" .- vm
 ```
 
 - **The Mac** is trusted. It reaches the VM as root, holds the data folder and
@@ -45,7 +45,7 @@ flowchart TB
   ([ADR-007](../decisions/007-k3s-runs-single-node-on-sqlite.md)). It bundles
   Traefik and CoreDNS, which the platform configures instead of replacing.
 - **The data** is on the Mac's disk, shared into the VM and linked at
-  `/srv/studio`. Destroying the VM does not touch it ([Data](data.md)).
+  `/srv/studio/volumes`. Destroying the VM does not touch it ([Data](data.md)).
 
 ## How it is configured
 
@@ -55,10 +55,10 @@ playbook has two halves, and CI only ever runs the second.
 | Play | Runs from | Roles | Covers |
 | --- | --- | --- | --- |
 | `host.yml` | the Mac only | `base`, `security`, `resolved`, `tailscale`, `k3s`, `backup` | packages, sshd, the firewall, DNS, the tailnet, k3s itself, the backup timers |
-| `platform.yml` | CI on every merge, or the Mac | `cluster_fixups`, `cloudflare`, `tools`, `releases` | CoreDNS and Traefik's bundled config, the DNS records nobody else owns, then the helmfile |
+| `platform.yml` | CI on platform changes, or the Mac | `cluster_fixups`, `cloudflare`, `tools`, `releases` | CoreDNS and Traefik's bundled config, the DNS records nobody else owns, then the helmfile |
 
-Both begin with `deploy_secrets`, which fetches every secret the deploy needs
-from Infisical on the controller and stops on a missing one
+After the host bootstrap, `deploy_secrets` fetches deploy secrets on the
+controller. The platform play reuses them or fetches its own subset
 ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
 The node never clones this repository: the platform play packs
 `src/kubernetes/` into one archive, unpacks it in a per-run directory on the

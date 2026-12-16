@@ -121,7 +121,7 @@ Each application publishes its own [Record](records.md) per environment and keep
 rules in its own repository, so its entries are in its README. Open the unit in Studio
 OS for its current checks. See the
 [prober](https://github.com/jterrazz/studio-prober/blob/main/README.md#alerts) (the generic rule and its own
-four), the [relay](https://github.com/jterrazz/studio-alerts/blob/main/README.md#alerts),
+four), the [relay](https://github.com/jterrazz/studio-alerts/blob/main/docs/README.md),
 [signews-api](https://github.com/jterrazz/signews-api/blob/main/README.md#alerts),
 [signews-web](https://github.com/jterrazz/signews-web/blob/main/README.md#alerts),
 [jterrazz-web](https://github.com/jterrazz/jterrazz-web/blob/main/README.md#alerts) and

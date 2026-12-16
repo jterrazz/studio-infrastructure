@@ -18,7 +18,13 @@ tools the gates use. Ask the Makefile which ones you have:
 make check-tools
 ```
 
-Each line shows a tick or a cross. `orbctl` is only needed to create the
+Each line shows a tick or a cross. Also check `python3`, Docker with
+space for PostgreSQL, the Helm unittest plugin and the Ansible collections
+(`cd src/ansible && ansible-galaxy collection install -r requirements.yml`).
+Run the tutorial from the repository root on a clean checkout of `main`.
+Run `git status --short` first and keep unrelated edits out of this checkout.
+
+`orbctl` is only needed to create the
 virtual machine, which this tutorial never does. Install anything else that
 is missing before continuing; the exact versions CI uses are in
 [Versions](../reference/versions.md).
@@ -29,8 +35,8 @@ is missing before continuing; the exact versions CI uses are in
 make check
 ```
 
-This runs what CI runs on a pull request, minus the part that needs a
-throwaway cluster: linters, the charts' unit tests, the alert rule tests,
+This runs what CI runs on a pull request, except for the upgrade rehearsal and
+the containerised alert engine: linters, the charts' unit tests, the alert rule tests,
 the drift checks of every generated file, a secret scan and the
 documentation gates. It should end green. If it does not on a fresh clone,
 stop and fix your tools: nothing else in this tutorial will make sense on a
@@ -107,15 +113,18 @@ $EDITOR src/kubernetes/services/workspace/openknowledge/manifest.yaml \
 
 In the first, find the `exposes` entry of kind `mcp` and its `to`. In the
 second, find `consumes`. Each names the other: a flow needs both
-signatures. Delete `openknowledge` from the gateway's `consumes` and run
-`make check-charts`. The gate fails and shows the gateway's generated
-Record losing a consumer: what a unit reaches is published, so removing a
-flow is never a silent edit. Restore the line.
+signatures. Replace the MCP entry's `to: [agentgateway]`
+in OpenKnowledge with `to: [plan]`. Run `make check-generated`. The generator
+stops at `empty or duplicate gateway target`. The MCP gateway has no
+remaining target for that endpoint. Restore the line and rerun the check.
+Removing a consumer alone would only narrow egress. It need not make a
+render fail.
 
 ## 6. Leave the tree as you found it
 
 ```bash
-git checkout -- src/kubernetes/services
+git restore -- src/kubernetes/services/telemetry/health/manifest.yaml \
+  src/kubernetes/services/workspace/openknowledge/manifest.yaml
 make render-diff
 ```
 

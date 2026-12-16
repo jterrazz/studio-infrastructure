@@ -53,7 +53,7 @@ namespaces is two units, an application's staging and prod.
 | --- | --- |
 | `namespace` | required. Equal to `metadata.namespace` |
 | `kind` | required. `Host`, `Service` or `Application` |
-| `capability` | required. A Service's capability, `application` for an Application |
+| `capability` | required. A Service's capability, `application` for an Application and `host` for the Host |
 | `environment` | required. The application's environment, `prod` for the Host and the Services |
 | `title` | required |
 | `description`, `owner`, `repository`, `links` | optional. `links` is a list of `{ name, url }` |
@@ -94,8 +94,10 @@ anything:
 | `query`, `below`, `above`, `absent` | `metric` |
 
 The checks a Record carries are the unit's declared ones plus the derived
-ones: an `http` check per routed entry, from its smoke contract, and an `mcp`
-check per `kind: mcp` entry. Every one of the platform's is listed in
+ones. Eligible routes inherit an HTTP check from smoke. Redirects, POST
+requests and disabled smoke tests do not. MCP entries get a tool listing
+unless opted out. An explicit check of the same kind takes precedence.
+Every one of the platform's is listed in
 [Alerts](alerts.md).
 
 ## What the API server guarantees

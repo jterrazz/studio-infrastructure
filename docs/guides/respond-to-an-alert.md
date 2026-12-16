@@ -11,9 +11,9 @@ it.
 
 ## When to use this
 
-On any notification. Every message carries a runbook button that opens the
-`Alerts` section of the owning unit's README; this page is the part that is
-the same for all of them.
+Start here for any notification. Follow the runbook link when present.
+For a rule or check without a working link, open the owning unit in
+[the catalogue](../reference/alerts.md) and follow its name.
 
 ## 1. Note the facts, then find the layer
 

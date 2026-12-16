@@ -60,8 +60,9 @@ the entrypoint it sits on is unreachable from the edge.
 | `internal.jterrazz.com` | `grafana.internal.jterrazz.com` | the tailnet | one wildcard, issued here |
 | `staging.jterrazz.com` | `signews.staging.jterrazz.com` | the tailnet | one wildcard, issued here |
 
-Staging has its own zone so that a staging environment can never be reached
-from the internet by construction, not by configuration.
+The staging wildcard points at the tailnet. The route still needs
+`to: [tailnet]`. Inspect its entrypoint before deploying. A DNS suffix
+alone cannot enforce privacy.
 
 ## DNS has three owners
 
@@ -79,8 +80,8 @@ flowchart TB
   cm["cert-manager"] --> acme["_acme-challenge records"]
 ```
 
-- **external-dns** publishes a public host the moment its route exists, and
-  only then: a public name with no route never resolves
+- **external-dns** publishes a public host the moment its route exists, but
+  leaves the record behind when the route is removed
   ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
 - **Ansible** writes the three records no unit owns: the two private
   wildcards and the tunnel's alias
@@ -94,7 +95,7 @@ tailnet address, by pattern, so no hostname is listed anywhere.
 
 ## Certificates
 
-Only two certificates exist: one wildcard per private zone, issued by Let's
+Two wildcard certificates cover the private routes: one wildcard per private zone, issued by Let's
 Encrypt over DNS-01 and served by Traefik to every private route
 ([ADR-001](../decisions/001-certificates-are-issued-over-dns-01.md)). DNS-01
 is the only challenge that works for a host the internet cannot reach. Public

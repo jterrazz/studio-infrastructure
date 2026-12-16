@@ -3,7 +3,9 @@
 The whole infrastructure of a one-person studio, on one machine. A single
 k3s cluster on a Mac mini runs three public products, the tools the founder
 and his AI agents work in, and the telemetry that watches both. This
-repository rebuilds all of it from nothing in one command.
+repository configures the platform. Each application ships from its own
+repository. The [repave guide](docs/guides/repave-the-cluster.md) explains
+how to restore both around the data.
 
 ```mermaid
 flowchart LR
@@ -50,11 +52,12 @@ agents.
    unit owns.
 4. **Boundaries by consent.** A flow between two units exists only when both
    declare it. An application deploys itself, as its own identity, and the
-   cluster refuses anything its manifest would not render. The platform
+   cluster checks ownership, host grants and object shapes. The platform
    holds no copy of any application.
 5. **Health is declared, alerts ask for action.** Each unit says what
-   healthy means; one prober checks them all. A message reaches the founder
-   only when someone outside is affected or something irreversible is near.
+   healthy means; one prober checks them all. Critical alerts cover outside harm
+   or imminent loss. Warnings also reach the founder. Detail checks stay in
+   Studio OS.
 
 ## What runs
 
@@ -116,8 +119,9 @@ make test      # question the live platform and the node
 make help      # every other gesture
 ```
 
-A deploy reads one identity from `.env`; every other secret is fetched from
-Infisical, and a missing one stops the deploy before it changes anything.
+Start with `make check`. Run the [local deploy](docs/guides/release.md)
+on the cluster Mac with its Infisical identity in `.env` and the volume
+directories prepared. The VM can be created before secrets are validated.
 
 ## Where to go next
 

@@ -1,9 +1,8 @@
 # Secrets
 
-Every secret the estate reads, where it lives and who reads it. For someone
+Secrets the platform deploy and service manifests reference, where it lives and who reads it. For someone
 who must create, find or rotate one. No secret is in this repository:
-Infisical holds them all, and a deploy holds only the identity that reads
-Infisical. Why the tree is cut this way and how a value travels to a pod is
+the inventory lists names and readers only. Why the tree is cut this way and how a value travels to a pod is
 [Secrets](../concepts/secrets.md) and
 [ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md);
 rotating one is [Rotate a credential](../guides/rotate-a-credential.md).
@@ -80,7 +79,8 @@ Three more secrets are read outside that list:
 
 A unit lists the keys each workload reads. The chart renders one
 `InfisicalSecret` for the unit; the operator syncs the unit's folder into
-`<unit>-secrets`, the only Secret its workloads read. A key missing from
+`<unit>-secrets`. Without a template this syncs the whole folder.
+Workloads reference individual keys. A key missing from
 Infisical fails the pod loudly instead of arriving empty.
 
 <!-- GENERATED:synced -->
@@ -119,7 +119,8 @@ What the table cannot say:
 - **grafana** reads `SLACK_WEBHOOK_URL` only if it exists: the contact point
   template renders the direct Slack route when the key is set, and none
   otherwise. Its admin user is the literal `admin`.
-- **agentgateway** gains one key per MCP server that becomes active. Each
+- **agentgateway** uses `UI_HTPASSWD`. Its clear UI password stays on the
+  [agent workstation](../../src/kubernetes/services/ai/agentgateway/README.md#the-ui). Each
   waiting server is written whole in its `upstream/inactive.yaml`: the key,
   its folder and its narrowest scope.
 - **zot** mounts `registry-auth`, which the deploy writes from the two
@@ -148,8 +149,7 @@ cluster's CA from the API server and its identity from GitHub.
 
 ## What is not covered
 
-- Infisical is the only copy of every secret, `BACKUP_AGE_IDENTITY`
-  included. Losing the account loses the key to every backup. The nightly
+- The only documented home for `BACKUP_AGE_IDENTITY` is Infisical. Losing the account loses the key to every backup. The nightly
   export of the secrets waits on the offsite step (`TODO.md`).
 - One Infisical identity serves the deploy and the operator, and the operator
   can read the push account. Narrowing both is open work (`TODO.md`).

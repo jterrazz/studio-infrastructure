@@ -14,7 +14,7 @@ Every part has its own page, linked where it appears.
 A fleet of small applications needs somewhere to run, a way to be reached, a
 place for its secrets and its data, and a way to know it works. The usual
 answer is a cloud account per concern. Here it is one k3s cluster on one Mac,
-rebuilt from this repository in one command, where an application joins by
+configured by this repository, where an application joins by
 shipping one file instead of being registered by hand.
 
 ## The whole in one picture
@@ -36,7 +36,9 @@ flowchart TB
   end
 
   edge -- "tunnel dialled from inside" --- tunnel
-  tailnet -- "private hosts, API server, ssh" --> traefik
+  tailnet -- "private HTTPS" --> traefik
+  tailnet --> api["k3s API on the node (6443)"]
+  tailnet --> ssh["sshd on the node (22)"]
   services --- disk
   applications --- disk
 ```
@@ -120,10 +122,10 @@ A change reaches the machine through the layer that owns it.
 | --- | --- | --- |
 | Node | the VM itself: packages, firewall, DNS, tailnet, k3s, backups | Ansible `host.yml`, from the Mac |
 | Cluster | namespaces, RBAC, admission policies, the Record CRD | the `cluster` chart, first helmfile pass |
-| Services | one release per unit folder | the helmfile, run by CI on merge |
+| Services | manifest releases and upstream charts | the helmfile, run by CI on merge |
 | Applications | each application's own release | its own CI, through the published chart |
 
-The helmfile names no service: it reads the tree and derives one release per
+The helmfile names no service: it reads the tree and derives releases from each
 folder, in dependency passes
 ([ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md)).
 The full path of a change, from pull request to verified deploy, is

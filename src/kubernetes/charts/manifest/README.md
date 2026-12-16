@@ -26,8 +26,9 @@ every file the manifest names by path. A manifest never writes `context`.
 A unit runs one of three things.
 
 - **Workloads**: `runtime.<workload>`, each a Deployment, or a CronJob when it has a
-  `schedule`. Several workloads are one release. A workload named like the unit takes an
-  Application's built image (`context.image`); any other names its own `image`.
+  `schedule`. Several workloads are one release. Any Application workload without
+  its own `image` takes the build's `context.image`. Pin an image for a
+  different process, such as a database.
 - **`runtime.chart`**: an upstream Helm chart (`repository`, `name`, `version`, `values`).
   The helmfile installs it as release `<service>` and this chart as `<service>-manifest`
   beside it: the volumes, Secret, routes, policy and records the upstream chart does not
@@ -51,13 +52,15 @@ What a workload gets without asking:
 | `hostAliases`    | `<address>: [names]`, written to the pod's `/etc/hosts`: for a server that answers only to a name it resolves itself (OpenKnowledge), never a way to reach another unit |
 | Service ports | Only the declared ports are exposed. |
 
-Env merges by key (an environment's value wins) and an environment that names a workload
-the base does not declare fails the render: a typo never starts a second workload.
+Maps merge by key, with the environment's value winning. An undeclared
+environment fails the render. A misspelt workload key inside a declared
+environment can add a second workload. Compare the rendered names.
 
 ## Storage
 
-**This is the only section where a mistake loses data.** A volume is a hostPath
-PersistentVolume, `Retain`, pinned to the node, and its claim.
+**Check every path against the data on disk before deploying.** A volume is a hostPath
+PersistentVolume with `Retain` and a claim. The helmfile supplies
+`context.nodeName` for node affinity. Application CI omits it.
 
 ```yaml
 storage:
@@ -77,7 +80,7 @@ storage:
 - Every volume is `hostPath.type: Directory`, a Service's and an Application's alike
   (3.0.0): it refuses a directory that does not exist, because on a node that holds data a
   missing directory is a wrong path, never a new volume. There is no switch in the chart.
-  A node's very first deploy creates the Services' directories before the releases
+  On a new node the operator can create the Services' directories before the releases
   (`ansible-playbook ... -e platform_create_volumes=true`, a task of `roles/releases` that
   reads the catalog). An Application's directory is created on the node before its first
   deploy ([Add an application](../../../../docs/guides/add-an-application.md)).
@@ -100,8 +103,10 @@ A workload mounts a volume with `mounts: { <volume>: <path> }`.
 ## Secrets
 
 A workload lists the keys it reads (`secrets: [KEY]`, as env; `secretFiles: { <path>:
-KEY }`, as files). The chart syncs exactly those keys from the unit's Infisical folder
-into one Secret, `<unit>-secrets`. The folder is derived, never written: see the table
+KEY }`, as files). By default the operator syncs the whole folder
+into `<unit>-secrets`. The workload references the keys it uses. With
+`runtime.chart.secretTemplates` the Secret holds the declared keys and
+the rendered entries. The folder is derived, never written: see the table
 above. `secretFiles: { <path>: <secret>/<key> }` mounts a Secret the deploy itself writes.
 
 ## Connections
@@ -156,7 +161,7 @@ Why probes and checks are two things, and the role of each reader, is
   and liveness (`ready` serves all three when `alive` is absent), `exec` as a command probe;
 - resolves every check into the unit's Record, with what the prober dials: a target that is
   a `connection` dials that entry's Service, a `workload` (and `port`) dials that workload's
-  Service, a port `exposes` does not name joining it; never a pod, and never through
+  Service, a port `exposes` does not name joining it; never a pod, and without passing through
   Traefik, so an ingress outage reddens Traefik and not every unit behind it;
 - adds a check per route from its smoke contract when the unit has no `http` check on that
   entry, and one per `kind: mcp` entry with no `mcp` check unless its `smoke` is `false` (a

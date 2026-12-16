@@ -28,7 +28,7 @@ sequenceDiagram
   F->>F: Infisical folder, GitHub environment
   A->>A: CI renders the manifest against the pinned chart
   A->>K: deploys as its GitHub OIDC identity
-  K->>K: admission refuses anything the manifest would not render
+  K->>K: admission checks ownership, object shape and grants
 ```
 
 The split is the point
@@ -59,7 +59,7 @@ owns what it grants; admission holds the line at deploy time.
 ```yaml
 apiVersion: studio.jterrazz.com/v2
 kind: Application
-identity: { name: my-app, title: My app, description: What it is, in one sentence. }
+identity: { name: my-app, title: My app, description: Serves the public site. }
 runtime:
   my-app: { port: 3000, resources: { cpu: 50m, memory: 256Mi } }
 health:
@@ -129,7 +129,7 @@ no second writer, so each deploy is a few seconds of 503 (measured at 15 to
 
 ## 5. The first deploy
 
-The application's pipeline builds, scans, renders and deploys. The first
+The application's pipeline renders, builds, scans and deploys. The first
 deploy creates the namespace `<app>-<env>`, labels it with its repository,
 application and environment, binds the application's identity inside it,
 and installs the release. Its Record appears in its namespace.

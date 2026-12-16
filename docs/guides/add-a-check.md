@@ -15,7 +15,7 @@ Use it when the fact reads "my unit keeps its promise" and can be verified by
 calling the unit or reading its metric. Three cases look like a check and are
 something else.
 
-- **It is already covered.** A route gets an `http` check from its smoke
+- **It is already covered.** An eligible route gets an `http` check from its smoke
   contract and a `kind: mcp` entry an `mcp` check, without a line.
 - **It is a rule.** A fact whose alert names its culprit by a label (a
   certificate's expiry, a scrape target down, a crash loop) is a rule of
@@ -90,8 +90,13 @@ A derived check owes an entry too.
 
 ## Prove it
 
+For a Service, run `make generate` first. The check changes the packaged
+catalog, so bump the chart version and record its digest
+([Develop](develop.md#before-you-commit)). Then refresh the pages.
+
 ```bash
-make alerts-reference && make check
+make reference && make alerts-reference
+make check
 ```
 
 The render fails on an unknown key, a second target or a connection that does

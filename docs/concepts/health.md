@@ -73,7 +73,7 @@ flowchart LR
   P -->|":8081"| H["health"] --> X["external monitor"]
 ```
 
-Nothing on this path names a unit. The chart turns each declaration into a
+The prober needs no list of units. The chart turns each declaration into a
 Record. The prober lists Records and runs what they say. The one Grafana rule,
 shipped by the prober over its own metric, fires once per failing service
 check, by its labels. A unit added yesterday is checked today.
@@ -83,9 +83,9 @@ Some checks are written by nobody.
 - **A route gets an `http` check** from its smoke contract: same path past
   the prefix Traefik strips, same expected codes, at `service` level and
   `warning` severity. A redirect, a route that opts out (`smoke: false`) and
-  one whose contract is a POST get none.
-- **A `kind: mcp` entry gets an `mcp` check**, unless it answers nobody
-  without a credential.
+  one whose contract is a POST get none. A route keeping all or part of
+  a non-root prefix must opt in explicitly.
+- **A `kind: mcp` entry gets an `mcp` check**, unless `smoke: false` opts it out.
 - **An explicit check on the same connection wins**, so a unit never carries
   both.
 
@@ -210,9 +210,9 @@ These hold by construction, not by convention.
 - **A check goes through no route.** The prober dials the Service, so a
   broken certificate, DNS record or tunnel is invisible to it. Those belong
   to the external monitor and the platform contract.
-- **VictoriaMetrics has no read-only door.** The readers it admits for
-  verdicts could also write or delete. A vmauth in front is open work
-  ([Security](security.md)).
+- **A query fails while ingestion works.** The prober and Studio OS
+  reach VictoriaMetrics through vmauth on port 8427. Check that read path
+  independently of Grafana's connection to port 8428 ([Security](security.md)).
 - **The Record CRD belongs to the `cluster` release.** Uninstalling that
   release deletes every Record; each comes back with its unit's next deploy.
 

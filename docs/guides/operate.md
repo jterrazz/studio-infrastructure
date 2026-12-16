@@ -53,7 +53,7 @@ private routes; down, it probes the public ones and the boundary
 
 | Symptom | Likely cause | First gesture |
 | --- | --- | --- |
-| Public sites answer 530, the tailnet shows the node offline | the Mac or the VM is down (the power incident of 2026-12-15 was a hardware reset) | bring the Mac back; nothing in the cluster can report its own death, the external monitor does ([Alerting](../concepts/alerting.md)) |
+| Public sites answer 530, the tailnet shows the node offline | the Mac or the VM is down (the power incident of 2026-12-15 was a hardware reset) | bring the Mac back; nothing in the cluster can report its own death, only a configured external monitor can ([Alerting](../concepts/alerting.md)) |
 | Public sites up, every tailnet client and CI refused | a broken `kube-system` policy or a masquerading tailscaled | [probe from a peer](#test-the-tailnet-path-from-a-peer) |
 | A public host does not resolve | external-dns has not written its record | `kubectl logs -n services-networking deploy/external-dns --tail=20` |
 | A public host answers 404 from Cloudflare's tunnel | the route left its manifest, the record stayed | [remove the record](#remove-a-public-route) |
@@ -62,7 +62,7 @@ private routes; down, it probes the public ones and the boundary
 | Fleet-wide `ImagePullBackOff` | the node no longer resolves the registry to a `100.x` address | `getent hosts registry.internal.jterrazz.com ; tailscale status` on the node |
 | One pod of an old environment cannot pull | its digest was collected 24 h after its tag moved | redeploy the application ([garbage collection](#registry-garbage-collection)) |
 | Pods get `EAI_AGAIN`, the node resolves fine | an upstream resolver refuses the cluster | [DNS on the node](#dns-on-the-node) |
-| No pod logs in VictoriaLogs | the collector cannot tail `/var/log/pods` | `kubectl logs -n services-telemetry deploy/otel-collector` and grep `permission denied` |
+| No pod logs in VictoriaLogs | the collector cannot tail `/var/log/pods` | `kubectl logs -n services-telemetry -l app.kubernetes.io/instance=otel-collector` and grep `permission denied` |
 | A release is skipped by every deploy | Helm left it `failed`; the next apply diffs against the failed revision | [a failed release stays failed](#a-failed-release-stays-failed) |
 | A release sits in `pending-upgrade` | a local deploy crossed a CI Deploy | wait for CI, then `helmfile sync` that release ([Release](release.md#if-it-goes-wrong)) |
 | Every private hostname breaks after a repave | the VM joined the tailnet as `studio-infrastructure-2` | [the identity collision](#tailscale-identity-collision) |
@@ -95,13 +95,10 @@ Read `helm history <release> -n <namespace>`, fix the cause, then run
 
 A VM recreated without `tailscale logout` joins as `studio-infrastructure-2`.
 The private wildcards point at the first name, so every private hostname
-breaks. Delete the stale device in the Tailscale admin console, or rename the
-new one:
-
-```bash
-curl -H "Authorization: Bearer $TS_API_KEY" -X POST \
-  "https://api.tailscale.com/api/v2/device/<id>/name" -d '{"name":"studio-infrastructure"}'
-```
+breaks. In the Tailscale admin console identify the replacement by
+its current address. Verify which device is stale before retiring it,
+restore the name `studio-infrastructure` on the replacement and compare
+its address with the private DNS answers.
 
 A node back **logged out** after a reboot logs itself in through
 `tailscale-autoauth.service`; if it did not, read that unit's journal first.
@@ -126,7 +123,7 @@ ts-postrouting` must list no MASQUERADE (`--snat-subnet-routes=false`,
 ## DNS on the node
 
 Three resolvers exist on the node, and confusing them cost a day on
-2026-12-15, when Slack received one alert in three.
+2026-12-15, when roughly one notification in three failed.
 
 - **OrbStack's DHCP resolver** (`0.250.250.200`) drops queries; the `resolved`
   role removes it ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).

@@ -46,7 +46,7 @@ DNS has three owners, and this is one of them:
 - The hosts an application may route are granted in `src/kubernetes/policy/applications.yaml`;
   the admission policy refuses a route for a host the application was not granted.
 - `status.jterrazz.com` is a hand-made CNAME to Better Stack's status page. It is not
-  ours, and `upsert-only` guarantees it is never replaced.
+  ours, and we declare no route for it. `upsert-only` prevents deletion, but permits updates.
 
 ## What was rejected
 

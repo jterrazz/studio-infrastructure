@@ -72,9 +72,9 @@ endpoints itself. The collector only receives what is pushed and what is tailed.
 
 - **It starts fine and ships nothing.** The image's own uid cannot open the files under
   `/var/log/pods`. Verify by content, not by readiness:
-  `kubectl logs -n services-telemetry deploy/otel-collector | grep -i 'permission denied'`.
+  `kubectl logs -n services-telemetry -l app.kubernetes.io/instance=otel-collector | grep -i 'permission denied'`.
 - **A replay after downtime spikes memory.** `start_at: beginning` with stored offsets
-  loses nothing, and the `memory_limiter` processor is what contains the catch-up.
+  resumes from files still on disk. `memory_limiter` limits the catch-up.
 - **A dropped `health_check` extension** fails the probes forever: lists replace when
   Helm values merge, so `service.extensions` names both extensions.
 - **Secrets in logs.** openpanel-dashboard prints its whole environment on every server

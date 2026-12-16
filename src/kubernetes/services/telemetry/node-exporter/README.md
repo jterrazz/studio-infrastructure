@@ -30,7 +30,7 @@ flowchart LR
 
 ## Boundaries
 
-- Host network, host PID and host paths are admitted for its ServiceAccount alone by the
+- Host network, host PID and host paths are admitted for its ServiceAccount and the collector’s in `services-telemetry` by the
   `host-access` policy
   ([ADR-018](../../../../../docs/decisions/018-pod-security-baseline-is-enforced-by-default.md)).
 - No NetworkPolicy selects a host-network pod. It listens on the node's address only,

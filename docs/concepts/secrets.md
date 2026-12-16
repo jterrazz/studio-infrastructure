@@ -54,18 +54,18 @@ flowchart LR
 
 1. **Fetched by the deploy.** A few secrets are needed before the operator
    exists, or by a vendor chart that takes them as values. The first Ansible
-   role fetches them on the controller and stops on a missing key, before
-   anything changes
+   role fetches them on the controller before applying the platform
    ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
-   They never touch the node's disk as files.
-2. **Synced by the operator.** For every unit, the chart renders one
-   `InfisicalSecret` that names the derived folder and exactly the listed
-   keys. The Infisical operator turns it into one Kubernetes Secret,
-   `<unit>-secrets`, the only one the unit's workloads read. A key the
-   manifest does not list is not synced.
+   The node also holds the operator credentials in a Kubernetes Secret.
+2. **Synced by the operator.** A unit that needs keys gets an
+   `InfisicalSecret` for its folder. By default the operator syncs the
+   whole folder to `<unit>-secrets`. Workloads reference individual keys.
+   A unit with `secretTemplates` selects the output keys instead. Private
+   images also get a separate registry pull template.
+
 3. **Read by CI.** An application's pipeline pushes its image with the
    registry's push account, read from `studio-ci` with the job's own OIDC
-   token. No repository stores a secret.
+   token. This requires no stored registry password in the app repository.
 
 ## Who holds an identity
 
@@ -84,7 +84,8 @@ value.
 Every backup is encrypted to a public key committed in this repository. The
 private half, `BACKUP_AGE_IDENTITY`, lives in Infisical `/host` and nowhere
 on the node ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)).
-So a compromised node cannot read its own backups. The cost: today Infisical
+The public key alone cannot decrypt a backup. Protect the operator
+identity too, since its scope determines what a compromised node could fetch. The cost: today Infisical
 is the only copy of that key. Losing the Infisical account would lose the
 key to every backup. Exporting the secrets and escrowing that key outside any
 service it protects is planned with the offsite backup
@@ -105,7 +106,8 @@ service it protects is planned with the offsite backup
 ## What can go wrong
 
 - **A key is missing in Infisical.** The deploy stops at its first role for a
-  bootstrap key. For a synced key, the `InfisicalSecret` stays unsynced and
+  bootstrap key. A missing workload key can stop a pod even when its folder syncs.
+  When folder sync itself fails, the `InfisicalSecret` stays unsynced and
   the rule `infisical-secret-not-synced` fires after thirty minutes.
 - **A folder is missing in one environment.** This happened to a staging
   folder on 13 December 2026: the application's staging release could not

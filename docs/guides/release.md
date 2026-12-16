@@ -21,7 +21,7 @@ will trigger; and after the merge, to follow it to its proof.
 flowchart LR
   M["Merge to main<br/>(or manual run)"] --> C["Check<br/>tree + upgrade test"]
   C -->|"the change touches the platform"| I["Images<br/>build, scan, push"]
-  C -->|"docs only"| X["Nothing is deployed"]
+  C -->|"only docs/"| X["Nothing is deployed"]
   I --> D["Deploy · platform<br/>platform.yml over the tailnet<br/>then the host contract"]
   D --> P["Publish · manifest<br/>the chart, once per version"]
   P --> V["Verify<br/>Watch from both vantages"]
@@ -149,7 +149,7 @@ restarts. How a dashboard is built is the `studio-telemetry` skill and
 
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
-| The run is green but the change is not live | the run deployed another commit, or the change was docs only | read the checkout line; run Main by hand on `main` |
+| The run is green but the change is not live | the run deployed another commit, or the change was only docs/ | read the checkout line; run Main by hand on `main` |
 | A release is in `pending-upgrade` | a local deploy crossed a CI Deploy | let CI finish, then on the node `helmfile sync -l name=<release>` |
 | A release is `failed` and later deploys skip it | Helm diffs against the failed revision | fix the cause, then `helmfile sync -l name=<release>` ([Operate](operate.md#a-failed-release-stays-failed)) |
 | Publish fails on a digest mismatch | the chart changed without a version bump | bump the version and record its digest ([Develop](develop.md#before-you-commit)) |

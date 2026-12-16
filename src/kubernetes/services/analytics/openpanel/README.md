@@ -47,11 +47,11 @@ the API.
 
 ## Boundaries
 
-- The public host serves `/api/track` alone (the `ingest` entry, `to: [internet]`). The
+- The public host routes the `/api/track` prefix (the `ingest` entry, `to: [internet]`). The
   dashboard, `/api/export` and `/api/live` stay on the tailnet.
 - ClickHouse and Redis hold no credential, as upstream ships them: the unit's own
-  NetworkPolicy is their boundary, and nothing outside the unit reaches a datastore.
-- The datastores dial nothing. The three application workloads reach the internet on
+  NetworkPolicy is their boundary, and the prober can reach the ClickHouse HTTP port for its checks.
+- The datastores have no public egress. The three application workloads reach the internet on
   443 for enrichment and avatars.
 - No application of the estate consumes OpenPanel inside the cluster: no manifest names
   it in `consumes`, and sites send through the public host.
@@ -161,7 +161,7 @@ Recovery is `ready: true` and events arriving again.
 Why: the UI is how the founder reads the data. It is an internal tool, so a warning:
 he would notice by using it, the alert spares him the diagnosis.
 
-Respond: read openpanel-dashboard's logs and check that the API's Service answers.
+Respond: check the dashboard's pod events and the API's Service. Avoid raw dashboard logs, which can contain secrets.
 
 ### site-events
 

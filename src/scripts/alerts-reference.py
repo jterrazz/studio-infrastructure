@@ -28,7 +28,7 @@ REPOSITORY = "https://github.com/jterrazz/studio-infrastructure/blob/main"
 
 def entries(unit):
     # invariant: the owner's README is the one home of an alert's reason. One `### <name>` per
-    # rule uid and per check name under `## Alerts`, each with a `Why:` paragraph this page copies.
+    # rule uid and per check name under `## Alerts`, each with a reason for the catalogue and a response for the runbook.
     text = (unit / "README.md").read_text()
     if "\n## Alerts\n" not in text:
         raise ValueError(f"{unit} needs an Alerts section")
@@ -41,6 +41,10 @@ def entries(unit):
                    if part.lstrip().startswith("Why:")]
         if name in found or len(reasons) != 1:
             raise ValueError(f"{unit}/README.md: `### {name}` needs exactly one `Why:` paragraph, once")
+        responses = [part.strip().removeprefix("Respond:").strip() for part in re.split(r"\n\s*\n", body)
+                     if part.lstrip().startswith("Respond:")]
+        if len(responses) != 1 or not responses[0]:
+            raise ValueError(f"{unit}/README.md: `### {name}` needs one non-empty `Respond:` paragraph")
         why = reasons[0].removeprefix("Why:").strip()
         # hazard: the reason lands in a table cell: a pipe would split the row.
         if not why or len(why) > 300 or "|" in why:
@@ -139,7 +143,7 @@ Each application publishes its own [Record](records.md) per environment and keep
 rules in its own repository, so its entries are in its README. Open the unit in Studio
 OS for its current checks. See the
 [prober]({APPS}/studio-prober/blob/main/README.md#alerts) (the generic rule and its own
-four), the [relay]({APPS}/studio-alerts/blob/main/README.md#alerts),
+four), the [relay]({APPS}/studio-alerts/blob/main/docs/README.md),
 [signews-api]({APPS}/signews-api/blob/main/README.md#alerts),
 [signews-web]({APPS}/signews-web/blob/main/README.md#alerts),
 [jterrazz-web]({APPS}/jterrazz-web/blob/main/README.md#alerts) and

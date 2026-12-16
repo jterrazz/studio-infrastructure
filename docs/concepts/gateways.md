@@ -28,7 +28,7 @@ flowchart LR
   apps["Applications<br/>consumes: gateway-ai"] --> ai["gateway-ai<br/>(cli-proxy-api)"]
   ai --> providers["Model providers"]
 
-  clients["Agents and the founder<br/>one identity each"] --> mcp["gateway-mcp<br/>(agentgateway)"]
+  clients["Agents and the founder<br/>two client identities"] --> mcp["gateway-mcp<br/>(agentgateway)"]
   mcp --> ok["OpenKnowledge"]
   mcp -. "waiting on a credential" .-> more["Plan, GitHub, Grafana, Google"]
 ```
@@ -52,14 +52,14 @@ the same service at `gateway-ai.internal.jterrazz.com` to manage the login.
   December 2026; the hostname, the `consumes` key and the variable all moved
   to the contract's word together.
 
-Signews' news pipeline depends on it, which is why this internal service's
-failure counts as critical while other internal tools only warn
+The gateway's checks and log rules are warnings. Signews owns the
+production pipeline alert that measures the impact on readers
 ([Alerting](alerting.md)).
 
 ## The MCP door
 
-`gateway-mcp.internal.jterrazz.com/<group>/mcp` is the only way to an MCP
-server ([ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)).
+`gateway-mcp.internal.jterrazz.com/<group>/mcp` is the address agents use for
+studio tools ([ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)).
 Three parties each declare one thing, and none can declare for another.
 
 ```mermaid
@@ -85,22 +85,21 @@ sequenceDiagram
   ([Sharing](sharing.md)).
 - **A client is an identity, not a shared password.** Each client is a
   Kubernetes ServiceAccount of the gateway's unit. Its token is validated
-  offline, so the gateway stores nothing to steal. Today
+  offline against the public signing keys. Today
   `mcp-client-founder` reaches every tool and `mcp-client-agents` a subset;
   the tokens last one year.
 
-### Nothing goes around the door
+### Which endpoints the door protects
 
-A door is worth something only if it is the only way in. An upstream's MCP
-path is left off its own Traefik route, and its network policy admits the
-gateway's pods alone. OpenKnowledge's MCP endpoint has no authentication of
-its own and its tools write and delete; it is reachable through the gateway
-and by nothing else.
+OpenKnowledge's route excludes `/mcp`. Its tools can write and delete.
+The gateway filters agent calls, while the prober lists tools directly.
+NetworkPolicy restricts ports, not paths on a shared listener. Plan keeps
+its key-protected API path until activation. Signews also publishes its
+own product MCP endpoint, outside the agents' tool catalogue.
 
 ### Servers that wait
 
-A server whose credential the founder has not created yet is still declared
-by its unit, and written whole in the gateway's `upstream/inactive.yaml`:
+Servers waiting on credentials are listed in the gateway's `upstream/inactive.yaml`:
 the key it needs, the Infisical folder, the narrowest scope. Activating one
 is a pull request, not a design. The `home` group (mail, calendar, drive) is
 written and not served: all its servers wait on one Google credential.
@@ -134,7 +133,7 @@ written and not served: all its servers wait on one Google credential.
 - **An upstream dies silently.** The gateway drops a dead server from its
   group without an error, so each server has its own `mcp` check.
 - **A token expires or its namespace is renamed.** The clients' tokens name
-  the gateway's namespace and expire on 15 December 2027. Renewal is in
+  the gateway's namespace and were reissued on 16 December 2026 for one year. Renewal is in
   [Rotate a credential](../guides/rotate-a-credential.md).
 - **The prober cannot yet list tools through the door.** It checks each
   server directly; checking through the gateway waits on a projected token

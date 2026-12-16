@@ -21,7 +21,7 @@ the concept is [Gateways](../../../../../docs/concepts/gateways.md#the-mcp-door)
 `gateway-mcp`, a word that survives a change of gateway software. The unit is named
 after its software, as every Service is
 ([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)):
-it was `mcp-gateway` until December 2026, a role name that read as an anagram of its host.
+it was `mcp-gateway` until 16 December 2026, a role name that read as an anagram of its host.
 
 ## How it works
 
@@ -99,9 +99,9 @@ flowchart LR
   `/var/lib/rancher/k3s/server/tls/service.key`, every client gets 401 until `jwks` in
   `upstream/policy.yaml` is replaced with `kubectl get --raw /openid/v1/jwks`. The spec
   under `specs/specs/cluster/agentgateway` compares the committed key with the live one.
-- **Tokens die with their namespace.** A token names its ServiceAccount's namespace, and
-  the entry rule matches it. The move from `platform-ai` to `services-ai` on 2026-12-16
-  therefore came with a new mint of both clients (19 tools for the founder, 14 for the agents, verified after it).
+- **Changing the namespace changes the policy match.** Offline validation
+  does not check whether a namespace still exists. The clients were minted
+  again on 2026-12-16. The founder listed 19 tools and agents 14.
 - **Tokens last one year.** Those minted in December 2026 expire in December 2027; an
   expired token is a plain 401, with nothing to warn before.
 - **`failOpen` hides a dead upstream.** A dead server leaves its group without an error,
@@ -201,7 +201,8 @@ before creating the key.
 
 `https://gateway-mcp.internal.jterrazz.com/ui`, user `admin@jterrazz.com`. Its htpasswd
 line is `UI_HTPASSWD` in Infisical `/services/ai/agentgateway`, mounted as a file; the
-password itself is kept on the agent workstation, in `keys.env`. The UI shows the groups,
+clear password is `UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on the
+agent workstation (0600). Only the htpasswd line belongs in Infisical. The UI shows the groups,
 their servers and policies, the raw config and a tool playground.
 
 ### Operations

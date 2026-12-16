@@ -19,8 +19,8 @@ flowchart LR
   PUSH["push to main"] --> MAIN["Main"]
   MAIN --> CHK["Check<br/>tree checks, upgrade test"]
 
-  CHK -->|"platform changed"| DEP["Deploy"]
-  CHK -->|"manual only"| STOP["nothing deployed"]
+  CHK -->|"Main + platform change"| DEP["Deploy"]
+  CHK -->|"PR, standalone Check or no platform change"| STOP["nothing deployed"]
 
   subgraph DEP_S["Deploy, same commit"]
     IMG["Images"] --> PLAT["Deploy platform<br/>platform.yml, host contract"]
@@ -42,8 +42,8 @@ flowchart LR
 
 ## Check
 
-Every job runs the same `make` target a contributor runs, so a green local
-`make check` and a green Check mean the same thing.
+Local `make check` runs the tree gates. CI adds planning, the isolated
+alert engine and, for platform changes, a disposable cluster.
 
 | Job | Runs | Proves |
 | --- | --- | --- |
@@ -56,10 +56,14 @@ Every job runs the same `make` target a contributor runs, so a green local
 | Secrets | `make check-secrets` | no credential in the tree |
 | Upgrade test | `platform.yml` on a throwaway k3d cluster: the base tree, then this one | the releases apply over the previous tree, and the cluster and admission contracts hold ([ADR-021](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md)) |
 
+Scripts and Kubernetes use an isolated Docker configuration to pull
+public test images. A registry login on the runner can fail before
+PostgreSQL or Grafana even starts.
+
 The plan says the platform changed when the diff touches `versions.yaml`,
 `src/ansible/`, `src/kubernetes/`, `specs/` or one of the five workflows. A
-manual run always says so. A change confined to the manual runs the tree
-checks alone: no upgrade test, and Main deploys nothing.
+manual run always says so. A change confined to `docs/` runs the tree checks alone. A README
+under `src/kubernetes/` counts as a platform change too.
 
 The upgrade test proves that releases apply, never that pods start. It runs
 at the production k3s version, with dummy secrets, and nothing leaves the
@@ -67,8 +71,8 @@ runner.
 
 ## Deploy
 
-Deploy never runs for a commit Check has not passed: Main calls it with
-`needs`. Its four stages run in order, one deploy at a time (the concurrency
+Main waits for Check through `needs`. A standalone manual Deploy
+has no such dependency. Its four stages run in order, one deploy at a time (the concurrency
 group `deploy-platform` queues, never cancels).
 
 1. **Images.** Each service folder that holds `image/Dockerfile` names its

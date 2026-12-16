@@ -37,6 +37,15 @@ The address of a server is never typed twice: it comes from the unit's
 Record. Admission to a group is never derived: deriving a permission from a
 request would let a caller grant itself access.
 
+### What the generator supports
+
+Today `src/scripts/generate.sh` builds the `studio` group from Service
+Records using host, port and path. It excludes inactive servers. Application
+Records exist only on the cluster. Adding a consumer or deleting an
+inactive entry cannot supply an application address, external URL, query
+string or `backendAuth`. Extend and test the generator before enabling
+such a target, including Plan. Keep credentials out of generated files.
+
 ## 1. The unit declares it
 
 In the manifest of the unit that serves it:
@@ -50,7 +59,7 @@ connections:
       to: [agentgateway]
 ```
 
-That entry opens the unit's port to the gateway's pod alone, lists the
+That entry opens the unit's port to the gateway, lists the
 server in the unit's Record, and gives it an `mcp` check (connect, then
 `tools/list`, never a tool call).
 
@@ -95,6 +104,8 @@ environment variables across it.
 
 ```bash
 make generate    # the catalog, then generated/config.yaml from the policy and the catalog
+# invariant: record the new chart version and digest for a changed catalog.
+make reference && make alerts-reference
 make check       # tests/config.test.sh holds the declarations, the policy and inactive.yaml together
 ```
 
@@ -112,7 +123,7 @@ After the deploy:
   name (`openknowledge_search`);
 - the founder's client and the agents' client each list what their rules
   allow, and a request with no token gets 401;
-- the unit's `mcp` check is green in os.
+- the unit's `mcp` check is green in Studio OS when it permits unauthenticated listing.
 
 ## If it goes wrong
 

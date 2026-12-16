@@ -48,7 +48,8 @@ sequenceDiagram
 
 - It reaches the edge and Traefik's `tunnel` entrypoint, nothing else: Traefik's `tunnel`
   entry is `to: [cloudflared]`, and a private route is never on that entrypoint.
-- Nothing in the cluster dials it. Its port 2000 is metrics and `/ready`.
+- It serves no application traffic on port 2000. The kubelet and the prober
+  use that port to check the tunnel.
 - The token is its only secret, mounted as a file (`--token-file`), so it is in no
   environment variable and no argv.
 
@@ -87,7 +88,7 @@ Setting up a tunnel is done once, by the founder:
    environment `prod`, folder `/services/networking/cloudflared`.
 3. Add no Public Hostname in the dashboard: the deploy overwrites the rules.
 
-The tunnel id is the token's `t` field, which only the `tunnel` DNS record knows. Verify
+Find the tunnel id in the dashboard when checking the DNS record. Verify
 a connection:
 
 ```bash

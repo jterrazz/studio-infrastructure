@@ -19,7 +19,7 @@ scrapes its counters.
 
 - Written by the collector alone, read by Grafana, scraped by VictoriaMetrics.
 - It has no hostname and no authentication: the NetworkPolicy is its boundary.
-- It is the one stream that may be lost: in-memory data is flushed every 300 seconds.
+- A crash can lose recent spans: in-memory data is flushed every 300 seconds.
 
 ## What was rejected
 

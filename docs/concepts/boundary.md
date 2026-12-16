@@ -60,10 +60,8 @@ holds (reading Records, probing units), and a repository pairing when an
 application is not named after its repository.
 
 **Upward, the application gives one thing.** Its Record, written by the
-chart at deploy time, live in the cluster. Everything the platform displays
-or probes about an application is read from there.
-
-Nothing else crosses. An application's manifest, tests, dashboards and
+chart at deploy time, live in the cluster. Studio OS reads Records and metrics. Route tests also read smoke
+annotations on the IngressRoutes. Nothing else crosses. An application's manifest, tests, dashboards and
 rules stay in its repository, and its own CI validates the manifest against
 the chart version it pins before anything builds.
 
@@ -116,7 +114,7 @@ own pull request, which is where the author is.
   intended place for the failure: in the application's pull request, with
   the changelog of the chart in hand. A breaking change is a major version.
 - **A grant is forgotten.** A new public hostname without its line in the
-  policy file is refused at admission, with a message that names the file.
+  policy file is refused at admission, with a message naming `applicationHosts`, the derived map.
 - **Someone adds an application name to a template "just this once".** The
   check that compares the tree with the grammar does not catch every case;
   review does. The test of any such line: is this name the platform's

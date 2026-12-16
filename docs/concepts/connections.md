@@ -20,9 +20,9 @@ itself is none. So every namespace denies everything by default
 needs two signatures
 ([ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md)).
 
-The second benefit is documentation that cannot lie. The `consumes` list of a
-unit is its real dependency graph, because nothing outside the list can be
-reached. studio-os draws the estate from it.
+The second benefit is documentation that cannot lie. The `consumes` list describes declared dependencies. DNS, traffic
+inside a unit and probes also have rules. A policy filters ports, so two
+paths sharing a listener need their own HTTP controls. studio-os draws the estate from it.
 
 ## How consent works
 
@@ -47,8 +47,8 @@ sequenceDiagram
 ```
 
 The chart renders the ingress half of the network policy on the provider and
-the egress half on the consumer. Neither side can open a flow alone. A
-consumer that the provider does not admit fails its render, at review time,
+the egress half on the consumer. Neither side can open a flow alone. For a
+catalogued Service, an unapproved consumer fails its render at review time
 instead of timing out in production.
 
 ```yaml

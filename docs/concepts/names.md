@@ -31,11 +31,11 @@ A unit's place in the repository is its place in every other system.
 
 ```mermaid
 flowchart LR
-  unit["services/telemetry/grafana"] --> ns["namespace<br/>services-telemetry"]
-  unit --> secrets["Infisical<br/>/services/telemetry/grafana"]
-  unit --> folder["Grafana folder<br/>Services/telemetry/grafana"]
-  unit --> volumes["volumes<br/>/srv/studio/volumes/services/telemetry/grafana/"]
-  unit --> release["release, Record<br/>grafana"]
+  unit["services/analytics/openpanel"] --> ns["namespace<br/>services-analytics"]
+  unit --> secrets["Infisical<br/>/services/analytics/openpanel"]
+  unit --> folder["Grafana folder<br/>Services/analytics/openpanel"]
+  unit --> volumes["volumes<br/>/srv/studio/volumes/services/analytics/openpanel/"]
+  unit --> release["release, Record<br/>openpanel"]
 ```
 
 | System | Host level | A service | An application |
@@ -47,11 +47,13 @@ flowchart LR
 | Volumes | none | `/srv/studio/volumes/services/<capability>/<service>/<volume>` | `/srv/studio/volumes/applications/<app>/<environment>/<volume>` |
 | Label `studio.jterrazz.com/tier` | `service` | `service` | `application` |
 
-So one word finds everything a unit owns, and a path tells who owns the data
-in it. The patterns are data, in
-`src/kubernetes/charts/manifest/files/names.yaml`. Both charts, the helmfile,
-the admission policy, Ansible and the scripts read that file; `make check`
-compares the tree and the generated catalog with it.
+Traefik runs in `kube-system`. Grafana's data uses `/var/lib/studio/volumes`
+in the VM. For applications the final component is the manifest path, which
+can span several directories.
+
+The patterns are data, in
+`src/kubernetes/charts/manifest/files/names.yaml`. The manifest chart, helmfile, Ansible and scripts read it. Admission
+also constrains paths and namespace shapes. `make check` compares the tree and the generated catalog with it.
 
 ## What a unit is called
 

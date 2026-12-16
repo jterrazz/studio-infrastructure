@@ -26,7 +26,7 @@ sequenceDiagram
   A->>K: GitHub OIDC token, audience studio-infrastructure
   K->>K: accept as github:jterrazz/<repo>
   A->>K: helm upgrade with the pinned manifest chart
-  K->>K: admission: only what this manifest renders
+  K->>K: admission checks ownership and object constraints
 
   K->>C: namespace, workloads, routes, Record
   C-->>A: Verify: the routes answer
@@ -64,8 +64,8 @@ sequenceDiagram
 
 One line in `src/kubernetes/policy/applications.yaml`, in this repository:
 the application's name, the hosts it may route, and its grants if it reads
-Records ([Policy](policy.md)). An application absent from that table deploys
-nothing. The founder also creates its Infisical folder,
+Records ([Policy](policy.md)). An application without a host grant cannot publish a route. The repository
+identity itself determines its default namespace rights. The founder also creates its Infisical folder,
 `/applications/<app>`, if it reads a secret.
 
 ## How a deploy authenticates
@@ -116,8 +116,8 @@ The `deploy-app` action of studio-actions does the first two before
 - **Health by declaration.** Its routes are probed from their smoke
   contract, its checks run by the prober, its Record shown by Studio OS, with
   nothing listed here ([Health](../concepts/health.md)).
-- **Its data kept.** Every volume is exported nightly unless it says
-  `backup: none`, and restored by
+- **Its data kept.** Production volumes are exported nightly unless explicitly excluded
+  ([Data](../concepts/data.md)), and restored by
   [Back up and restore](../guides/back-up-and-restore.md).
 - **The same chart as the platform's own services**, proved here on
   synthetic scenarios. Its own CI renders its manifest against the pinned

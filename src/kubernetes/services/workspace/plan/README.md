@@ -27,7 +27,7 @@ flowchart LR
   API --> OBJ[("plan-objects<br/>RustFS, S3")]
   WK["plan-worker"] --> PG
   WK --> OBJ
-  API -. "/mcp, for agentgateway" .-> GW["agentgateway<br/>(inactive until its key exists)"]
+  GW["agentgateway<br/>(inactive until its key exists)"] -. "/mcp" .-> API
 ```
 
 | Workload | Role |
@@ -40,10 +40,10 @@ flowchart LR
 
 ## Boundaries
 
-- Its datastores take no traffic from outside the unit. plan-api streams every
-  attachment byte through itself, so nothing else reaches the object store.
-- It reaches the internet for model providers, webhooks and imports; the datastores
-  dial nothing.
+- The API and worker use the object store. The API serves attachments
+  to users. The prober also dials the store for `objects-ready`.
+- It reaches the internet for model providers, webhooks and imports; only the API,
+  worker and web workloads have public egress.
 - Its checks are warnings: only the founder and his agents use it, and they notice by
   using it.
 

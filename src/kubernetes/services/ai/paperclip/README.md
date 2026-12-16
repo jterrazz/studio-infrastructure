@@ -77,7 +77,7 @@ callback bridge.
   does not know. The check reads `/api/health` and matches its JSON.
 - **A PostgreSQL major is a dump and restore**, never an image swap. The move to 18 on
   2026-12-16 went through
-  [Upgrade a datastore](../../../../../docs/guides/upgrade-a-datastore.md): 36 tables and
+  [Upgrade a datastore](../../../../../docs/guides/upgrade-a-datastore.md): 355 tables and
   their row counts compared before the writers restarted.
 - **A deploy stops runs in progress**, with 30 s of grace; the 3.4 GB image makes a
   version bump a long first pull.
@@ -116,11 +116,12 @@ Chief of Staff (Fable)            the founder's one interlocutor, the sync bus t
 - **No per-brand roles and no Dispatch.** Every agent reads the dossier of the project it
   works on first, only Vision amends one, and the Chief of Staff puts the owner on the
   ticket. The CPO, the per-brand Visions and Dispatch were terminated.
-- **State on 2026-12-13**: all 12 agents paused, on `claude_local`, until the founder
-  validates the setup end to end. JTE-3 is the setup check that proved a run on the
-  workstation.
-- The company package (the agents' instructions, skills, `COMPANY.md` 0.4.1) is not
-  versioned yet; the live instance is its home.
+- **State on 2026-12-16.** A read-only count of the agent records behind
+  the UI found 12 paused and six terminated, all on `claude_local`. No
+  agent was running. JTE-3 is the earlier workstation setup check.
+- The live instance holds the company instructions and skills. No versioned
+  company package was found in the studio repositories reviewed. Verify
+  the source before importing a package over live instructions.
 
 ### The agent workstation
 
@@ -166,7 +167,7 @@ overwrites an existing `AGENTS.md`; PUT `/agents/:id/instructions-bundle/file` w
 | `home`     | 20Gi | `PAPERCLIP_HOME`: the master key, uploads, the server's hourly database dumps (kept 7 days) and the agents' workspaces |
 
 Both live under `/srv/studio/volumes/services/ai/paperclip/`. Infisical
-`/services/ai/paperclip` (environment `prod`), each value from `openssl rand -hex 32`:
+`/services/ai/paperclip` (environment `prod`), generate independent random secrets and construct `DATABASE_URL` from the connection details:
 
 | Key                                    | Read by                                                        |
 | -------------------------------------- | -------------------------------------------------------------- |

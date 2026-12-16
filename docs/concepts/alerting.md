@@ -83,7 +83,7 @@ does not, with a known gesture.
 ```mermaid
 flowchart TB
   subgraph OUT["Outside the machine"]
-    BS["External monitor<br/>6 monitors, 2 heartbeats"]
+    BS["External monitor (pending)<br/>6 monitors, 2 heartbeats"]
     GH["GitHub Actions<br/>Check, Verify, Watch"]
     SL["Slack<br/>#alerts-critical, #alerts-warning"]
     ME(("Founder"))
@@ -100,7 +100,7 @@ flowchart TB
   end
 
   PR -->|"dials each Service"| U
-  PR --> HZ
+  HZ -->|GET| PR
   PR -->|"studio_check_*"| VM
   VM --> GR
   VM --> OS
@@ -108,7 +108,7 @@ flowchart TB
   RL -->|"one message per incident"| SL
 
   BS -->|"GET /healthz and the public sites"| HZ
-  BS -->|"its own Slack app, and email"| SL
+  BS -->|"its own Slack app"| SL
   GH -->|"specs from two vantages"| U
   RL -.->|"heartbeat"| BS
   GH -.->|"daily heartbeat"| BS
@@ -201,7 +201,7 @@ must watch its producer.
 ### Who watches the chain
 
 Nothing on the machine can announce the machine's death, and an alert about
-the relay cannot travel through the relay. Three witnesses stand outside.
+the relay cannot travel through the relay. The design calls for three external witnesses.
 
 - **The public verdict.** The external monitor requests
   `https://health.jterrazz.com/healthz` and alerts on anything but a 200,
@@ -214,11 +214,10 @@ the relay cannot travel through the relay. Three witnesses stand outside.
 - **The Watch heartbeat.** Only a green scheduled run of the Watch workflow
   renews a daily heartbeat.
 
-The two heartbeats and the workflow webhook are pending: pull request #88
-here, with its counterparts in studio-alerts and studio-actions, and the
-founder's monitors. Until each is configured and tested it gives no
-assurance. Today one older safeguard still runs: Grafana sends any alert
-labelled with the relay's namespace straight to a plain Slack webhook.
+These are the target paths. The two heartbeats and workflow webhook
+still depend on [external setup and the pending changes](../guides/connect-alert-monitors.md#rollout-status).
+On 2026-12-16 Grafana's running fallback still matched the old relay
+namespace. Do not rely on it for a relay outage.
 
 ## What was rejected
 
@@ -266,7 +265,8 @@ labelled with the relay's namespace straight to a plain Slack webhook.
   hours old while its series held no point. Hence the explicit empty state.
 - **An untested alert is a hypothesis.** An inverted comparison and a wrong
   JSON index each raised a false critical alert on the day of the cutover.
-  Every rule now replays its threshold on synthetic series in `make check`.
+  `make check-alerts` replays metric thresholds. CI exercises the log
+  rules with `make test-alert-engine`.
 - **The prober restarts.** It forgets which critical checks it has seen, and
   confirmation starts again; verify coverage after each release.
 - **A heartbeat proves less than it seems.** It shows the chain can read

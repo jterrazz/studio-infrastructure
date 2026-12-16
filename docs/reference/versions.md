@@ -14,8 +14,8 @@ upstream chart is pinned in its own manifest and listed in
 
 ## Tools
 
-`src/scripts/tools.sh` installs each of these on a runner and checks its
-archive against the digest beside the version. Renovate proposes the updates
+`src/scripts/tools.sh` checks the archives marked `pinned by digest` on
+Linux arm64. The runtime and package pins below specify versions. Renovate proposes the updates
 from the same file. `make check-versions` refuses a requirements file that is
 behind it.
 

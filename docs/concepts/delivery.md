@@ -1,7 +1,7 @@
 # Delivery
 
 A change reaches the cluster by exactly two roads. The platform is deployed
-by this repository's pipeline, on every merge to `main`. An application is
+by this repository's pipeline, on platform changes to `main`. An application is
 deployed by its own repository's pipeline, through a chart this repository
 publishes. Nothing is deployed by a controller watching git, and nothing is
 deployed by hand without going back through CI. This page explains both
@@ -40,10 +40,11 @@ flowchart LR
 
 - **Check** runs on every pull request: linters, the charts' unit tests and
   snapshots, the alert rule tests, the generated files' drift checks, a
-  secret scan, and the upgrade test, which deploys the previous commit then
+  secret scan, and for platform changes an upgrade test that deploys the base revision then
   the new one onto a throwaway k3d cluster
   ([ADR-021](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md)).
-  `make check` runs the same gates on a laptop.
+  `make check` runs the tree checks. CI adds the isolated alert engine
+  and the upgrade rehearsal.
 - **Deploy** runs only when the change can move a deployed resource. It joins
   the tailnet, runs the platform play over ssh, and the play runs the
   helmfile on the node.
@@ -66,10 +67,11 @@ dependencies with `needs` cannot do that.
 
 ```mermaid
 flowchart LR
-  push["Push to main,<br/>or a version tag"] --> build["Build and scan<br/>the image"]
-  build --> gate["Manifest gate:<br/>render against the pinned chart"]
-  gate --> deploy["helm upgrade,<br/>as the repository's<br/>GitHub identity"]
-  deploy --> adm["Admission:<br/>only what the<br/>manifest renders"]
+  push["Push to main,<br/>or a version tag"] --> gate["Manifest gate:<br/>render against the pinned chart"]
+  gate --> build["Build and scan<br/>the image"]
+  build --> check["Wait for checks and scan"]
+  check --> deploy["helm upgrade,<br/>as the repository's<br/>GitHub identity"]
+  deploy --> adm["Admission:<br/>ownership, shape<br/>and grants"]
 
   chart["Published chart<br/>version + digest"] -.-> gate
   chart -.-> deploy

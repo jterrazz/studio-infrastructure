@@ -31,8 +31,8 @@ it dead weight, so both the second target and Pulumi went
   branches, the Hetzner inventory, `deploy.sh`'s positional target. Verify
   the commit with
   `git log --diff-filter=D --name-only -- pulumi/src/targets/hetzner.ts`.
-- `487f370` is the last tree with `pulumi/`; read any file of it with
-  `git show 487f370:pulumi/src/targets/hetzner.ts`.
+- `487f370` is the last tree with `pulumi/`; it has only the OrbStack target.
+  Read the earlier provider with `git show dfc3c78^:pulumi/src/targets/hetzner.ts`.
 
 Both predate the restructure of December 2026: read them for the Hetzner
 specifics only. Names, paths and charts are today's.

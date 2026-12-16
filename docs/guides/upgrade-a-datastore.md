@@ -47,13 +47,13 @@ sequenceDiagram
   S->>K: stop writers, pg_dumpall, count every table
   S->>K: stop PostgreSQL, move PGDATA aside
 
-  O->>CI: merge the pull request
-  CI->>K: deploy the new image (initdb on an empty directory)
+  O->>K: start only the reviewed database image with writers down
 
   O->>S: restore
-  S->>K: stop writers, drop what they created
+  S->>K: verify writers stopped, restore on the fresh server
   S->>K: load the dump, count again, compare
   S->>K: start writers only if every count is identical
+  O->>CI: merge the same image and verify
 ```
 
 ## 1. Check the preconditions
@@ -96,12 +96,17 @@ In order, `prepare`:
 The dump and the counts stay on the Mac, mode 0600, under
 `~/studio/backups/postgres-major/`.
 
-## 3. Merge the pull request
+## 3. Start only the new database
 
-CI deploys the new image on the now empty directory, and `initdb` runs. The
-writers start against an empty database and may crash-loop or create their
-schema: both are expected, and step 4 removes what they created. Follow the
-Main run to its end ([Release](release.md)).
+Keep traffic, scheduled jobs and all writers stopped. Have the operator
+start only the database Deployment with the exact image digest in the
+reviewed change. Check the new server's version and readiness. Verify
+there are no writer pods before restoring. This was the sequence for
+Paperclip on 2026-12-16.
+
+Do not deploy the full release onto an empty database. It can start
+writers, and `restore` drops databases created in the gap. A migration or
+real write then risks being discarded.
 
 ## 4. Restore
 
@@ -109,16 +114,22 @@ Main run to its end ([Release](release.md)).
 ./src/scripts/postgres-major.sh restore services-workspace plan-postgres plan-api plan-worker plan-web
 ```
 
-`restore` stops the writers again, drops the databases they created, loads
-the dump, counts every table again and compares with step 2 line by line.
-It starts the writers only when every count is identical; on any difference
-or any load error it stops with the writers down and names the file to read.
+`restore` stops the listed writers again and drops databases named in the
+dump before loading it. It compares row counts in the application
+databases, excluding `postgres` and templates. A difference or an
+unexpected `ERROR` line leaves the writers down. Review `.load.log`
+privately for connection failures and incomplete loads too. The script
+ignores the loader's exit status and filters expected errors.
+
+The helper brings each listed writer back at one replica. Verify the
+expected counts, then have the lead merge the reviewed image change and
+follow Main through Verify before reopening traffic.
 
 ## Prove it
 
 - The script ends on `every count identical (<n> tables)` and `writers
   started`.
-- The unit's checks pass in os, and `make smoke` is green.
+- The unit's checks pass in Studio OS, and `make smoke` is green.
 - The next night's export succeeds, and `make export-drill` loads it: the
   drill container now uses the new major's image.
 
@@ -133,22 +144,23 @@ The run of 2026-12-16, one unit at a time:
 Each unit was down for the minutes between its `prepare` and its `restore`,
 an outage the founder accepts for a change that cannot lose data.
 
-## 5. Clean up, a day later
+## 5. Clean up after verification
 
-Once the unit has run a day on the new major, delete the directory named in
-`<namespace>-<deployment>.moved` on the node, and the local dump. Until
-then they are the only way back.
+Keep the moved directory and dump until the checks, restored counts and
+rollback decision are recorded. The `.moved` file on the Mac names the old
+directory on the node. Confirm a new backup restores before removing it.
 
 ## If it goes wrong
 
-**Rollback, at any point:** scale the writers and PostgreSQL to 0, move the
-directory named in `<namespace>-<deployment>.moved` back to `pgdata`, revert
-the pull request (its deploy brings the old image back), and scale up.
+Before accepting writes, stop the writers and database, move the new
+directory aside, restore the saved directory to its original path and
+restore the old image before startup. After writes resume, reconcile those
+writes first. A blind rollback would discard them.
 
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
-| `prepare` reports `violation ... rows` | rows written against a validated foreign key | fix or delete the orphan rows, then run `prepare` again; nothing was stopped |
+| `prepare` reports `violation ... rows` | rows written against a validated foreign key | investigate and repair the source data, then run `prepare` again; nothing was stopped |
 | `the dump is truncated` | `pg_dumpall` was cut | run `prepare` again; the server is still up |
-| `the load reported errors` | a real `ERROR:` beyond the two expected `already exists` | read the `.errors` file beside the dump; roll back if it is not a one-line fix |
+| `the load reported errors` | a real `ERROR:` outside the helper’s exclusions | read the `.errors` file beside the dump; roll back if it is not a one-line fix |
 | `row counts differ` | a table loaded partially, or a writer ran in between | read the `.counts.diff` file; the writers are still stopped, so nothing diverges further |
 | `no prepared dump` on `restore` | `prepare` ran on another machine or was cleaned | the moved directory on the node still holds the data: roll back |

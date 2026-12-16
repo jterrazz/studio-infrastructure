@@ -8,7 +8,7 @@ node's containerd pulls from it by the same name.
 ## Why it is here
 
 Images and the chart stay on the machine that runs them: no third-party pull limit, no
-public exposure, and a deploy that depends on nothing outside the tailnet. It is Zot
+public exposure, and a local source for pulls. CI and upstream images still need the internet. It is Zot
 because Zot collects its own garbage, which the previous registry never did
 ([ADR-014](../../../../../docs/decisions/014-the-registry-collects-its-own-garbage.md)).
 
@@ -28,7 +28,7 @@ flowchart LR
 
 - **Two accounts.** The push account, under its two rotation names `deploy` and
   `deploy-next`, writes. Every other authenticated user reads, kubelet included: the
-  read-only pair is the pull Secret of every namespace.
+  read-only pair is the pull Secret in namespaces that need it.
 - **`charts/**` is read and create, never update or delete**: a published chart version
   is final, so the version an application pins cannot change under it.
 - **Garbage collection is built in**: every 6 hours, and an untagged manifest goes 24
@@ -98,5 +98,5 @@ answers and one image pull succeeds on the node.
 
 Why: a 200 on `/v2/` would mean anonymous reads of every image. A security invariant shown as a detail in Studio OS, also proved daily from a runner by Watch.
 
-Respond: read the served `config.json` and the mounted htpasswd. An empty or missing
+Respond: check the access policy in `config.json` and verify that the mounted htpasswd exists and is non-empty without printing it. An empty or missing
 htpasswd is the usual cause after a failed bootstrap.

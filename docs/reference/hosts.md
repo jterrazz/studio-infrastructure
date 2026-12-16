@@ -3,7 +3,9 @@
 Every hostname the estate answers at, who reaches it and which unit serves it.
 For someone holding a URL who needs its owner, or planning a route who needs
 to know what is taken. Why a host is named as it is belongs to
-[Names](../concepts/names.md); how a request reaches it is
+[Names](../concepts/names.md) and
+[ADR-045](../decisions/045-names-and-paths-follow-one-grammar.md).
+How a request reaches it is
 [Networking](../concepts/networking.md).
 
 Sources: the `connections.exposes` of every service manifest under
@@ -82,10 +84,10 @@ Each of these breaks the rule above on purpose.
 - **`plan.internal.jterrazz.com` and `plan-api.internal.jterrazz.com`** are
   two hosts for one product. Its authentication library reads a path in the
   API URL as a base path, so the API cannot live under `/api` of the first.
-- **`registry.internal.jterrazz.com`** is never renamed: every image
-  reference of every release starts with it.
+- **`registry.internal.jterrazz.com`** stays fixed. Every in-house image
+  and the published manifest chart use that hostname.
 
-A Model Context Protocol server has no host of its own. It is a path of
+For a Model Context Protocol client of the studio gateway, use a path of
 `gateway-mcp.internal.jterrazz.com`
 ([Gateways](../concepts/gateways.md#the-mcp-door)).
 

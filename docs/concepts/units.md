@@ -1,7 +1,7 @@
 # Units
 
 A unit is the one thing the estate deploys: one folder, one `manifest.yaml`,
-one release, one identity. A database tool from a vendor and the founder's own
+one identity. A database tool from a vendor and the founder's own
 API are described by the same file and rendered by the same chart. This page
 explains that contract and why it has this shape.
 
@@ -54,7 +54,7 @@ Each section answers one question, and a change usually touches one.
 
 | Section | Question it answers | What the chart derives from it |
 | --- | --- | --- |
-| `identity` | what is this, in one sentence | labels, the Record, dashboard titles |
+| `identity` | what is this, in one sentence | labels, the Record, dashboard identifiers |
 | `runtime` | what runs, with which image, memory and secrets | Deployments or CronJobs, Services, the synced Secret |
 | `storage` | what data must survive | a `Retain` hostPath volume and its claim |
 | `connections` | who may reach it, what it reaches | routes, certificates, DNS, network policies, injected env |
@@ -97,13 +97,13 @@ shapes.
   vendor's chart, and beside it the manifest chart rendering what the vendor
   does not know (volumes, the Secret, routes, policies, the Record).
 - **Bundled.** `runtime.bundled` describes something k3s itself runs, which
-  is Traefik. Nothing is installed; the unit still declares its connections
-  and health like any other.
+  is Traefik. The helmfile installs the companion release alone.
+  The unit still declares its connections and health like any other.
 
 ## From the tree to releases
 
 Nothing lists the units. The helmfile reads the directory tree and produces
-one release per folder that holds a manifest, in four passes so that each
+releases from folders that hold a manifest, in four passes so that each
 release finds what it needs
 ([ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md)).
 
@@ -127,7 +127,7 @@ its GitHub identity ([Delivery](delivery.md)).
 
 ## The Record
 
-The chart writes one **Record** per release: a small custom resource stating
+The chart writes one **Record** per manifest release: a small custom resource stating
 what the unit is, exposes, consumes and checks, with every name resolved. It
 is the only thing the prober and studio-os read, and they may only list it.
 So a unit added yesterday is probed and displayed today with no change
@@ -158,9 +158,8 @@ against when a manifest is rendered far from the cluster
 - **A change to a service reaches applications late.** The catalog travels in
   the published chart, so an application sees a new port or consumer only at
   the chart version it pins.
-- **A typo in an environment.** An environment that names a workload the base
-  does not declare fails the render, on purpose: it never starts a second
-  workload.
+- **A typo in an environment.** Maps merge by key. A misspelt workload
+  name can add a second workload. Read the rendered list before shipping.
 - **Changing a volume's type or path.** Kubernetes refuses to change a
   volume's source. The object is deleted and created again, the directory
   untouched; it is never patched.
