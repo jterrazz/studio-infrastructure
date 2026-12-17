@@ -12,7 +12,7 @@ example below.
 
 ## When to use this
 
-A pull request (often Renovate's) moves a PostgreSQL image to a new major. A
+A pull request moves a PostgreSQL image to a new major. A
 minor or a patch needs none of this: the image swap is the whole upgrade.
 
 Other engines follow their own rule, in their unit's README: ClickHouse and

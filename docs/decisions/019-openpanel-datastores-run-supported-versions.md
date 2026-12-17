@@ -4,6 +4,7 @@
 **Date:** 2026-10-24
 
 Revised 2026-12-16: PostgreSQL is 18, pinned by digest, after a verified dump and restore; the stores are fenced by their unit's `connections`.
+Revised 2026-12-17. Reviewers now enforce the datastore version limits by hand.
 
 Written 2026-10-24 from the comments in `src/kubernetes/services/openpanel/`
 (commit 9f49d38 for ClickHouse; the PostgreSQL move of 2026-09-19) that this
@@ -60,6 +61,7 @@ database.
   versions OpenPanel itself never tested; the boot test on live data and the
   kept rollback directory are what stand in for that.
 - A ClickHouse minor bump, or any move past 26.4, needs a fresh test on a copy
-  of the data, and is a decision rather than a Renovate merge.
-- Renovate holds ClickHouse to 26.3 and Redis below 8, and opens no
-  PostgreSQL update: a major is a procedure (`renovate.json`).
+  of the data before approval.
+- The former update rules held ClickHouse to 26.3 and Redis below 8
+  and excluded PostgreSQL. For a PostgreSQL major upgrade, follow the
+  [datastore procedure](../guides/upgrade-a-datastore.md).

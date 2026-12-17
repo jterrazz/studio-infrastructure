@@ -15,9 +15,10 @@ upstream chart is pinned in its own manifest and listed in
 ## Tools
 
 `src/scripts/tools.sh` checks the archives marked `pinned by digest` on
-Linux arm64. The runtime and package pins below specify versions. Renovate proposes the updates
-from the same file. `make check-versions` refuses a requirements file that is
-behind it.
+Linux arm64. A human or an agent updates tool versions manually in
+`versions.yaml`, verifies the new archive digests against upstream and
+runs `make tools`, `make reference` and `make check`. The last step includes
+`make check-versions`, which rejects stale pip and Galaxy requirements.
 
 <!-- GENERATED:tools -->
 

@@ -67,7 +67,7 @@ generated from it and fails without one.
 
 - **It ships an image**: one `runtime.<workload>` per process, the image
   pinned by tag and digest (`name:tag@sha256:...`, the multi-arch index
-  digest; Renovate moves both in one pull request), its config files mounted
+  digest, updated with the tag in one pull request), its config files mounted
   with `files:` from `upstream/`. `plan` is the multi-workload example,
   `zot` the single one.
 - **It ships a Helm chart**: `runtime.chart` (`repository`, `name`,

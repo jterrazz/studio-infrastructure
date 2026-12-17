@@ -66,4 +66,3 @@ A grant sits with the thing it protects when that thing has its own file:
 | A client of the MCP gateway | `src/kubernetes/services/ai/agentgateway/upstream/policy.yaml` and its manifest's `connections.clients` |
 | Where Grafana sends a notification | `src/kubernetes/services/telemetry/grafana/upstream/contact-point-slack.yaml` |
 | Which GitHub workflows the API server accepts | `src/ansible/roles/k3s/templates/authentication.yaml.j2`, from the names grammar |
-| What Renovate may update | `renovate.json` |
