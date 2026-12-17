@@ -1,24 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import { onHost } from '../__setup__/shell.ts';
 
 // invariant: only failed control names come back. No configuration or audit line leaves the host.
-const controls = `
-import os
-from pathlib import Path
-conf=Path("/etc/rancher/k3s/config.yaml")
-config=[line.strip() for line in conf.read_text().splitlines()]
-for flag in ("protect-kernel-defaults: true", '  - "streaming-connection-idle-timeout=5m"',
-             '  - "terminated-pod-gc-threshold=100"', '  - "service-account-extend-token-expiration=false"',
-             '  - "enable-admission-plugins=NodeRestriction,EventRateLimit"'):
-    if flag.strip() not in config: print(flag)
-for file in ("token", "config.yaml", "k3s.yaml"):
-    stat=conf.with_name(file).stat()
-    if stat.st_uid or stat.st_mode & 0o077: print(file)
-for key, value in (("kernel/panic",10),("kernel/panic_on_oops",1),("vm/overcommit_memory",1),("vm/panic_on_oom",0)):
-    if int((Path("/proc/sys") / key).read_text()) != value: print(key)
-if not os.path.getsize("/var/lib/rancher/k3s/server/logs/audit.log"): print("empty audit file")
-`;
+const controls = readFileSync(new URL('controls.py', import.meta.url), 'utf8');
+
 describe('hardening', () => {
     test('the node enforces kernel settings, limits and file permissions', async () => {
         // Given - the settings the node role installs
@@ -45,6 +32,18 @@ describe('hardening', () => {
         expect({ code: result.code, releases: result.stdout.trim() }).toStrictEqual({
             code: 0,
             releases: '',
+        });
+    });
+
+    test('the running API admits the controls and refuses each changed object by the expected rule', async () => {
+        // Given - the same object before and after each mutation, submitted only as server dry runs
+        const script = readFileSync(new URL('admission.py', import.meta.url), 'utf8');
+        const result = await onHost(['python3', '-'], script);
+
+        // Then - RBAC, schema errors and transport failures cannot stand in for admission
+        expect({ code: result.code, violations: result.stdout.trim() }).toStrictEqual({
+            code: 0,
+            violations: '',
         });
     });
 });

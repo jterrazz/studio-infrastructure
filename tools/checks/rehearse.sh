@@ -29,6 +29,9 @@ git worktree add --detach "$work/base" "$revision"
 version=$(yq -er '.tools.k3s.version' versions.yaml)
 k3d cluster create "$name" --image "rancher/k3s:${version//+/-}" \
     --api-port 127.0.0.1:0 --kubeconfig-update-default=false --kubeconfig-switch-context=false \
+    --volume "$PWD/src/ansible/roles/node_k3s/files/10-studio.conf:/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-studio.conf:ro@server:0" \
+    --k3s-arg "--kube-apiserver-arg=anonymous-auth=false@server:0" \
+    --k3s-arg "--kube-apiserver-arg=enable-admission-plugins=NodeRestriction,DenyServiceExternalIPs@server:0" \
     --k3s-arg "--disable=local-storage@server:0" --wait
 k3d kubeconfig get "$name" >"$KUBECONFIG"
 # outside: k3d records port zero verbatim. Read the actual loopback binding from Docker.
@@ -39,6 +42,12 @@ context=$(kubectl config current-context)
 [[ "$context" == "k3d-$name" ]]
 node=$(kubectl get nodes -o name)
 [[ "$node" == "node/k3d-$name-server-0" ]]
+kubectl get --raw="/api/v1/nodes/${node#node/}/proxy/configz" |
+    jq -e '.kubeletconfig | .seccompDefault and .podPidsLimit == 4096'
+kubectl config view --minify --flatten --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' |
+    openssl base64 -d -A >"$work/cluster-ca.pem"
+status=$(curl -sS --cacert "$work/cluster-ca.pem" -o /dev/null -w '%{http_code}' "https://$endpoint/api")
+[[ $status == 401 ]]
 sed "s/k3d-ci-server-0/k3d-$name-server-0/" src/ansible/inventories/k3d.yml >"$work/inventory"
 cat >"$work/variables.yml" <<YAML
 kubeconfig: $KUBECONFIG
@@ -92,5 +101,6 @@ safe_deploy . --skip-tags cluster,cloudflare,helm,releases --check
 (cd specs && STUDIO_REHEARSAL=k3d npx vitest --run --no-file-parallelism specs/policy specs/admission)
 tools/checks/isolation.sh "$name"
 tools/checks/cold-start.sh "$name"
+python3 specs/specs/node/k3s/admission.py
 tools/checks/identity.sh "$name" "$work/authentication.yaml"
 tools/checks/node.sh

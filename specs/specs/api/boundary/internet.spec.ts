@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import { access } from '../__setup__/access.ts';
 import { api, privateHosts, publicHosts } from '../api.specification.ts';
 
 // invariant: an outsider's request to a private host must never complete: its name resolves to
@@ -9,7 +10,9 @@ const NEVER_ANSWERED = new Set(['dns', 'timeout', 'refused', 'no route']);
 // invariant: the edge judges a request by its zone, not its host: one public front door per zone is every case.
 const zoneOf = (host: string): string => host.split('.').slice(-2).join('.');
 const doors = [...new Map(publicHosts.map((host) => [zoneOf(host), host])).values()];
-const smuggled = doors.flatMap((entry) => privateHosts.map((asked) => ({ asked, entry })));
+const smuggled = doors.flatMap((entry) =>
+    access.map(({ host, origin, path }) => ({ asked: host, entry, origin, path })),
+);
 
 describe('internet', () => {
     test.each(privateHosts)('%s never answers a request from the internet', async (host) => {
@@ -23,11 +26,14 @@ describe('internet', () => {
         );
     });
 
-    test.each(smuggled)('$entry refuses a request that names $asked', async ({ asked, entry }) => {
-        // Given - the public front door, asked for a private host in the Host header (the TLS name stays the public one)
-        const result = await api.headers({ Host: asked }).get(`https://${entry}/`);
+    test.each(smuggled)(
+        '$entry refuses a request for $origin at $asked$path',
+        async ({ asked, entry, path }) => {
+            // Given - the public front door, asked for a private host in the Host header (the TLS name stays the public one)
+            const result = await api.headers({ Host: asked }).get(`https://${entry}${path}`);
 
-        // Then - Cloudflare refuses it at the edge: the tunnel never sees a private name
-        expect(result.response).toMatch('HTTP/1.1 403 Forbidden');
-    });
+            // Then - Cloudflare refuses it at the edge: the tunnel never sees a private name
+            expect(result.response).toMatch('HTTP/1.1 403 Forbidden');
+        },
+    );
 });

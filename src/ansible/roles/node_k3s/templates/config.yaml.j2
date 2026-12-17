@@ -47,7 +47,9 @@ kubelet-arg:
   - "resolv-conf={{ node_k3s_resolv_conf }}"
 
 kube-apiserver-arg:
-  - "enable-admission-plugins=NodeRestriction,EventRateLimit"
+  # invariant: every API client authenticates and the node owns every external address.
+  - "anonymous-auth=false"
+  - "enable-admission-plugins=NodeRestriction,EventRateLimit,DenyServiceExternalIPs"
   - "service-account-extend-token-expiration=false"
   # Audit trail for "who changed what". k3s writes no audit log by default, so
   # a compromised token leaves no record at all. metadata level only: it logs

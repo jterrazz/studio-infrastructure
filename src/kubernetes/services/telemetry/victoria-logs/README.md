@@ -22,6 +22,8 @@ unpacking every line it scans.
 
 ## Boundaries
 
+The store has no Kubernetes API token.
+
 - Written by the collector alone, read by Grafana, scraped by VictoriaMetrics.
 - It is not an audit trail. Nothing legal or contractual may depend on it.
 - It has no hostname and no authentication: the NetworkPolicy is its boundary.

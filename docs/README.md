@@ -118,6 +118,7 @@ The same pages, grouped by the part of the system they describe.
 | [Manifest](reference/manifest.md) | Every key of a `manifest.yaml` | the chart's schema |
 | [Names](reference/names.md) | Every naming pattern with a worked example | `names.yaml` |
 | [Hosts](reference/hosts.md) | Every hostname, its zone, its unit | the manifests and the policy |
+| [k3s controls](reference/k3s-controls.md) | CIS controls and exceptions on the single node | Node and policy specs |
 | [Policy](reference/policy.md) | What each application is granted | `policy/` |
 | [Services](reference/services.md) | What runs, by capability | the manifests |
 | [Secrets](reference/secrets.md) | Every secret, where it lives, who reads it | the manifests and the deploy list |

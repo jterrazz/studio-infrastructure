@@ -17,6 +17,8 @@ scrapes its counters.
 
 ## Boundaries
 
+The store has no Kubernetes API token.
+
 - Written by the collector alone, read by Grafana, scraped by VictoriaMetrics.
 - It has no hostname and no authentication: the NetworkPolicy is its boundary.
 - A crash can lose recent spans: in-memory data is flushed every 300 seconds.

@@ -1,0 +1,12 @@
+{{- /* invariant: the namespaces Kubernetes reserves for objects alone need no pod traffic. */ -}}
+{{- range $name := list "default" "kube-public" "kube-node-lease" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: {{ $name }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+{{- end }}

@@ -62,11 +62,24 @@
     - { key: kernel.panic, value: "10" }
     - { key: kernel.panic_on_oops, value: "1" }
 
+- name: Reserve the kubelet configuration directory
+  ansible.builtin.file:
+    path: "{{ node_k3s_data_dir }}/agent/etc/kubelet.conf.d"
+    state: directory
+    mode: "0700"
+
+- name: Bound process counts and apply the runtime syscall filter by default
+  ansible.builtin.copy:
+    src: 10-studio.conf
+    dest: "{{ node_k3s_data_dir }}/agent/etc/kubelet.conf.d/10-studio.conf"
+    mode: "0600"
+  notify: Restart k3s
+
 - name: Generate the audit policy
   ansible.builtin.template:
     src: audit-policy.yaml.j2
     dest: /etc/rancher/k3s/audit-policy.yaml
-    mode: "0640"
+    mode: "0600"
   notify: Restart k3s
 
 # invariant: the apiserver does not start without its audit log directory.
@@ -80,7 +93,7 @@
   ansible.builtin.template:
     src: "{{ item }}.yaml.j2"
     dest: "/etc/rancher/k3s/{{ item }}.yaml"
-    mode: "0640"
+    mode: "0600"
   loop: [pod-security, authentication]
   notify: Restart k3s
 
