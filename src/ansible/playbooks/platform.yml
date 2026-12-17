@@ -36,12 +36,6 @@
       ansible.builtin.import_role:
         name: platform_staging
       tags: [always, platform_staging]
-    - name: Preserve isolation and prepare the bundled controller's middlewares
-      ansible.builtin.import_tasks: ../roles/platform_releases/tasks/transfer.yml
-      vars:
-        transfer_phase: prepare
-      tags: [cluster]
-
     - name: Configure the bundled ingress controller
       ansible.builtin.import_tasks: "{{ playbook_dir }}/../../kubernetes/services/networking/traefik/hooks/converge.yml"
       tags: [cluster]
