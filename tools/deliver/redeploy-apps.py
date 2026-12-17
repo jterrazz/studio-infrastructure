@@ -137,7 +137,7 @@ def verify(fleet, policy, capture):
         ref, sha = row["ref"], row["sha"]
         require(
             (ref == "main" and event == "push")
-            or (event == "release" and re.fullmatch(r"v[0-9][0-9A-Za-z._-]*", ref)),
+            or (event == "release" and re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+", ref)),
             f"{ns} wrong release channel",
         )
         require(
@@ -145,7 +145,7 @@ def verify(fleet, policy, capture):
             and api(repo, f"commits/{ref}")["sha"] == sha,
             f"{ns} moved since deployment",
         )
-        dispatches.append((repo, ref))
+        dispatches.append((repo, ref, sha))
     return list(dict.fromkeys(dispatches))
 
 
@@ -166,10 +166,22 @@ def main():
             all(row[key] == value for key, value in current.items()),
             f"{ns} receipt changed",
         )
-    for index, (repo, ref) in enumerate(dispatches):
+    for index, (repo, ref, sha) in enumerate(dispatches):
         if index:
             time.sleep(20)
-        read("gh", "workflow", "run", "deploy.yaml", "--repo", repo, "--ref", ref)
+        # hazard: an old tag carries its old workflow and trust anchors.
+        inputs = [] if ref == "main" else ["-f", f"restore-release={ref}@{sha}"]
+        read(
+            "gh",
+            "workflow",
+            "run",
+            "deploy.yaml",
+            "--repo",
+            repo,
+            "--ref",
+            "main",
+            *inputs,
+        )
         print(f"Dispatched {repo} at {ref}")
 
 

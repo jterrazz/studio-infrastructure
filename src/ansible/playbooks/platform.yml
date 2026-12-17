@@ -9,7 +9,7 @@
   vars:
     kubeconfig: /etc/rancher/k3s/k3s.yaml
     # invariant: the archive below holds one directory, so its root is that directory's name.
-    kubernetes_dir: "{{ manifest_dir }}/kubernetes"
+    kubernetes_dir: "{{ platform_staging_dir }}/kubernetes"
   environment:
     KUBECONFIG: "{{ kubeconfig }}"
 
@@ -29,7 +29,7 @@
     # the Mac and one from CI once deleted each other's tree.
     - name: Name this run's staging directory
       ansible.builtin.set_fact:
-        manifest_dir: "/tmp/k8s-manifests-{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_lowercase', 'digits'], length=8) }}"
+        platform_staging_dir: "/tmp/k8s-manifests-{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_lowercase', 'digits'], length=8) }}"
       tags: [always]
 
     - name: Prepare the manifest tree

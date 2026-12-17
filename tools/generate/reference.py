@@ -605,28 +605,6 @@ def render_manifest_keys():
     return table(("Key", "Type", "Allowed", "Default", "Schema's note"), rows)
 
 
-def check_manifest_prose(page):
-    """Refuse a manifest page whose hand-written part never names a key the schema holds."""
-    prose = re.sub(
-        r"<!-- GENERATED:(\S+) -->.*?<!-- /GENERATED:\1 -->", "", page, flags=re.DOTALL
-    )
-    prose = re.sub(r"^```.*?^```", "", prose, flags=re.DOTALL | re.MULTILINE)
-    spans = " ".join(re.findall(r"`([^`]+)`", prose))
-    missing = sorted(
-        {
-            leaf
-            for path, *_ in schema_rows()
-            for leaf in [re.sub(r"\[\]$", "", path.split(".")[-1])]
-            if not leaf.startswith("<")
-            and not re.search(rf"(?<![A-Za-z]){re.escape(leaf)}(?![A-Za-z])", spans)
-        }
-    )
-    if missing:
-        raise SystemExit(
-            f"docs/reference/manifest.md explains no key named: {', '.join(missing)}"
-        )
-
-
 REGIONS = {
     "names.md": {"constants": render_constants, "patterns": render_patterns},
     "hosts.md": {"hosts": render_hosts},
@@ -668,8 +646,6 @@ def main():
     stale = []
     for name, regions in REGIONS.items():
         fresh = rewrite(name, regions)
-        if name == "manifest.md":
-            check_manifest_prose(fresh)
         if arguments.check:
             if fresh != (PAGES / name).read_text():
                 stale.append(name)

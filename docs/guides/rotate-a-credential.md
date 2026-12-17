@@ -41,7 +41,7 @@ flowchart LR
 | Any Infisical-held secret of a unit | Change it in Infisical. The chart sets `syncConfig.resyncInterval: 5m`. Verify reconciliation before restarting anything. Then restart the workloads that read it. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n services-networking`. |
 | `CLOUDFLARE_DNS01_TOKEN` | A new token (Zone, DNS, Edit on `jterrazz.com`) in `/host`, then `make deploy LAYER=platform`, which rewrites `cloudflare-api-token`; revoke the old one. |
-| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on every public zone; Account, Cloudflare Tunnel, Edit) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n services-networking`; revoke the old one. |
+| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on the served zones only) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n services-networking`; revoke the old one. |
 | The registry accounts | Two accounts overlapping, never a swap: [step 2](#2-rotate-the-registry-accounts). |
 | The CI deploy SSH key | `ssh-keygen -t ed25519`, the public half into `node_access_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy` (a host role, so never from CI). |
 | The MCP client tokens | Mint a new ServiceAccount token with the audience `gateway-mcp`, as the agentgateway README describes; the old one remains valid until expiry. For a leak, change the allowed client identity as well. |
@@ -127,3 +127,12 @@ kubectl delete -f /tmp/cr.yaml && kubectl apply -f /tmp/cr.yaml && rm -f /tmp/cr
 | A deploy secret did not change | Ansible fetched it before the change | run the platform deploy again |
 | `infisical-secret-not-synced` fires | a folder or key is missing in that environment | create it in Infisical; the key names are in the unit's manifest |
 | CI cannot log in to the registry mid-rotation | the old account was dropped before `studio-ci` held the new pair | add the account again by hand (step 1) |
+
+## Tunnel administration
+
+Keep the connector token in cloudflared's folder. The controller reads the
+optional `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID` and
+`CLOUDFLARE_TUNNEL_ADMIN_TOKEN` from `/host`. Grant the latter Tunnel Edit
+for this account. Until the three are present, keep the proxied tunnel
+alias and its catch-all in the console. After a successful convergence,
+revoke Tunnel Edit on the DNS token. Check both public and private routes.

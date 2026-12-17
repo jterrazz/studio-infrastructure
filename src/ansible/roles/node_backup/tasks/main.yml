@@ -55,6 +55,12 @@
       Description=Encrypted snapshot of the persistent volumes (roles/node_backup)
       [Service]
       Type=oneshot
+      NoNewPrivileges=yes
+      PrivateTmp=yes
+      ProtectKernelModules=yes
+      ProtectControlGroups=yes
+      RestrictSUIDSGID=yes
+      LockPersonality=yes
       ExecStart=/usr/bin/flock /run/lock/studio-volumes.lock /usr/local/bin/studio-snapshot
       ExecStopPost=/usr/bin/systemctl --no-block start k3s
   notify: Reload systemd
@@ -86,6 +92,12 @@
       After=k3s.service
       [Service]
       Type=oneshot
+      NoNewPrivileges=yes
+      PrivateTmp=yes
+      ProtectKernelModules=yes
+      ProtectControlGroups=yes
+      RestrictSUIDSGID=yes
+      LockPersonality=yes
       Nice=10
       IOSchedulingClass=idle
       ExecStart=/usr/bin/flock /run/lock/studio-volumes.lock /usr/local/bin/studio-export

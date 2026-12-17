@@ -32,6 +32,12 @@
 
       [Service]
       Type=oneshot
+      NoNewPrivileges=yes
+      PrivateTmp=yes
+      ProtectKernelModules=yes
+      ProtectControlGroups=yes
+      RestrictSUIDSGID=yes
+      LockPersonality=yes
       RemainAfterExit=yes
       ExecStart=/usr/sbin/nft -f /etc/nftables.d/studio-guard.conf
       ExecStop=/usr/sbin/nft delete table inet studio_guard

@@ -49,7 +49,6 @@ tailscale_dns_hostname: k3d.invalid
 node_tailnet_dns_hostname: k3d.invalid
 cloudflare_dns01_token: ci-dummy
 cloudflare_records_token: ci-dummy
-cloudflare_tunnel_token: ci-dummy
 registry_push_username: ci
 registry_push_password: ci-dummy
 registry_pull_username: kubelet
@@ -60,15 +59,38 @@ infisical_client_secret: ci-dummy
 controller_secrets_infisical_client_secret: ci-dummy
 YAML
 deploy() (
+    set -e
     cd "$1/src/ansible"
     shift
     cp "$work/inventory" inventories/rehearsal.yml
     trap 'rm -f inventories/rehearsal.yml' EXIT
     ansible-playbook playbooks/platform.yml -i inventories/rehearsal.yml -e "@$work/variables.yml" "$@"
 )
-deploy "$work/base" -e grafana_admin_password=ci-dummy --skip-tags cloudflare,publish
-deploy . -e platform_cluster_values=charts/cluster/tests/fixtures/policy/applications.yaml --skip-tags cloudflare
-deploy . --skip-tags cluster,cloudflare,helm,releases --check
+# hazard: catch disclosure in a private file before any output reaches a runner log.
+sentinel="proof-$(openssl rand -hex 18)"
+sed -i "s/ci-dummy/$sentinel/g" "$work/variables.yml"
+safe_deploy() {
+    local rc=0
+    set +e
+    deploy "$@" >"$work/deploy.log" 2>&1
+    rc=$?
+    set -e
+    if grep -Fq "$sentinel" "$work/deploy.log"; then
+        echo 'A synthetic credential reached Ansible output.' >&2
+        exit 1
+    fi
+    if ((rc)); then
+        grep -E '^TASK |^Origin: ' "$work/deploy.log" | tail -6 >&2
+        exit "$rc"
+    fi
+    tail -4 "$work/deploy.log"
+}
+safe_deploy "$work/base" -e grafana_admin_password=ci-dummy --skip-tags cloudflare
+safe_deploy . -e platform_cluster_values=charts/cluster/tests/fixtures/policy/applications.yaml --skip-tags cloudflare
+safe_deploy . --skip-tags cluster,cloudflare,helm,releases --check
+(cd src/ansible && ansible-playbook -i localhost, playbooks/issuer.yml -e "output=$work")
+tools/checks/identity.sh "$name" "$work/authentication.yaml"
 (cd specs && STUDIO_REHEARSAL=k3d npx vitest --run --no-file-parallelism specs/cluster specs/admission)
 tools/checks/isolation.sh "$name"
 tools/checks/cold-start.sh "$name"
+tools/checks/node.sh

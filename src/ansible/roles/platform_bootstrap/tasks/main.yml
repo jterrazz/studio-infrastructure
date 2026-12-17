@@ -69,6 +69,7 @@
     - { username: "{{ registry_push_username }}", password: "{{ registry_push_password }}" }
     - { username: "{{ registry_pull_username }}", password: "{{ registry_pull_password }}" }
   register: platform_bootstrap_htpasswd_result
+  check_mode: false
   changed_when: false
   no_log: true
 

@@ -3,7 +3,7 @@
 # and a quiet deploy reports changed=0.
 - name: Create the manifest directory on the node
   ansible.builtin.file:
-    path: "{{ manifest_dir }}"
+    path: "{{ platform_staging_dir }}"
     state: directory
     mode: "0700"
   changed_when: false
@@ -15,7 +15,7 @@
   community.general.archive:
     path:
       - "{{ (playbook_dir ~ '/../../kubernetes') | realpath }}"
-    dest: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/{{ manifest_dir | basename }}.tgz"
+    dest: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/{{ platform_staging_dir | basename }}.tgz"
     mode: "0600"
   delegate_to: localhost
   become: false
@@ -26,8 +26,8 @@
 
 - name: Unpack it on the node
   ansible.builtin.unarchive:
-    src: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/{{ manifest_dir | basename }}.tgz"
-    dest: "{{ manifest_dir }}"
+    src: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/{{ platform_staging_dir | basename }}.tgz"
+    dest: "{{ platform_staging_dir }}"
   changed_when: false
   check_mode: false
   tags: [always]

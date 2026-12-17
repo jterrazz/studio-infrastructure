@@ -1,0 +1,28 @@
+---
+- name: Check a disposable Debian node
+  hosts: proof-node-*
+  connection: community.docker.docker
+  gather_facts: false
+  tasks:
+    - name: Read effective SSH settings
+      ansible.builtin.command: sshd -T
+      changed_when: false
+      register: ssh_settings
+    - name: Require keys and refuse passwords
+      ansible.builtin.assert:
+        that:
+          - "'passwordauthentication no' in ssh_settings.stdout_lines"
+          - "'pubkeyauthentication yes' in ssh_settings.stdout_lines"
+    - name: Check the backup timers
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+      register: timer
+      failed_when: timer.status.ActiveState != 'active'
+      loop: [studio-export.timer, studio-snapshot.timer]
+    - name: Read the mount point
+      ansible.builtin.stat:
+        path: /srv/studio/volumes
+      register: volumes
+    - name: Require the machine data link
+      ansible.builtin.assert:
+        that: volumes.stat.islnk

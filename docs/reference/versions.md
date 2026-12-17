@@ -66,6 +66,7 @@ Two pins carry a warning in the source:
 | `community.general` | `14.1.0` | ansible-collections/community.general |
 | `community.library_inventory_filtering` | `1.1.5` | ansible-collections/community.library_inventory_filtering |
 | `ansible.posix` | `2.2.2` | ansible-collections/ansible.posix |
+| `community.docker` | `5.4.1` | ansible-collections/community.docker |
 
 <!-- /GENERATED:collections -->
 

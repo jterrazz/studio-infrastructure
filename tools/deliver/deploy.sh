@@ -50,13 +50,16 @@ run_playbook() {
     # invariant: from src/ansible, whose ansible.cfg has a relative roles_path.
     cd "$PROJECT_DIR/src/ansible"
     ansible-galaxy collection install -r requirements.yml
-    ansible-playbook "playbooks/$1" -i "$INVENTORY"
+    ansible-playbook "playbooks/$1" -i "$INVENTORY" "${@:2}"
 }
 
 case "${1:-}" in
     "")
         vm_up
         run_playbook site.yml
+        ;;
+    --check)
+        run_playbook site.yml --check
         ;;
     --platform)
         run_playbook platform.yml

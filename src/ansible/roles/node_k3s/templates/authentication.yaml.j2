@@ -31,10 +31,22 @@ jwt:
         message: only repositories of the account whose id is {{ names.github.id }}
       - expression: "claims.ref == 'refs/heads/main' || claims.ref.startsWith('refs/tags/v')"
         message: only workflows running on main or on a v* tag
+      - expression: >-
+          claims.repository == '{{ names.github.owner }}/studio-infrastructure'
+            ? claims.ref == 'refs/heads/main' && (
+                ('job_workflow_ref' in claims
+                  ? claims.job_workflow_ref
+                  : claims.workflow_ref) == '{{ names.github.owner }}/studio-infrastructure/.github/workflows/watch.yaml@refs/heads/main')
+            : 'job_workflow_ref' in claims &&
+              claims.job_workflow_ref.matches('^{{ names.github.owner }}/studio-actions/[.]github/workflows/deploy[.]yaml@[a-f0-9]{40}$') &&
+              claims.workflow_ref == claims.repository + '/.github/workflows/deploy.yaml@' + claims.ref
+        message: only Watch or the pinned reusable Deploy called by a repository's Deploy
     claimMappings:
       username:
         expression: "'github:' + claims.repository"
       groups:
-        expression: "['github-actions:{{ names.github.owner }}']"
+        expression: >-
+          claims.repository == '{{ names.github.owner }}/studio-infrastructure'
+            ? ['studio-watch'] : ['github-actions:{{ names.github.owner }}']
       uid:
         expression: "claims.repository_id"

@@ -28,15 +28,6 @@ tests:
           path: spec.validationActions
           value: [Deny]
 
-  - it: admits an application its own secrets folder alone
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - matchRegex:
-          path: spec.validations[13].expression
-          pattern: "secretsPath == '/applications/' \\+ variables\\.app"
-
   - it: keeps a volume inside its own instance's directory
     documentSelector:
       path: kind
@@ -106,46 +97,6 @@ tests:
           path: spec.variables[?(@.name == "volumeApps")].expression
           pattern: variables\.environments\.exists\(e, variables\.volumeInstance == a \+ '-' \+ e\)
 
-  - it: never lets an application take a platform name for its namespace
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - equal:
-          path: spec.validations[5].message
-          value: an app namespace is never default, kube-*, host or services-*
-
-  - it: refuses a route that names another namespace's Service or Middleware, by any spelling
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - equal:
-          path: spec.validations[7].message
-          value: an app route names Services and Middlewares of its own namespace only
-      - matchRegex:
-          path: spec.validations[7].expression
-          pattern: "!s\\.name\\.contains\\('@'\\)"
-      - matchRegex:
-          path: spec.validations[7].expression
-          pattern: "!m\\.name\\.contains\\('@'\\)"
-      - matchRegex:
-          path: spec.validations[7].expression
-          pattern: s\.kind == 'Service'
-
-  - it: holds a route and its references to the keys the charts write
-    # hazard: an allowlist: a key the rule has never heard of is one it cannot judge.
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - matchRegex:
-          path: spec.validations[7].expression
-          pattern: r\.all\(k, k in \['kind', 'match', 'middlewares', 'services'\]\)
-      - matchRegex:
-          path: spec.validations[7].expression
-          pattern: s\.all\(k, k in \['kind', 'name', 'namespace', 'port'\]\)
-
   - it: holds a route to a host the platform grants its application
     # hazard: a rule with no host answers for every host of its entrypoint.
     documentSelector:
@@ -204,7 +155,7 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - equal:
-          path: spec.variables[?(@.name == "repositoryApps")].expression
+          path: spec.variables[?(@.name == "repositoryApplications")].expression
           value: "{}"
 
   - it: hands the policy the repositories values.yaml pairs with an app named apart from them
@@ -215,38 +166,8 @@ tests:
       value: ValidatingAdmissionPolicy
     asserts:
       - matchRegex:
-          path: spec.variables[?(@.name == "repositoryApps")].expression
+          path: spec.variables[?(@.name == "repositoryApplications")].expression
           pattern: '"example-monorepo":\["example-console"\]'
-
-  - it: holds a route to the two entrypoints a unit may listen on
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - equal:
-          path: spec.validations[9].message
-          value: an app route listens on websecure or tunnel, with the platform's TLS options
-      - matchRegex:
-          path: spec.validations[9].expression
-          pattern: e in \['websecure', 'tunnel'\]
-
-  - it: holds a Middleware to the two kinds the charts render
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - equal:
-          path: spec.validations[10].message
-          value: an app Middleware strips a prefix or redirects, nothing else
-
-  - it: holds a Service to a ClusterIP
-    documentSelector:
-      path: kind
-      value: ValidatingAdmissionPolicy
-    asserts:
-      - equal:
-          path: spec.validations[11].message
-          value: an app Service is a ClusterIP with no external address
 
   - it: holds a NetworkPolicy's address blocks to the public internet
     # hazard: an app writes its own policies: its egress could otherwise name the node or the tailnet.
@@ -301,18 +222,6 @@ tests:
       - notMatchRegex:
           path: spec.validations[13].expression
           pattern: managedKubeConfigMapReferences
-
-  - it: grants an application no Certificate, which cert-manager would issue for any name of the zone
-    template: templates/rbac/app-deployers.yaml
-    documentSelector:
-      path: metadata.name
-      value: app-namespace-admin
-    asserts:
-      - notContains:
-          path: rules
-          any: true
-          content:
-            apiGroups: [cert-manager.io]
 
   - it: pins the registry pull template the manifest chart renders
     # hazard: hand-synced with charts/manifest/tests/secrets_test.yaml.

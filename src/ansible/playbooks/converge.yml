@@ -1,0 +1,22 @@
+---
+- name: Converge a disposable Debian node
+  hosts: proof-node-*
+  connection: community.docker.docker
+  gather_facts: false
+  vars_files: [../inventories/group_vars/all/backup.yml]
+  pre_tasks:
+    - name: Require an isolated container
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname is match('^proof-node-[a-f0-9]{10}$')
+          - ansible_connection == 'community.docker.docker'
+    - name: Supply a disposable mount point
+      ansible.builtin.file:
+        path: "/mnt/mac/Users/{{ lookup('env', 'USER') }}/studio/volumes"
+        state: directory
+        mode: "0700"
+  roles:
+    - node_storage
+    - node_access
+    - node_updates
+    - node_backup

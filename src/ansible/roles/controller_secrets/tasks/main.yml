@@ -52,3 +52,15 @@
 
 - name: Assign the fetched secrets
   ansible.builtin.import_tasks: assign.yml
+
+# hazard: until all three are provisioned the founder owns the tunnel in the console.
+- name: Read optional tunnel administration from the host folder
+  ansible.builtin.set_fact:
+    controller_secrets_tunnel: >-
+      {{ dict(fields | zip(fields | map('extract', folder))) if fields | difference(folder.keys() | list) | length == 0 else {} }}
+  vars:
+    fields: [CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_TUNNEL_ID, CLOUDFLARE_TUNNEL_ADMIN_TOKEN]
+    folder: >-
+      {{ (controller_secrets_infisical_folders.results | selectattr('item', 'equalto', infisical_project ~ '|/host')
+          | first).json.secrets | items2dict(key_name='secretKey', value_name='secretValue') }}
+  no_log: true

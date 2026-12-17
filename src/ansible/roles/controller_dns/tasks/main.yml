@@ -1,6 +1,6 @@
 ---
 # invariant: converged on every deploy, so a lost record or rule comes back: the private
-# wildcards and the tunnel's alias (ADR-012), and the tunnel's one catch-all rule (ADR-002).
+# wildcards (ADR-012). Tunnel management requires its own administration token.
 # Each public host's own record is external-dns's, read off its IngressRoute.
 # `solo` makes a changed target replace the record rather than join it.
 - name: Ensure the Tailscale facts are available
@@ -36,35 +36,7 @@
   delegate_to: localhost
   become: false
 
-# invariant: the tunnel hands every request to Traefik's tunnel entrypoint, which holds the public
-# routes alone; the hostnames live on the IngressRoutes, never here. Account and tunnel ids are the
-# connector token's `a` and `t` fields.
-- name: Read the tunnel's remote config
-  ansible.builtin.uri:
-    url: "{{ controller_dns_tunnel_api }}"
-    headers:
-      Authorization: "Bearer {{ cloudflare_records_token }}"
-  register: controller_dns_tunnel_config
-  no_log: true
-  delegate_to: localhost
-  become: false
-
-- name: Converge the tunnel's catch-all rule
-  ansible.builtin.uri:
-    url: "{{ controller_dns_tunnel_api }}"
-    method: PUT
-    headers:
-      Authorization: "Bearer {{ cloudflare_records_token }}"
-    body_format: json
-    body:
-      config:
-        ingress:
-          - service: "{{ controller_dns_tunnel_service }}"
-  when: >-
-    (controller_dns_tunnel_config.json.result.config.ingress | default([]))
-    | map('dict2items') | map('selectattr', 'key', 'in', ['hostname', 'service']) | map('items2dict') | list
-    != [{'service': controller_dns_tunnel_service}]
-  changed_when: true
-  no_log: true
-  delegate_to: localhost
-  become: false
+# hazard: the DNS token never authenticates a tunnel configuration request.
+- name: Maintain the tunnel only with its dedicated administration credential
+  ansible.builtin.include_tasks: tunnel.yml
+  when: controller_secrets_tunnel | default({}) | length > 0
