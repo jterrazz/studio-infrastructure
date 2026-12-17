@@ -43,7 +43,7 @@ first host rollout. The Kubernetes issuer assigns Watch to its own
 group. Deployment jobs need the repository's Deploy workflow and the
 shared Deploy pinned to a full commit. Rotate caller pins before
 activating this issuer. Pod Security defaults to restricted. The
-telemetry exception stays explicit in `policy/cluster.yaml`, with host
+agent exception stays explicit in `policy/cluster.yaml`, with host
 access limited to the two agent accounts. System load-balancer pods in
 `kube-system` require a separate exemption.
 

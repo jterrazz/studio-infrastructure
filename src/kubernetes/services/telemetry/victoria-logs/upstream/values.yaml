@@ -1,4 +1,7 @@
 server:
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
   fullnameOverride: victoria-logs
 
   # invariant: scraped by annotation like every pod, the store watching itself (ADR-005).

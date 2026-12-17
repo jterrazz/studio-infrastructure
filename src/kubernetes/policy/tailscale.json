@@ -1,0 +1,13 @@
+{
+  "tagOwners": {"tag:ci-deploy": ["autogroup:admin"]},
+  "grants": [
+    {"src": ["tag:ci-deploy"], "dst": ["tag:cluster"], "ip": ["tcp:6443"]}
+  ],
+  "tests": [
+    {
+      "src": "tag:ci-deploy",
+      "accept": ["tag:cluster:6443"],
+      "deny": ["tag:cluster:22", "tag:cluster:80", "tag:cluster:443", "tag:cluster:9100"]
+    }
+  ]
+}

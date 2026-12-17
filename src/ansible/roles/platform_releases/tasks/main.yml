@@ -39,10 +39,30 @@
        | map(attribute='spec.volumePaths', default=[]) | flatten | sort }}
   when: platform_create_volumes | default(false) | bool
 
+- name: Prepare the Grafana directory for the unprivileged process on a new node
+  ansible.builtin.file:
+    path: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/services/telemetry/grafana/manifest.yaml') | from_yaml).storage.data.path }}"
+    state: directory
+    owner: "472"
+    group: "472"
+    mode: "0750"
+  when: platform_create_volumes | default(false) | bool
+
 - name: Install the platform releases
   ansible.builtin.include_tasks: apply.yml
   vars:
     helmfile_pass: claims
+
+# hazard: until the former DaemonSet releases host port 9100, its replacement cannot start.
+# Both former releases are stateless. Never extend this list to a volume owner.
+- name: Retire the stateless exporter from the former privileged namespace
+  kubernetes.core.helm:
+    name: "{{ item }}"
+    release_namespace: services-telemetry
+    state: absent
+    kubeconfig: "{{ kubeconfig }}"
+    wait: true
+  loop: [node-exporter, node-exporter-manifest]
 
 - name: Apply every platform release
   ansible.builtin.include_tasks: apply.yml

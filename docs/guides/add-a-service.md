@@ -42,7 +42,7 @@ The capability is what the tool brings, and its folder under
 capability is a namespace, so it is also a security boundary.
 
 A new capability is a new folder, and its namespace follows. Only if its
-pods need more than the `baseline` Pod Security level does it need a line,
+pods need more than the `restricted` Pod Security level does it need a line,
 in `src/kubernetes/policy/cluster.yaml` (`podSecurity.exceptions`), a grant
 to justify in the pull request.
 

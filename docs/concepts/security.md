@@ -32,7 +32,7 @@ flowchart TB
   internet(["Internet"]) --> g1["1. No public address, no open port"]
   g1 --> g2["2. Tunnel and tailnet: two entrypoints that cannot cross"]
   g2 --> g3["3. Default deny, flows by two-sided consent"]
-  g3 --> g4["4. Pod security: baseline everywhere, named exceptions"]
+  g3 --> g4["4. Pod security: restricted everywhere, named exceptions"]
   g4 --> g5["5. Admission: ownership, shape and grants"]
   g5 --> g6["6. Secrets: each unit reads its own folder"]
 ```
@@ -63,8 +63,8 @@ flowchart TB
 | Gate | What it enforces | Enforced in | Decision | Proved by |
 | --- | --- | --- | --- | --- |
 | Consented flows | default deny; a flow needs the provider's `to` and the consumer's `consumes` | each manifest, rendered by the chart | [ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md) | `cluster/network-policies/`, the chart's tests |
-| Pod Security baseline | no privileged pod outside the labelled exception | `policy/cluster.yaml`, the k3s admission config | [ADR-018](../decisions/018-pod-security-baseline-is-enforced-by-default.md) | `host/k3s/pod-security.test.ts` |
-| `host-access` | host network, host paths and privilege only in `kube-system` or for two named telemetry agents | the `cluster` chart's admission policy | ADR-018 | `admission/host-access/policy.test.ts` |
+| Pod Security restricted | no privileged pod outside the labelled exception | `policy/cluster.yaml`, the k3s admission config | [ADR-018](../decisions/018-pod-security-baseline-is-enforced-by-default.md) | `host/k3s/pod-security.test.ts` |
+| `host-access` | host network, host paths and privilege only in `kube-system` or for two named node agents | the `cluster` chart's admission policy | ADR-018 | `admission/host-access/policy.test.ts` |
 | Application ownership | ownership of namespaces and PVs, constraints on routes, secrets and policies | the `cluster` chart: RBAC and `app-deployer-ownership` | [ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md) | `admission/app-deployer-ownership/`, `cluster/rbac/github-actions.test.ts` |
 | Record identity | a Record describes its own namespace's unit, and its checks dial that namespace | the `record-identity` policy | [ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md) | `admission/app-deployer-ownership/` |
 | Secret readers | only an allow-list of service accounts may list Secrets cluster-wide | the operators' ClusterRoles | [ADR-017](../decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md) | `cluster/rbac/secrets.test.ts` |

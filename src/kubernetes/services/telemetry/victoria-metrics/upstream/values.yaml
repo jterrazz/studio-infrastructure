@@ -1,4 +1,13 @@
 server:
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+    runAsNonRoot: true
+    runAsUser: 65534
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
   fullnameOverride: victoria-metrics
 
   # invariant: scraped by annotation like every pod, the store watching itself (ADR-005).

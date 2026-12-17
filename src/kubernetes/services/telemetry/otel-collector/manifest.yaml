@@ -4,7 +4,7 @@ kind: Service
 identity:
   name: otel-collector
   title: OpenTelemetry Collector
-  description: Receives every application's OTLP, tails every pod's log, and writes the three stores.
+  description: Receives every application's OTLP and writes the three stores.
 
 runtime:
   chart:
@@ -33,8 +33,8 @@ connections:
       kind: tcp
       port: 8888
       to: [victoria-metrics]
-  # outside: Langfuse's cloud, and the API server for the pod metadata k8s_attributes reads.
-  consumes: [victoria-metrics, victoria-logs, victoria-traces, apiserver, internet]
+  # outside: Langfuse receives a filtered trace stream.
+  consumes: [victoria-metrics, victoria-logs, victoria-traces, internet]
 
 health:
   # invariant: the collector's own health endpoint says the process started, never that exports
@@ -45,12 +45,6 @@ health:
       severity: warning
       metric:
         query: sum(rate(otelcol_exporter_sent_metric_points[10m]))
-        below: 0.01
-    - name: exporting-logs
-      level: service
-      severity: warning
-      metric:
-        query: sum(rate(otelcol_exporter_sent_log_records[10m]))
         below: 0.01
     - name: export-queue
       level: detail

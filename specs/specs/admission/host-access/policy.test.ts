@@ -2,14 +2,14 @@ import { describe, expect, test } from 'vitest';
 
 import { kubectl } from '../../__setup__/kubectl.ts';
 
-// invariant: every case is a server-side dry run in services-telemetry, whose Pod Security level is
+// invariant: every case is a server-side dry run in services-agents, whose Pod Security level is
 // privileged: what refuses there is the host-access policy alone, and nothing is written.
 type Probe = { container?: object; serviceAccount: string; spec?: object };
 
 const pod = ({ container = {}, serviceAccount, spec = {} }: Probe): object => ({
     apiVersion: 'v1',
     kind: 'Pod',
-    metadata: { name: 'host-access-probe', namespace: 'services-telemetry' },
+    metadata: { name: 'host-access-probe', namespace: 'services-agents' },
     spec: {
         containers: [{ image: 'busybox:1.38', name: 'probe', ...container }],
         serviceAccountName: serviceAccount,
@@ -31,12 +31,12 @@ async function outcomeOf(probe: Probe): Promise<string> {
 }
 
 const DENIED =
-    'denied: pod host-access-probe asks for host access, which only node-exporter and otel-collector in services-telemetry may have';
+    'denied: pod host-access-probe asks for host access, which only node-exporter and node-logs in services-agents may have';
 
 const CASES: [string, Probe, string][] = [
     [
-        'grafana takes the host network',
-        { serviceAccount: 'grafana', spec: { hostNetwork: true } },
+        'an ordinary pod takes the host network',
+        { serviceAccount: 'default', spec: { hostNetwork: true } },
         DENIED,
     ],
     [
@@ -55,7 +55,7 @@ const CASES: [string, Probe, string][] = [
     [
         'the log collector reads the node logs',
         {
-            serviceAccount: 'otel-collector',
+            serviceAccount: 'node-logs',
             spec: { volumes: [{ hostPath: { path: '/var/log' }, name: 'logs' }] },
         },
         'admitted',
@@ -65,12 +65,34 @@ const CASES: [string, Probe, string][] = [
         { serviceAccount: 'node-exporter', spec: { hostNetwork: true } },
         'admitted',
     ],
+    [
+        'the log reader cannot mount the node root',
+        {
+            serviceAccount: 'node-logs',
+            spec: { volumes: [{ hostPath: { path: '/' }, name: 'root' }] },
+        },
+        DENIED,
+    ],
+    [
+        'the log reader cannot write the source files',
+        {
+            container: { volumeMounts: [{ mountPath: '/var/log', name: 'logs' }] },
+            serviceAccount: 'node-logs',
+            spec: { volumes: [{ hostPath: { path: '/var/log' }, name: 'logs' }] },
+        },
+        DENIED,
+    ],
+    [
+        'the exporter cannot request a privileged container',
+        { container: { securityContext: { privileged: true } }, serviceAccount: 'node-exporter' },
+        DENIED,
+    ],
     ['an ordinary pod is untouched', { serviceAccount: 'default' }, 'admitted'],
 ];
 
 describe('policy', () => {
     test.each(CASES)('%s', async (_title, probe, expected) => {
-        // Given - a pod in the privileged telemetry namespace, asking for what the case names
+        // Given - a pod in the agent namespace, asking for what the case names
 
         // When - the API server admits or refuses it
         const outcome = await outcomeOf(probe);

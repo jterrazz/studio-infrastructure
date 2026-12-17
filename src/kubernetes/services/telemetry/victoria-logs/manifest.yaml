@@ -28,7 +28,7 @@ connections:
     - name: api
       kind: http
       port: 9428
-      to: [grafana, otel-collector, victoria-metrics]
+      to: [grafana, node-logs, otel-collector, victoria-metrics]
 
 health:
   checks:

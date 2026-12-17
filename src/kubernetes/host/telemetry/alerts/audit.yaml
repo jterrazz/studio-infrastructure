@@ -1,0 +1,49 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    interval: 1m
+    rules:
+      - uid: host-admission-denied
+        title: Kubernetes admission refused a request
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: Kubernetes admission rejected a request in the last five minutes.
+          action: Compare the audit event and deployment time before changing any policy.
+          runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-admission-denied
+          value: '{{ humanize $values.B.Value }} refusals in five minutes (alert above 0)'
+          __dashboardUid__: host-node
+          __panelId__: '7'
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: victoria-logs
+            model:
+              refId: A
+              queryType: stats
+              expr: '"studio-audit admission-denied" | stats count() as failures'
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]

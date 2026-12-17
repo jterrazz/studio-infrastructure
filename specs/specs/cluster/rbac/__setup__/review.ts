@@ -2,6 +2,7 @@ import { kubectl } from '../../../__setup__/kubectl.ts';
 
 /** One question put to the authorizer: may this identity do this verb on this resource, in this namespace or (none) all of them. */
 export type Access = {
+    group?: string;
     groups: string[];
     namespace?: string;
     resource: string;

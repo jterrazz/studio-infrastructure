@@ -26,7 +26,7 @@ Fewer moving parts is the whole argument: one human operates this.
 ```mermaid
 flowchart LR
   app["An application<br/>consumes: telemetry"] -- "OTLP" --> col["otel-collector"]
-  pods["Every pod's stdout"] -- "tailed on the node" --> col
+  pods["Every pod's stdout"] -- "tailed on the node" --> reader["node-logs"] --> vl
 
   col --> vl[("VictoriaLogs<br/>90 days")]
   col --> vt[("VictoriaTraces<br/>30 days")]
@@ -44,7 +44,7 @@ flowchart LR
 - **An application writes one word.** `consumes: [telemetry]` injects the
   collector's address and opens the flow. It then emits OpenTelemetry and
   knows nothing about the stores.
-- **Logs need nothing.** The collector tails every pod's output on the node,
+- **Logs need nothing.** The node agent tails every pod's output on the node,
   so a unit with no instrumentation still has searchable logs.
 - **Metrics are pulled.** VictoriaMetrics scrapes pods that declare
   `scrape:` on a connection, plus two exporters: kube-state-metrics for the

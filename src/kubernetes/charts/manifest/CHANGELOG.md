@@ -1,5 +1,10 @@
 # Manifest chart
 
+## 4.0.1
+
+The catalog moves the exporter and the pod log reader into services-agents.
+The telemetry endpoint and the application contract stay the same.
+
 ## 4.0.0
 
 Application containers and startup tasks run with a read-only root.

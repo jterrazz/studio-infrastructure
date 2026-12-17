@@ -1,0 +1,17 @@
+# outside: the founder applies these controls in each public zone.
+zones: [jterrazz.com, sig.news, spwn.sh]
+waf:
+  managedRules: enabled
+  block: '(ends_with(http.host, ".internal.jterrazz.com") or ends_with(http.host, ".staging.jterrazz.com"))'
+rateLimit:
+  expression: 'http.request.method in {"POST" "PUT" "PATCH" "DELETE"}'
+  characteristics: [cf.colo.id, ip.src]
+  period: 10
+  requests_per_period: 100
+  mitigation_timeout: 10
+  action: block
+access:
+  domains: ["*.internal.jterrazz.com", "*.staging.jterrazz.com"]
+  default: deny
+  require: [identity, mfa]
+  publish: false

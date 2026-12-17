@@ -21,9 +21,7 @@ describe('pod-security', () => {
 
         // Then - Pod Security refuses it for privileged; the rest of the sentence is the API server's to reword
         expect(outcome.code).toBe(1);
-        expect(outcome.stderr).toMatch(
-            /violates PodSecurity "(?:baseline|restricted):[^"]+": .*privileged/u,
-        );
+        expect(outcome.stderr).toMatch(/violates PodSecurity "restricted:[^"]+": .*privileged/u);
     });
 
     test('an unlabelled namespace admits a pod restricted allows, so the refusal above is Pod Security', async () => {

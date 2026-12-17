@@ -18,6 +18,15 @@ after its software, since the capability already says its role.
 
 <!-- GENERATED:services -->
 
+## agents
+
+Namespace `services-agents`, secrets under `/services/agents/<service>`.
+
+| Unit | Title | What it is | Runs | Keeps | Answers at |
+| --- | --- | --- | --- | --- | --- |
+| [node-exporter](../../src/kubernetes/services/agents/node-exporter/README.md) | node-exporter | The node's own metrics, and the files the host writes for it (the backup's last success). | upstream chart `prometheus-node-exporter 6.0.1` | nothing | no host |
+| [node-logs](../../src/kubernetes/services/agents/node-logs/README.md) | Node logs | Reads pod logs and ships them to VictoriaLogs. | upstream chart `opentelemetry-collector 0.185.0` | nothing | no host |
+
 ## ai
 
 Namespace `services-ai`, secrets under `/services/ai/<service>`.
@@ -72,8 +81,7 @@ Namespace `services-telemetry`, secrets under `/services/telemetry/<service>`.
 | [grafana](../../src/kubernetes/services/telemetry/grafana/README.md) | Grafana | Dashboards and alert rules, provisioned from every unit's telemetry/ folder. | upstream chart `grafana 15.1.0` | `data` 1Gi, node-local | `grafana.internal.jterrazz.com` |
 | [health](../../src/kubernetes/services/telemetry/health/README.md) | Health | Relays the last critical verdict to the external monitor. | `health`: `nginx:1.30.9-alpine` | nothing | `health.jterrazz.com` |
 | [kube-state-metrics](../../src/kubernetes/services/telemetry/kube-state-metrics/README.md) | kube-state-metrics | The state of the cluster's objects as metrics (ADR-005). | upstream chart `kube-state-metrics 9.2.0` | nothing | no host |
-| [node-exporter](../../src/kubernetes/services/telemetry/node-exporter/README.md) | node-exporter | The node's own metrics, and the files the host writes for it (the backup's last success). | upstream chart `prometheus-node-exporter 6.0.1` | nothing | no host |
-| [otel-collector](../../src/kubernetes/services/telemetry/otel-collector/README.md) | OpenTelemetry Collector | Receives every application's OTLP, tails every pod's log, and writes the three stores. | upstream chart `opentelemetry-collector 0.185.0` | nothing | no host |
+| [otel-collector](../../src/kubernetes/services/telemetry/otel-collector/README.md) | OpenTelemetry Collector | Receives every application's OTLP and writes the three stores. | upstream chart `opentelemetry-collector 0.185.0` | nothing | no host |
 | [victoria-logs](../../src/kubernetes/services/telemetry/victoria-logs/README.md) | VictoriaLogs | The logs store: every pod's output and the OTLP logs, kept 90 days (ADR-005). | upstream chart `victoria-logs-single 0.13.15` | `data` 20Gi, not exported | no host |
 | [victoria-metrics](../../src/kubernetes/services/telemetry/victoria-metrics/README.md) | VictoriaMetrics | The metrics store, and the scraper of every annotated pod (ADR-005). | upstream chart `victoria-metrics-single 0.53.0` | `data` 20Gi, not exported | no host |
 | [victoria-traces](../../src/kubernetes/services/telemetry/victoria-traces/README.md) | VictoriaTraces | The traces store, kept 30 days (ADR-005). | upstream chart `victoria-traces-single 0.1.13` | `data` 10Gi, not exported | no host |

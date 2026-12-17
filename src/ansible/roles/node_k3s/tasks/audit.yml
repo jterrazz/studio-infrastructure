@@ -1,0 +1,68 @@
+---
+- name: Locate the Mac archive through the volume link
+  ansible.builtin.stat:
+    path: /srv/studio/volumes
+  register: node_k3s_volumes
+
+- name: Verify the Mac mount before writing audit records
+  ansible.builtin.assert:
+    that:
+      - node_k3s_volumes.stat.islnk
+      - node_k3s_volumes.stat.lnk_source.startswith('/mnt/mac/Users/')
+
+- name: Reserve the audit directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - /var/log/studio-audit
+    - "{{ node_k3s_volumes.stat.lnk_source | dirname }}/audit"
+
+- name: Install the audit metadata filter
+  ansible.builtin.copy:
+    src: audit.py
+    dest: /usr/local/lib/studio-audit.py
+    mode: "0700"
+
+- name: Install the audit forwarder
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/studio-audit.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Project Kubernetes audit decisions for VictoriaLogs and the Mac
+      After=k3s.service
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/bin/python3 -I /usr/local/lib/studio-audit.py
+      UMask=0077
+      NoNewPrivileges=yes
+      ProtectSystem=strict
+      ReadWritePaths=/var/log/studio-audit {{ node_k3s_volumes.stat.lnk_source | dirname }}/audit
+      PrivateTmp=yes
+      ProtectHome=yes
+      ProtectKernelModules=yes
+      ProtectControlGroups=yes
+
+- name: Schedule the audit forwarder
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/studio-audit.timer
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Check for Kubernetes audit decisions every minute
+      [Timer]
+      OnBootSec=1min
+      OnUnitActiveSec=1min
+      AccuracySec=5s
+      [Install]
+      WantedBy=timers.target
+  register: node_k3s_audit_timer
+
+- name: Enable the audit forwarder
+  ansible.builtin.systemd_service:
+    name: studio-audit.timer
+    enabled: true
+    state: "{{ 'restarted' if node_k3s_audit_timer.changed else 'started' }}"
+    daemon_reload: true

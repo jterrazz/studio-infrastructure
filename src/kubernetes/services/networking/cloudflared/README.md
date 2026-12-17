@@ -35,7 +35,7 @@ sequenceDiagram
 ```
 
 - **One catch-all rule.** The tunnel's remote config is a single rule to Traefik's
-  `tunnel` entrypoint, converged by the `cloudflare` Ansible role on every deploy. The
+  `tunnel` entrypoint, managed by the founder until the dedicated tunnel credential is present. The
   tunnel knows no hostname.
 - **Hostnames live on the routes.** Each public host is a proxied CNAME to the one alias
   `tunnel.jterrazz.com`, written by [external-dns](../external-dns/README.md) off its
@@ -86,7 +86,10 @@ Setting up a tunnel is done once, by the founder:
    `studio-infrastructure` and copy its token.
 2. Store it as `CLOUDFLARE_TUNNEL_TOKEN` in Infisical, project `studio-infrastructure`,
    environment `prod`, folder `/services/networking/cloudflared`.
-3. Add no Public Hostname in the dashboard: the deploy overwrites the rules.
+3. Maintain the alias and catch-all in the console until the three
+   tunnel fields in [the manual](../../../../../docs/reference/secrets.md)
+   exist. After that, controller_dns owns both and overwrites extra rules.
+   The connector token only starts the connector.
 
 Find the tunnel id in the dashboard when checking the DNS record. Verify
 a connection:

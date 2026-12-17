@@ -1,0 +1,31 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: node-logs
+  title: Node logs
+  description: Reads pod logs and ships them to VictoriaLogs.
+
+runtime:
+  chart:
+    repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+    name: opentelemetry-collector
+    version: 0.185.0
+    values: upstream/values.yaml
+
+connections:
+  exposes:
+    - name: metrics
+      kind: tcp
+      port: 8888
+      to: [victoria-metrics]
+  consumes: [victoria-logs, apiserver]
+
+health:
+  checks:
+    - name: exporting-logs
+      level: service
+      severity: warning
+      metric:
+        query: sum(rate(otelcol_exporter_sent_log_records{namespace="services-agents"}[10m]))
+        below: 0.01
