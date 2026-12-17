@@ -1,6 +1,5 @@
 # invariant: a protected operation for each private IngressRoute, independent of its health check.
 services-ai/agentgateway-web: [GET, /studio/mcp, 401]
-services-ai/cli-proxy-api-web: [GET, /v0/management/config, 401]
 services-ai/paperclip-web: [GET, /api/companies, 403]
 services-analytics/openpanel-api: [GET, /api/export/events, 401]
 services-analytics/openpanel-dashboard: [GET, /, 307, /login]
@@ -10,6 +9,8 @@ services-workspace/openknowledge-web: [GET, /, 401]
 services-workspace/plan-api: [POST, /mcp, 401]
 services-workspace/plan-web: [GET, /, 307, /login]
 # invariant: these routes trust tailnet membership. Exercise the private path through every public edge.
+# hazard: cli-proxy-api bans the proxy after five failed logins. Its own tests challenge an isolated copy.
+services-ai/cli-proxy-api-web: [GET, /v0/management/config, tailnet]
 signews-api-prod/signews-api-internal: [GET, /internal/mcp, tailnet]
 signews-api-staging/signews-api-public: [GET, /api/ready, tailnet]
 studio-os-prod/studio-os-web: [GET, /, tailnet]

@@ -61,7 +61,8 @@ postgres-major: ## Upgrade a database (PHASE=prepare|restore ARGS="namespace dep
 volumes: ## Prepare application storage (APP=... ENVIRONMENT=... MANIFEST=...)
 	python3 tools/data/volumes.py
 
-test: ## Exercise backup, database and alert delivery against isolated engines
+test: ## Exercise backups, databases, management login and alerts in isolation
+	src/kubernetes/services/ai/cli-proxy-api/tests/management.sh
 	src/ansible/roles/node_backup/tests/export-roundtrip.test.sh
 	tools/data/tests/postgres-major.test.sh
 	python3 src/kubernetes/services/telemetry/grafana/tests/engine.py
