@@ -1,12 +1,12 @@
 # CI
 
-The six workflows of this repository, what triggers each and what each
+The seven workflows of this repository, what triggers each and what each
 proves. For someone who merged a change and wants to know what happens next,
 or who reads a red run. How a change travels from a commit to the cluster is
 explained in [Delivery](../concepts/delivery.md); what each check proves is
 [Test](../guides/test.md).
 
-Source: the six files under `.github/workflows/`. An application's pipeline
+Source: the seven files under `.github/workflows/`. An application's pipeline
 is not here: it lives in
 [studio-actions](https://github.com/jterrazz/studio-actions) and is described
 by [the deploy contract](deploy-contract.md).
@@ -39,7 +39,8 @@ flowchart LR
 | `deploy.yaml` | Main, or by hand (redeploys `main`) | Images, the platform layer, the chart's publication, then Verify |
 | `images.yaml` | Deploy, or by hand | builds, scans and publishes each image the tree builds itself, once per tag |
 | `watch.yaml` | daily at 07:17 UTC, Deploy (as Verify), or by hand | the platform contract against the live cluster, from the tailnet then from the internet |
-| `warn.yaml` | a failed run of one of the five workflows above on `main` | reads the [warning webhook](secrets.md#read-by-warn) over OIDC and links the failed run in Slack |
+| `drift.yaml` | daily at 06:43 UTC or by hand | runs site.yml in check mode and reports task names without sensitive diffs |
+| `warn.yaml` | a failed run of one of the six workflows above on `main` | reads the [warning webhook](secrets.md#read-by-warn) over OIDC and links the failed run in Slack |
 
 ## Check
 
@@ -69,6 +70,13 @@ under `src/kubernetes/` counts as a platform change too.
 The upgrade test proves that releases apply, never that pods start. It runs
 at the production k3s version, with dummy secrets, and nothing leaves the
 runner.
+
+## Reading Main
+
+The platform summary reads only job metadata for the run, including
+the latest attempt of each job. It reports durations and local checks.
+A missing gate fails the summary. If Deploy passed before a later
+failure, inspect the live state before retrying.
 
 ## Deploy
 

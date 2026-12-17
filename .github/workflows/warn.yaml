@@ -3,7 +3,7 @@ name: Warn
 on:
   # hazard: notification only. No checkout, artifacts or code from the triggering run.
   workflow_run:  # zizmor: ignore[dangerous-triggers]
-    workflows: [Main, Check, Deploy, Images, Watch]
+    workflows: [Main, Check, Deploy, Images, Watch, Node drift]
     branches: [main]
     types: [completed]
 
