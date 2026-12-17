@@ -68,7 +68,7 @@ test: ## Exercise backup, database and alert delivery against isolated engines
 
 verify: specs/node_modules/.install ## Check live contracts (VANTAGE=internet|tailnet|node)
 	@case "$$VANTAGE" in internet|tailnet|node) ;; *) echo "Unknown vantage" >&2; exit 2 ;; esac
-	cd specs && npx vitest --run $(SPECS_$(VANTAGE))
+	cd specs && npx vitest --run $(if $(filter node,$(VANTAGE)),--no-file-parallelism) $(SPECS_$(VANTAGE))
 
 rehearse: specs/node_modules/.install ## Install, upgrade and test a disposable cluster (REF=origin/main)
 	tools/checks/rehearse.sh

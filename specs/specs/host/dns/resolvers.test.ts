@@ -80,7 +80,7 @@ describe('resolvers', () => {
         }).toStrictEqual({
             code: 0,
             nameservers: upstreams(),
-            path: declared('src/ansible/roles/node_k3s/defaults/main.yml', 'k3s_resolv_conf'),
+            path: declared('src/ansible/roles/node_k3s/defaults/main.yml', 'node_k3s_resolv_conf'),
             search: [],
         });
     });
