@@ -63,7 +63,7 @@ sequenceDiagram
 ## What the platform must grant first
 
 One line in `src/kubernetes/policy/applications.yaml`, in this repository:
-the application's name, the hosts it may route, and its grants if it reads
+the application name, its instances, routes by environment and entrypoint, and its grants if it reads
 Records ([Policy](policy.md)). An application without a host grant cannot publish a route. The repository
 identity itself determines its default namespace rights. The founder also creates its Infisical folder,
 `/applications/<app>`, if it reads a secret.
@@ -87,11 +87,10 @@ which list no application. The rule is
 [ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md):
 an application writes only what its own manifest renders. A repository:
 
-1. creates one namespace per environment on its first deploy,
-   `<app>-<environment>`, labelled with its tier, application, environment
-   and repository, and from then on owns those and nothing else;
-2. grants itself `app-namespace-admin` inside each with a RoleBinding, the
-   only way it reads or writes anything namespaced;
+1. deploys to the `<app>-<environment>` namespaces the platform creates from
+   `policy/applications.yaml`, each enforcing restricted Pod Security,
+2. receives `app-namespace-admin` inside each through a RoleBinding to its
+   GitHub identity,
 3. may create a volume only under its own data directory,
    `/srv/studio/volumes/applications/<app>/<environment>/`, bound to a claim
    of its namespace, and may not opt a namespace out of Pod Security;
@@ -103,13 +102,17 @@ an application writes only what its own manifest renders. A repository:
 6. may write a NetworkPolicy only in the chart's shape, and only its own
    Record, whose checks dial its own namespace.
 
-The `deploy-app` action of studio-actions does the first two before
-`helm upgrade`, and deploys the image by digest.
+The platform applies namespaces and RoleBindings without pruning. A policy
+removal needs a separate revocation and storage review. During the transition
+chart 3 deployers still apply the same bindings. Admission requires each
+container and init container to use the application's registry path and
+an immutable SHA-256 digest. A route needs a grant for its environment and
+entrypoint. A tailnet grant cannot publish through the tunnel.
 
 ## What the application gets
 
-- **A deploy that needs no further change here**, once its line is granted:
-  the namespace and RoleBinding are created by the deploy itself.
+- **An assigned namespace.** Deploy the platform after adding an instance
+  and before its first release.
 - **Flows by name.** `consumes: [telemetry]` and `[gateway-ai]` inject the
   endpoint and open the egress; a Service it names must name it back
   ([Connections](../concepts/connections.md)).

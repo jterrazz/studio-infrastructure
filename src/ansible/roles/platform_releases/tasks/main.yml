@@ -10,6 +10,9 @@
   vars:
     helmfile_pass: cluster
 
+- name: Assign application namespaces before the first deployment
+  ansible.builtin.import_tasks: instances.yml
+
 - name: Provide credentials before the operators start
   ansible.builtin.import_role:
     name: platform_bootstrap

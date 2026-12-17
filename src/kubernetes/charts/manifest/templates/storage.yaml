@@ -1,6 +1,6 @@
 {{- if not .Values.context.emit }}
 {{- /* hazard: a hostPath directory addresses live data: PV <instance>-<volume> at the directory its
-manifest writes (tests/storage_paths_test.yaml pins every one of the tree). `Retain`, always.
+manifest writes (tests/storage_test.yaml pins every one of the tree). `Retain`, always.
 invariant: services and applications use pre-existing directories. A missing path stops the pod.
 invariant: claimRef reserves the volume for its own claim: released, it is bound again from this
 namespace alone.
@@ -32,7 +32,7 @@ kind: PersistentVolume
 metadata:
   name: {{ $spec.pv }}
   {{- /* invariant: every volume is exported each night unless its manifest says `backup: none`;
-         the export on the node reads this annotation and holds no list (roles/backup). */}}
+         the export on the node reads this annotation and holds no list (roles/node_backup). */}}
   {{- with $spec.backup }}
   annotations:
     studio.jterrazz.com/backup: {{ . | quote }}

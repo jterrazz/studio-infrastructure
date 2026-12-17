@@ -1,22 +1,41 @@
 # hazard: each host and capability grants access to the named application.
+# outside: hosts is the projection read by deployers pinned to chart 3 during the rollout.
 applications:
   jterrazz-web:
     instances: {prod: push}
     hosts: [www.jterrazz.com, jterrazz.com, blog.jterrazz.com]
+    routes:
+      prod:
+        tunnel: [www.jterrazz.com, jterrazz.com, blog.jterrazz.com]
   signews-api:
     instances: {prod: release, staging: push}
     hosts: [signews.jterrazz.com, signews-next.jterrazz.com, signews.internal.jterrazz.com, signews.staging.jterrazz.com]
+    routes:
+      prod:
+        tunnel: [signews.jterrazz.com, signews-next.jterrazz.com]
+        websecure: [signews.internal.jterrazz.com]
+      staging:
+        websecure: [signews.staging.jterrazz.com]
   signews-web:
     instances: {prod: push}
     hosts: [sig.news]
+    routes:
+      prod:
+        tunnel: [sig.news]
   spwn-web:
     instances: {prod: push}
     hosts: [spwn.sh]
+    routes:
+      prod:
+        tunnel: [spwn.sh]
   studio-alerts:
     instances: {prod: push}
   studio-os:
     instances: {prod: push}
     hosts: [os.internal.jterrazz.com]
+    routes:
+      prod:
+        websecure: [os.internal.jterrazz.com]
     grants: [records]
   studio-prober:
     instances: {prod: push}

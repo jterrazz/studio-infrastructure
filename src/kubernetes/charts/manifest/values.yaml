@@ -67,7 +67,7 @@ context:
   telemetry:
     dashboards: {}
     alerts: {}
-  # invariant: `catalog` renders the unit's catalog entry and nothing else (src/scripts/catalog.sh).
+  # invariant: `catalog` renders the unit's catalog entry and nothing else (make generate).
   emit: ""
   # invariant: replaces files/generated/catalog.yaml when set; the unit tests' fixture.
   catalog: {}

@@ -97,9 +97,6 @@ own pull request, which is where the author is.
 
 - **Copies of application manifests as fixtures.** Stale within a day, and
   a coupling in the wrong direction.
-- **A registry of applications in the platform** (name, repository,
-  environments). Admission derives the namespace an identity may write from
-  the identity itself; a list would only repeat it.
 - **Grants spread by mechanism**: hostnames in one chart's values, the
   repository pairing inside an admission expression, rights in another
   chart's files. Three homes for one subject became one table per

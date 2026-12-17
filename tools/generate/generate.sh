@@ -75,6 +75,18 @@ targets=$(printf '%s\n' "$fresh" | yq -o=json '.' | jq -e \
    if length == 0 or (map(.name) | unique | length) != length then error("empty or duplicate gateway target") else . end end')
 # shellcheck disable=SC2016
 generated=$(TARGETS="$targets" yq '(.mcp.endpoints[] | select(.path == "/studio/mcp")).targets = (strenv(TARGETS) | from_json)' "$policy")
+# invariant: deployment records and MCP targets use the full render. The package carries
+# only the selectors, ports, clients, environment and paths used to resolve connections.
+projection=$(printf '%s\n' "$fresh" | yq -o=json '.' | jq -e '
+  map({
+    metadata: {name: .metadata.name},
+    spec: (.spec | {capability, namespace, selector, volumes, volumePaths,
+      exposes: [.exposes[] | select(.certificate == null) |
+        {name, to, port, selector, env} | with_entries(select(.value != null))]}
+      | with_entries(select(.value != null)))
+  })' | yq -p=json -o=yaml '.')
+fresh="$HEADER
+$projection"
 if [ "${1:-}" = "--check" ]; then
     diff -u "$CATALOG" <(echo "$fresh")
     diff -u "$config" <(echo "$generated")

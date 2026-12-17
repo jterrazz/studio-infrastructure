@@ -113,6 +113,14 @@ spec:
     - name: registryTemplate
       expression: |-
         {{ `'{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'` }}
+    - name: routes
+      expression: {{ .Values.applicationRoutes | toJson | quote }}
+    - name: pod
+      expression: >-
+        object == null ? null :
+        request.resource.group == 'batch' && request.resource.resource == 'cronjobs' ? object.spec.jobTemplate.spec.template.spec :
+        ((request.resource.group == 'apps' && request.resource.resource == 'deployments') ||
+         (request.resource.group == 'batch' && request.resource.resource == 'jobs')) ? object.spec.template.spec : null
   validations:
     - expression: "variables.owned || variables.namespaceOwner == variables.repo"
       messageExpression: "'namespace ' + request.namespace + ' is not owned by ' + variables.repo"
@@ -275,6 +283,21 @@ spec:
       messageExpression: "'an app InfisicalSecret reads /applications/' + variables.app + ' in env ' + variables.secretsEnv + ', or the registry pull pair, into its own namespace'"
     - expression: "!(request.resource.group == 'rbac.authorization.k8s.io' && request.resource.resource == 'rolebindings') || object == null || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name == 'app-namespace-admin' && has(object.subjects) && object.subjects.all(s, s.kind == 'User' && s.name == request.userInfo.username))"
       message: an app RoleBinding binds app-namespace-admin to its own identity only
+    - expression: >-
+        !variables.isRoute || object == null || (
+          has(object.spec.entryPoints) && object.spec.entryPoints.size() == 1 &&
+          object.spec.entryPoints.all(e,
+            request.namespace + '/' + e in variables.routes &&
+            object.spec.routes.all(r,
+              r.match.substring(6, r.match.indexOf('`)')) in variables.routes[request.namespace + '/' + e])))
+      message: an app route needs a grant for this namespace and entrypoint
+    - expression: >-
+        variables.pod == null || (variables.appIsTheRepository &&
+          (variables.pod.containers + (has(variables.pod.initContainers) ? variables.pod.initContainers : [])).all(c,
+            c.image.startsWith('registry.internal.jterrazz.com/' + variables.app + '@sha256:') &&
+            c.image.matches('@sha256:[a-f0-9]{64}$') &&
+            c.image.size() == size('registry.internal.jterrazz.com/' + variables.app + '@sha256:') + 64))
+      message: every app container needs its own registry image pinned by digest
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

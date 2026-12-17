@@ -1,5 +1,11 @@
 # Manifest chart
 
+## 4.0.0
+
+The package exposes a projection of the service catalog. Render the
+HTTP service dashboard from a description and the release identity.
+The public Record schema and the release objects keep their shapes.
+
 ## 3.0.2
 
 The embedded catalog records prometheus-node-exporter chart 6.0.1.

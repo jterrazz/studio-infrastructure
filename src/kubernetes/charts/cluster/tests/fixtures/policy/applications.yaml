@@ -2,6 +2,8 @@
 # alone (PLATFORM_CLUSTER_VALUES): `contract-probe-a` is a repository that exists nowhere, and the
 # host rule can only be exercised by an application the table grants a host, the API server's port
 # by one granted `records`, and a repository's pairing by a repository the table pairs.
+applicationRoutes:
+  contract-probe-a-staging/websecure: [contract-probe.internal.jterrazz.com]
 applicationHosts:
   contract-probe-a: [contract-probe.internal.jterrazz.com]
 repositoryApplications:

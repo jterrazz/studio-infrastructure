@@ -16,9 +16,20 @@
 {{- $cluster := readFile "policy/cluster.yaml" | fromYaml }}
 {{- $applications := (readFile "policy/applications.yaml" | fromYaml).applications }}
 {{- $hosts := dict }}
+{{- $routes := dict }}
 {{- $applicationRepos := dict }}
 {{- range $name, $policy := $applications }}
-{{- if hasKey $policy "hosts" }}{{- $_ := set $hosts $name $policy.hosts }}{{- end }}
+{{- range $env, $listeners := dig "routes" dict $policy }}
+{{- if not (hasKey $policy.instances $env) }}{{ fail (printf "no instance %s-%s" $name $env) }}{{ end }}
+{{- range $entry, $names := $listeners }}
+{{- if not (has $entry (list "tunnel" "websecure")) }}{{ fail (printf "unknown entrypoint %s" $entry) }}{{ end }}
+{{- $_ := set $hosts $name (concat (dig $name list $hosts) $names) }}
+{{- $_ := set $routes (printf "%s-%s/%s" $name $env $entry) $names }}
+{{- end }}
+{{- end }}
+{{- if not (deepEqual (sortAlpha (dig "hosts" list $policy)) (sortAlpha (dig $name list $hosts))) }}
+{{- fail (printf "legacy hosts differ from the route grants for %s" $name) }}
+{{- end }}
 {{- with dig "repository" "" $policy }}
 {{- $repo := trimPrefix (printf "%s/" $names.github.owner) . }}
 {{- $_ := set $applicationRepos $repo (append (dig $repo list $applicationRepos) $name) }}
@@ -124,6 +135,7 @@ releases:
           {{- $namespaces | toYaml | nindent 10 }}
         environments: {{ $cluster.environments | toJson }}
         applicationHosts: {{ $hosts | toJson }}
+        applicationRoutes: {{ $routes | toJson }}
         repositoryApplications: {{ $applicationRepos | toJson }}
       # hazard: a grant, one home for both charts: who reads the Records, who dials checked units.
       - grants:
