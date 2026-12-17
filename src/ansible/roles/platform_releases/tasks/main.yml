@@ -16,6 +16,7 @@
 - name: Provide credentials before the operators start
   ansible.builtin.import_role:
     name: platform_bootstrap
+  tags: [platform_bootstrap]
 
 - name: Install cert-manager and the Infisical operator
   ansible.builtin.include_tasks: apply.yml

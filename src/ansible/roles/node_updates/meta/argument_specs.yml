@@ -1,0 +1,5 @@
+---
+argument_specs:
+  main:
+    short_description: Validate node updates inputs
+    options: {}

@@ -1,0 +1,14 @@
+---
+argument_specs:
+  main:
+    short_description: Validate controller dns inputs
+    options:
+      dns_zone:
+        type: str
+        required: true
+      dns_records:
+        type: list
+        elements: dict
+        required: true
+      controller_dns_tunnel_service:
+        type: str

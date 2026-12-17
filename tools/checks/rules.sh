@@ -30,6 +30,10 @@ jq -r --arg tree "$tree" '.[]|$tree+"/services/"+.spec.capability+"/"+.metadata.
 diff -u "$work/files" "$work/declared"
 # outside: Ansible requires snake_case role names and group_vars. Helm owns the catalog snapshot directory.
 for dir in src/ansible/roles/*; do
+    [[ -s "$dir/meta/argument_specs.yml" ]] || {
+        echo "$dir has no role argument specification." >&2
+        exit 1
+    }
     [[ ${dir##*/} =~ ^(controller|machine|node|platform)_[a-z][a-z0-9_]*$ ]] || exit 1
 done
 count=$(jq length <<<"$catalog")
