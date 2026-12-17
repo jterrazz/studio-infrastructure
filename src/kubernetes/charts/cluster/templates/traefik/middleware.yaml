@@ -4,7 +4,7 @@ apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: rate-limit
-  namespace: services-networking
+  namespace: kube-system
   labels:
     app.kubernetes.io/name: traefik
     app.kubernetes.io/component: rate-limit
@@ -21,7 +21,7 @@ apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: compress
-  namespace: services-networking
+  namespace: kube-system
   labels:
     app.kubernetes.io/name: traefik
 # value: text alone: registry layers and images are compressed already, and the edge compresses
@@ -43,7 +43,7 @@ apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: security-headers
-  namespace: services-networking
+  namespace: kube-system
   labels:
     app.kubernetes.io/name: traefik
 spec:

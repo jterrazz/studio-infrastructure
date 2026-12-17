@@ -3,7 +3,28 @@ environments: [prod, staging]
 podSecurity:
   default: restricted
   exceptions:
-    agents: privileged
+    agents-node-exporter: privileged
+    agents-node-logs: privileged
+quota:
+  container:
+    type: Container
+    default: {memory: 256Mi}
+    defaultRequest: {cpu: 10m, memory: 64Mi}
+  hard:
+    pods: "10"
+    requests.cpu: 500m
+    requests.memory: 512Mi
+    limits.memory: 1Gi
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+  # value: live pod requests and limits plus rollout headroom, including sidecars.
+  overrides:
+    analytics-openpanel: {requests.memory: 4Gi, limits.memory: 9Gi, requests.cpu: "1", pods: "16"}
+    ai-paperclip: {requests.memory: 2Gi, limits.memory: 6Gi}
+    workspace-plan: {requests.memory: 1536Mi, limits.memory: 5Gi}
+    workspace-openknowledge: {requests.memory: 1Gi, limits.memory: 2560Mi}
+    telemetry-grafana: {requests.memory: 1Gi, limits.memory: 2560Mi}
+    telemetry-victoria-metrics: {requests.memory: 1Gi, limits.memory: 2Gi}
 # hazard: release the file offsets before the new reader starts.
 rolloutAfter:
   node-logs: otel-collector

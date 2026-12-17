@@ -39,9 +39,9 @@ flowchart LR
 | What | How |
 | --- | --- |
 | Any Infisical-held secret of a unit | Change it in Infisical. The chart sets `syncConfig.resyncInterval: 5m`. Verify reconciliation before restarting anything. Then restart the workloads that read it. |
-| `CLOUDFLARE_TUNNEL_TOKEN` | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n services-networking`. |
+| `CLOUDFLARE_TUNNEL_TOKEN` | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n networking-cloudflared`. |
 | `CLOUDFLARE_DNS01_TOKEN` | A new token (Zone, DNS, Edit on `jterrazz.com`) in `/host`, then `make deploy LAYER=platform`, which rewrites `cloudflare-api-token`; revoke the old one. |
-| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on the served zones only) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n services-networking`; revoke the old one. |
+| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on the served zones only) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n networking-external-dns`; revoke the old one. |
 | The registry accounts | Two accounts overlapping, never a swap: [step 2](#2-rotate-the-registry-accounts). |
 | The CI deploy SSH key | `ssh-keygen -t ed25519`, the public half into `node_access_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy` (a host role, so never from CI). |
 | The MCP client tokens | Mint a new ServiceAccount token with the audience `gateway-mcp`, as the agentgateway README describes; the old one remains valid until expiry. For a leak, change the allowed client identity as well. |
@@ -62,7 +62,7 @@ value: read it from Infisical and pass it through the environment.
 
 1. **Add the new account on the server.** During a maintenance window,
    have the operator append a bcrypt entry to `registry-auth` in
-   `services-registry`, keeping the existing accounts. Supply the password
+   `registry-zot`, keeping the existing accounts. Supply the password
    on standard input to `htpasswd`. Keep hashes out of terminal output,
    shared temporary files, logs and shell history. Restart Zot and confirm
    both accounts work before changing any clients. Pause competing deploys
@@ -89,7 +89,7 @@ value: read it from Infisical and pass it through the environment.
 
    ```bash
    gh workflow run main.yaml -R jterrazz/studio-infrastructure   # or make deploy LAYER=platform
-   kubectl rollout restart deploy/zot -n services-registry
+   kubectl rollout restart deploy/zot -n registry-zot
    ```
 
 The pipeline logs in to the registry before anything else, so step 5 is safe

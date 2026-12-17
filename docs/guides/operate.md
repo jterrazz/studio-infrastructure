@@ -55,21 +55,21 @@ private routes; down, it probes the public ones and the boundary
 | --- | --- | --- |
 | Public sites answer 530, the tailnet shows the node offline | the Mac or the VM is down (the power incident of 2026-12-15 was a hardware reset) | bring the Mac back; nothing in the cluster can report its own death, only a configured external monitor can ([Alerting](../concepts/alerting.md)) |
 | Public sites up, every tailnet client and CI refused | a broken `kube-system` policy or a masquerading tailscaled | [probe from a peer](#test-the-tailnet-path-from-a-peer) |
-| A public host does not resolve | external-dns has not written its record | `kubectl logs -n services-networking deploy/external-dns --tail=20` |
+| A public host does not resolve | external-dns has not written its record | `kubectl logs -n networking-external-dns deploy/external-dns --tail=20` |
 | A public host answers 404 from Cloudflare's tunnel | the route left its manifest, the record stayed | [remove the record](#remove-a-public-route) |
 | Certificates not Ready after k3s churn | cert-manager's webhook and cainjector lost the API | restart all three deployments (below) |
-| The tunnel is down | cloudflared lost its edge connections | `kubectl logs -n services-networking deploy/cloudflared --tail=30` and look for `Registered` |
+| The tunnel is down | cloudflared lost its edge connections | `kubectl logs -n networking-cloudflared deploy/cloudflared --tail=30` and look for `Registered` |
 | Fleet-wide `ImagePullBackOff` | the node no longer resolves the registry to a `100.x` address | `getent hosts registry.internal.jterrazz.com ; tailscale status` on the node |
 | One pod of an old environment cannot pull | its digest was collected 24 h after its tag moved | redeploy the application ([garbage collection](#registry-garbage-collection)) |
 | Pods get `EAI_AGAIN`, the node resolves fine | an upstream resolver refuses the cluster | [DNS on the node](#dns-on-the-node) |
-| No pod logs in VictoriaLogs | the collector cannot tail `/var/log/pods` | `kubectl logs -n services-agents -l app.kubernetes.io/instance=node-logs` and grep `permission denied` |
+| No pod logs in VictoriaLogs | the collector cannot tail `/var/log/pods` | `kubectl logs -n agents-node-logs -l app.kubernetes.io/instance=node-logs` and grep `permission denied` |
 | A release is skipped by every deploy | Helm left it `failed`; the next apply diffs against the failed revision | [a failed release stays failed](#a-failed-release-stays-failed) |
 | A release sits in `pending-upgrade` | a local deploy crossed a CI Deploy | wait for CI, then `helmfile sync` that release ([Release](release.md#if-it-goes-wrong)) |
 | Every private hostname breaks after a repave | the VM joined the tailnet as `studio-infrastructure-2` | [the identity collision](#tailscale-identity-collision) |
 | An `InfisicalSecret` is `Ready` but its Secret is gone | the operator's ETag cache | [Rotate a credential](rotate-a-credential.md#a-deleted-managed-secret-does-not-come-back) |
 
 ```bash
-kubectl rollout restart -n services-networking \
+kubectl rollout restart -n networking-cert-manager \
   deploy/cert-manager deploy/cert-manager-webhook deploy/cert-manager-cainjector
 ```
 
@@ -77,7 +77,7 @@ kubectl rollout restart -n services-networking \
 
 Logs are queried in Grafana's VictoriaLogs datasource in
 [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/), not LogQL:
-`{k8s.namespace.name="services-analytics"}`, `{app="openpanel-api"} error`,
+`{k8s.namespace.name="analytics-openpanel"}`, `{app="openpanel-api"} error`,
 `{app="openpanel-api"} | stats by (k8s.container.name) count()`. The stream
 fields are `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` and
 `app`; every other attribute filters without narrowing the scan.

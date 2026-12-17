@@ -1,11 +1,13 @@
 # hazard: each host and capability grants access to the named application.
 applications:
   jterrazz-web:
+    quota: {requests.memory: 1280Mi, limits.memory: 2560Mi}
     instances: {prod: push}
     routes:
       prod:
         tunnel: [www.jterrazz.com, jterrazz.com, blog.jterrazz.com]
   signews-api:
+    quota: {requests.memory: 2Gi, limits.memory: 4Gi, persistentvolumeclaims: "1"}
     instances: {prod: release, staging: push}
     routes:
       prod:
@@ -26,6 +28,7 @@ applications:
   studio-alerts:
     instances: {prod: push}
   studio-os:
+    quota: {requests.memory: 768Mi, limits.memory: 1280Mi, persistentvolumeclaims: "1"}
     instances: {prod: push}
     routes:
       prod:

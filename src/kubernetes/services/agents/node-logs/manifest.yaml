@@ -27,5 +27,5 @@ health:
       level: service
       severity: warning
       metric:
-        query: sum(rate(otelcol_exporter_sent_log_records{namespace="services-agents"}[10m]))
+        query: sum(rate(otelcol_exporter_sent_log_records{namespace="agents-node-logs"}[10m]))
         below: 0.01

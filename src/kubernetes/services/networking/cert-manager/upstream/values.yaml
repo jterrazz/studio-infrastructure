@@ -1,6 +1,8 @@
 crds:
   enabled: true
 global:
+  leaderElection:
+    namespace: networking-cert-manager
   # invariant: covers the controller, webhook and cainjector.
   revisionHistoryLimit: 3
 # hazard: below 128Mi, reconcile spikes OOM-kill the webhook and time out `helm --wait`.

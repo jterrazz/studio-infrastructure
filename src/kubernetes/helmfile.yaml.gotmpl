@@ -36,9 +36,6 @@
 {{- $units := list }}
 {{- range $capability := readDirEntries "services" }}
 {{- if $capability.IsDir }}
-{{- $namespace := printf $names.service.namespace $capability.Name }}
-{{- $security := dig $capability.Name $cluster.podSecurity.default $cluster.podSecurity.exceptions }}
-{{- $_ := set $namespaces $namespace (dict "podSecurity" $security) }}
 {{- range $service := readDirEntries (printf "services/%s" $capability.Name) }}
 {{- $dir := printf "services/%s/%s" $capability.Name $service.Name }}
 {{- if and $service.IsDir (isFile (printf "%s/manifest.yaml" $dir)) }}
@@ -49,6 +46,12 @@
 {{- $runtime := dig "runtime" dict $manifest }}
 {{- $chart := dig "chart" dict $runtime }}
 {{- $bundled := dig "bundled" dict $runtime }}
+{{- $namespace := printf $names.service.namespace $capability.Name $service.Name }}
+{{- if not $bundled }}
+{{- if hasKey $namespaces $namespace }}{{ fail (printf "duplicate namespace %s" $namespace) }}{{ end }}
+{{- $security := dig $namespace $cluster.podSecurity.default $cluster.podSecurity.exceptions }}
+{{- $_ := set $namespaces $namespace (dict "podSecurity" $security "unit" $service.Name "capability" $capability.Name "claims" (len (dig "storage" dict $manifest))) }}
+{{- end }}
 {{- $units = append $units (dict
       "name" $service.Name
       "capability" $capability.Name
@@ -81,6 +84,12 @@
       "bundled" dict
       "namespace" $names.host.namespace
       "main" $manifest.identity.name) }}
+{{- end }}
+{{- range $app, $policy := $applications }}
+{{- range $env, $_ := $policy.instances }}
+{{- $ns := printf $names.application.namespace $app $env }}
+{{- if hasKey $namespaces $ns }}{{ fail (printf "application collides with service namespace %s" $ns) }}{{ end }}
+{{- end }}
 {{- end }}
 {{- $byName := dict }}
 {{- $operators := list }}
@@ -130,6 +139,8 @@ releases:
     values:
       - namespaces:
           {{- $namespaces | toYaml | nindent 10 }}
+        operatorNamespace: {{ printf $names.service.namespace $names.secrets.operator.capability $names.secrets.operator.service }}
+        quota: {{ $cluster.quota | toJson }}
         environments: {{ $cluster.environments | toJson }}
         applicationHosts: {{ $hosts | toJson }}
         applicationRoutes: {{ $routes | toJson }}

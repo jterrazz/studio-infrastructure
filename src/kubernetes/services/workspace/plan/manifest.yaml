@@ -213,11 +213,11 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="services-workspace",deployment="plan-postgres"})
+        query: min(kube_deployment_status_replicas_available{namespace="workspace-plan",deployment="plan-postgres"})
         below: 1
     - name: worker-running
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="services-workspace",deployment="plan-worker"})
+        query: min(kube_deployment_status_replicas_available{namespace="workspace-plan",deployment="plan-worker"})
         below: 1

@@ -21,7 +21,7 @@ every secret and its reader is [Secrets](../../../../../docs/reference/secrets.m
 flowchart LR
   MF["manifest.yaml<br/>secrets: KEY names"] --> CH["manifest chart"]
   CH --> IS["InfisicalSecret<br/>derived folder, derived environment"]
-  IS --> OP["operator<br/>services-secrets"]
+  IS --> OP["operator<br/>secrets-infisical"]
   OP -->|"reads, every 5 min"| INF["Infisical<br/>/services/cap/svc or /applications/app"]
 
   OP --> SEC["Secret unit-secrets"]
@@ -34,7 +34,7 @@ flowchart LR
 - A unit that pulls from our registry gets a second `InfisicalSecret`, which builds the
   pull secret `registry-credentials` from the separate project `studio-ci`.
 - The operator authenticates with one machine identity, the Secret `infisical-credentials`
-  in `services-secrets`, written by the deploy's `bootstrap` role.
+  in `secrets-infisical`, written by the deploy's `bootstrap` role.
 
 ## Boundaries
 

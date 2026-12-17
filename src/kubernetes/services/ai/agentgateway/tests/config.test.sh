@@ -49,7 +49,7 @@ for manifest in "$SERVICES"/*/*/manifest.yaml; do
         [ -n "$workload" ] || continue
         [ "$workload" != "-" ] || workload=$(yq -r '.runtime | keys | .[0]' "$manifest")
         [ "$port" != "-" ] || port=$(yq -r ".runtime[\"$workload\"].port" "$manifest")
-        declared+="$capability/$unit $workload.services-$capability.svc.cluster.local:$port$path"$'\n'
+        declared+="$capability/$unit $workload.$capability-$unit.svc.cluster.local:$port$path"$'\n'
     done <<<"$exposed"
 done
 declared=$(printf '%s' "$declared" | sed '/^$/d' | LC_ALL=C sort)
@@ -132,7 +132,7 @@ named=$(grep -oE '"mcp-client-[a-z0-9-]+"' "$CONFIG" "$INACTIVE" -h | tr -d '"' 
 check "the clients the rules name are the ServiceAccounts the manifest renders" equals "$named" "$clients"
 
 # invariant: who enters a group is a namespace and a ServiceAccount, both named in every rule: the
-# founder's and the agents' accounts in services-ai, the prober's in its own namespace, no other pair.
+# founder's and the agents' accounts in ai-agentgateway, the prober's in its own namespace, no other pair.
 # A rule without its namespace clause admits a same-named account of any namespace.
 SA='jwt["kubernetes.io"].serviceaccount.name'
 NS='jwt["kubernetes.io"].namespace'
@@ -156,10 +156,10 @@ while IFS= read -r rule; do
 done <<<"$entry_rules"
 check "every entry rule names one namespace and its ServiceAccounts, nothing else" equals "$malformed" ""
 reader=$(yq -er '."checked-units" | select(length == 1) | .[0]' "$GRANTS")
-expected_pairs="$reader-prod/$reader $(for client in $(yq -r '.connections.clients[]' "$MANIFEST"); do printf 'services-ai/%s ' "$client"; done)"
+expected_pairs="$reader-prod/$reader $(for client in $(yq -r '.connections.clients[]' "$MANIFEST"); do printf 'ai-agentgateway/%s ' "$client"; done)"
 expected=$(sorted <<<"$expected_pairs")
 observed=$(sorted <<<"$admitted")
-check "the accounts admitted are the manifest's clients in services-ai and the prober in its own namespace" equals \
+check "the accounts admitted are the manifest's clients in ai-agentgateway and the prober in its own namespace" equals \
     "${observed}" "${expected}"
 
 # invariant: what a client may call opens with who it is, and the agents' tools are an allow-list:

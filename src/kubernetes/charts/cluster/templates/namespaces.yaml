@@ -13,6 +13,10 @@ metadata:
     pod-security.kubernetes.io/warn: restricted
     # invariant: a service namespace; an application's is `application`, set by platform_releases.
     studio.jterrazz.com/tier: service
+    {{- if $ns.unit }}
+    studio.jterrazz.com/unit: {{ $ns.unit }}
+    studio.jterrazz.com/capability: {{ $ns.capability }}
+    {{- end }}
 ---
 # invariant: both directions, every pod: two units of one namespace exchange nothing until both
 # manifests declare the flow. A pod no unit owns is therefore isolated, never wide open.

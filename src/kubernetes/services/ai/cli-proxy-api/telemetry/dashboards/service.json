@@ -30,7 +30,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats count()",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats count()",
           "queryType": "stats",
           "refId": "A"
         }
@@ -90,7 +90,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats count() if (status:!=\"200\") failed, count() total | math failed / total as ratio | fields ratio",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats count() if (status:!=\"200\") failed, count() total | math failed / total as ratio | fields ratio",
           "queryType": "stats",
           "refId": "A"
         }
@@ -158,7 +158,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats quantile(0.95, seconds)",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats quantile(0.95, seconds)",
           "queryType": "stats",
           "refId": "A"
         }
@@ -356,7 +356,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} \"[error]\" | stats count()",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} \"[error]\" | stats count()",
           "queryType": "stats",
           "refId": "A"
         }
@@ -437,7 +437,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats by (status) count()",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats by (status) count()",
           "queryType": "statsRange",
           "refId": "A",
           "legendFormat": "{{status}}"
@@ -522,7 +522,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats quantile(0.5, seconds) p50",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats quantile(0.5, seconds) p50",
           "queryType": "statsRange",
           "refId": "A",
           "legendFormat": "p50"
@@ -532,7 +532,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats quantile(0.95, seconds) p95",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats quantile(0.95, seconds) p95",
           "queryType": "statsRange",
           "refId": "B",
           "legendFormat": "p95"
@@ -613,7 +613,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | filter status:!=\"200\" | stats by (status) count()",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | filter status:!=\"200\" | stats by (status) count()",
           "queryType": "statsRange",
           "refId": "A",
           "legendFormat": "{{status}}"
@@ -682,7 +682,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} (\"credential refresh failed\" OR \"Refresh token expired\" OR \"invalid_grant\" OR (\"Token refresh attempt\" \"failed\")) | stats count()",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} (\"credential refresh failed\" OR \"Refresh token expired\" OR \"invalid_grant\" OR (\"Token refresh attempt\" \"failed\")) | stats count()",
           "queryType": "statsRange",
           "refId": "A",
           "legendFormat": "refused"
@@ -751,7 +751,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} \"[error]\" | extract \"[error] [<src>] \" | stats by (src) count() lines",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} \"[error]\" | extract \"[error] [<src>] \" | stats by (src) count() lines",
           "queryType": "stats",
           "refId": "A"
         }
@@ -851,7 +851,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} (\"[error]\" OR \"Refresh token expired\" OR \"invalid_grant\" OR \"credential refresh failed\") | extract \"[<_>] [<_>] [<level>] [<source>] <message>\" | replace_regexp (\"\\\\s+\", \"\") at level | format if (message:*) \"<message>  ·  <source>\" as _msg",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} (\"[error]\" OR \"Refresh token expired\" OR \"invalid_grant\" OR \"credential refresh failed\") | extract \"[<_>] [<_>] [<level>] [<source>] <message>\" | replace_regexp (\"\\\\s+\", \"\") at level | format if (message:*) \"<message>  ·  <source>\" as _msg",
           "queryType": "instant",
           "refId": "A"
         }
@@ -886,7 +886,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"services-ai\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | filter status:!=\"200\" | format \"<status>  completion  ·  <dur>\" as _msg | format \"warn\" as level",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | filter status:!=\"200\" | format \"<status>  completion  ·  <dur>\" as _msg | format \"warn\" as level",
           "queryType": "instant",
           "refId": "A"
         }
@@ -941,7 +941,7 @@
         "useValueForTime": false,
         "target": {
           "refId": "Anno",
-          "expr": "changes(max by (namespace, deployment) (kube_deployment_metadata_generation{namespace=~\"services-ai\", deployment=~\"cli-proxy-api\"})[1m]) > 0",
+          "expr": "changes(max by (namespace, deployment) (kube_deployment_metadata_generation{namespace=~\"ai-cli-proxy-api\", deployment=~\"cli-proxy-api\"})[1m]) > 0",
           "interval": "1m",
           "datasource": {
             "type": "prometheus",

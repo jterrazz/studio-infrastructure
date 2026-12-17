@@ -125,7 +125,10 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: services-telemetry
+              kubernetes.io/metadata.name: telemetry-victoria-metrics
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: victoria-metrics
       ports:
         - port: 9153
           protocol: TCP

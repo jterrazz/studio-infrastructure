@@ -151,21 +151,21 @@ tests:
   - it: publishes the Record of the multi-workload Service fixture
     values:
       - ../ci/service-workloads-values.yaml
-    release: { name: ci-unit, namespace: services-workspace }
+    release: { name: ci-unit, namespace: workspace-ci-unit }
     asserts:
       - isKind: { of: Record }
       - equal: { path: metadata.name, value: ci-unit }
-      - equal: { path: spec.namespace, value: services-workspace }
+      - equal: { path: spec.namespace, value: workspace-ci-unit }
       - equal: { path: spec.kind, value: Service }
 
   - it: publishes the Record of the upstream-chart Service fixture
     values:
       - ../ci/service-chart-values.yaml
-    release: { name: ci-chart-manifest, namespace: services-workspace }
+    release: { name: ci-chart-manifest, namespace: workspace-ci-chart }
     asserts:
       - isKind: { of: Record }
       - equal: { path: metadata.name, value: ci-chart }
-      - equal: { path: spec.namespace, value: services-workspace }
+      - equal: { path: spec.namespace, value: workspace-ci-chart }
       - equal: { path: spec.kind, value: Service }
 
   - it: publishes the Record of the bundled Service fixture

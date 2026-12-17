@@ -101,10 +101,10 @@ tests:
           path: spec.validations[2].expression
           pattern: object\.spec\.environment == variables\.environment
 
-  - it: makes a Record in services-<capability> a Service of that capability
+  - it: binds the service to its namespace labels
     template: templates/admission/record-identity.yaml
     documentSelector: { path: kind, value: ValidatingAdmissionPolicy }
     asserts:
       - matchRegex:
           path: spec.validations[3].expression
-          pattern: object\.spec\.capability == request\.namespace\.substring\(9\)
+          pattern: object\.spec\.capability == variables\.labels\['studio\.jterrazz\.com/capability'\]

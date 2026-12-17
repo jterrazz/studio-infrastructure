@@ -130,5 +130,5 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="services-ai",deployment="paperclip-postgres"})
+        query: min(kube_deployment_status_replicas_available{namespace="ai-paperclip",deployment="paperclip-postgres"})
         below: 1

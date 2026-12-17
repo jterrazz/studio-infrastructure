@@ -12,7 +12,7 @@ Helmfile deploys one release per unit folder. Everything that runs is a unit
 with one `manifest.yaml` (`apiVersion: studio.jterrazz.com/v2`): a
 third-party tool is a `Service` in
 `src/kubernetes/services/<capability>/<service>/` (namespace
-`services-<capability>`); the founder's code is an `Application` in its own
+`<capability>-<service>`); the founder's code is an `Application` in its own
 repository's `.infrastructure/`, which deploys itself, as its GitHub OIDC
 identity, through the `manifest` chart published there at a version it pins.
 

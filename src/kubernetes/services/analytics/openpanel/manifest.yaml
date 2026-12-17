@@ -259,11 +259,11 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="services-analytics",deployment="openpanel-postgres"})
+        query: min(kube_deployment_status_replicas_available{namespace="analytics-openpanel",deployment="openpanel-postgres"})
         below: 1
     - name: redis
       level: detail
       severity: warning
       metric:
-        query: min(kube_deployment_status_replicas_available{namespace="services-analytics",deployment="openpanel-redis"})
+        query: min(kube_deployment_status_replicas_available{namespace="analytics-openpanel",deployment="openpanel-redis"})
         below: 1

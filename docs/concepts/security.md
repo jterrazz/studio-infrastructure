@@ -149,3 +149,15 @@ platform's policy, in one file ([The boundary](boundary.md),
 - **A secret lands in git.** `make check-secrets` scans the working tree; the
   history holds credentials that were rotated
   ([ADR-020](../decisions/020-validation-gates-fail-loudly-and-pin-what-they-run.md)).
+
+## Namespace budgets
+
+The platform sets container defaults and budgets from `src/kubernetes/policy/cluster.yaml`.
+Each service has exactly its declared number of claims. Applications declare
+extra capacity in their instance policy. Each agent has its own privileged
+namespace and the host permits no pods.
+
+The budgets cover live usage and rolling replacements. Their sum exceeds
+node capacity. A quota caps one namespace, so a rollout still depends on
+free memory on the node. Check requests against allocatable memory before
+raising a budget. A full claim count is expected.

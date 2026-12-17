@@ -44,6 +44,8 @@ NODE_NAME=ci-render \
     helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
     >"$work/rendered.yaml"
 validate -skip CustomResourceDefinition "$work/rendered.yaml"
+yq ea -o=json -I=0 'select(.kind == "ResourceQuota" or .kind == "Deployment" or .kind == "DaemonSet" or .kind == "StatefulSet" or .kind == "Record")' "$work/rendered.yaml" |
+    python3 src/kubernetes/charts/tests/budgets.py
 tools/checks/render-security.sh <"$work/rendered.yaml"
 
 find src/kubernetes/services -path '*/upstream/*.yaml' >"$work/paths"

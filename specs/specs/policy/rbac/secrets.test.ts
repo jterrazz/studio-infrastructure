@@ -21,11 +21,11 @@ const MAY_LIST_EVERY_SECRET: Record<string, string> = {
         'the migrator rewrites stored objects to the current version',
     'kube-system:traefik':
         'Traefik reads the TLS Secret each IngressRoute names, in every namespace',
-    'services-networking:cert-manager':
+    'networking-cert-manager:cert-manager':
         'cert-manager writes each certificate into the namespace that asked',
-    'services-networking:cert-manager-cainjector':
+    'networking-cert-manager:cert-manager-cainjector':
         'the cainjector reads CA Secrets to patch webhook configurations',
-    'services-secrets:infisical-controller-manager':
+    'secrets-infisical:infisical-controller-manager':
         'the Infisical operator writes the Secrets of every app namespace',
 };
 

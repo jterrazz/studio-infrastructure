@@ -1,7 +1,7 @@
 # invariant: a Record (crds/record.yaml) speaks for the namespace it is in and for nothing else,
 # whoever writes it, the platform's deploy included: its `namespace` is that namespace; in an
 # application's namespace it is named after the namespace's app, is an Application and states the
-# namespace's environment; in services-<capability> it is a Service of that capability. A reader
+# namespace's environment; a service matches both namespace labels. A reader
 # keys a Record by (namespace, name), and these rules make that pair impossible to borrow.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -44,7 +44,10 @@ spec:
         variables.app != '' || (request.namespace == 'host' ?
           object.metadata.name == 'host' && object.spec.kind == 'Host' && object.spec.capability == 'host' :
           object.spec.kind == 'Service' &&
-          (!request.namespace.startsWith('services-') || object.spec.capability == request.namespace.substring(9)))
+          (request.namespace == 'kube-system' ?
+            object.metadata.name == 'traefik' && object.spec.capability == 'networking' :
+            object.metadata.name == variables.labels['studio.jterrazz.com/unit'] &&
+            object.spec.capability == variables.labels['studio.jterrazz.com/capability']))
       messageExpression: "'the Record kind and capability must belong to ' + request.namespace"
 ---
 apiVersion: admissionregistration.k8s.io/v1

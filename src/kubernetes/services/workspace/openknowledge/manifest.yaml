@@ -55,7 +55,7 @@ runtime:
       # front door (its `/mcp` rewrites the Host to it) and the prober's checks then reach it by
       # that name, with no address. A second entry would be a second listener on the same port,
       # which fails. Overrides the image's 0.0.0.0.
-      OK_BIND: "openknowledge-server.services-workspace.svc.cluster.local"
+      OK_BIND: "openknowledge-server.workspace-openknowledge.svc.cluster.local"
       # value: remote MCP sessions are invisible to the idle timer; off, they are never cut.
       OK_IDLE_SHUTDOWN: "off"
       TZ: "Europe/Paris"
@@ -72,7 +72,7 @@ runtime:
     # scope with repository contents read and write alone.
     secrets: [GH_TOKEN]
     hostAliases:
-      "0.0.0.0": [openknowledge-server.services-workspace.svc.cluster.local]
+      "0.0.0.0": [openknowledge-server.workspace-openknowledge.svc.cluster.local]
     # invariant: one writer per volume, which the mount's Recreate strategy guarantees.
     mounts:
       data: /data

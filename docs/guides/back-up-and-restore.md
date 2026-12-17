@@ -172,7 +172,7 @@ restores into the same or a newer major.
 
 ```bash
 age -d -i "$IDENTITY_FILE" plan-postgres.pgdumpall.sql.gz.age | gunzip \
-  | kubectl exec -i -n services-workspace deploy/plan-postgres -- \
+  | kubectl exec -i -n workspace-plan deploy/plan-postgres -- \
       sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
 ```
 
@@ -191,7 +191,7 @@ not hold the databases. Keep the original volume intact.
 backups=$HOME/studio/volumes/services/analytics/openpanel/clickhouse/backups
 age -d -i "$IDENTITY_FILE" openpanel-clickhouse.clickhouse.tar.age > "$backups/restore.tar"
 test -s "$backups/restore.tar"
-kubectl exec -n services-analytics deploy/openpanel-clickhouse -- \
+kubectl exec -n analytics-openpanel deploy/openpanel-clickhouse -- \
   clickhouse-client --query "RESTORE ALL FROM File('restore.tar')"
 rm "$backups/restore.tar"
 ```

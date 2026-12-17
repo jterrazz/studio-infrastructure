@@ -52,7 +52,7 @@ tests:
             ports: [{ port: 3000 }]
           count: 1
 
-  - it: admits an Application by its namespaces' app label, a unit by its namespace and pods, a capability by its namespace, the prober on what is checked
+  - it: admits an Application by its namespaces' app label, a unit by its namespace and pods, the prober on what is checked
     values: ["../ci/test-values.yaml"]
     release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
     templates: ["templates/network-policy.yaml"]
@@ -63,9 +63,8 @@ tests:
           content:
             from:
               - namespaceSelector: { matchLabels: { studio.jterrazz.com/app: ci-test-client } }
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-analytics } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: analytics-ci-provider } }
                 podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-provider } }
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-analytics } }
               - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: studio-prober-prod } }
                 podSelector: { matchLabels: { studio.jterrazz.com/unit: studio-prober } }
             ports: [{ port: 9000 }]
@@ -101,7 +100,7 @@ tests:
           path: spec.ingress[1]
           value:
             from:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-analytics } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: analytics-ci-provider } }
                 podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-provider } }
             ports: [{ port: 7000 }]
 
@@ -114,7 +113,7 @@ tests:
           path: spec.egress
           content:
             to:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telemetry-ci-collector } }
                 podSelector: { matchLabels: { app.kubernetes.io/name: ci-collector-chart } }
             ports: [{ port: 4318 }]
         documentSelector: { path: metadata.name, value: ci-test-app }
@@ -133,7 +132,7 @@ tests:
           path: spec.egress
           content:
             to:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-analytics } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: analytics-ci-provider } }
                 podSelector: { matchLabels: { app.kubernetes.io/name: ci-provider-api, studio.jterrazz.com/unit: ci-provider } }
             ports: [{ port: 8317 }]
           count: 1
@@ -266,11 +265,16 @@ tests:
     values: [../ci/shared-reader-values.yaml]
     set: &prober
       identity.name: studio-prober
-      connections.consumes: [records, checked-units, victoria-metrics]
+      connections.consumes: [records, checked-units, query]
       context.environment: prod
       context.image: registry.internal.jterrazz.com/studio-prober@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release: { name: studio-prober, namespace: studio-prober }
     asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: METRICS_STORE_URL, value: "http://victoria-metrics.telemetry-victoria-metrics.svc.cluster.local:8427" }
+        template: templates/workloads.yaml
+        documentSelector: { path: kind, value: Deployment }
       - equal:
           path: metadata.name
           value: studio-prober
@@ -345,7 +349,7 @@ tests:
           path: spec.ingress
           content:
             from:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telemetry-victoria-metrics } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: victoria-metrics } }
             ports: [{ port: 8080 }]
         template: templates/network-policy.yaml
@@ -371,7 +375,7 @@ tests:
           path: spec.egress
           content:
             to:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telemetry-victoria-metrics } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: victoria-metrics } }
             ports: [{ port: 8427 }]
       - notContains:
@@ -466,7 +470,7 @@ tests:
   # invariant: a Service's callers from outside the cluster are ServiceAccounts of its namespace
   - it: renders one ServiceAccount per client, in the unit's namespace, labelled the unit's and a client
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/workloads.yaml"]
     set:
       connections.clients: [ci-client-founder, ci-client-agents]
@@ -484,7 +488,7 @@ tests:
 
   - it: never mounts a client's token anywhere, its own pod included
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/workloads.yaml"]
     set:
       connections.clients: [ci-client-founder]
@@ -503,7 +507,7 @@ tests:
 
   - it: renders no ServiceAccount when the unit declares no client
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/workloads.yaml"]
     asserts:
       - containsDocument: { kind: ServiceAccount, apiVersion: v1, name: ci-client-founder, any: true }
@@ -511,7 +515,7 @@ tests:
 
   - it: hard-fails a client named after the unit, the ServiceAccount its own pods may carry
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/workloads.yaml"]
     set:
       connections.clients: [ci-unit]
@@ -521,7 +525,7 @@ tests:
 
   - it: hard-fails a name that is no ServiceAccount name
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/workloads.yaml"]
     set:
       connections.clients: [Founder]
@@ -719,10 +723,10 @@ tests:
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
-          content: { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://ci-collector.services-telemetry:4318" }
+          content: { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://ci-collector.telemetry-ci-collector:4318" }
       - contains:
           path: spec.template.spec.initContainers[0].env
-          content: { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://ci-collector.services-telemetry:4318" }
+          content: { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://ci-collector.telemetry-ci-collector:4318" }
 
   - it: lets a declared env of the same name win over the capability's
     values: ["../ci/test-values.yaml"]

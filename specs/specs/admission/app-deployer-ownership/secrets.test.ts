@@ -103,7 +103,7 @@ const CASES: Case[] = [
                         universalAuth: {
                             credentialsRef: {
                                 secretName: 'infisical-credentials',
-                                secretNamespace: 'services-secrets',
+                                secretNamespace: 'secrets-infisical',
                             },
                             secretsScope: {
                                 envSlug: OWN.env,
@@ -114,7 +114,7 @@ const CASES: Case[] = [
                     },
                     hostAPI: 'https://eu.infisical.com',
                     managedKubeConfigMapReferences: [
-                        { configMapName: 'config', configMapNamespace: 'services-ai' },
+                        { configMapName: 'config', configMapNamespace: 'ai-agentgateway' },
                     ],
                 },
             },
@@ -134,7 +134,7 @@ const CASES: Case[] = [
                             universalAuth: {
                                 credentialsRef: {
                                     secretName: 'infisical-credentials',
-                                    secretNamespace: 'services-secrets',
+                                    secretNamespace: 'secrets-infisical',
                                 },
                                 secretsScope: {
                                     envSlug: OWN.env,

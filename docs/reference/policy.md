@@ -52,7 +52,8 @@ read, and refuses a right other than `records` and `checked-units`.
 | --- | --- | --- |
 | `environments` | `prod`, `staging` | the environments an application may deploy to; any other fails admission |
 | `podSecurity.default` | `restricted` | the Pod Security level every namespace enforces |
-| `podSecurity.exceptions.agents` | `privileged` | the level of `services-agents` alone |
+| `podSecurity.exceptions.agents-node-exporter` | `privileged` | the level of `agents-node-exporter` alone |
+| `podSecurity.exceptions.agents-node-logs` | `privileged` | the level of `agents-node-logs` alone |
 
 <!-- /GENERATED:cluster -->
 

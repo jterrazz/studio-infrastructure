@@ -115,7 +115,7 @@ const CASES: Case[] = [
         'creates a volume of its own name for a claim of a platform namespace',
         create(
             volume(`${A}-staging-data`, `/srv/studio/volumes/applications/${A}/staging/data`, A, {
-                claimedIn: 'services-workspace',
+                claimedIn: 'workspace-plan',
             }),
         ),
         VOLUME_DENIAL,

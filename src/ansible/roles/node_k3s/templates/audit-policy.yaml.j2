@@ -72,7 +72,7 @@ rules:
   # value: the operator rewrites each InfisicalSecret's status on every resync, 39% of all
   # events; its writes to the Secrets it syncs still land below.
   - level: None
-    users: ["system:serviceaccount:services-secrets:infisical-controller-manager"]
+    users: ["system:serviceaccount:{{ studio_names.service.namespace | format(studio_names.secrets.operator.capability, studio_names.secrets.operator.service) }}:infisical-controller-manager"]
     resources:
       - group: secrets.infisical.com
         resources: ["infisicalsecrets", "infisicalsecrets/status"]

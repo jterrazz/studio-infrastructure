@@ -182,8 +182,8 @@ LLM keys and subscriptions are set in the UI's Secrets, encrypted with the maste
 ### Operations
 
 ```bash
-kubectl logs -n services-ai deploy/paperclip --tail=50
-kubectl exec -n services-ai deploy/paperclip -- curl -fsS http://127.0.0.1:3100/api/health
+kubectl logs -n ai-paperclip deploy/paperclip --tail=50
+kubectl exec -n ai-paperclip deploy/paperclip -- curl -fsS http://127.0.0.1:3100/api/health
 ```
 
 - **First user**: the first browser to open the instance claims it ("Claim this

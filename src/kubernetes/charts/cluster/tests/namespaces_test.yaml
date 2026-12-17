@@ -5,19 +5,19 @@ templates:
 set:
   namespaces:
     host: { podSecurity: baseline }
-    services-ai: { podSecurity: baseline }
-    services-secrets: { podSecurity: baseline }
-    services-networking: { podSecurity: baseline }
-    services-registry: { podSecurity: baseline }
-    services-workspace: { podSecurity: baseline }
-    services-analytics: { podSecurity: baseline }
-    services-telemetry: { podSecurity: privileged }
+    ai-agentgateway: { podSecurity: baseline }
+    secrets-infisical: { podSecurity: baseline }
+    networking-cert-manager: { podSecurity: baseline }
+    registry-zot: { podSecurity: baseline }
+    workspace-plan: { podSecurity: baseline }
+    analytics-openpanel: { podSecurity: baseline }
+    telemetry-victoria-metrics: { podSecurity: privileged }
 tests:
   - it: never deletes a namespace with the release
     # hazard: a namespace holds the data its PVCs bind.
     documentSelector:
       path: metadata.name
-      value: services-analytics
+      value: analytics-openpanel
     asserts:
       - isKind:
           of: Namespace
@@ -30,7 +30,7 @@ tests:
     # lets an app write only where its repository label stands (ADR-029).
     documentSelector:
       path: metadata.name
-      value: services-telemetry
+      value: telemetry-victoria-metrics
     asserts:
       - isKind:
           of: Namespace
@@ -47,12 +47,12 @@ tests:
       - containsDocument:
           kind: Namespace
           apiVersion: v1
-          name: services-workspace
+          name: workspace-plan
           any: true
       - containsDocument:
           kind: Namespace
           apiVersion: v1
-          name: services-ai
+          name: ai-agentgateway
           any: true
 
   - it: isolates every pod of a namespace in both directions
@@ -95,7 +95,7 @@ tests:
   - it: fails a namespace that names no Pod Security level
     set:
       namespaces:
-        services-x: {}
+        test-missing: {}
     asserts:
       - failedTemplate:
-          errorMessage: namespaces.services-x.podSecurity is required
+          errorMessage: namespaces.test-missing.podSecurity is required

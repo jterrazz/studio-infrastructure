@@ -28,7 +28,7 @@ render() {
         capability="$(basename "$(dirname "$(dirname "$manifest")")")"
         namespace="$(yq -r '.runtime.bundled.namespace // ""' "$manifest")"
         # shellcheck disable=SC2059
-        [ -n "$namespace" ] || namespace=$(printf "$pattern" "$capability")
+        [ -n "$namespace" ] || namespace=$(printf "$pattern" "$capability" "$(basename "$(dirname "$manifest")")")
         helm template catalog "$CHART" -f "$manifest" --namespace "$namespace" \
             --set "context.capability=$capability" --set context.emit=catalog
     done <"$inventory" |
@@ -65,7 +65,7 @@ apps=$(yq -o=json '.applications | keys' "$applications")
 targets=$(printf '%s\n' "$fresh" | yq -o=json '.' | jq -e \
     --argjson inactive "$inactive" \
     --argjson apps "$apps" '
-  (map(.metadata.name, .spec.capability) + $apps + ["tailnet","internet","apiserver","applications"]) as $known |
+  (map(.metadata.name) + $apps + ["tailnet","internet","apiserver","applications"]) as $known |
   ([.[].spec.exposes[].to[]] - $known) as $unknown |
   if ($unknown | length) != 0 then error("unknown applications: " + ($unknown | unique | join(", "))) else
   [.[] as $record | $record.spec.exposes[] |

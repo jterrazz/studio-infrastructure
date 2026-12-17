@@ -54,7 +54,7 @@ connections:
       to: [signews-api]
       capability:
         env:
-          GATEWAY_AI_BASE_URL: http://cli-proxy-api.services-ai.svc.cluster.local:8317/v1
+          GATEWAY_AI_BASE_URL: http://cli-proxy-api.ai-cli-proxy-api.svc.cluster.local:8317/v1
     # invariant: the host names the contract a client configures, never the unit: a new gateway
     # software keeps it.
     - name: web

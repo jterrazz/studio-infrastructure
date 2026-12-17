@@ -10,6 +10,9 @@ resources:
 
 # value: the objects a panel or rule reads; secrets, configmaps, leases and the rest were series
 # nobody queried (ADR-005).
+metricLabelsAllowlist:
+  - namespaces=[studio.jterrazz.com/capability,studio.jterrazz.com/unit,studio.jterrazz.com/tier,studio.jterrazz.com/app]
+
 collectors:
   - cronjobs
   - daemonsets

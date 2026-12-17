@@ -2,14 +2,17 @@ import { describe, expect, test } from 'vitest';
 
 import { kubectl } from '../../__setup__/kubectl.ts';
 
-// invariant: every case is a server-side dry run in services-agents, whose Pod Security level is
+// invariant: every case is a server-side dry run in agents-node-exporter, whose Pod Security level is
 // privileged: what refuses there is the host-access policy alone, and nothing is written.
 type Probe = { container?: object; serviceAccount: string; spec?: object };
 
 const pod = ({ container = {}, serviceAccount, spec = {} }: Probe): object => ({
     apiVersion: 'v1',
     kind: 'Pod',
-    metadata: { name: 'host-access-probe', namespace: 'services-agents' },
+    metadata: {
+        name: 'host-access-probe',
+        namespace: serviceAccount === 'node-logs' ? 'agents-node-logs' : 'agents-node-exporter',
+    },
     spec: {
         containers: [{ image: 'busybox:1.38', name: 'probe', ...container }],
         serviceAccountName: serviceAccount,
@@ -31,7 +34,7 @@ async function outcomeOf(probe: Probe): Promise<string> {
 }
 
 const DENIED =
-    'denied: pod host-access-probe asks for host access, which only node-exporter and node-logs in services-agents may have';
+    'denied: pod host-access-probe asks for host access, which only node-exporter and node-logs in their own namespaces may have';
 
 const CASES: [string, Probe, string][] = [
     [

@@ -12,8 +12,6 @@ let any workload in the cluster claim the identity (ADR-029). */}}
 {{- $catalog := fromYaml (include "manifest.catalog" .) -}}
 {{- $units := $catalog.units | default dict -}}
 {{- $capabilities := $catalog.capabilities | default dict -}}
-{{- $namespaces := list -}}
-{{- range $units -}}{{- $namespaces = append $namespaces .namespace -}}{{- end -}}
 {{- $external := or $unit.chart $unit.bundled -}}
 {{- $targets := ternary (list $unit.name) (keys $unit.workloads | sortAlpha) (not (not $external)) -}}
 {{- $own := dict "podSelector" (dict "matchLabels" $unit.selector) -}}
@@ -78,8 +76,6 @@ production, so its namespace ends in prod, and its pods carry its unit label. */
 {{- else if hasKey $units $to -}}
 {{- $peer := index $units $to -}}
 {{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $peer.namespace)) "podSelector" (dict "matchLabels" $peer.selector)) -}}
-{{- else if has (printf (include "manifest.names" $ | fromYaml).service.namespace $to) $namespaces -}}
-{{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" (printf (include "manifest.names" $ | fromYaml).service.namespace $to)))) -}}
 {{- else -}}
 {{- /* invariant: a name the catalog does not hold is an Application: its namespaces state it. */ -}}
 {{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "studio.jterrazz.com/app" $to))) -}}
@@ -194,7 +190,7 @@ block but the public internet (charts/cluster): what it would refuse at admissio
 {{- if hasKey $units $provider -}}
 {{- $offer := index $units $provider -}}
 {{- range $entry := $offer.exposes -}}
-{{- if or (has $unit.name $entry.to) (and $unit.isApp (has "applications" $entry.to)) (and (not $unit.isApp) (has $unit.capability $entry.to)) -}}
+{{- if or (has $unit.name $entry.to) (and $unit.isApp (has "applications" $entry.to)) -}}
 {{- $rules = append $rules (dict "to" (list (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $offer.namespace)) "podSelector" (dict "matchLabels" $entry.selector))) "ports" (list (dict "port" (int $entry.port)))) -}}
 {{- end -}}
 {{- end -}}

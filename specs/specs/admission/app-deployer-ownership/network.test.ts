@@ -29,7 +29,7 @@ const CASES: Case[] = [
                         {
                             namespaceSelector: {
                                 matchLabels: {
-                                    'kubernetes.io/metadata.name': 'services-telemetry',
+                                    'kubernetes.io/metadata.name': 'telemetry-victoria-metrics',
                                 },
                             },
                         },
@@ -103,7 +103,7 @@ const CASES: Case[] = [
         "names another unit's Service as its own, by ExternalName",
         create(
             service({
-                externalName: 'plan-postgres.services-workspace.svc.cluster.local',
+                externalName: 'plan-postgres.workspace-plan.svc.cluster.local',
                 type: 'ExternalName',
             }),
         ),

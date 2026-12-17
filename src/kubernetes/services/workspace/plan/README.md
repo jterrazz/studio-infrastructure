@@ -69,7 +69,7 @@ flowchart LR
 - **A new `APP_ENCRYPTION_KEY` makes stored provider keys unreadable.** It is never
   rotated.
 - **A failed migration holds the pod in `Init`.** Read
-  `kubectl logs -n services-workspace deploy/plan-api -c migrate`; the dump taken just
+  `kubectl logs -n workspace-plan deploy/plan-api -c migrate`; the dump taken just
   before is in the `backups` volume.
 - **The MCP endpoint is in between.** It answers 401 without a key, so it has no check
   of its own, and it is still on the API's tailnet route. It moves behind the gateway

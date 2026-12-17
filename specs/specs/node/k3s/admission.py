@@ -1,12 +1,12 @@
-"""Submit synthetic objects only. Never return the API response or persist a probe."""
+"""Dry-run controls and single-field mutations. Never return the API response or persist a probe."""
 
 import json
 import subprocess
 
 
-def probe(resource, reason=None, identity=()):
+def probe(resource, reason=None, identity=(), verb="create"):
     result = subprocess.run(
-        ["kubectl", "create", "--dry-run=server", "-f", "-", *identity],
+        ["kubectl", verb, "--dry-run=server", "-f", "-", *identity],
         input=json.dumps(resource),
         check=False,
         text=True,
@@ -37,27 +37,29 @@ probe(service)
 service["spec"]["externalIPs"] = ["192.0.2.1"]
 probe(service, "Use of external IPs is denied by admission control")
 
-record = {
-    "apiVersion": "studio.jterrazz.com/v1",
-    "kind": "Record",
-    "metadata": metadata,
-    "spec": {
-        "title": "probe",
-        "namespace": "default",
-        "environment": "prod",
-        "kind": "Service",
-        "capability": "probe",
-        "checks": [],
-        "workloads": [],
-        "consumes": [],
-        "exposes": [],
-        "dashboards": [],
-        "volumes": [],
-    },
-}
-probe(record)
+record = json.loads(
+    subprocess.check_output(
+        [
+            "kubectl",
+            "get",
+            "records.studio.jterrazz.com",
+            "health",
+            "-n",
+            "telemetry-health",
+            "-o",
+            "json",
+        ]
+    )
+)
+probe(record, verb="replace")
+record["spec"]["capability"] = "probe"
+probe(record, "the Record kind and capability must belong", verb="replace")
 record["spec"]["namespace"] = "kube-system"
-probe(record, "a Record in default states namespace default, not kube-system")
+probe(
+    record,
+    "a Record in telemetry-health states namespace telemetry-health, not kube-system",
+    verb="replace",
+)
 
 volume = {
     "apiVersion": "v1",
@@ -88,9 +90,12 @@ probe(volume, "an app volume is <instance>-<volume>", identity)
 pod = {
     "apiVersion": "v1",
     "kind": "Pod",
-    "metadata": {"name": "admission-probe", "namespace": "services-agents"},
+    "metadata": {"name": "admission-probe", "namespace": "agents-node-exporter"},
     "spec": {"containers": [{"name": "probe", "image": "busybox"}]},
 }
 probe(pod)
+pod["spec"]["containers"][0]["resources"] = {"limits": {"memory": "128Gi"}}
+probe(pod, "exceeded quota")
+del pod["spec"]["containers"][0]["resources"]
 pod["spec"]["hostIPC"] = True
 probe(pod, "asks for host access, which only node-exporter and node-logs")

@@ -18,11 +18,17 @@ jq -en --argjson names "$names" --argjson catalog "$catalog" '
   all($catalog[];
     . as $r | .metadata.name as $unit | .spec.capability as $cap |
     ((.spec | keys) - ["capability","namespace","selector","volumes","volumePaths","exposes"] == []) and
-    .spec.namespace == (if $unit == "traefik" then "kube-system" else $names.service.namespace | sub("%s"; $cap) end) and
+    .spec.namespace == (if $unit == "traefik" then "kube-system" else $names.service.namespace | sub("%s"; $cap) | sub("%s"; $unit) end) and
     (.spec.volumes|length) == (.spec.volumePaths|length) and
     all(.spec.volumes|to_entries[];
       ($names.service.volumes | sub("%s";$cap) | sub("%s";$unit)) as $root |
       ($r.spec.volumePaths[.key] == ((if $unit == "grafana" then ($root|sub("^/srv/";"/var/lib/")) else $root end) + "/" + .value))))' >/dev/null
+# hazard: reject exact collisions before Ansible assigns an instance to a repository.
+yq -o=json '.applications' "$tree/policy/applications.yaml" | jq -e --argjson catalog "$catalog" '
+  [$catalog[].spec.namespace] as $reserved |
+  [. | to_entries[] | .key as $app | .value.instances | keys[] | $app + "-" + .] as $apps |
+  ($reserved | unique | length) == ($reserved | length) and
+  all($apps[]; . as $ns | ($reserved | index($ns)) == null)' >/dev/null
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 find "$tree/services" -mindepth 3 -maxdepth 3 -name manifest.yaml | LC_ALL=C sort >"$work/files"

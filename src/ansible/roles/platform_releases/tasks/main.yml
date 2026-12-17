@@ -18,6 +18,34 @@
     name: platform_bootstrap
   tags: [platform_bootstrap]
 
+- name: Release the old claims before starting the new controllers
+  ansible.builtin.import_tasks: transfer.yml
+  vars:
+    transfer_phase: move
+
+# hazard: transfer the ACME account inside the node without a controller-side file or log.
+- name: Preserve the issuer account before cert-manager starts
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      source=services-networking
+      target="{{ studio_names.service.namespace | format('networking', 'cert-manager') }}"
+      key=letsencrypt-production-account-key
+      if [[ -z $(kubectl -n "$target" get secret "$key" -o name --ignore-not-found) ]]; then
+        kubectl -n "$source" get secret "$key" -o json |
+          python3 -c 'import json,sys
+      s=json.load(sys.stdin)
+      s["metadata"]={"name":s["metadata"]["name"],"namespace":sys.argv[1]}
+      json.dump(s,sys.stdout)' "$target" | kubectl create -f -
+      fi
+  register: platform_releases_account
+  changed_when: "'created' in platform_releases_account.stdout"
+  no_log: true
+  when:
+    - platform_releases_transfer.changed
+    - platform_helm_wait | default(true) | bool
+
 - name: Install cert-manager and the Infisical operator
   ansible.builtin.include_tasks: apply.yml
   vars:
@@ -53,17 +81,6 @@
   ansible.builtin.include_tasks: apply.yml
   vars:
     helmfile_pass: claims
-
-# hazard: until the former DaemonSet releases host port 9100, its replacement cannot start.
-# Both former releases are stateless. Never extend this list to a volume owner.
-- name: Retire the stateless exporter from the former privileged namespace
-  kubernetes.core.helm:
-    name: "{{ item }}"
-    release_namespace: services-telemetry
-    state: absent
-    kubeconfig: "{{ kubeconfig }}"
-    wait: true
-  loop: [node-exporter, node-exporter-manifest]
 
 - name: Apply every platform release
   ansible.builtin.include_tasks: apply.yml

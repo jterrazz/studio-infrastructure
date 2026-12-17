@@ -1,5 +1,10 @@
 # Manifest chart
 
+## 5.0.0
+
+A service runs in <capability>-<service>. Connections name individual services.
+Applications use the new operator namespace and the catalog supplies the metrics read URL.
+
 ## 4.0.1
 
 The values schema now compiles with Ajv 8 in strict mode.

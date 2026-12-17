@@ -26,7 +26,7 @@ runtime:
       memory: 64Mi
       memoryLimit: 128Mi
     env:
-      METRICS_URL: http://victoria-metrics.services-telemetry.svc.cluster.local:8427
+      METRICS_URL: http://victoria-metrics.telemetry-victoria-metrics.svc.cluster.local:8427
 
 connections:
   exposes:

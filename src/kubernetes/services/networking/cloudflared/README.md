@@ -76,7 +76,7 @@ sequenceDiagram
   ([Rotate a credential](../../../../../docs/guides/rotate-a-credential.md)).
 - **A second connector with the same token serves at once.** A tunnel load-balances up
   to four connectors, so a rehearsal cluster holding the real token takes real traffic.
-  `kubectl scale -n services-networking deploy/cloudflared --replicas=0` takes one out.
+  `kubectl scale -n networking-cloudflared deploy/cloudflared --replicas=0` takes one out.
 
 ## Not in code
 
@@ -95,7 +95,7 @@ Find the tunnel id in the dashboard when checking the DNS record. Verify
 a connection:
 
 ```bash
-kubectl logs -n services-networking deploy/cloudflared --tail=30 | grep -E 'Registered|edge'
+kubectl logs -n networking-cloudflared deploy/cloudflared --tail=30 | grep -E 'Registered|edge'
 ```
 
 ## Alerts

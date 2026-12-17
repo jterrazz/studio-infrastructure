@@ -58,22 +58,22 @@ context:
       telemetry:
         unit: ci-collector
         env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.services-telemetry:4318
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.telemetry-ci-collector:4318
     units:
       ci-collector:
         capability: telemetry
-        namespace: services-telemetry
+        namespace: telemetry-ci-collector
         selector: { app.kubernetes.io/instance: ci-collector }
         exposes:
           - { name: telemetry, port: 4318, to: [applications], selector: { app.kubernetes.io/instance: ci-collector } }
-          - { name: store, port: 8428, to: [ci-unit, workspace], selector: { app.kubernetes.io/instance: ci-collector } }
+          - { name: store, port: 8428, to: [ci-unit, ci-chart], selector: { app.kubernetes.io/instance: ci-collector } }
       ci-scraper:
         capability: telemetry
-        namespace: services-telemetry
+        namespace: telemetry-ci-scraper
         selector: { app.kubernetes.io/instance: ci-scraper }
         exposes: []
       ci-tunnel:
         capability: networking
-        namespace: services-networking
+        namespace: networking-ci-tunnel
         selector: { studio.jterrazz.com/unit: ci-tunnel }
         exposes: []

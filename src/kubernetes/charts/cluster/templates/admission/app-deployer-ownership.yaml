@@ -155,9 +155,9 @@ spec:
     - expression: >-
         !variables.isNamespace || object == null || !(
           object.metadata.name == 'default' || object.metadata.name.startsWith('kube-') ||
-          object.metadata.name == 'host' || object.metadata.name.startsWith('services-')
+          object.metadata.name == 'host' || object.metadata.name in {{ keys .Values.namespaces | sortAlpha | toJson }}
         )
-      message: an app namespace is never default, kube-*, host or services-*
+      message: an app namespace is never default, kube-*, host or a service namespace
     # hazard: a hostPath is the node's filesystem: an app's volume is a directory of its own
     # instance, /srv/studio/volumes/applications/<app>/<environment> or below, named <instance>-<volume>, and reserved for
     # a claim of that instance's namespace, the only one that can then bind it.
@@ -262,7 +262,7 @@ spec:
           object.spec.authentication.all(method, method == 'universalAuth') &&
           object.spec.authentication.universalAuth.all(k, k in ['credentialsRef', 'secretsScope']) &&
           object.spec.authentication.universalAuth.secretsScope.all(k, k in ['envSlug', 'projectSlug', 'secretsPath']) &&
-          object.spec.authentication.universalAuth.credentialsRef.secretNamespace == 'services-secrets' &&
+          object.spec.authentication.universalAuth.credentialsRef.secretNamespace == '{{ .Values.operatorNamespace }}' &&
           object.spec.authentication.universalAuth.credentialsRef.secretName == 'infisical-credentials' &&
           has(object.spec.managedKubeSecretReferences) &&
           object.spec.managedKubeSecretReferences.all(r,

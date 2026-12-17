@@ -113,8 +113,8 @@ How each comes back is
 workload reads only the keys it lists.
 
 ```bash
-kubectl logs -n services-analytics deploy/openpanel-api --tail=50
-kubectl exec -n services-analytics deploy/openpanel-clickhouse -- \
+kubectl logs -n analytics-openpanel deploy/openpanel-api --tail=50
+kubectl exec -n analytics-openpanel deploy/openpanel-clickhouse -- \
   clickhouse-client --query "SELECT count() FROM openpanel.events"
 ```
 

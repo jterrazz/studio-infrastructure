@@ -541,7 +541,7 @@ tests:
   # invariant: a Service's dashboards and rules sit in Services/<capability>/<service>, derived, never written
   - it: files the dashboard under the capability the deployer names
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set: {"context.telemetry": {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}}
     documentSelector: { path: metadata.name, value: ci-unit-dashboard-service }
@@ -552,7 +552,7 @@ tests:
 
   - it: files the rule group in the same folder as the dashboards
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set: {"context.telemetry": {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}}
     documentSelector: { path: metadata.name, value: ci-unit-alerts }
@@ -563,7 +563,7 @@ tests:
 
   - it: follows the capability, so a service that moves capability moves folder with it
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
@@ -576,7 +576,7 @@ tests:
 
   - it: refuses a Service's group that names a folder
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
@@ -590,7 +590,7 @@ tests:
 
   - it: lets nothing the dashboard file says reach the folder
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
@@ -604,7 +604,7 @@ tests:
 
   - it: has no value through which a manifest or a deployer could name a folder
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     # invariant: the schema closes both the manifest and the context, so the folder has no input
     # but kind, capability, level and name.
@@ -618,7 +618,7 @@ tests:
 
   - it: files the host level's dashboards in the top-level folder Host, as Infisical's /host
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
@@ -636,7 +636,7 @@ tests:
 
   - it: files the host level's rule groups in Host too, the rules themselves kept
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
@@ -657,7 +657,7 @@ tests:
 
   - it: refuses a host-level group that writes its folder, Host, by hand
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set:
       kind: Host
@@ -677,7 +677,7 @@ tests:
 
   - it: knows no level but host
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
@@ -688,7 +688,7 @@ tests:
 
   - it: titles a host-level dashboard by its kind alone, the folder Host naming where it sits
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
@@ -706,7 +706,7 @@ tests:
 
   - it: names a Service's group by its file, never by the unit
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     templates: ["templates/telemetry.yaml"]
     set: {"context.telemetry": {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}}
     documentSelector: { path: metadata.name, value: ci-unit-alerts }
@@ -803,7 +803,7 @@ tests:
         - { name: metrics, kind: http, port: 9100, scrape: /metrics, to: [victoria-metrics] }
       health.checks: []
       context.catalog.units.victoria-metrics:
-        namespace: services-telemetry
+        namespace: telemetry-victoria-metrics
         selector: { app.kubernetes.io/instance: victoria-metrics }
         exposes: []
     asserts:

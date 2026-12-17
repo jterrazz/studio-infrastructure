@@ -187,7 +187,7 @@ tests:
   # invariant: a Service is refused what only an Application has
   - it: refuses environments, since a Service runs once
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       environments.prod: { deploy: push }
     asserts:
@@ -195,7 +195,7 @@ tests:
 
   - it: refuses a scope
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       scope: shared
     asserts:
@@ -203,7 +203,7 @@ tests:
 
   - it: refuses a deploy trigger, which is an application's CI
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       deploy: push
     asserts:
@@ -212,7 +212,7 @@ tests:
   # invariant: a unit an upstream chart runs gets everything but the workload
   - it: renders no workload, no Service, no file
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/workloads.yaml
     asserts:
       - hasDocuments:
@@ -220,7 +220,7 @@ tests:
 
   - it: selects the upstream chart's pods by its release, which is the unit's name
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/network-policy.yaml
     asserts:
       - hasDocuments:
@@ -234,7 +234,7 @@ tests:
 
   - it: takes the pods' labels from the manifest when the upstream chart labels them otherwise
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/network-policy.yaml
     set:
       runtime.chart.selector: { app: ci-legacy }
@@ -245,7 +245,7 @@ tests:
 
   - it: "admits the API server by ipBlock: a hostNetwork client matches nothing else"
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/network-policy.yaml
     asserts:
       - contains:
@@ -256,7 +256,7 @@ tests:
 
   - it: "`apiserver` does NOT except RFC1918, on 443 and 6443 alone; `anywhere` carries no ports"
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/network-policy.yaml
     asserts:
       - contains:
@@ -271,7 +271,7 @@ tests:
 
   - it: reaches an Application on the ports the manifest names
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/network-policy.yaml
     asserts:
       - contains:
@@ -282,7 +282,7 @@ tests:
 
   - it: syncs the keys the upstream values read, into <unit>-secrets
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/secrets.yaml
     asserts:
       - equal:
@@ -297,7 +297,7 @@ tests:
 
   - it: passes the operator's own template through untouched, as a key of the Secret
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/secrets.yaml
     asserts:
       - equal:
@@ -307,7 +307,7 @@ tests:
 
   - it: hard-fails a template the deployer supplied no content for
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/secrets.yaml
     set:
       runtime.chart.secretTemplates:
@@ -318,7 +318,7 @@ tests:
 
   - it: owns the volume the upstream chart mounts by name, outside /srv/studio/volumes when pinned there
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/storage.yaml
     asserts:
       - equal:
@@ -332,7 +332,7 @@ tests:
 
   - it: hard-fails a unit that mixes workloads with an upstream chart
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     set:
       runtime.ci-extra: { image: "busybox:1", port: 80 }
     asserts:
@@ -341,7 +341,7 @@ tests:
 
   - it: renders its dashboards without a workload link, which names a container it does not own
     values: ["../ci/service-chart-values.yaml"]
-    release: {"name": "ci-chart-manifest", "namespace": "services-workspace"}
+    release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
     template: templates/telemetry.yaml
     set:
       context.telemetry.dashboards:
@@ -440,7 +440,7 @@ tests:
             - from:
                 - podSelector: { matchLabels: { studio.jterrazz.com/unit: example-reader } }
             - from:
-                - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
+                - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telemetry-health } }
                   podSelector: { matchLabels: { studio.jterrazz.com/unit: health } }
               ports: [{ port: 8081 }]
 
