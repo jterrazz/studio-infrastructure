@@ -59,8 +59,8 @@ flowchart LR
 - It reads ConfigMaps and nothing else of the cluster: the upstream chart's ClusterRole
   reads every Secret, so it is replaced by `grafana-sidecar-configmaps`
   ([ADR-013](../../../../../docs/decisions/013-grafana-gets-768mi-and-configmap-only-reach.md)).
-- It owns no dashboard and no rule. Each unit owns its own; what belongs to no service
-  is the host unit's, in `Host`.
+- Grafana owns the watchdog. Each unit owns its own dashboards and rules.
+  The host unit owns the rest in `Host`.
 - It knows no unit by name. The prober's one generic rule fires per failing service
   check by its labels ([Health](../../../../../docs/concepts/health.md)).
 - It cannot announce its own death, nor the relay's. That is the job of the external
@@ -115,8 +115,13 @@ flowchart LR
 
 ## Alerts
 
-Grafana owns no rule file. Its checks say whether the alerting engine itself can be
-trusted; a failure here means other alerts may be missing, so treat it before them.
+### grafana-watchdog
+
+Why: a fresh evaluation keeps the external Alerting heartbeat alive while the prober runs and Slack deliveries succeed.
+
+Respond: check the latest probe cycle and delivery failures over 25 minutes.
+Check the relay log for a new accepted heartbeat after recovery.
+This rule normally fires and sends no incident message to Slack.
 
 ### ui-answers
 

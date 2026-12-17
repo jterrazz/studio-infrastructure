@@ -5,6 +5,8 @@
 
 Revised 2026-12-16 to record the founder’s external monitor coverage and relay-only routing.
 
+Revised 2026-12-17 to allow an explicit Watch heartbeat test on main.
+
 ## Context
 
 A stopped Mac takes the probes, the rules and their delivery path down with
@@ -17,8 +19,9 @@ the same person twice.
 Amend ADR-028 and ADR-035. Five monitors cover the public verdict and the
 active public sites. The retiring `signews-next` host stays available to the
 App Store build without a monitor. **Alerting** witnesses fresh probe data,
-Grafana, the relay and Slack access. Only successful scheduled Watch runs
-renew **Infrastructure**. Email remains independent of Slack.
+Grafana, the relay and Slack access. Watch renews **Infrastructure** only
+after both checks pass on the daily schedule or in an explicit heartbeat
+test on `main`. Ordinary dispatches and deploys leave the deadline alone. Email remains independent of Slack.
 
 Only service checks notify. Critical means current public harm or imminent
 irreversible loss. Internal tools and staging warn. Diagnostics retain

@@ -62,16 +62,6 @@ def provision(tmp):
             else f"Services/{unit.parent.name}/{unit.name}"
         )
         groups.append(dict(group, folder=folder, name=path.stem, interval="10s"))
-    # invariant: exercise the watchdog in isolation without sending an unconfigured production ping.
-    (watchdog,) = proof["read"](Path(__file__).with_name("watchdog.yaml"))["groups"]
-    groups.append(
-        dict(
-            watchdog,
-            folder="Services/telemetry/grafana",
-            name="alerting",
-            interval="10s",
-        )
-    )
     sample = next(
         rule
         for group in groups

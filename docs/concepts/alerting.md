@@ -220,7 +220,8 @@ founder even when Slack is down.
   delivery failure and successful Slack identity and channel reads allow
   the relay to ping. A ping proves reads only.
 - **Infrastructure** expects a ping every 24 hours with two hours of grace.
-  Only a successful scheduled run of the Watch workflow renews it.
+  Watch renews it after both checks pass on schedule or during an
+  explicit heartbeat test on `main`.
 
 Check [rollout status](../guides/connect-alert-monitors.md#rollout-status)
 for the difference between configured deadlines and active senders.

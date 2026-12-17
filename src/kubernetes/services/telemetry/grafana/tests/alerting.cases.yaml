@@ -1,0 +1,10 @@
+grafana-watchdog:
+  series:
+    studio_prober_last_cycle_timestamp_seconds: "946684800 946684860 946684860 946684860 946684860 946685100 946685160 946685220"
+    'studio_alerts_deliveries_total{outcome="failed"}': "0 0 0 0 0 0 1 1"
+  expect:
+    1m: [{}]
+    3m: [{}]
+    4m: []
+    5m: [{}]
+    7m: []
