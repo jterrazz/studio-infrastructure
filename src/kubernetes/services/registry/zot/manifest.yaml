@@ -19,7 +19,7 @@ runtime:
     # the push account's two rotation names and every other user, kubelet included, reads (ADR-014).
     files:
       /etc/zot/config.json: upstream/config.json
-    # invariant: registry-auth is written by src/ansible/roles/bootstrap, which hashes the accounts.
+    # invariant: registry-auth is written by src/ansible/roles/platform_bootstrap, which hashes the accounts.
     secretFiles:
       /auth/htpasswd: registry-auth/htpasswd
     resources:

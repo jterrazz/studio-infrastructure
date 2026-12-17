@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { onHost } from '../__setup__/shell.ts';
 
 // invariant: `default` carries no pod-security label, so the cluster DEFAULT judges it
-// (src/ansible/roles/k3s/templates/pod-security.yaml.j2); a server-side dry run persists nothing.
+// (src/ansible/roles/node_k3s/templates/pod-security.yaml.j2); a server-side dry run persists nothing.
 const probe = (securityContext: Record<string, unknown>): string =>
     JSON.stringify({
         apiVersion: 'v1',

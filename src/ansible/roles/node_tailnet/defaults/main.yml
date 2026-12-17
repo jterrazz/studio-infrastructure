@@ -1,0 +1,4 @@
+---
+# invariant: set by roles/controller_secrets in a site.yml run; empty skips the login instead of failing.
+node_tailnet_oauth_client_id: ""
+node_tailnet_oauth_client_secret: ""

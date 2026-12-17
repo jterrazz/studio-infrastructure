@@ -1,0 +1,24 @@
+---
+- name: Install the base packages
+  ansible.builtin.apt:
+    name:
+      - curl
+      - ca-certificates
+      - vim
+      - htop
+      - jq
+      - python3-yaml
+      - python3-kubernetes
+      # outside: deb822_repository needs it; Debian 13 has no apt-key.
+      - python3-debian
+      - iptables
+      - systemd-resolved
+      # outside: OrbStack VMs ship without sshd.
+      - openssh-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Set the timezone
+  community.general.timezone:
+    name: UTC

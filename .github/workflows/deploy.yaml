@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: platform
@@ -25,10 +24,13 @@ jobs:
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
-      id-token: write
-    uses: ./.github/workflows/images.yaml
+      id-token: write # OIDC for the job’s infrastructure connection
+    uses: ./.github/workflows/images.yaml # zizmor: ignore[self-repository] -- retain the local workflow path understood by actionlint
 
   deploy:
+    permissions:
+      contents: read
+      id-token: write # OIDC for the job’s infrastructure connection
     name: Deploy · platform
     needs: images
     runs-on: ubuntu-26.04-arm
@@ -36,11 +38,13 @@ jobs:
     # credential (`...:ref:refs/heads/main`) then refuses.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Join the tailnet
         uses: jterrazz/studio-actions/actions/connect-infra@7ad5c86a4cbc0b20dae398a2208cc3298c332fcb
 
-      - run: src/scripts/tools.sh runtimes >> "$GITHUB_ENV"
+      - run: make -s ci-runtimes >> "$GITHUB_ENV"
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -103,13 +107,17 @@ jobs:
     needs: deploy
     runs-on: ubuntu-26.04-arm
     permissions:
-      contents: write
-      id-token: write
+      contents: write # Publish the manifest tag
+      id-token: write # OIDC for the job’s infrastructure connection
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # invariant: this job pushes a verified manifest tag and uploads no workspace artifact.
+        with:
+          persist-credentials: true # zizmor: ignore[artipacked]
+
       - uses: jterrazz/studio-actions/actions/connect-infra@7ad5c86a4cbc0b20dae398a2208cc3298c332fcb
-      - run: src/scripts/tools.sh helm
-      - run: src/scripts/chart.sh publish
+      - run: make ci-tools TOOLS="helm"
+      - run: make ci-publish
 
   # invariant: the platform contract from both vantages, the same jobs Watch runs daily: a deploy
   # is green only once the platform answers as its contract says (ADR-022).
@@ -118,5 +126,5 @@ jobs:
     needs: publish
     permissions:
       contents: read
-      id-token: write
-    uses: ./.github/workflows/watch.yaml
+      id-token: write # OIDC for the job’s infrastructure connection
+    uses: ./.github/workflows/watch.yaml # zizmor: ignore[self-repository] -- retain the local workflow path understood by actionlint

@@ -1,8 +1,8 @@
 # invariant: append-only, one line per published version of charts/manifest: <version> <digest>.
-# The digest is src/scripts/chart.sh digest's, of the chart as `helm package` writes it. An
+# The digest is tools/deliver/chart.sh digest's, of the chart as `helm package` writes it. An
 # Application pins the pair (studio-actions, scripts/chart.sh) and refuses a pulled chart whose
-# digest differs; src/scripts/chart.sh refuses to publish a version whose digest is not the one here;
-# src/scripts/chart.sh check fails a tree whose packaged chart is not its version's line.
+# digest differs; tools/deliver/chart.sh refuses to publish a version whose digest is not the one here;
+# tools/deliver/chart.sh check fails a tree whose packaged chart is not its version's line.
 # hazard: never edit a line: a version is frozen from the commit that records it, published or not.
 2.0.0 sha256:bd018cc79c65a31ee66fe0a77bb70bc2a1bba481f045b671732ec5d32f0e6aad
 2.1.0 sha256:0446fd87241a5ca31b5965273fbd64091c04a8b5205b840c5e11cd93e27b1552

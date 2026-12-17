@@ -1,7 +1,7 @@
 # invariant: the whole catalogue (README.md): the groups, their servers, who enters which group and
 # which tools each client may call. A server here is one a unit declares (`exposes kind: mcp`,
 # `to: [agentgateway]`); a declared server whose credential does not exist yet waits in
-# inactive.yaml. src/scripts/tests/agentgateway.test.sh holds the three files to each other.
+# inactive.yaml. tests/config.test.sh holds the three files to each other.
 # hazard: agentgateway expands environment variables across this file: a literal dollar is doubled.
 
 config:

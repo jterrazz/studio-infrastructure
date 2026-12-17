@@ -10,9 +10,9 @@ Revised 2026-12-17. A human or agent now updates npm dependencies and the lockfi
 
 ## Context
 
-What the deployed platform promises was checked by `src/scripts/smoke.sh`, 419
+What the deployed platform promises was checked by `tools/smoke.sh`, 419
 lines of bash around an embedded Python program, plus
-`src/scripts/trigger-app-deploys.sh` for the fleet. The script probed what every
+`tools/trigger-app-deploys.sh` for the fleet. The script probed what every
 IngressRoute's `smoke.jterrazz.com/*` annotations say and the certificates'
 expiry, from one runner joined to the tailnet. It held no negative probe: an
 audit on 2026-10-24 found the class of hole it could not see (a private host
@@ -64,7 +64,7 @@ each claim needs.
   node, the kind `@jterrazz/typescript` gives a TypeScript suite of a
   product written in another language, its specs under `specs/specs/`.
   (It held `make redeploy-apps` too until 2026-10-25, when that became
-  `src/scripts/redeploy-apps.py`.)
+  `tools/deliver/redeploy-apps.py`.)
   The root stays `content`: a root `package.json` would make the whole
   repository a code project, whose formatter rewrites every values file and
   page, and the toolchain has no door for a content repository with a suite.

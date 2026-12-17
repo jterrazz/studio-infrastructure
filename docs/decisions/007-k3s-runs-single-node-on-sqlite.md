@@ -5,7 +5,7 @@
 Revised 2026-12-16: the tool pins now live in `versions.yaml`.
 Revised 2026-12-15: kubelet's `resolv-conf` is the role's own file ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)).
 
-Written 2026-10-24 from the comments in `src/ansible/roles/k3s/` and
+Written 2026-10-24 from the comments in `src/ansible/roles/node_k3s/` and
 `group_vars` (the single-target restructure, dfc3c78, and 1d3e207, which
 disabled local-path) that this record summarises. The k3s templates keep
 their own comments: they are rendered onto the node, and editing them
@@ -41,7 +41,7 @@ costs something and buys nothing, and some are traps.
   plain apiserver flag `admission-control-config-file`;
   `pod-security-admission-config-file` is RKE2's key, accepted by k3s and
   ignored.
-- **The play reads `k3s_version` from `versions.yaml`**. A role default
+- **The play reads `node_k3s_version` from `versions.yaml`**. A role default
   would hide a missing pin. The supported upgrade is in place: the role re-runs
   get.k3s.io with `INSTALL_K3S_VERSION` and restarts the unit, which takes the
   control plane down for tens of seconds while containers keep running.

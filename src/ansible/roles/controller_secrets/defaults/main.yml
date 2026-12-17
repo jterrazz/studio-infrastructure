@@ -1,0 +1,7 @@
+---
+# invariant: `site` adds the `scope: site` entries (the Tailscale OAuth pair).
+controller_secrets_scope: platform
+controller_secrets_declared: >-
+  {{ infisical_secrets | selectattr('scope', 'undefined') | list
+     + (infisical_secrets | selectattr('scope', 'defined') | selectattr('scope', 'eq', controller_secrets_scope) | list) }}
+controller_secrets_infisical_api: https://eu.infisical.com

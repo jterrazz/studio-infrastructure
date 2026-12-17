@@ -10,7 +10,7 @@
 #                            the manifest chart: its volumes, Secret, routes, policy and records.
 #   runtime.bundled       -> release <service>-manifest alone, in the namespace k3s runs it in.
 #   no runtime            -> release <service>: its dashboards, rules and records.
-# The passes (src/ansible/roles/releases): `cluster`, then `operators` (a chart with `crds: true`),
+# The passes (src/ansible/roles/platform_releases): `cluster`, then `operators` (a chart with `crds: true`),
 # then `claims` (every <service>-manifest: what an upstream chart mounts), then everything.
 {{- $names := readFile "charts/manifest/files/names.yaml" | fromYaml }}
 {{- $cluster := readFile "policy/cluster.yaml" | fromYaml }}

@@ -39,7 +39,7 @@ request would let a caller grant itself access.
 
 ### What the generator supports
 
-Today `src/scripts/generate.sh` builds the `studio` group from Service
+Today `tools/generate/generate.sh` builds the `studio` group from Service
 Records using host, port and path. It excludes inactive servers. Application
 Records exist only on the cluster. Adding a consumer or deleting an
 inactive entry cannot supply an application address, external URL, query
@@ -105,7 +105,7 @@ environment variables across it.
 ```bash
 make generate    # the catalog, then generated/config.yaml from the policy and the catalog
 # invariant: record the new chart version and digest for a changed catalog.
-make reference && make alerts-reference
+make generate && make generate
 make check       # tests/config.test.sh holds the declarations, the policy and inactive.yaml together
 ```
 

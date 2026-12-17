@@ -196,7 +196,7 @@ Recovered when the new expiry is served, not only issued.
 Why: the monthly snapshot is the only consistent copy of the whole tree. Over 36 days old (five weeks plus a day) means a month was missed.
 
 Respond: read the `studio-snapshot` unit's journal on the node, then run
-`make backup ARGS=--verify`, which decrypts the newest archive. Recovered when the last
+`make backup MODE=verify`, which decrypts the newest archive. Recovered when the last
 success timestamp advances.
 
 ### host-export-stale
@@ -204,7 +204,7 @@ success timestamp advances.
 Why: no complete nightly export for over 30 hours means a loss now costs more than a day of data, the one thing the founder does not accept losing.
 
 Respond: read the `studio-export` unit's journal, compare the night's index with the
-eligible volumes, then run `make backup ARGS=--export`. "No data" means the textfile
+eligible volumes, then run `make backup MODE=export`. "No data" means the textfile
 collector, not the export: check node-exporter first.
 
 ### host-export-failed

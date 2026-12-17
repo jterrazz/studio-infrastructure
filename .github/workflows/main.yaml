@@ -14,15 +14,15 @@ concurrency:
 
 jobs:
   check:
-    uses: ./.github/workflows/check.yaml
+    uses: ./.github/workflows/check.yaml # zizmor: ignore[self-repository] -- retain the local workflow path understood by actionlint
 
   deploy:
     needs: check
     if: needs.check.outputs.platform == 'true'
     permissions:
-      contents: write
-      id-token: write
-    uses: ./.github/workflows/deploy.yaml
+      contents: write # Allow Deploy to publish the manifest tag
+      id-token: write # OIDC for the job’s infrastructure connection
+    uses: ./.github/workflows/deploy.yaml # zizmor: ignore[self-repository] -- retain the local workflow path understood by actionlint
     secrets:
       CI_DEPLOY_SSH_PRIVATE: ${{ secrets.CI_DEPLOY_SSH_PRIVATE }}
       INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}

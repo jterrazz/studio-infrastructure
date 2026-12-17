@@ -14,7 +14,7 @@ runtime:
     values: upstream/values.yaml
     # invariant: upstream/issuers.yaml is applied once the webhook answers, and reads the DNS-01
     # token from a Secret the deploy writes: this unit is installed before the operator that
-    # would sync it (src/ansible/roles/releases).
+    # would sync it (src/ansible/roles/platform_releases).
     crds: true
 
 connections:

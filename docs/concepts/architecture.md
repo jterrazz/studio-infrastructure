@@ -181,5 +181,5 @@ The full path of a change, from pull request to verified deploy, is
 | `src/kubernetes/charts/` | `cluster` and `manifest` |
 | `src/kubernetes/policy/` | what the platform grants applications |
 | `src/kubernetes/host/`, `src/kubernetes/services/` | the units |
-| `src/scripts/` | deploy, generate, render, back up, drill |
+| `tools/` | deploy, generate, render, back up, drill |
 | `specs/` | the platform contract, run against the live cluster |

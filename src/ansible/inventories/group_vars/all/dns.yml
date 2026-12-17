@@ -9,10 +9,10 @@ dns_upstreams: [1.1.1.1, 8.8.8.8]
 dns_zone: jterrazz.com
 dns_records:
   - record: "*.internal"
-    value: "{{ tailscale_dns_hostname }}"
+    value: "{{ node_tailnet_dns_hostname }}"
     proxied: false
   - record: "*.staging"
-    value: "{{ tailscale_dns_hostname }}"
+    value: "{{ node_tailnet_dns_hostname }}"
     proxied: false
   # invariant: the tunnel's one alias, which every public host's record (external-dns's) points
   # at, so only this record knows the tunnel id, the connector token's `t` field. Proxied, since

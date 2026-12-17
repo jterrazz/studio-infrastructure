@@ -142,13 +142,13 @@ storage:
 ```bash
 make generate      # the catalog lists every Service: regenerate it
 # invariant: bump the manifest chart and append its digest here (Develop).
-make reference     # the generated reference pages
-make alerts-reference  # include the new checks and rules
+make generate     # the generated reference pages
+make generate  # include the new checks and rules
 make check         # renders it, judges it, runs the snapshots
-make render-diff   # what it adds to the cluster, and nothing else
+make diff   # what it adds to the cluster, and nothing else
 ```
 
-The catalog is packaged in the chart. Before `make reference`, record the
+The catalog is packaged in the chart. Before `make generate`, record the
 new version and digest ([Develop](develop.md#before-you-commit)). Read the
 snapshot diff before `helm unittest -u` accepts it.
 
@@ -158,7 +158,7 @@ A merge deploys it ([Release](release.md)). Then:
 
 - `kubectl get records -n services-<capability>` shows its Record;
 - os shows the unit with its checks green;
-- `make smoke` probes its routes;
+- `make verify` probes its routes;
 - `kubectl get infisicalsecret -n services-<capability>` is `Ready`.
 
 ## If it goes wrong

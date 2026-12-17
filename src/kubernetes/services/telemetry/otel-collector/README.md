@@ -86,7 +86,7 @@ endpoints itself. The collector only receives what is pushed and what is tailed.
 
 - `LANGFUSE_BASIC_AUTH` is base64 of `pk:sk` of the Langfuse project, in
   `/services/telemetry/otel-collector`.
-- The offsets live on the node at `/var/lib/studio/otelcol`, created by `roles/base`,
+- The offsets live on the node at `/var/lib/studio/otelcol`, created by `roles/node_base`,
   off the Mac share and never backed up.
 - The filter conditions DROP what they match: a condition is written for what leaves.
 

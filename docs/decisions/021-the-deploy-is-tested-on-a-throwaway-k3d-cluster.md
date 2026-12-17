@@ -32,9 +32,9 @@ tree. Each pass ends on the play's own `helm list --failed` assertion.
   checkout, which may predate it, while group_vars still resolve from each
   tree's own inventory.
 - **Nothing leaves the runner.** Secrets are dummy extra vars
-  (`roles/deploy_secrets` is skipped when they are defined); the `cloudflare`
+  (`roles/controller_secrets` is skipped when they are defined); the `cloudflare`
   tag is skipped, since it reaches the real Cloudflare zone.
-- **The cluster and admission contracts run on it** (`make test-upgrade`):
+- **The cluster and admission contracts run on it** (`make rehearse`):
   the specs that impersonate applications and write need a cluster nobody
   depends on.
 - **It proves releases apply, not that pods start.** With no real secrets

@@ -53,7 +53,7 @@ no unit does.
 `critical` is rare on purpose. In this repository two rules (the node's and
 the Mac's disk) and one check (the tunnel) carry it, and the catalogue's
 generator refuses another critical check until the list in
-`src/scripts/alerts-reference.py` says so.
+`tools/generate/alerts-reference.py` says so.
 
 ## 3. Write it
 
@@ -136,9 +136,9 @@ incident that makes this worth a notification, never the threshold.
 ## Prove it
 
 ```bash
-make alerts-reference   # regenerate the catalogue with the new row
+make generate   # regenerate the catalogue with the new row
 make check-alerts       # replay every threshold; refuse a stale catalogue
-make test-alert-engine  # load the rules in two Grafana releases, deliver to a local receiver
+make test  # load the rules in two Grafana releases, deliver to a local receiver
 ```
 
 Then break it on purpose: move the threshold or shorten the `for`, and

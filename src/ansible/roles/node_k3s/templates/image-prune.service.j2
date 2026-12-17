@@ -1,0 +1,8 @@
+# Managed by Ansible (roles/node_k3s).
+[Unit]
+Description=Prune container images no container uses
+After=k3s.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/k3s crictl rmi --prune

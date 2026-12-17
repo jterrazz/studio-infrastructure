@@ -15,14 +15,14 @@ private key's home is `/host` ([ADR-036](036-the-infisical-tree-mirrors-the-repo
 
 ## Context
 
-The one backup was a manual `make backup` run 36 days earlier: 14.7 GB of
+The one backup was a manual `make backup MODE=snapshot` run 36 days earlier: 14.7 GB of
 AES-256-CBC with no MAC, keyed by a passphrase the script fetched by putting
 the Infisical client secret on curl's command line. Nothing scheduled it, and
 most of its bytes were the registry, which git can rebuild.
 
 ## Decision
 
-- **The node takes the snapshot**, `roles/backup`: a systemd timer on the first
+- **The node takes the snapshot**, `roles/node_backup`: a systemd timer on the first
   Sunday of the month at 03:30 (`Persistent=true`, so a run the Mac slept
   through happens on wake) stops the workloads with `k3s-killall.sh`, tars
   `/srv/studio/volumes` into `backups/` beside it on the Mac
@@ -36,7 +36,7 @@ most of its bytes were the registry, which git can rebuild.
   deploy needs it. age authenticates what it decrypts, which CBC did not.
 - **The registry is left out**: `make redeploy-apps` rebuilds every image from
   its repository, and it was 4.2 of the 7.2 GB. The first snapshot was 1.9 GB.
-- **`make backup`** runs a snapshot now; `make backup ARGS=--verify` decrypts the
+- **`make backup MODE=snapshot`** runs a snapshot now; `make backup MODE=verify` decrypts the
   newest and lists what it holds, the key carried on stdin end to end.
 
 ## Consequences

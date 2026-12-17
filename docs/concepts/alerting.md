@@ -271,7 +271,7 @@ for the difference between configured deadlines and active senders.
 - **An untested alert is a hypothesis.** An inverted comparison and a wrong
   JSON index each raised a false critical alert on the day of the cutover.
   `make check-alerts` replays metric thresholds. CI exercises the log
-  rules with `make test-alert-engine`.
+  rules with `make test`.
 - **The prober restarts.** It forgets which critical checks it has seen, and
   confirmation starts again; verify coverage after each release.
 - **A heartbeat proves less than it seems.** It shows the chain can read
@@ -288,5 +288,5 @@ for the difference between configured deadlines and active senders.
 | The reason and the response of each alert | the `Alerts` section of the unit's README |
 | The generic rule and the prober's own | studio-prober's repository |
 | Routing | `src/kubernetes/services/telemetry/grafana/upstream/contact-point-slack.yaml` |
-| The proof | `make check-alerts` (thresholds, the catalogue), `make test-alert-engine` (two Grafana releases, a local receiver) |
+| The proof | `make check-alerts` (thresholds, the catalogue), `make test` (two Grafana releases, a local receiver) |
 | The decisions | ADR-028, [ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md), ADR-044 |

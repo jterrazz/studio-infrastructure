@@ -1,0 +1,9 @@
+---
+node_access_ssh_permit_root_login: "prohibit-password"
+node_access_ssh_password_authentication: "no"
+node_access_ssh_max_auth_tries: 3
+node_access_ssh_client_alive_interval: 300
+node_access_ssh_client_alive_count_max: 2
+
+# hazard: the public half of the CI_DEPLOY_SSH_PRIVATE secret; rotation is docs/guides/rotate-a-credential.md.
+node_access_ci_deploy_pubkey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPPCsf2boqXrePRFuhL3KfJjpabJ0bjAeNqpTLl7GREf ci-deploy@studio-infrastructure"

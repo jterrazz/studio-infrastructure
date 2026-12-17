@@ -1,0 +1,14 @@
+---
+argument_specs:
+  main:
+    short_description: Validate node backup inputs
+    options:
+      backup_age_recipient:
+        type: str
+        required: true
+      backup_export_keep:
+        type: int
+        required: true
+      backup_snapshot_keep:
+        type: int
+        required: true

@@ -1,0 +1,74 @@
+#!/bin/bash
+# hazard: the base play installs Linux packages on localhost. Run it on a disposable runner only.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+platform=$(uname -sm)
+[[ $platform == 'Linux aarch64' && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || {
+    echo 'Use a disposable Linux arm64 runner (DISPOSABLE_RUNNER=yes).' >&2
+    [[ $platform == 'Linux aarch64' && ${DISPOSABLE_RUNNER:-} == yes ]] || exit 2
+}
+base=${DISPATCH_BASE:-${PR_BASE:-${PUSH_BEFORE:-${REF:-origin/main}}}}
+if [[ "$base" == 0000000000000000000000000000000000000000 ]]; then base=HEAD^; fi
+revision=$(git rev-parse --verify --end-of-options "$base^{commit}")
+umask 077
+work=$(mktemp -d)
+export KUBECONFIG="$work/kubeconfig" CLUSTER_KUBECTL=
+name=proof-${work##*.}
+name=$(tr '[:upper:]' '[:lower:]' <<<"$name")
+cleanup() {
+    if [[ -s "$KUBECONFIG" ]]; then
+        helm list -A || true
+        kubectl get pods -A || true
+    fi
+    k3d cluster delete "$name" || true
+    git worktree remove --force "$work/base" || true
+    rm -rf "$work"
+}
+trap cleanup EXIT
+git worktree add --detach "$work/base" "$revision"
+version=$(yq -er '.tools.k3s.version' versions.yaml)
+k3d cluster create "$name" --image "rancher/k3s:${version//+/-}" \
+    --api-port 127.0.0.1:0 --kubeconfig-update-default=false --kubeconfig-switch-context=false \
+    --k3s-arg "--disable=local-storage@server:0" --wait
+k3d kubeconfig get "$name" >"$KUBECONFIG"
+# outside: k3d records port zero verbatim. Read the actual loopback binding from Docker.
+endpoint=$(docker port "k3d-$name-serverlb" 6443/tcp)
+[[ $endpoint =~ ^127\.0\.0\.1:[1-9][0-9]*$ ]]
+kubectl config set-cluster "k3d-$name" --server="https://$endpoint"
+context=$(kubectl config current-context)
+[[ "$context" == "k3d-$name" ]]
+node=$(kubectl get nodes -o name)
+[[ "$node" == "node/k3d-$name-server-0" ]]
+sed "s/k3d-ci-server-0/k3d-$name-server-0/" src/ansible/inventories/k3d.yml >"$work/inventory"
+cat >"$work/variables.yml" <<YAML
+kubeconfig: $KUBECONFIG
+platform_helm_wait: false
+tailscale_ip: 127.0.0.1
+node_tailnet_ip: 127.0.0.1
+tailscale_dns_hostname: k3d.invalid
+node_tailnet_dns_hostname: k3d.invalid
+cloudflare_dns01_token: ci-dummy
+cloudflare_records_token: ci-dummy
+cloudflare_tunnel_token: ci-dummy
+registry_push_username: ci
+registry_push_password: ci-dummy
+registry_pull_username: kubelet
+registry_pull_password: ci-dummy
+infisical_client_id: ci-dummy
+controller_secrets_infisical_client_id: ci-dummy
+infisical_client_secret: ci-dummy
+controller_secrets_infisical_client_secret: ci-dummy
+YAML
+deploy() (
+    cd "$1/src/ansible"
+    shift
+    cp "$work/inventory" inventories/rehearsal.yml
+    trap 'rm -f inventories/rehearsal.yml' EXIT
+    ansible-playbook playbooks/platform.yml -i inventories/rehearsal.yml -e "@$work/variables.yml" "$@"
+)
+deploy "$work/base" -e grafana_admin_password=ci-dummy --skip-tags cloudflare,publish
+deploy . -e platform_cluster_values=charts/cluster/tests/fixtures/policy/applications.yaml --skip-tags cloudflare
+deploy . --skip-tags cluster,cloudflare,helm,releases --check
+(cd specs && npx vitest --run --no-file-parallelism specs/cluster specs/admission)
+tools/checks/isolation.sh "$name"
+tools/checks/cold-start.sh "$name"

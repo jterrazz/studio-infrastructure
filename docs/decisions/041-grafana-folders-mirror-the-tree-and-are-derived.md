@@ -61,7 +61,7 @@ therefore land in the same nested folders, by title, with no folder uid written.
   units' files (or one named `contact-point-slack`) would overwrite each other.
 - **The tree is rebuilt from files**: no folder uid, no API call creates it, so
   an empty database rebuilds the same tree. After each deploy,
-  `roles/releases` runs the Grafana unit's hook (`hooks/folders.py`), which
+  `roles/platform_releases` runs the Grafana unit's hook (`hooks/folders.py`), which
   deletes rules no file provides,
   merges twin folders and removes every emptied folder, deepest first. A twin
   that holds content of its own (rules, dashboards: a provisioned dashboard

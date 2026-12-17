@@ -118,7 +118,7 @@ the account that owns `~/studio`. Use the reviewed manifest at the revision
 about to ship and the chart version pinned by studio-actions. Keep CI idle.
 
 ```bash
-make init-app-volumes APP=my-app ENVIRONMENT=prod \
+make volumes APP=my-app ENVIRONMENT=prod \
   MANIFEST=../my-app/.infrastructure/manifest.yaml
 ```
 
@@ -152,7 +152,7 @@ and installs the release. Its Record appears in its namespace.
 - The application's Deploy run is green, its manifest gate included.
 - `kubectl get records -n <app>-<env>` shows its Record, and os shows the
   unit with its checks.
-- `make smoke` probes its routes; a public host resolves within seconds
+- `make verify` probes its routes; a public host resolves within seconds
   (external-dns writes the record off the route).
 - Its dashboards sit in Grafana under `Applications/<app>`.
 

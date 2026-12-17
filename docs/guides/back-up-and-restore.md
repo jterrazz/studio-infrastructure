@@ -35,8 +35,8 @@ flowchart LR
   E --> ED["~/studio/exports/&lt;stamp&gt;/<br/>seven nights kept"]
   S --> SD["~/studio/backups/snapshot-*.tar.gz.age<br/>three kept"]
 
-  ED -->|"make export-drill"| P["Export loaded and compared"]
-  SD -->|"make backup ARGS=--verify"| Q["Snapshot listing"]
+  ED -->|"make restore-test"| P["Export loaded and compared"]
+  SD -->|"make backup MODE=verify"| Q["Snapshot listing"]
   ED -. "TODO: offsite copy" .-> O["Another provider"]
 ```
 
@@ -121,9 +121,9 @@ discards the partial archive. Only a ready node and API allow publication.
 
 | Gesture | Does |
 | --- | --- |
-| `make backup ARGS=--export` | an export now, nothing stops |
-| `make backup` | a snapshot now: every workload stops for two to four minutes |
-| `make backup ARGS=--verify` | decrypts the newest snapshot with `BACKUP_AGE_IDENTITY` and lists what it holds |
+| `make backup MODE=export` | an export now, nothing stops |
+| `make backup MODE=snapshot` | a snapshot now: every workload stops for two to four minutes |
+| `make backup MODE=verify` | decrypts the newest snapshot with `BACKUP_AGE_IDENTITY` and lists what it holds |
 
 Treat `--verify` as a listing. The remote shell reports the last command
 of a pipeline, so its success alone cannot prove decryption. Check the
@@ -136,15 +136,15 @@ where `ps` would show it.
 
 ## 2. Prove a night restores
 
-`make export-drill` proves a night restores, on the Mac, touching nothing
+`make restore-test` proves a night restores, on the Mac, touching nothing
 live. It decrypts each export, loads it into a throwaway docker container of
 the image it was exported from (PostgreSQL, ClickHouse) or opens it (SQLite,
 file archives), and compares row counts with the ones recorded at the source.
 
 ```bash
-make export-drill                                  # the newest night
-make export-drill ARGS="--night 20261215T023000Z"
-make export-drill ARGS="--only postgres,sqlite"    # the ClickHouse container takes 1.5 GB
+make restore-test                                  # the newest night
+make restore-test ARGS="--night 20261215T023000Z"
+make restore-test ARGS="--only postgres,sqlite"    # the ClickHouse container takes 1.5 GB
 ```
 
 SQLite and file archives must match exactly. A PostgreSQL or ClickHouse table
@@ -268,7 +268,7 @@ against.
 ## Prove it
 
 - A restored database answers its unit's checks: open the unit in os, or
-  `make smoke`.
+  `make verify`.
 - Row counts match the night's `counts.tsv.age` (the drill prints them).
 - The next night's export succeeds: `studio_export_last_run_failed` is 0 and
   the night's `index.tsv` shows `ok` for eligible exports and `skipped` only for expected exclusions.
@@ -278,7 +278,7 @@ against.
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
 | `host-export-stale` or `host-export-failed` fires | one volume failed; the others were still exported | `journalctl -u studio-export` on the node names the volume, and the night's `index.tsv` carries `failed` on its line |
-| The drill reports a count difference on SQLite or files | the export is wrong, not drifting | do not trust that night; run `make backup ARGS=--export` and drill again |
+| The drill reports a count difference on SQLite or files | the export is wrong, not drifting | do not trust that night; run `make backup MODE=export` and drill again |
 | `age: no identity matched` | the wrong key, or a file not finished (`.partial`) | read the key from `/host` again; a `.partial` file is an interrupted run |
 | PostgreSQL load prints other `ERROR:` lines | the server was not empty | move `pgdata/` aside again and reload into a fresh `initdb` |
 | The snapshot timer ran but workloads stayed down | the script was killed before its trap | `systemctl start k3s` on the node |

@@ -1,0 +1,13 @@
+---
+# invariant: what the kernel defaults leave open: source routing. rp_filter stays systemd's loose
+# 2, which Tailscale's subnet routes need.
+node_firewall_kernel_params:
+  - { name: "net.ipv4.conf.all.accept_source_route", value: "0" }
+  - { name: "net.ipv4.conf.default.accept_source_route", value: "0" }
+
+# invariant: the node's firewall, the nft guard (ADR-006).
+node_firewall_guard_interface: eth0
+node_firewall_guard_host_ip: 192.168.139.1
+# invariant: SSH, Traefik's two ports and the API server; klipper-lb DNATs 80/443 before this
+# chain, so Traefik's loadBalancerSourceRanges is their first gate (ADR-003).
+node_firewall_guard_tailnet_tcp: [22, 80, 443, 6443]

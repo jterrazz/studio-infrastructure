@@ -1,0 +1,25 @@
+---
+# invariant: the one place deriving node_tailnet_ip and node_tailnet_dns_hostname.
+
+- name: Get Tailscale IPv4 address
+  ansible.builtin.command: tailscale ip -4
+  register: node_tailnet_ip_result
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Get Tailscale status
+  ansible.builtin.command: tailscale status --json
+  register: node_tailnet_status_result
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Set shared Tailscale facts
+  ansible.builtin.set_fact:
+    node_tailnet_ip: "{{ node_tailnet_ip_result.stdout | default('') | trim }}"
+    # outside: DNSName carries a trailing dot.
+    node_tailnet_dns_hostname: >-
+      {{ (node_tailnet_status_result.stdout | from_json).Self.DNSName | regex_replace('\.$', '')
+         if node_tailnet_status_result.rc == 0 else '' }}
+    cacheable: true

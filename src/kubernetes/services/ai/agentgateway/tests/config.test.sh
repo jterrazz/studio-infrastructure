@@ -10,34 +10,47 @@
 #
 #   ./src/kubernetes/services/ai/agentgateway/tests/config.test.sh
 set -euo pipefail
+# outside: the Mac still ships Bash 3.2.
+if ((BASH_VERSINFO[0] >= 5)); then shopt -s inherit_errexit; fi
 UNIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVICES="$(cd "$UNIT/../.." && pwd)"
 GRANTS="$SERVICES/../charts/manifest/files/generated/grants.yaml"
 CONFIG="$UNIT/generated/config.yaml"
 INACTIVE="$UNIT/upstream/inactive.yaml"
 MANIFEST="$UNIT/manifest.yaml"
-command -v yq > /dev/null || { echo "✗ yq is required"; exit 1; }
+command -v yq >/dev/null || {
+    echo "✗ yq is required"; exit 1
+}
 
 checks=0
 failures=0
 check() {
     checks=$((checks + 1))
-    if "${@:2}"; then echo "  ✓ $1"; else failures=$((failures + 1)); echo "  ✗ $1"; fi
+    if "${@:2}"; then echo "  ✓ $1"; else
+        failures=$((failures + 1))
+        echo "  ✗ $1"
+    fi
 }
-equals() { [ "$1" = "$2" ] || { echo "      expected: $2"; echo "      actual:   $1"; return 1; }; }
+equals() { [ "$1" = "$2" ] || {
+    echo "      expected: $2"
+    echo "      actual:   $1"; return 1
+}; }
 sorted() { tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//'; }
 
 # invariant: every server the tree declares to the gateway, as `<capability>/<unit> <host>:<port><path>`,
 # the address a target must name: the workload's Service by its full name, the pod port.
 declared=""
 for manifest in "$SERVICES"/*/*/manifest.yaml; do
-    dir=$(dirname "$manifest"); unit=$(basename "$dir"); capability=$(basename "$(dirname "$dir")")
+    dir=$(dirname "$manifest")
+    unit=$(basename "$dir")
+    capability=$(basename "$(dirname "$dir")")
+    exposed=$(yq -r '.connections.exposes[]? | select(.kind == "mcp" and ((.to // []) | contains(["agentgateway"]))) | [(.workload // "-"), (.port // "-"), (.path // "/")] | @tsv' "$manifest")
     while IFS=$'\t' read -r workload port path; do
         [ -n "$workload" ] || continue
         [ "$workload" != "-" ] || workload=$(yq -r '.runtime | keys | .[0]' "$manifest")
         [ "$port" != "-" ] || port=$(yq -r ".runtime[\"$workload\"].port" "$manifest")
         declared+="$capability/$unit $workload.services-$capability.svc.cluster.local:$port$path"$'\n'
-    done < <(yq -r '.connections.exposes[]? | select(.kind == "mcp" and ((.to // []) | contains(["agentgateway"]))) | [(.workload // "-"), (.port // "-"), (.path // "/")] | @tsv' "$manifest")
+    done <<<"$exposed"
 done
 declared=$(printf '%s' "$declared" | sed '/^$/d' | LC_ALL=C sort)
 
@@ -49,56 +62,70 @@ inactive_units=$(yq -r '.servers[] | select(.unit != "external") | .unit' "$INAC
 missing=""
 while read -r unit address; do
     [ -n "$unit" ] || continue
-    if ! grep -qxF "$address" <<< "$active" && ! grep -qxF "$unit" <<< "$inactive_units"; then missing+="$unit ($address) "; fi
-done <<< "$declared"
+    if ! grep -qxF "$address" <<<"$active" && ! grep -qxF "$unit" <<<"$inactive_units"; then missing+="$unit ($address) "; fi
+done <<<"$declared"
 stray=""
 while read -r address; do
     [ -n "$address" ] || continue
-    grep -qF " $address" <<< "$declared" || stray+="$address "
-done <<< "$active"
+    grep -qF " $address" <<<"$declared" || stray+="$address "
+done <<<"$active"
 twice=""
 while read -r unit address; do
     [ -n "$unit" ] || continue
-    if grep -qxF "$address" <<< "$active" && grep -qxF "$unit" <<< "$inactive_units"; then twice+="$unit "; fi
-done <<< "$declared"
+    if grep -qxF "$address" <<<"$active" && grep -qxF "$unit" <<<"$inactive_units"; then twice+="$unit "; fi
+done <<<"$declared"
 
 echo "mcp gateway (ADR-038)"
 check "every server a unit declares to the gateway is a target or waits in inactive.yaml" equals "$missing" ""
 check "every target inside the cluster is a server some unit declares, at its Service's full name, port and path" equals "$stray" ""
 check "no server is both a target and inactive" equals "$twice" ""
+additional=$({
+    yq -r '.mcp.endpoints[].targets[].name' "$CONFIG"
+    yq -r '.servers[].name' "$INACTIVE"
+} | LC_ALL=C sort | uniq -d | tr '\n' ' ')
 check "every name is one target across the groups and inactive.yaml" equals \
-    "$( { yq -r '.mcp.endpoints[].targets[].name' "$CONFIG"; yq -r '.servers[].name' "$INACTIVE"; } | LC_ALL=C sort | uniq -d | tr '\n' ' ')" ""
+    "${additional}" ""
+observed=$(yq -r '.servers[] | select(.target.name != .name) | .name' "$INACTIVE")
+groups=$(yq -r '.servers[].group' "$INACTIVE" | sort -u)
+additional=$(
+    for group in $groups; do
+        yq -e ".mcp.endpoints[] | select(.path == \"/$group/mcp\")" "$CONFIG" >/dev/null 2>&1 ||
+            yq -e ".groups.$group | select(.path == \"/$group/mcp\")" "$INACTIVE" >/dev/null 2>&1 || echo "$group "
+    done
+)
 check "an inactive server's target is named after it, in a group the config serves or inactive.yaml writes" equals \
-    "$(yq -r '.servers[] | select(.target.name != .name) | .name' "$INACTIVE")$(
-        for group in $(yq -r '.servers[].group' "$INACTIVE" | sort -u); do
-            yq -e ".mcp.endpoints[] | select(.path == \"/$group/mcp\")" "$CONFIG" > /dev/null 2>&1 \
-                || yq -e ".groups.$group | select(.path == \"/$group/mcp\")" "$INACTIVE" > /dev/null 2>&1 || echo "$group "
-        done)" ""
+    "${observed}${additional}" ""
+observed=$(yq -r '.servers[] | select((.credential.key // "") == "" or (.credential.folder // "") == "" or (.credential.create // "") == "" or (.credential.scope // "") == "") | .name' "$INACTIVE")
 check "an inactive server names its credential: key, Infisical folder, where to create it, its scope" equals \
-    "$(yq -r '.servers[] | select((.credential.key // "") == "" or (.credential.folder // "") == "" or (.credential.create // "") == "" or (.credential.scope // "") == "") | .name' "$INACTIVE")" ""
+    "${observed}" ""
 
 # invariant: the gateway consents to every in-cluster server it dials or will dial.
 consumes=$(yq -r '.connections.consumes[] | (.name // .)' "$MANIFEST" | sorted)
 wanted=""
 while read -r unit address; do
     [ -n "$unit" ] || continue
-    grep -qxF "$address" <<< "$active" && wanted+="${unit#*/} "
-done <<< "$declared"
+    grep -qxF "$address" <<<"$active" && wanted+="${unit#*/} "
+done <<<"$declared"
 lacking=""
-for unit in $wanted; do case " $consumes " in *" $unit "*) ;; *) lacking+="$unit ";; esac; done
+for unit in $wanted; do case " $consumes " in *" $unit "*) ;; *) lacking+="$unit " ;; esac; done
 check "the gateway consumes every unit whose server it dials" equals "$lacking" ""
 
 check "no client is a key: no apiKey policy is left" equals "$(grep -c 'apiKey' "$CONFIG" || true)" "0"
+observed=$(yq -r '.mcp.policies.jwtAuth | [.mode, (.audiences | join(",")), .issuer] | join(" ")' "$CONFIG")
 check "a client is a ServiceAccount token, judged strictly, for its audience gateway-mcp and the cluster's issuer" equals \
-    "$(yq -r '.mcp.policies.jwtAuth | [.mode, (.audiences | join(",")), .issuer] | join(" ")' "$CONFIG")" \
+    "${observed}" \
     "strict gateway-mcp https://kubernetes.default.svc.cluster.local"
 check "the JWKS is written in the config, one RSA key at least" test \
-    "$(yq -r '.mcp.policies.jwtAuth.jwks' "$CONFIG" | yq -p json -r '[.keys[] | select(.kty == "RSA" and .n != "")] | length' 2> /dev/null || echo 0)" -ge 1
+    "$(yq -r '.mcp.policies.jwtAuth.jwks' "$CONFIG" | yq -p json -r '[.keys[] | select(.kty == "RSA" and .n != "")] | length' 2>/dev/null || echo 0)" -ge 1
+observed=$(yq -r '.mcp | [.failureMode, .statefulMode] | join(" ")' "$CONFIG")
 check "one dead server leaves its group (failOpen), and a listing is one request (stateless)" equals \
-    "$(yq -r '.mcp | [.failureMode, .statefulMode] | join(" ")' "$CONFIG")" "failOpen stateless"
+    "${observed}" "failOpen stateless"
+observed=$(yq -r '(.mcp.endpoints[] | select((.targets // []) | length == 0) | .path), (.mcp.endpoints[] | select((.policies.authorization.rules // []) | length == 0 or ((.policies.mcpAuthorization.rules // []) | length == 0)) | .path)' "$CONFIG")
+additional=$(
+    yq -r '.groups[] | select((.policies.authorization.rules // []) | length == 0 or ((.policies.mcpAuthorization.rules // []) | length == 0)) | .path' "$INACTIVE"
+)
 check "every group names who may enter it and what each may call, and serves one server at least" equals \
-    "$(yq -r '(.mcp.endpoints[] | select((.targets // []) | length == 0) | .path), (.mcp.endpoints[] | select((.policies.authorization.rules // []) | length == 0 or ((.policies.mcpAuthorization.rules // []) | length == 0)) | .path)' "$CONFIG")$(
-        yq -r '.groups[] | select((.policies.authorization.rules // []) | length == 0 or ((.policies.mcpAuthorization.rules // []) | length == 0)) | .path' "$INACTIVE")" ""
+    "${observed}${additional}" ""
 
 clients=$(yq -r '.connections.clients[]' "$MANIFEST" | sorted)
 named=$(grep -oE '"mcp-client-[a-z0-9-]+"' "$CONFIG" "$INACTIVE" -h | tr -d '"' | sorted)
@@ -110,7 +137,10 @@ check "the clients the rules name are the ServiceAccounts the manifest renders" 
 SA='jwt["kubernetes.io"].serviceaccount.name'
 NS='jwt["kubernetes.io"].namespace'
 IN_LIST='^jwt\["kubernetes\.io"\]\.namespace == "([a-z0-9-]+)" && jwt\["kubernetes\.io"\]\.serviceaccount\.name in \[("[a-z0-9-]+"(, "[a-z0-9-]+")*)\]$'
-entry_rules=$( { yq -r '.mcp.endpoints[].policies.authorization.rules[].allow' "$CONFIG"; yq -r '.groups[].policies.authorization.rules[].allow' "$INACTIVE"; } )
+entry_rules=$({
+    yq -r '.mcp.endpoints[].policies.authorization.rules[].allow' "$CONFIG"
+    yq -r '.groups[].policies.authorization.rules[].allow' "$INACTIVE"
+})
 admitted=""
 malformed=""
 while IFS= read -r rule; do
@@ -119,21 +149,27 @@ while IFS= read -r rule; do
         admitted+="${BASH_REMATCH[1]}/${BASH_REMATCH[2]} "
     elif [[ "$rule" =~ $IN_LIST ]]; then
         ns="${BASH_REMATCH[1]}"
-        for name in $(tr ',' ' ' <<< "${BASH_REMATCH[2]}" | tr -d '"'); do admitted+="$ns/$name "; done
+        for name in $(tr ',' ' ' <<<"${BASH_REMATCH[2]}" | tr -d '"'); do admitted+="$ns/$name "; done
     else
         malformed+="[$rule] "
     fi
-done <<< "$entry_rules"
+done <<<"$entry_rules"
 check "every entry rule names one namespace and its ServiceAccounts, nothing else" equals "$malformed" ""
 reader=$(yq -er '."checked-units" | select(length == 1) | .[0]' "$GRANTS")
 expected_pairs="$reader-prod/$reader $(for client in $(yq -r '.connections.clients[]' "$MANIFEST"); do printf 'services-ai/%s ' "$client"; done)"
+expected=$(sorted <<<"$expected_pairs")
+observed=$(sorted <<<"$admitted")
 check "the accounts admitted are the manifest's clients in services-ai and the prober in its own namespace" equals \
-    "$(sorted <<< "$admitted")" "$(sorted <<< "$expected_pairs")"
+    "${observed}" "${expected}"
 
 # invariant: what a client may call opens with who it is, and the agents' tools are an allow-list:
 # a tool a new server version adds, or a variant of a name, is refused until it is written. The
 # prober lists alone. No rule is a bare `true`.
-call_rules=$( { yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].allow' "$CONFIG"; yq -r '.groups[].policies.mcpAuthorization.rules[].allow' "$INACTIVE"; yq -r '.servers[].rules[]?' "$INACTIVE"; } )
+call_rules=$({
+    yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].allow' "$CONFIG"
+    yq -r '.groups[].policies.mcpAuthorization.rules[].allow' "$INACTIVE"
+    yq -r '.servers[].rules[]?' "$INACTIVE"
+})
 anonymous=""
 denying=""
 prober=""
@@ -141,13 +177,13 @@ while IFS= read -r rule; do
     [ -n "$rule" ] || continue
     if [[ "$rule" =~ ^"$SA"\ ==\ \"([a-z0-9-]+)\"( \&\& .+)?$ ]]; then
         who="${BASH_REMATCH[1]}"
-        case " $(yq -r '.connections.clients[]' "$MANIFEST" | tr '\n' ' ') $reader " in *" $who "*) ;; *) anonymous+="[$rule] ";; esac
+        case " $(yq -r '.connections.clients[]' "$MANIFEST" | tr '\n' ' ') $reader " in *" $who "*) ;; *) anonymous+="[$rule] " ;; esac
         [ "$who" != "$reader" ] || [ "$rule" = "$SA == \"$reader\" && mcp.methodName == \"tools/list\"" ] || prober+="[$rule] "
     else
         anonymous+="[$rule] "
     fi
-    case "$rule" in *'!('*|*'!='*) denying+="[$rule] ";; esac
-done <<< "$call_rules"
+    case "$rule" in *'!('* | *'!='*) denying+="[$rule] " ;; esac
+done <<<"$call_rules"
 check "every call rule opens with a client the manifest renders, or the prober" equals "$anonymous" ""
 check "no call rule is a deny-list (no negation): a new tool is refused until named" equals "$denying" ""
 check "the prober's rule is tools/list alone" equals "$prober" ""

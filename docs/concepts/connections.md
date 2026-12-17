@@ -98,7 +98,7 @@ the contract, not the software that provides it ([Names](names.md)).
 ## The catalog
 
 A manifest is rendered in many places that cannot see the cluster: a unit
-test, `make render-diff`, an application's own CI. Yet resolving
+test, `make diff`, an application's own CI. Yet resolving
 `consumes: [openknowledge]` needs that service's namespace, labels and ports.
 
 The answer is the catalog: the Record of every service, generated from the

@@ -71,7 +71,7 @@ can lose data, so it is the only place where nothing is implicit.
 flowchart LR
   live[("Live volumes")] -- "every night 02:30,<br/>nothing stopped" --> exp["Nightly export<br/>7 good nights kept"]
   live -- "first Sunday 03:30,<br/>cluster stopped 2 to 4 min" --> snap["Monthly snapshot<br/>3 kept"]
-  exp -- "make export-drill" --> drill["Restore drill:<br/>row counts compared"]
+  exp -- "make restore-test" --> drill["Restore drill:<br/>row counts compared"]
   exp -. "planned" .-> off["Offsite copy"]
 ```
 
@@ -138,7 +138,7 @@ settings do not establish legal obligations.
 - The volume template and its refusals:
   `src/kubernetes/charts/manifest/templates/storage.yaml`, pinned path by
   path in the chart's `storage_test.yaml` suite.
-- The export, the snapshot and their timers: `src/ansible/roles/backup/`.
-- The gestures: `make backup`, `make export-drill`, `make test-export`.
+- The export, the snapshot and their timers: `src/ansible/roles/node_backup/`.
+- The gestures: `make backup MODE=snapshot`, `make restore-test`, `make test`.
 - The proof on the live cluster: `specs/specs/health/volumes/bound.test.ts`
   and `specs/specs/host/storage/modes.test.ts`.

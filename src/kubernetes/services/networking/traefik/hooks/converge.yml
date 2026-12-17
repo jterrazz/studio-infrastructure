@@ -1,0 +1,51 @@
+---
+# hazard: the HelmChartConfig goes first: after a k3s bump the install job may need the new
+# values to reconcile at all (ADR-003).
+# invariant: the file is the one Traefik's manifest names (`runtime.bundled.config`): k3s runs
+# Traefik, so no release applies its values.
+- name: Apply the Traefik HelmChartConfig first
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - apply
+      - -f
+      - "{{ kubernetes_dir }}/services/networking/traefik/{{ traefik_manifest.runtime.bundled.config }}"
+  vars:
+    traefik_manifest: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/services/networking/traefik/manifest.yaml') | from_yaml }}"
+  register: traefik_config_apply
+  changed_when: "'created' in traefik_config_apply.stdout or 'configured' in traefik_config_apply.stdout"
+
+# hazard: helm-controller recreates the job asynchronously, so a wait can hit NotFound; 30 x 10s
+# of tolerance, 480s per try for a fresh VM pulling images (ADR-003).
+- name: Wait for the Traefik install job
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - wait
+      - --for=condition=complete
+      - job
+      - -l
+      - helmcharts.helm.cattle.io/chart=traefik
+      - -n
+      - kube-system
+      - --timeout=480s
+  register: traefik_wait
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: traefik_wait.rc == 0
+
+# hazard: `allocateLoadBalancerNodePorts: false` frees none of the NodePorts k3s created the
+# Service with, and each one bypasses the tailnet gate (ADR-003).
+- name: Free the NodePorts Traefik's Service was created with
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      ops=$(kubectl -n kube-system get svc traefik -o json | python3 -c 'import json, sys
+      ports = json.load(sys.stdin)["spec"]["ports"]
+      print(json.dumps([{"op": "remove", "path": f"/spec/ports/{i}/nodePort"} for i, p in enumerate(ports) if "nodePort" in p]))')
+      if [ "$ops" = "[]" ]; then echo "no nodePorts"; exit 0; fi
+      kubectl -n kube-system patch svc traefik --type=json -p "$ops"
+    executable: /bin/bash
+  register: traefik_nodeports
+  changed_when: "'no nodePorts' not in traefik_nodeports.stdout"

@@ -17,21 +17,29 @@
   gather_facts: true
   vars_files: [../../../versions.yaml]
   roles:
-    - role: deploy_secrets
+    - role: controller_secrets
       vars:
-        secrets_scope: site
+        controller_secrets_scope: site
       tags: [always]
-    - role: base
+    - role: node_base
       tags: [base]
-    - role: security
+    - role: machine_orbstack
+      tags: [machine]
+    - role: node_storage
+      tags: [storage]
+    - role: node_access
       tags: [security]
-    - role: resolved
+    - role: node_firewall
+      tags: [security, firewall]
+    - role: node_updates
+      tags: [security, updates]
+    - role: node_resolved
       tags: [resolved]
-    - role: tailscale
+    - role: node_tailnet
       tags: [tailscale]
-    - role: k3s
+    - role: node_k3s
       vars:
-        k3s_version: "{{ tools.k3s.version }}"
+        node_k3s_version: "{{ tools.k3s.version }}"
       tags: [k3s]
-    - role: backup
+    - role: node_backup
       tags: [backup]

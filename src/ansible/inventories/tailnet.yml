@@ -1,6 +1,6 @@
 ---
 # outside: the VM over Tailscale, for deploy.yaml; the key is the CI_DEPLOY_SSH_PRIVATE
-# secret, paired with security_ci_deploy_pubkey.
+# secret, paired with node_access_ci_deploy_pubkey.
 all:
   children:
     cluster:

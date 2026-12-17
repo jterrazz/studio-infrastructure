@@ -44,10 +44,10 @@ flowchart TB
 | No public address | nothing on the internet can open a connection to the node | the VM is reachable from the Mac and the tailnet alone | [ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md) | `api/boundary/internet.spec.ts` |
 | No wildcard listener | nothing but sshd listens on every address | k3s `bind-address`, node-exporter's listen setting | ADR-006 | `host/listeners/wildcard.test.ts` |
 | Tailnet policy | which tagged device may reach the node, on which ports | the Tailscale admin console; the node advertises `tag:cluster` | ADR-006 | founder checks in Tailscale, outside CI |
-| nft guard | the tailnet reaches 22, 80, 443 and 6443 alone; the NodePort range is dropped | `roles/security`, `nft-guard.service` | ADR-006 | `host/firewall/guard.test.ts` |
-| sshd | keys alone, root included | `roles/security` | ADR-006 | `host/sshd/config.test.ts` |
+| nft guard | the tailnet reaches 22, 80, 443 and 6443 alone; the NodePort range is dropped | `roles/node_access`, `nft-guard.service` | ADR-006 | `host/firewall/guard.test.ts` |
+| sshd | keys alone, root included | `roles/node_access` | ADR-006 | `host/sshd/config.test.ts` |
 | Encryption at rest | every Kubernetes Secret is encrypted in k3s' database | `secrets-encryption` in the k3s config | ADR-006 | `host/k3s/secrets-encryption.test.ts` |
-| Data modes | the data root is 0700 and login files 0600 on the Mac | `roles/base` | none | `host/storage/modes.test.ts` |
+| Data modes | the data root is 0700 and login files 0600 on the Mac | `roles/node_base` | none | `host/storage/modes.test.ts` |
 
 ### At the edge of the cluster
 
@@ -69,7 +69,7 @@ flowchart TB
 | Record identity | a Record describes its own namespace's unit, and its checks dial that namespace | the `record-identity` policy | [ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md) | `admission/app-deployer-ownership/` |
 | Secret readers | only an allow-list of service accounts may list Secrets cluster-wide | the operators' ClusterRoles | [ADR-017](../decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md) | `cluster/rbac/secrets.test.ts` |
 | Own secrets folder | the unit folder and a separate, fixed registry pull template | the chart, and the ownership policy | [ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md) | `admission/app-deployer-ownership/secrets.test.ts` |
-| Immutable chart versions | a published chart version is never written twice | the registry's config, `src/scripts/chart.sh` | ADR-033 | the digest check of `make check` |
+| Immutable chart versions | a published chart version is never written twice | the registry's config, `tools/deliver/chart.sh` | ADR-033 | the digest check of `make check` |
 
 The paths under "Proved by" are in `specs/specs/`. The admission specs run on
 a throwaway cluster only, since they impersonate applications

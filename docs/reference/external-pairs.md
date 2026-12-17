@@ -16,10 +16,10 @@ nothing here can generate.
 
 | Fact here | Its other half | What catches a drift |
 | --- | --- | --- |
-| The deploy key's public half, `security_ci_deploy_pubkey` in the `security` role | the GitHub secret `CI_DEPLOY_SSH_PRIVATE` of this repository | Deploy connects to the node over SSH with that key; a mismatch fails its first task |
+| The deploy key's public half, `node_access_ci_deploy_pubkey` in the `security` role | the GitHub secret `CI_DEPLOY_SSH_PRIVATE` of this repository | Deploy connects to the node over SSH with that key; a mismatch fails its first task |
 | The registry's push and pull accounts, hashed into zot's `registry-auth` by the deploy | the same accounts in the Infisical project `studio-ci` | the Images job logs in and publishes by digest; a pod pulls with the read-only account |
 | The GitHub account id, `github.id` in `files/names.yaml` | the GitHub account itself | compare with `gh api users/jterrazz --jq .id` before changing the issuer rules; a wrong id refuses every deploy job |
-| The helm version in `versions.yaml` | the helm version studio-actions packages and pulls the chart with | `src/scripts/chart.sh check` packages the chart with the pinned tool and compares its digest with the recorded line |
+| The helm version in `versions.yaml` | the helm version studio-actions packages and pulls the chart with | `tools/deliver/chart.sh check` packages the chart with the pinned tool and compares its digest with the recorded line |
 
 The digest of a packaged chart depends on how `helm package` writes it. That
 is why the last pair exists: two helm versions could disagree about one

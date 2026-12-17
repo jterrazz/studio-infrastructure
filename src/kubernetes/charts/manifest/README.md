@@ -81,7 +81,7 @@ storage:
   (3.0.0): it refuses a directory that does not exist, because on a node that holds data a
   missing directory is a wrong path, never a new volume. There is no switch in the chart.
   On a new node the operator can create the Services' directories before the releases
-  (`ansible-playbook ... -e platform_create_volumes=true`, a task of `roles/releases` that
+  (`ansible-playbook ... -e platform_create_volumes=true`, a task of `roles/platform_releases` that
   reads the catalog). An Application's directory is created on the node before its first
   deploy ([Add an application](../../../../docs/guides/add-an-application.md)).
 - **`hostPath.type` cannot be changed on a PersistentVolume that exists** (the API server
@@ -146,7 +146,7 @@ Why a flow needs both sides is [Connections](../../../../docs/concepts/connectio
 ### How `consumes` is resolved: the catalog
 
 `files/generated/catalog.yaml` lists what every Service exposes: its namespace, pod labels, ports,
-consumers, the capabilities it provides, its volumes' directories. `src/scripts/generate.sh`
+consumers, the capabilities it provides, its volumes' directories. `tools/generate/generate.sh`
 generates it from the tree (`make generate`); `make check` refuses a copy that is behind.
 It is a file in the chart, not a `lookup` against the cluster, so `helm template`, the unit
 tests and an application's own CI see what a deploy sees. The price: a change to what a
@@ -199,11 +199,11 @@ every environment still renders them, so a bad file fails staging first.
 ## Versions
 
 The chart is published as `oci://registry.internal.jterrazz.com/charts/manifest` by
-version (`src/scripts/chart.sh publish`, the Publish job of the main pipeline), and a version is frozen from the commit that records
+version (`tools/deliver/chart.sh publish`, the Publish job of the main pipeline), and a version is frozen from the commit that records
 it in `../manifest.digests`: one line per version, the digest of the chart as `helm package`
-writes it (`src/scripts/chart.sh digest`: every packaged file's sha256, sorted by path, then
+writes it (`tools/deliver/chart.sh digest`: every packaged file's sha256, sorted by path, then
 the sha256 of that list; the README, `tests/` and `ci/` are not packaged).
-`src/scripts/chart.sh` (`make check`, Check) fails a tree whose packaged
+`tools/deliver/chart.sh` (`make check`, Check) fails a tree whose packaged
 chart is not its version's line, and the publisher refuses a version whose digest is not
 recorded or that the registry holds with other content. **Any change to a packaged file
 bumps `version:` and appends a line; an application gets it by moving its pin.**
@@ -220,4 +220,4 @@ What the fixtures under `ci/` reach, and what each suite proves, is
 `helm unittest --strict .` runs ten suites grouped by promise. The identity
 suite snapshots the catalog fields. Scenarios assert each Record’s identity
 and runtime tests check the replica count independently.
-`src/scripts/render-diff.sh` shows what a change does to what the cluster runs.
+`tools/checks/render-diff.sh` shows what a change does to what the cluster runs.

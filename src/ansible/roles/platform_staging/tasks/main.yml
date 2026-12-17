@@ -1,0 +1,33 @@
+---
+# invariant: staging and its cleanup change nothing deployed, so they run in a check run too,
+# and a quiet deploy reports changed=0.
+- name: Create the manifest directory on the node
+  ansible.builtin.file:
+    path: "{{ manifest_dir }}"
+    state: directory
+    mode: "0700"
+  changed_when: false
+  check_mode: false
+  tags: [always]
+
+# value: one archive, not one round trip per file: the per-file copy was 266s of a 6-minute CI deploy.
+- name: Pack src/kubernetes on the controller
+  community.general.archive:
+    path:
+      - "{{ (playbook_dir ~ '/../../kubernetes') | realpath }}"
+    dest: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/{{ manifest_dir | basename }}.tgz"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+  check_mode: false
+  tags: [always]
+
+- name: Unpack it on the node
+  ansible.builtin.unarchive:
+    src: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/{{ manifest_dir | basename }}.tgz"
+    dest: "{{ manifest_dir }}"
+  changed_when: false
+  check_mode: false
+  tags: [always]

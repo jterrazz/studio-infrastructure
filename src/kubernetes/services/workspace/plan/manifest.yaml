@@ -80,7 +80,7 @@ runtime:
   # hazard: a major is a dump and restore (docs/guides/upgrade-a-datastore.md), never an image swap.
   plan-postgres:
     # invariant: by digest: a tag that moves is an engine that changes under a data directory on a
-    # restart nobody chose. 18 since 2026-12 (src/scripts/postgres-major.sh moved the data).
+    # restart nobody chose. 18 since 2026-12 (tools/data/postgres-major.sh moved the data).
     image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
     port: 5432
     # outside: the alpine image's `postgres` user.

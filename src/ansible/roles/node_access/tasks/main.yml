@@ -1,0 +1,78 @@
+---
+# hazard: a socket-activated sshd ignores `Port` and does not re-bind on restart.
+- name: Check for a socket-activated sshd
+  ansible.builtin.stat:
+    path: /usr/lib/systemd/system/ssh.socket
+  register: node_access_ssh_socket_unit
+
+- name: Disable socket activation for sshd
+  ansible.builtin.systemd_service:
+    name: ssh.socket
+    state: stopped
+    enabled: false
+  when: node_access_ssh_socket_unit.stat.exists
+
+# invariant: also creates /run/sshd, which `sshd -t` needs on a fresh install.
+- name: Start and enable sshd
+  ansible.builtin.systemd_service:
+    name: ssh.service
+    state: started
+    enabled: true
+    daemon_reload: true
+
+# hazard: at BOF: the first occurrence of an sshd keyword wins, so a lower Include is inert.
+- name: Ensure sshd_config includes the drop-in directory
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    line: "Include /etc/ssh/sshd_config.d/*.conf"
+    insertbefore: BOF
+    state: present
+    validate: "sshd -t -f %s"
+  notify: Restart SSH
+
+- name: Ensure the sshd drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d
+    state: directory
+    mode: "0755"
+    owner: root
+    group: root
+
+# hazard: a bad config is a lockout: validate the candidate, then the effective config, and
+# on failure remove the drop-in without restarting.
+- name: Harden sshd via drop-in
+  block:
+    - name: Configure the SSH daemon hardening drop-in
+      ansible.builtin.template:
+        src: sshd_hardening.conf.j2
+        dest: /etc/ssh/sshd_config.d/10-hardening.conf
+        mode: "0600"
+        owner: root
+        group: root
+        backup: true
+        validate: "sshd -t -f %s"
+      notify: Restart SSH
+
+    - name: Validate the effective sshd configuration
+      ansible.builtin.command: sshd -t
+      changed_when: false
+  rescue:
+    - name: Remove the rejected hardening drop-in
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/10-hardening.conf
+        state: absent
+
+    - name: Report the sshd validation failure
+      ansible.builtin.fail:
+        msg: >-
+          sshd rejected the effective configuration after installing
+          /etc/ssh/sshd_config.d/10-hardening.conf. The drop-in has been
+          removed so sshd keeps running on the distro defaults. Run
+          `sshd -t` on the host to see the parse error.
+
+- name: Install the CI deploy public key in root's authorized_keys
+  ansible.posix.authorized_key:
+    user: root
+    key: "{{ node_access_ci_deploy_pubkey }}"
+    state: present
+    comment: "ci-deploy (studio-infrastructure GHA)"

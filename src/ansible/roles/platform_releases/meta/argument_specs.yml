@@ -1,0 +1,11 @@
+---
+argument_specs:
+  main:
+    short_description: Validate platform releases inputs
+    options:
+      platform_helm_wait:
+        type: bool
+        default: true
+      platform_create_volumes:
+        type: bool
+        default: false

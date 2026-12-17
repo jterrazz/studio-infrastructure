@@ -14,19 +14,16 @@ tools:
     version: "v4.3.3"
     sha256:
       arm64: 4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637
-      amd64: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
   helmfile:
     repository: helmfile/helmfile
     version: "v1.9.0"
     sha256:
       arm64: 4cc00f45bfab617804d442c157e9c1cf302ec762508316d2108e501717390aec
-      amd64: 8508bb7791ec5e934810f41f5d4919677819723499153245d182294c103ba563
   helm-diff:
     repository: databus23/helm-diff
     version: "v3.15.16"
     sha256:
       arm64: 2459d44b46d628e70de79cc3cbf70788f1e97aef6924398628f44452b1245e9b
-      amd64: 41396f43a9cbd78831d72cd28f30e828a2d8f158d0c9c1acacfe1bafbaeb703f
   # hazard: never skip a minor. Review bundled Traefik in the same change (ADR-007).
   k3s:
     repository: k3s-io/k3s
@@ -53,6 +50,34 @@ tools:
     version: "v0.8.0"
     sha256:
       arm64: 1f53fc8e81258197a35e8603054162a5af1de8c5af13746c71ab680d9534ed87
+  hadolint:
+    repository: hadolint/hadolint
+    version: "v2.16.1"
+    sha256:
+      arm64: 1456de767eff1cdd566a4a2f73d600f98d9f7af7e010212de98b40a02e02802e
+  shfmt:
+    repository: mvdan/sh
+    version: "v3.15.0"
+    sha256:
+      arm64: 80d76b688845a088c186a33842ab92678de473535e8c4a52a8777d0c69bd435a
+  ruff:
+    repository: astral-sh/ruff
+    version: "0.17.7"
+    sha256:
+      arm64: e89128ab7eee13d3d641b40098146ad7d4171f70bbb11a358838dc019a9dede3
+  zizmor:
+    repository: zizmorcore/zizmor
+    version: "v1.33.1"
+    sha256:
+      arm64: aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35
+  trivy:
+    repository: aquasecurity/trivy
+    version: "v0.77.0"
+    sha256:
+      arm64: fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
+  yamllint:
+    package: yamllint
+    version: "1.38.0"
   shellcheck:
     repository: koalaman/shellcheck
     version: "v0.12.0"

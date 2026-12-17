@@ -5,7 +5,7 @@
 
 Revised 2026-12-16: the persistent root is `/srv/studio/volumes`, the node-local root `/var/lib/studio`, and every PV is of type `Directory`, rendered by the one manifest chart.
 
-Written 2026-10-24 from the comments in `roles/base`,
+Written 2026-10-24 from the comments in `roles/node_base`,
 `src/kubernetes/charts/cluster/templates/storage-class.yaml` and the Victoria, OpenPanel, Grafana
 and collector values (commits 3a94b34, 61be749, 00c90a2) that this record
 replaces.
@@ -63,7 +63,7 @@ fsyncs on each path with the lever that path has.
   volume is under `/var/lib/studio/volumes`, in the VM, because Grafana works it
   continuously; a repave resets logins, annotations and dashboard history,
   and everything that matters is provisioned from git. It is the one PV that
-  does not survive `make destroy`.
+  does not survive `make destroy CONFIRM=studio-infrastructure`.
 
 - **Ownership is not enforced on the share.** virtiofs here presents every file
   as owned by the reader and ignores `chown`: a uid-1000 process writes into a
@@ -73,7 +73,7 @@ fsyncs on each path with the lever that path has.
 
 ## Consequences
 
-- `make destroy` keeps every PV but Grafana's.
+- `make destroy CONFIRM=studio-infrastructure` keeps every PV but Grafana's.
 - Moving the volumes onto the VM disk would make its fsyncs free too, at the
   cost of losing data with the VM; that trade stays open, a decision rather
   than a tuning.

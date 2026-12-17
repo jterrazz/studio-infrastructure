@@ -49,7 +49,7 @@ the application's own CI
 | a chart's test inputs | `charts/manifest/ci/<scenario>-values.yaml` | the Helm `ci/` convention, kubeconform |
 | the contract the chart offers | `charts/manifest/values.schema.json` | the schema, enforced at every render |
 | a unit's own config or rules | `<unit>/tests/` (`*.test.sh`, `*.cases.yaml`) | bash, the alert replayer |
-| a script | `src/scripts/tests/` | bash, synthetic inputs |
+| a script | `tools/tests/` | bash, synthetic inputs |
 | an Ansible role | `src/ansible/roles/<role>/tests/` | ansible-playbook on synthetic inputs, bash |
 | the helmfile's ordering | `src/kubernetes/tests/helmfile-passes.test.sh` | bash |
 | the live platform | `specs/specs/` | vitest on `@jterrazz/test` |
@@ -78,7 +78,7 @@ changes, the upgrade test.
 | `make check-docs` | the manual's layout, Markdown, prose gates, comment keywords, names, credentials |
 | `make check-specs` | types, lint, format and test conventions of the specs project |
 
-`make check-tools` lists common dependencies. The PostgreSQL test in
+`make doctor` lists common dependencies. The PostgreSQL test in
 `make check-scripts` also needs a running Docker engine with free space. The chart
 checks need the network for upstream charts and schema catalogs.
 
@@ -128,13 +128,24 @@ index. Two tools exist
 - **`make check-alerts`** replays each metric rule on synthetic time series
   written beside it (`<unit>/tests/<group>.cases.yaml`): when it must stay
   silent, when it must fire, when it must clear. It needs no cluster.
-- **`make test-alert-engine`** starts real engines in isolated containers
+- **`make test`** starts real engines in isolated containers
   and exercises provisioning, evaluation and webhook delivery to a test
   receiver. CI runs it with the chart checks.
 
 Writing the cases is [Add an alert](add-an-alert.md).
 
 ## The upgrade test runs the deploy itself
+
+On a disposable Linux arm64 runner, `DISPOSABLE_RUNNER=yes make rehearse`
+creates its own k3d cluster and kubeconfig. Never point it at a workstation
+or a production node. The Ansible inventory uses the runner as localhost.
+
+Four temporary pods prove connectivity before the manifest policies land.
+Two cross-namespace connections then have to fail inside wget while both
+local pairs still work. An API error fails the test. The runner kills and
+restarts its own k3d server, checks the namespace UID and fetches the same
+page again. This proves the probe workloads recover. Real services need
+their own credentials and their own data.
 
 The Upgrade test is a job of the Check workflow. It creates a k3d cluster at
 the production k3s version and runs the real `platform.yml` twice: from the
@@ -146,7 +157,7 @@ dispatched `base`), then from this one
   Security, the admission policies, immutable fields, a task that breaks on
   a second run. Each helmfile pass ends on `helm list --failed`.
 - It then runs `specs/specs/cluster` and `specs/specs/admission` against the
-  cluster as admin (`make test-upgrade`), never `specs/specs/health`.
+  cluster as admin (`make rehearse`), never `specs/specs/health`.
 - It does not prove pods start: with dummy secrets most cannot, nothing
   syncs and no certificate issues, so `platform_helm_wait: false` keeps Helm
   from waiting.
@@ -216,15 +227,16 @@ cert-manager renews at 30, so 15 means renewal has failed for two weeks.
 ### Running it from the Mac
 
 ```bash
-make smoke                   # Tailscale down: public routes, certificates, boundary, cluster, health
+make verify                   # Tailscale down: public routes, certificates, boundary, cluster, health
                              # Tailscale up: the private routes instead of the boundary
-make smoke VANTAGE=internet  # force a vantage; the boundary then needs a machine off the tailnet
-make test-host               # the node, as root through orb
-make test                    # smoke, then test-host
-make test-admission KUBECONFIG=<a k3d kubeconfig>   # a throwaway cluster only
+make verify VANTAGE=internet  # force a vantage; the boundary then needs a machine off the tailnet
+make verify VANTAGE=node               # the node, as root through orb
+make verify
+make verify VANTAGE=node
+DISPOSABLE_RUNNER=yes make rehearse   # disposable Linux arm64 runner only
 ```
 
-`make smoke CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then the kubectl default,
+`make verify CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then the kubectl default,
 instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset. The
 admission specs impersonate application identities and create namespaces,
 so supply a
@@ -233,7 +245,7 @@ It cannot verify that the cluster is disposable.
 
 ## 4. Test the backups for real
 
-`make test-export` is the one test of the backups that runs real engines.
+`make test` is the one test of the backups that runs real engines.
 With docker, it starts the PostgreSQL and ClickHouse images the cluster
 runs, puts a kubectl shim in front of them, runs the node's export, then the
 restore drill on what it wrote, and checks the drill fails on a falsified
@@ -249,14 +261,14 @@ are green in os.
 
 ## What nothing proves
 
-- **That a deploy changes only what it should.** `make diff` previews it
-  from a tailnet client and `make render-diff` compares renders; both are
+- **That a deploy changes only what it should.** `make diff-live` previews it
+  from a tailnet client and `make diff` compares renders; both are
   habits before a deploy, not gates. `render-diff` does not compare
   `matchExpressions` selectors (`TODO.md`).
 - **That the checks a unit declares hold before the deploy.** The prober
   runs them on the live cluster; nothing runs them in CI.
 - **That last night's export restores.** The alert proves a night was
-  written; only `make export-drill`, by hand with the private key, proves it
+  written; only `make restore-test`, by hand with the private key, proves it
   loads ([Back up and restore](back-up-and-restore.md#2-prove-a-night-restores)).
 - **The admission policies on the live cluster.** Their cases impersonate
   applications and offer host-touching pods, so they run on k3d against the
@@ -274,6 +286,6 @@ are green in os.
 | --- | --- |
 | a tree-side job | run the same `make` target locally; the output is identical |
 | Upgrade test | the failing release in `helm list -A` at the end of the job; an immutable field or an admission denial is the usual cause |
-| Smoke · tailnet right after a deploy | whether a runner glitch: rerun; the routes are probed from the Mac with `make smoke` |
+| Smoke · tailnet right after a deploy | whether a runner glitch: rerun; the routes are probed from the Mac with `make verify` |
 | Smoke · internet on the boundary | a private host exposed `to: [internet]` by mistake |
 | Host contract | the named spec under `specs/specs/host/`, then the role that owns it |
