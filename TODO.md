@@ -50,7 +50,7 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   with 30 days of Object Lock. Use a write-only key on the uploader and a
   separate recovery credential. Prove a restore on another machine without
   Infisical or the original disk. Alert on a missed copy or drill.
-- **The restore drill runs by hand.** `make export-drill` needs
+- **The restore drill runs by hand.** `make restore-test` needs
   `BACKUP_AGE_IDENTITY`, so nothing alerts when nobody ran it. Unblocked by a
   place that may hold the private key and run docker: the station server, or
   a second key the exports are also encrypted to, kept for the drill alone.
@@ -103,7 +103,7 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
     (2026-11-20): k3d's hostPath enforces ownership as ext4 did.
   - I4, Deploy runs `site.yml`; the hazard at `deploy.yaml:4-5` goes (the
     rehearsal saw an sshd restart mid-play kept by ControlPersist), with
-    `make deploy`, `src/scripts/deploy.sh` and `inventories/orbstack.yml`.
+    `make deploy`, `tools/deliver/deploy.sh` and `inventories/orbstack.yml`.
   - I5, the guard re-pointed: the interface and gateway come from
     `ansible_default_ipv4`, accepting `tailscale0` on 22, 80, 443 and 6443
     and the Mac mini's NAT gateway on 22 and 6443 alone; the guard spec

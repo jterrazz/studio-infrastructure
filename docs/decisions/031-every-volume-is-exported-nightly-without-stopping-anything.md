@@ -23,7 +23,7 @@ database, taken before each migration for want of a restorable export.
 ## Decision
 
 - **The node exports every persistent volume each night at 02:30**,
-  `roles/backup`, `studio-export`: a systemd timer (`Persistent=true`), idle
+  `roles/node_backup`, `studio-export`: a systemd timer (`Persistent=true`), idle
   I/O priority, nothing stopped. A night is
   `~/studio/exports/<UTC stamp>/` on the Mac, beside the volumes: one age file per
   export, `counts.tsv.age` (the row counts read at the source) and `index.tsv`
@@ -74,7 +74,7 @@ database, taken before each migration for want of a restorable export.
   `host-export-stale` rule alerts past 30 hours. A failed export keeps the
   others, fails the unit, and prunes nothing.
 - **Seven nights are kept**, counted in nights that fully succeeded.
-- **The proof is a drill**, `make export-drill`, on the Mac with docker: each
+- **The proof is a drill**, `make restore-test`, on the Mac with docker: each
   export of a night is loaded into a throwaway container of the image it came
   from (or opened, for SQLite and file archives) and its row counts are
   compared with the source's. SQLite and file archives must match exactly;

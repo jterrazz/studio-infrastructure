@@ -1,0 +1,4 @@
+# Managed by Ansible (roles/node_backup); read by /usr/local/bin/studio-export.
+EXPORT_RECIPIENT={{ backup_age_recipient }}
+EXPORT_KEEP={{ backup_export_keep }}
+EXPORT_SKIP_VOLUMES="{{ backup_export_skip_volumes | join(' ') }}"

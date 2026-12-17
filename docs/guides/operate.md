@@ -40,12 +40,12 @@ sees, then what the next deploy would change.
 ```bash
 kubectl get pod -A | grep -v Running ; helm list -A --failed
 kubectl get certificate.cert-manager.io -A
-make smoke                                      # the platform contract, from this Mac
-make diff                                       # what the next platform deploy changes (tailnet)
-./src/scripts/helmfile.sh diff -l name=grafana  # one release
+make verify                                      # the platform contract, from this Mac
+make diff-live                                       # what the next platform deploy changes (tailnet)
+./tools/deliver/helmfile.sh diff -l name=grafana  # one release
 ```
 
-`make smoke` picks its vantage from the Mac's Tailscale: up, it probes the
+`make verify` picks its vantage from the Mac's Tailscale: up, it probes the
 private routes; down, it probes the public ones and the boundary
 ([Test](test.md#3-read-the-live-platform)).
 
@@ -137,7 +137,7 @@ Three resolvers exist on the node, and confusing them cost a day on
 ```bash
 orb -m studio-infrastructure -u root cat /etc/rancher/k3s/resolv.conf   # dns_upstreams, no search line
 orb -m studio-infrastructure -u root resolvectl status eth0             # no "DNS Servers:" line
-make test-host                                                          # each upstream and CoreDNS answer
+make verify VANTAGE=node                                                          # each upstream and CoreDNS answer
 ```
 
 A pod's `EAI_AGAIN` that the node does not see is an upstream refusing the
@@ -175,7 +175,7 @@ where a deploy alone does not do what the diff suggests.
   is an outage of that workload, for a volume the directory stays.
 - **Never delete `zot` that way**: the Deploy workflow logs in to the
   registry first, so a registry that is gone cannot be redeployed by CI.
-  Recreate it with `make deploy-platform` from the Mac.
+  Recreate it with `make deploy LAYER=platform` from the Mac.
 - **Renaming a stateless unit** changes its release: rename the Infisical
   folder to the derived path, transfer ownership of any object that keeps its
   name, and for a ServiceAccount verify its UID before removing the old
@@ -221,7 +221,7 @@ public verdict agrees:
 
 ```bash
 helm list -A --failed                               # empty
-make smoke                                          # green
+make verify                                          # green
 curl -s -o /dev/null -w '%{http_code}\n' https://health.jterrazz.com/healthz   # 200
 ```
 

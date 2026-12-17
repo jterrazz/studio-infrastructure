@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-05-10
 
-Revised 2026-12-16: the play that frees the NodePorts is the `cluster_fixups` role.
+Revised 2026-12-16: the play that frees the NodePorts is the `platform_dns` role.
 
 Revised 2026-12-15: the HelmChartConfig is the Traefik unit's `upstream/` file ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 
@@ -58,7 +58,7 @@ the HelmChartConfig, applied before Traefik's install job is awaited.
   openpanel, the keyless gateway). klipper-lb never used them. Turning
   allocation off frees no port already allocated, and k3s creates the Service
   with them, so the play removes any it finds right after Traefik installs
-  (`roles/cluster_fixups/tasks/manifests.yml`); the platform contract asserts none
+  (`roles/platform_dns/tasks/manifests.yml`); the platform contract asserts none
   remain, and the host guard drops the NodePort range regardless.
 - **`readTimeout` 10m**, not v3's 60s: an image layer pushed over the
   tailnet (often DERP-relayed from a runner) takes longer, Traefik cut the

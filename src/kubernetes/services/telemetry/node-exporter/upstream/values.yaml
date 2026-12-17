@@ -16,7 +16,7 @@ resources:
     memory: 64Mi
 
 # invariant: metrics the host writes as files, read-only here; the snapshot's and the export's
-# last success are two (roles/backup, the host-snapshot-stale and host-export-stale alerts).
+# last success are two (roles/node_backup, the host-snapshot-stale and host-export-stale alerts).
 # hazard: chart 6 keeps its two filesystem filters in defaultArgs and adds extraArgs after them;
 # node-exporter refuses a flag given twice, so they are never repeated here.
 extraArgs:

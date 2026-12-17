@@ -86,7 +86,7 @@ every routed unit has without instrumenting anything; Host > Ingress reads both.
 
 ## Not in code
 
-- `upstream/helm-chart-config.yaml` is a HelmChartConfig applied by the `cluster_fixups`
+- `upstream/helm-chart-config.yaml` is a HelmChartConfig applied by the `platform_dns`
   role before Traefik's install job is awaited; k3s merges it into its own chart.
 - Its version otherwise follows k3s: review both in the same change
   ([ADR-007](../../../../../docs/decisions/007-k3s-runs-single-node-on-sqlite.md)).

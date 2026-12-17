@@ -1,0 +1,10 @@
+---
+argument_specs:
+  main:
+    short_description: Validate node firewall inputs
+    options:
+      node_firewall_guard_interface:
+        type: str
+      node_firewall_guard_tailnet_tcp:
+        type: list
+        elements: int

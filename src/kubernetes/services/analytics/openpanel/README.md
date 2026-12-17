@@ -127,7 +127,7 @@ kubectl exec -n services-analytics deploy/openpanel-clickhouse -- \
 ## The PostgreSQL major migration
 
 A major is a dump and a restore around the deploy, driven by
-`src/scripts/postgres-major.sh`: stop the three writers (`openpanel-api`,
+`tools/data/postgres-major.sh`: stop the three writers (`openpanel-api`,
 `openpanel-worker`, `openpanel-dashboard`) together, dump and count, deploy the new
 image on an empty directory, load, compare every count, start the writers. The steps
 and the rollback are

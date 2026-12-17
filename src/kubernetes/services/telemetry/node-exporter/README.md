@@ -60,7 +60,7 @@ flowchart LR
 
 ## Not in code
 
-- The textfile directory is created and written by `roles/backup`.
+- The textfile directory is created and written by `roles/node_backup`.
 - The node address the scrape dials is OrbStack's; it changes with the machine
   (see the station server work in `TODO.md`).
 

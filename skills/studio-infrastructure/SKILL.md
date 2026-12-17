@@ -7,7 +7,7 @@ description: "Infrastructure and deployment for jterrazz projects: k3s, Helm, Tr
 
 One k3s cluster on one machine: an OrbStack VM (`studio-infrastructure`,
 Debian 13 trixie, arm64) on the dev Mac, in the `studio-infrastructure`
-repository. `src/scripts/deploy.sh` creates it, Ansible configures it, and
+repository. `tools/deliver/deploy.sh` creates it, Ansible configures it, and
 Helmfile deploys one release per unit folder. Everything that runs is a unit
 with one `manifest.yaml` (`apiVersion: studio.jterrazz.com/v2`): a
 third-party tool is a `Service` in
@@ -45,19 +45,19 @@ reaches.
 
 ```bash
 make deploy           # create the VM if absent, then Ansible site.yml
-make deploy-platform  # Ansible platform.yml only, everything above k3s
+make deploy LAYER=platform  # Ansible platform.yml only, everything above k3s
 make diff             # what a platform deploy would change
-make smoke            # the platform contract from the Mac
+make verify            # the platform contract from the Mac
 make redeploy-apps    # rebuild every app (ARGS=--dry-run lists the repositories)
 make check            # the checks CI runs (alias: make lint)
 
 orb -m studio-infrastructure -u root kubectl get pod -A   # cluster access from the Mac
-./src/scripts/helmfile.sh diff -l name=grafana              # one release
+./tools/deliver/helmfile.sh diff -l name=grafana              # one release
 ```
 
 ## Never
 
-- **Never unpin `debian:trixie`** in `src/scripts/deploy.sh`: a bare `debian`
+- **Never unpin `debian:trixie`** in `tools/deliver/deploy.sh`: a bare `debian`
   is bookworm, and every role is Debian-13-native.
 - **Never change `charts/manifest` without bumping `version:`** in its
   `Chart.yaml`: a published version is never overwritten, and the deploy fails

@@ -1,0 +1,10 @@
+---
+- name: Wait for the cert-manager webhook
+  ansible.builtin.command:
+    cmd: kubectl rollout status deployment/cert-manager-webhook -n services-networking --timeout=120s
+  changed_when: false
+
+- name: Apply the cert-manager ClusterIssuers
+  ansible.builtin.command: kubectl apply -f {{ kubernetes_dir }}/services/networking/cert-manager/upstream/issuers.yaml
+  register: issuers_result
+  changed_when: "'created' in issuers_result.stdout or 'configured' in issuers_result.stdout"

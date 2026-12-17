@@ -127,10 +127,10 @@ host grant. For a public host, also remove the DNS records by hand
 
 ## Prove it
 
-- After step 3: `curl` both hosts, both answer; `make smoke` is green.
+- After step 3: `curl` both hosts, both answer; `make verify` is green.
 - After step 5: the Retired hosts row shows the last request time stop
   advancing.
-- After step 6: the old private host answers 404 or the public name stops resolving, `make render-diff` shows one
+- After step 6: the old private host answers 404 or the public name stops resolving, `make diff` shows one
   route removed and nothing else, and no rule or dashboard names the old
   host (`grep` the tree).
 

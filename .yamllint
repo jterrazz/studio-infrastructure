@@ -1,0 +1,15 @@
+---
+# outside: Helm templates are YAML only after rendering.
+ignore: |
+  src/kubernetes/charts/*/templates/
+  **/node_modules/
+  **/.artifacts/
+  **/.ansible/
+rules:
+  key-duplicates: enable
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false

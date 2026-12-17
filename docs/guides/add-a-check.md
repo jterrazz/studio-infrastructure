@@ -95,7 +95,7 @@ catalog, so bump the chart version and record its digest
 ([Develop](develop.md#before-you-commit)). Then refresh the pages.
 
 ```bash
-make reference && make alerts-reference
+make generate && make generate
 make check
 ```
 

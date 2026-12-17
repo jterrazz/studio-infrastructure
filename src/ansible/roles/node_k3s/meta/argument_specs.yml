@@ -1,0 +1,8 @@
+---
+argument_specs:
+  main:
+    short_description: Validate node k3s inputs
+    options:
+      node_k3s_version:
+        type: str
+        required: true

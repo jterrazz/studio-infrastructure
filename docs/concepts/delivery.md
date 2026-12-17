@@ -132,7 +132,7 @@ window in which every application moves.
 - The workflows: `.github/workflows/` (`main`, `check`, `deploy`, `images`,
   `watch`), described job by job in [CI](../reference/ci.md).
 - The chart's version and digests: `src/kubernetes/charts/manifest/Chart.yaml`
-  and `src/kubernetes/charts/manifest.digests`, guarded by `make chart`.
+  and `src/kubernetes/charts/manifest.digests`, guarded by `make check-chart`.
 - The pinned tools: `versions.yaml` ([Versions](../reference/versions.md)).
 - The shared application workflows:
   [jterrazz/studio-actions](https://github.com/jterrazz/studio-actions).

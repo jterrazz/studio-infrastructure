@@ -1,5 +1,5 @@
 #!/bin/bash
-# invariant: the deploy's last Grafana task (roles/releases, grafana-folders.py) never fails on what
+# invariant: the deploy's last Grafana task (roles/platform_releases, grafana-folders.py) never fails on what
 # Grafana holds, and converges: run against a stand-in of Grafana's folder, search and provisioning
 # API that refuses what Grafana refuses (a folder holding a provisioned dashboard or a rule: 400),
 # from the states production has known, its units renamed to synthetic ones (the platform names no
@@ -16,21 +16,37 @@
 #
 #   ./src/kubernetes/services/telemetry/grafana/tests/grafana-folders.test.sh
 set -euo pipefail
+# outside: the Mac still ships Bash 3.2.
+if ((BASH_VERSINFO[0] >= 5)); then shopt -s inherit_errexit; fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
 SCRIPT="$ROOT/src/kubernetes/services/telemetry/grafana/hooks/folders.py"
 for tool in python3 helmfile yq jq; do
-    command -v "$tool" > /dev/null || { echo "✗ $tool is required"; exit 1; }
+    command -v "$tool" >/dev/null || {
+        echo "✗ $tool is required"; exit 1
+    }
 done
 
 checks=0
 failures=0
 check() {
     checks=$((checks + 1))
-    if "${@:2}"; then echo "  ✓ $1"; else failures=$((failures + 1)); echo "  ✗ $1"; fi
+    if "${@:2}"; then echo "  ✓ $1"; else
+        failures=$((failures + 1))
+        echo "  ✗ $1"
+    fi
 }
-has() { grep -q -- "$2" "$1" || { echo "      no line matches: $2"; sed 's/^/      | /' "$1"; return 1; }; }
-lacks() { ! grep -q -- "$2" "$1" || { echo "      a line matches: $2"; sed 's/^/      | /' "$1"; return 1; }; }
-equals() { [ "$1" = "$2" ] || { echo "      expected: $2"; echo "      actual:   $1"; return 1; }; }
+has() { grep -q -- "$2" "$1" || {
+    echo "      no line matches: $2"
+    sed 's/^/      | /' "$1"; return 1
+}; }
+lacks() { ! grep -q -- "$2" "$1" || {
+    echo "      a line matches: $2"
+    sed 's/^/      | /' "$1"; return 1
+}; }
+equals() { [ "$1" = "$2" ] || {
+    echo "      expected: $2"
+    echo "      actual:   $1"; return 1
+}; }
 
 work=$(mktemp -d)
 server=""
@@ -39,19 +55,20 @@ trap '[ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$work"' EX
 # invariant: run with only the admin variable names the pinned chart gives the alerts sidecar.
 # Hard-coded names in the fixture would hide a rename until the first deploy.
 pod=$(NODE_NAME="test" \
-    helmfile --file "$ROOT/src/kubernetes/helmfile.yaml.gotmpl" --selector name=grafana template --skip-tests \
-    | yq -e -o=json -I=0 'select(.kind == "Deployment" and .metadata.name == "grafana")
+    helmfile --file "$ROOT/src/kubernetes/helmfile.yaml.gotmpl" --selector name=grafana template --skip-tests |
+    yq -e -o=json -I=0 'select(.kind == "Deployment" and .metadata.name == "grafana")
         | .spec.template')
 contact="$ROOT/src/kubernetes/services/telemetry/grafana/upstream/contact-point-slack.yaml"
-checksum=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())' < "$contact")
-check "a contact template change rolls the Grafana pod" equals "$(jq -r '.metadata.annotations["checksum/contact-point"]' <<< "$pod")" "$checksum"
-sidecar=$(jq -e '.spec.containers[] | select(.name == "grafana-sc-alerts") | .env' <<< "$pod")
-username=$(jq -er '.[] | select(.valueFrom.secretKeyRef.name == "grafana-secrets" and .valueFrom.secretKeyRef.key == "admin-user") | .name' <<< "$sidecar")
-password=$(jq -er '.[] | select(.valueFrom.secretKeyRef.name == "grafana-secrets" and .valueFrom.secretKeyRef.key == "admin-password") | .name' <<< "$sidecar")
+checksum=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())' <"$contact")
+observed=$(jq -r '.metadata.annotations["checksum/contact-point"]' <<<"$pod")
+check "a contact template change rolls the Grafana pod" equals "${observed}" "$checksum"
+sidecar=$(jq -e '.spec.containers[] | select(.name == "grafana-sc-alerts") | .env' <<<"$pod")
+username=$(jq -er '.[] | select(.valueFrom.secretKeyRef.name == "grafana-secrets" and .valueFrom.secretKeyRef.key == "admin-user") | .name' <<<"$sidecar")
+password=$(jq -er '.[] | select(.valueFrom.secretKeyRef.name == "grafana-secrets" and .valueFrom.secretKeyRef.key == "admin-password") | .name' <<<"$sidecar")
 
 # outside: the stand-in of Grafana: Grafana's state in $work/state.json (folders, dashboards, rules), served on a free
 # port, with Grafana's refusals. A reload applies every deleteRules of the rule files' folder.
-cat > "$work/grafana.py" << 'EOF'
+cat >"$work/grafana.py" <<'EOF'
 import base64, glob, json, os, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 STATE, RULES_DIR = sys.argv[1], sys.argv[2]
@@ -121,19 +138,31 @@ srv.serve_forever()
 EOF
 
 mkdir -p "$work/rules"
-: > "$work/state.json"
-python3 "$work/grafana.py" "$work/state.json" "$work/rules" > "$work/port" &
+: >"$work/state.json"
+python3 "$work/grafana.py" "$work/state.json" "$work/rules" >"$work/port" &
 server=$!
 disown "$server"
-for _ in $(seq 50); do [ -s "$work/port" ] && break; sleep 0.1; done
+for _ in $(seq 50); do
+    [ -s "$work/port" ] && break
+    sleep 0.1
+done
 GRAFANA_FOLDERS_URL="http://127.0.0.1:$(cat "$work/port")"
 sidecar_env=(env -i "PATH=$PATH" "GRAFANA_FOLDERS_URL=$GRAFANA_FOLDERS_URL" "FOLDER=$work/rules"
     "$username=operator" "$password=test")
 
 # invariant: `state <json>` is all Grafana holds; `provide <uid...>` is every rule file the sidecar wrote.
 state() { python3 -c 'import json,sys; s=json.loads(sys.argv[1]); s.setdefault("log", []); json.dump(s, open(sys.argv[2], "w"))' "$1" "$work/state.json"; }
-provide() { expected=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$@"); rm -f "$work/rules"/*.yaml; printf 'groups:\n' > "$work/rules/units.yaml"; for uid in "$@"; do printf '  - uid: %s\n' "$uid" >> "$work/rules/units.yaml"; done; }
-run() { local code=0; "${sidecar_env[@]}" python3 "$SCRIPT" "$expected" > "$work/$1.out" 2> "$work/$1.err" || code=$?; echo "$code" > "$work/$1.code"; }
+provide() {
+    expected=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$@")
+    rm -f "$work/rules"/*.yaml
+    printf 'groups:\n' >"$work/rules/units.yaml"
+    for uid in "$@"; do printf '  - uid: %s\n' "$uid" >>"$work/rules/units.yaml"; done
+}
+run() {
+    local code=0
+    "${sidecar_env[@]}" python3 "$SCRIPT" "$expected" >"$work/$1.out" 2>"$work/$1.err" || code=$?
+    echo "$code" >"$work/$1.code"
+}
 q() { python3 -c "import json,sys; s=json.load(open('$work/state.json')); print($1)"; }
 tree() { q '" ".join(sorted(f["title"] + "@" + str(next((p["title"] for p in s["folders"] if p["uid"] == f["parent"]), "")) for f in s["folders"]))'; }
 
@@ -165,38 +194,45 @@ state '{"folders": [
   {"uid": "contract-probe-prober-refusing", "folder": "ag7crwuimehvkb"}]}'
 # shellcheck disable=SC2086
 provide host-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag $PROBER_RULES
-printf 'contactPoints:\n  - uid: contact-only\n' > "$work/rules/contact.yaml"
+printf 'contactPoints:\n  - uid: contact-only\n' >"$work/rules/contact.yaml"
 saved=$expected
 expected='["unrelated"]'
 run partial
 check "a partial sidecar cannot delete rules" has "$work/partial.err" "differ from delivered"
 expected=$saved
-printf '  - uid: replaced\n' >> "$work/rules/units.yaml"
+printf '  - uid: replaced\n' >>"$work/rules/units.yaml"
 expected=$(python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])+["replaced"]))' "$saved")
 run stale
 check "an unprovisioned UID blocks cleanup even with extra rules" has "$work/stale.err" "missing or paused"
-check "a failed comparison did not delete anything" equals "$(q 'len(s["log"])')" 0
+observed=$(q 'len(s["log"])')
+check "a failed comparison did not delete anything" equals "${observed}" 0
 # shellcheck disable=SC2086
 provide host-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag $PROBER_RULES
-printf 'contactPoints:\n  - uid: contact-only\n' > "$work/rules/contact.yaml"
+printf 'contactPoints:\n  - uid: contact-only\n' >"$work/rules/contact.yaml"
 run prod
-check "authenticates with the rendered alerts sidecar environment" equals "$(cat "$work/prod.code")" 0
-check "production's state: nothing on stderr" equals "$(cat "$work/prod.err")" ""
+observed=$(cat "$work/prod.code")
+check "authenticates with the rendered alerts sidecar environment" equals "${observed}" 0
+observed=$(cat "$work/prod.err")
+check "production's state: nothing on stderr" equals "${observed}" ""
 check "the contract-probe-prober twin with the provisioned dashboard is left, and says why" has "$work/prod.out" "^left twin folder contract-probe-prober (ag7crwuhnfx1cd) beside ag7crwuimehvkb: it holds dashboards"
 check "no DELETE reached a folder holding a provisioned dashboard" lacks "$work/prod.out" "kept folder"
 check "the orphaned contract-probe-retired rules are deleted" has "$work/prod.out" "^deleted rule contract-probe-retired-callers-failing"
-check "the emptied flat folders are deleted" equals "$(grep -c '^deleted empty folder' "$work/prod.out")" 3
-check "the tree after production's first run" equals "$(tree)" "Services@ ai@Services cli-proxy-api@ai contract-probe-api@ contract-probe-prober@ contract-probe-prober@ contract-probe-web@ platform@telemetry telemetry@Services"
+observed=$(grep -c '^deleted empty folder' "$work/prod.out")
+check "the emptied flat folders are deleted" equals "${observed}" 3
+observed=$(tree)
+check "the tree after production's first run" equals "${observed}" "Services@ ai@Services cli-proxy-api@ai contract-probe-api@ contract-probe-prober@ contract-probe-prober@ contract-probe-web@ platform@telemetry telemetry@Services"
 check "the deploy task reads it as changed (a deletion)" has "$work/prod.out" "^deleted "
-check "no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
+observed=$(q 'len([l for l in s["log"] if "dashboard" in l])')
+check "no dashboard was deleted" equals "${observed}" 0
 run prod2
-check "second run: exits 0" equals "$(cat "$work/prod2.code")" 0
+observed=$(cat "$work/prod2.code")
+check "second run: exits 0" equals "${observed}" 0
 check "second run: deletes nothing (idempotent)" lacks "$work/prod2.out" "^deleted "
 check "second run: names the twin it leaves" has "$work/prod2.out" "^left twin folder contract-probe-prober (ag7crwuhnfx1cd)"
 
 # outside: 2. the applications deployed on 2.2.0: contract-probe-prober, contract-probe-api and contract-probe-web render into
 # Applications/<app>; their flat folders, the twins included, are empty
-state "$(q 'json.dumps(s)' | python3 -c '
+observed=$(q 'json.dumps(s)' | python3 -c '
 import json, sys
 s = json.load(sys.stdin)
 s["folders"] += [{"uid": "ap", "title": "Applications", "parent": None}, {"uid": "apsp", "title": "contract-probe-prober", "parent": "ap"},
@@ -204,13 +240,18 @@ s["folders"] += [{"uid": "ap", "title": "Applications", "parent": None}, {"uid":
 move = {"ag7crwuhnfx1cd": "apsp", "ag7crwuimehvkb": "apsp", "sa": "apsa", "jw": "apjw"}
 for d in s["dashboards"]: d["folder"] = move.get(d["folder"], d["folder"])
 for r in s["rules"]: r["folder"] = move.get(r["folder"], r["folder"])
-print(json.dumps(s))')"
+print(json.dumps(s))')
+state "${observed}"
 run moved
-check "after the applications move: exits 0" equals "$(cat "$work/moved.code")" 0
-check "the empty contract-probe-prober twin is deleted, then the other one" equals "$(grep -c 'contract-probe-prober (ag7crwu' "$work/moved.out")" 2
-check "the tree once every unit moved" equals "$(tree)" "Applications@ Services@ ai@Services cli-proxy-api@ai contract-probe-api@Applications contract-probe-prober@Applications contract-probe-web@Applications platform@telemetry telemetry@Services"
+observed=$(cat "$work/moved.code")
+check "after the applications move: exits 0" equals "${observed}" 0
+observed=$(grep -c 'contract-probe-prober (ag7crwu' "$work/moved.out")
+check "the empty contract-probe-prober twin is deleted, then the other one" equals "${observed}" 2
+observed=$(tree)
+check "the tree once every unit moved" equals "${observed}" "Applications@ Services@ ai@Services cli-proxy-api@ai contract-probe-api@Applications contract-probe-prober@Applications contract-probe-web@Applications platform@telemetry telemetry@Services"
 run moved2
-check "then: a run prints nothing" equals "$(cat "$work/moved2.out")" ""
+observed=$(cat "$work/moved2.out")
+check "then: a run prints nothing" equals "${observed}" ""
 
 # outside: 3. an empty-state rebuild whose race made twins holding dashboards, at every level
 state '{"folders": [
@@ -225,14 +266,19 @@ state '{"folders": [
  "rules": [{"uid": "contract-probe-api-eventloop-lag", "folder": "a1s"}]}'
 provide contract-probe-api-eventloop-lag
 run rebuilt
-check "twins holding dashboards: exits 0" equals "$(cat "$work/rebuilt.code")" 0
-check "twins holding dashboards: nothing on stderr" equals "$(cat "$work/rebuilt.err")" ""
+observed=$(cat "$work/rebuilt.code")
+check "twins holding dashboards: exits 0" equals "${observed}" 0
+observed=$(cat "$work/rebuilt.err")
+check "twins holding dashboards: nothing on stderr" equals "${observed}" ""
 check "the Applications/contract-probe-api twin with the dashboard is left, and says why" has "$work/rebuilt.out" "^left twin folder contract-probe-api (a2s) beside a1s: it holds dashboards"
-check "a twin holding a dashboard made by hand is left, its dashboard kept" equals "$(q '[d["uid"] for d in s["dashboards"] if d["folder"] == "h2"]')" "['by-hand']"
-check "no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
+observed=$(q '[d["uid"] for d in s["dashboards"] if d["folder"] == "h2"]')
+check "a twin holding a dashboard made by hand is left, its dashboard kept" equals "${observed}" "['by-hand']"
+observed=$(q 'len([l for l in s["log"] if "dashboard" in l])')
+check "no dashboard was deleted" equals "${observed}" 0
 check "the empty hand twin is deleted" has "$work/rebuilt.out" "^deleted empty folder hand (h1)"
 run rebuilt2
-check "second run: exits 0, deletes nothing" equals "$(cat "$work/rebuilt2.code") $(grep -c '^deleted ' "$work/rebuilt2.out" || true)" "0 0"
+observed=$(cat "$work/rebuilt2.code")
+check "second run: exits 0, deletes nothing" equals "${observed} $(grep -c '^deleted ' "$work/rebuilt2.out" || true)" "0 0"
 
 # outside: 4. the platform unit moves to the host level (charts/manifest 2.3.0), from production's tree
 # of 2026-12-15 evening. The rules reload first; the dashboards follow at the sidecar's next write.
@@ -258,31 +304,45 @@ print(json.dumps(s))' "$1" "$2" "$PLATFORM_RULES"
 }
 # shellcheck disable=SC2086
 provide $PLATFORM_RULES cli-proxy-api-refresh-failing contract-probe-check-failing
-state "$(prod_evening ho pl)"
+observed=$(prod_evening ho pl)
+state "${observed}"
 run host-mid
-check "host move, rules first: exits 0, nothing on stderr" equals "$(cat "$work/host-mid.code") $(cat "$work/host-mid.err")" "0 "
-check "host move, rules first: Services/telemetry/platform still holds the dashboards and stays" equals "$(tree)" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai contract-probe-legacy@ contract-probe-prober@Applications platform@telemetry telemetry@Services"
-check "host move, rules first: no rule deleted (the uids are kept)" equals "$(q 'len(s["rules"])')" 11
-state "$(prod_evening ho ho)"
+expected=$(cat "$work/host-mid.err")
+observed=$(cat "$work/host-mid.code")
+check "host move, rules first: exits 0, nothing on stderr" equals "${observed} ${expected}" "0 "
+observed=$(tree)
+check "host move, rules first: Services/telemetry/platform still holds the dashboards and stays" equals "${observed}" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai contract-probe-legacy@ contract-probe-prober@Applications platform@telemetry telemetry@Services"
+observed=$(q 'len(s["rules"])')
+check "host move, rules first: no rule deleted (the uids are kept)" equals "${observed}" 11
+observed=$(prod_evening ho ho)
+state "${observed}"
 run host
-check "host move: exits 0" equals "$(cat "$work/host.code")" 0
-check "host move: platform, then telemetry, deleted; Services kept for ai" equals "$(grep '^deleted ' "$work/host.out" | tr '\n' ' ')" "deleted empty folder platform (pl) deleted empty folder telemetry (te) "
-check "host move: the tree" equals "$(tree)" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai contract-probe-legacy@ contract-probe-prober@Applications"
-check "host move: the 4 dashboards and 9 rules are in Host" equals "$(q 'len([d for d in s["dashboards"] if d["folder"] == "ho"]), len([r for r in s["rules"] if r["folder"] == "ho"])')" "4 9"
-check "host move: no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
+observed=$(cat "$work/host.code")
+check "host move: exits 0" equals "${observed}" 0
+observed=$(grep '^deleted ' "$work/host.out" | tr '\n' ' ')
+check "host move: platform, then telemetry, deleted; Services kept for ai" equals "${observed}" "deleted empty folder platform (pl) deleted empty folder telemetry (te) "
+observed=$(tree)
+check "host move: the tree" equals "${observed}" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai contract-probe-legacy@ contract-probe-prober@Applications"
+observed=$(q 'len([d for d in s["dashboards"] if d["folder"] == "ho"]), len([r for r in s["rules"] if r["folder"] == "ho"])')
+check "host move: the 4 dashboards and 9 rules are in Host" equals "${observed}" "4 9"
+observed=$(q 'len([l for l in s["log"] if "dashboard" in l])')
+check "host move: no dashboard was deleted" equals "${observed}" 0
 run host2
-check "host move, second run: prints nothing" equals "$(cat "$work/host2.out")" ""
+observed=$(cat "$work/host2.out")
+check "host move, second run: prints nothing" equals "${observed}" ""
 # outside: an empty-state rebuild whose race made two `Host`: the dashboards in one, the rules in the other
-state "$(prod_evening ho ho | python3 -c '
+observed=$(prod_evening ho ho | python3 -c '
 import json, sys
 s = json.load(sys.stdin)
 s["folders"] = [f for f in s["folders"] if f["uid"] not in ("te", "pl")] + [{"uid": "ho2", "title": "Host", "parent": None}]
 for d in s["dashboards"]:
     if d["uid"].startswith("platform-"): d["folder"] = "ho2"
-print(json.dumps(s))')"
+print(json.dumps(s))')
+state "${observed}"
 run host-twins
 check "Host twins: exits 0, the dashboards twin left and named" has "$work/host-twins.out" "^left twin folder Host (ho2) beside ho: it holds dashboards"
-check "Host twins: no dashboard was deleted" equals "$(q 'len([l for l in s["log"] if "dashboard" in l])')" 0
+observed=$(q 'len([l for l in s["log"] if "dashboard" in l])')
+check "Host twins: no dashboard was deleted" equals "${observed}" 0
 
 echo "$checks checks, $failures failed"
 [ "$failures" = 0 ]

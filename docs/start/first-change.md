@@ -15,7 +15,7 @@ A Mac or Linux machine with the repository cloned, and the command-line
 tools the gates use. Ask the Makefile which ones you have:
 
 ```bash
-make check-tools
+make doctor
 ```
 
 Each line shows a tick or a cross. Also check `python3`, Docker with
@@ -45,7 +45,7 @@ red tree.
 ## 2. See what the cluster would run
 
 ```bash
-make render-diff
+make diff
 ```
 
 This renders every platform unit twice, once at `origin/main` and once in
@@ -68,7 +68,7 @@ Find the `resources` block of its workload and change `memory: 16Mi` to
 `memory: 24Mi`. Save, then ask again what changed:
 
 ```bash
-make render-diff
+make diff
 ```
 
 One workload differs, and the output shows its request going from 16Mi to
@@ -125,7 +125,7 @@ render fail.
 ```bash
 git restore -- src/kubernetes/services/telemetry/health/manifest.yaml \
   src/kubernetes/services/workspace/openknowledge/manifest.yaml
-make render-diff
+make diff
 ```
 
 It ends with `no difference` again.
@@ -133,7 +133,7 @@ It ends with `no difference` again.
 ## What you have learned
 
 - A unit is one folder and one manifest, and a change is usually one line.
-- `make check` is the gate; `make render-diff` is the meaning.
+- `make check` is the gate; `make diff` is the meaning.
 - The schema refuses what it does not know, and names are derived, not
   chosen.
 - A flow between two units is written twice on purpose.

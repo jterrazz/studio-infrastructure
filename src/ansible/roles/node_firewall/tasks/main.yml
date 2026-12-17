@@ -1,0 +1,67 @@
+---
+# invariant: the nft guard is the one firewall; UFW, which repeated part of it, is gone.
+- name: Remove UFW and its rules
+  ansible.builtin.apt:
+    name: ufw
+    state: absent
+    purge: true
+
+- name: Ensure the nftables drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/nftables.d
+    state: directory
+    mode: "0755"
+
+- name: Install the peer-isolation nftables guard
+  ansible.builtin.template:
+    src: nft-guard.conf.j2
+    dest: /etc/nftables.d/studio-guard.conf
+    mode: "0644"
+  notify: Reload the nftables guard
+
+- name: Install the guard's systemd unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/nft-guard.service
+    mode: "0644"
+    content: |
+      # Managed by Ansible (roles/node_access).
+      [Unit]
+      Description=The node's nftables firewall
+      After=network-pre.target
+      Wants=network-pre.target
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/sbin/nft -f /etc/nftables.d/studio-guard.conf
+      ExecStop=/usr/sbin/nft delete table inet studio_guard
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Reload the nftables guard
+
+- name: Enable the nftables guard
+  ansible.builtin.systemd_service:
+    name: nft-guard.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Configure the kernel security parameters
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+  loop: "{{ node_firewall_kernel_params }}"
+
+- name: Disable uncommon network protocols
+  ansible.builtin.blockinfile:
+    path: /etc/modprobe.d/blacklist-protocols.conf
+    create: true
+    mode: "0644"
+    block: |
+      install dccp /bin/true
+      install sctp /bin/true
+      install rds /bin/true
+      install tipc /bin/true

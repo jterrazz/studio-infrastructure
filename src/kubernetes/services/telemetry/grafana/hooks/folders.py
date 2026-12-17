@@ -27,7 +27,9 @@ import urllib.request
 username = os.environ.get("GRAFANA_API_USERNAME")
 password = os.environ.get("GRAFANA_API_PASSWORD")
 if not username or not password:
-    raise SystemExit("Grafana alerts sidecar needs GRAFANA_API_USERNAME and GRAFANA_API_PASSWORD")
+    raise SystemExit(
+        "Grafana alerts sidecar needs GRAFANA_API_USERNAME and GRAFANA_API_PASSWORD"
+    )
 AUTH = base64.b64encode(f"{username}:{password}".encode()).decode()
 RULES_DIR = os.environ.get("FOLDER", "/etc/grafana/provisioning/alerting")
 # value: Grafana beside the sidecar; another only for src/kubernetes/services/telemetry/grafana/tests/grafana-folders.test.sh.
@@ -48,7 +50,9 @@ def call(method, path, body=None):
 def provided_uids():
     """Every rule uid a file of the sidecar's folder names, read as text: a uid is one line."""
     uids = []
-    for path in glob.glob(os.path.join(RULES_DIR, "*.yaml")) + glob.glob(os.path.join(RULES_DIR, "*.yml")):
+    for path in glob.glob(os.path.join(RULES_DIR, "*.yaml")) + glob.glob(
+        os.path.join(RULES_DIR, "*.yml")
+    ):
         with open(path, encoding="utf-8") as handle:
             lines = handle.readlines()
             if not any(line.startswith("groups:") for line in lines):
@@ -66,24 +70,41 @@ def provided_uids():
 # file-provisioned rule refuses the API's DELETE, so a deleteRules document is reloaded once and removed.
 expected = json.loads(sys.argv[1])
 provided = provided_uids()
-if not expected or len(set(expected)) != len(expected) or sorted(provided) != sorted(expected):
+if (
+    not expected
+    or len(set(expected)) != len(expected)
+    or sorted(provided) != sorted(expected)
+):
     raise SystemExit("Alert files differ from delivered ConfigMaps. Refusing cleanup.")
 
 
 def active(rules):
-    return {rule["uid"] for rule in rules if rule.get("provenance") == "file" and not rule.get("isPaused")}
-
+    return {
+        rule["uid"]
+        for rule in rules
+        if rule.get("provenance") == "file" and not rule.get("isPaused")
+    }
 
 
 rules = call("GET", "/api/v1/provisioning/alert-rules")
 if set(expected) - active(rules):
     raise SystemExit("Grafana has missing or paused rules. Refusing cleanup.")
-orphans = [r for r in rules if r.get("provenance") == "file" and r["uid"] not in provided]
+orphans = [
+    r for r in rules if r.get("provenance") == "file" and r["uid"] not in provided
+]
 if provided and orphans:
     cleanup = os.path.join(RULES_DIR, "zz-grafana-folders-cleanup.yaml")
     try:
         with open(cleanup, "w", encoding="utf-8") as handle:
-            json.dump({"apiVersion": 1, "deleteRules": [{"orgId": r["orgID"], "uid": r["uid"]} for r in orphans]}, handle)
+            json.dump(
+                {
+                    "apiVersion": 1,
+                    "deleteRules": [
+                        {"orgId": r["orgID"], "uid": r["uid"]} for r in orphans
+                    ],
+                },
+                handle,
+            )
         call("POST", "/api/admin/provisioning/alerting/reload")
     finally:
         os.remove(cleanup)
@@ -93,7 +114,9 @@ if provided and orphans:
     rules = call("GET", "/api/v1/provisioning/alert-rules")
 
 
-if active(rules) != set(expected) or any(r.get("provenance") == "file" and r.get("isPaused") for r in rules):
+if active(rules) != set(expected) or any(
+    r.get("provenance") == "file" and r.get("isPaused") for r in rules
+):
     raise SystemExit("Grafana alert UIDs still differ from the delivered rules.")
 
 
@@ -103,10 +126,18 @@ def children(parent):
 
 
 def holds_content(uid, ruled, libraries):
-    return uid in ruled or uid in libraries or call("GET", f"/api/search?type=dash-db&folderUIDs={uid}")
+    return (
+        uid in ruled
+        or uid in libraries
+        or call("GET", f"/api/search?type=dash-db&folderUIDs={uid}")
+    )
 
 
-libraries = {e.get("folderUid") for e in call("GET", "/api/library-elements?perPage=1000")["result"]["elements"]}
+libraries = {
+    e.get("folderUid")
+    for e in call("GET", "/api/library-elements?perPage=1000")["result"]["elements"]
+}
+
 
 # 2. Twins. invariant: the rules' folder is kept, since rules move only at a reload. A twin is
 # deleted only when it holds nothing of its own (its subfolders are moved to the kept one first).
@@ -134,19 +165,29 @@ def merge_twins(parent):
                 if twin["uid"] in libraries:
                     held.append("library panels")
                 if held:
-                    print(f"left twin folder {twin['title']} ({twin['uid']}) beside {twins[0]['uid']}: it holds "
-                          f"{' and '.join(held)}; it empties when its unit renders into its derived path")
+                    print(
+                        f"left twin folder {twin['title']} ({twin['uid']}) beside {twins[0]['uid']}: it holds "
+                        f"{' and '.join(held)}; it empties when its unit renders into its derived path"
+                    )
                     kept.append(twin)
                     continue
                 try:
                     for child in children(twin["uid"]):
-                        call("POST", f"/api/folders/{child['uid']}/move", {"parentUid": twins[0]["uid"]})
+                        call(
+                            "POST",
+                            f"/api/folders/{child['uid']}/move",
+                            {"parentUid": twins[0]["uid"]},
+                        )
                     call("DELETE", f"/api/folders/{twin['uid']}")
                 except urllib.error.HTTPError as error:
-                    print(f"left twin folder {twin['title']} ({twin['uid']}): Grafana answered {error.code} {error.read()[:200]!r}")
+                    print(
+                        f"left twin folder {twin['title']} ({twin['uid']}): Grafana answered {error.code} {error.read()[:200]!r}"
+                    )
                     kept.append(twin)
                     continue
-                print(f"deleted twin folder {twin['title']} ({twin['uid']}), kept {twins[0]['uid']}")
+                print(
+                    f"deleted twin folder {twin['title']} ({twin['uid']}), kept {twins[0]['uid']}"
+                )
         for folder in kept:
             merge_twins(folder["uid"])
 

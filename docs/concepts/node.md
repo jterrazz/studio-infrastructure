@@ -54,10 +54,10 @@ playbook has two halves, and CI only ever runs the second.
 
 | Play | Runs from | Roles | Covers |
 | --- | --- | --- | --- |
-| `host.yml` | the Mac only | `base`, `security`, `resolved`, `tailscale`, `k3s`, `backup` | packages, sshd, the firewall, DNS, the tailnet, k3s itself, the backup timers |
-| `platform.yml` | CI on platform changes, or the Mac | `cluster_fixups`, `cloudflare`, `tools`, `releases` | CoreDNS and Traefik's bundled config, the DNS records nobody else owns, then the helmfile |
+| `host.yml` | the Mac only | `machine_orbstack`, `node_base`, `node_storage`, `node_access`, `node_firewall`, `node_updates`, `node_resolved`, `node_tailnet`, `node_k3s`, `node_backup` | packages, sshd, the firewall, DNS, the tailnet, k3s itself, the backup timers |
+| `platform.yml` | CI on platform changes, or the Mac | `platform_staging`, `platform_dns`, `controller_dns`, `platform_tools`, `platform_bootstrap`, `platform_releases` | CoreDNS and Traefik's bundled config, the DNS records nobody else owns, then the helmfile |
 
-After the host bootstrap, `deploy_secrets` fetches deploy secrets on the
+After the host bootstrap, `controller_secrets` fetches deploy secrets on the
 controller. The platform play reuses them or fetches its own subset
 ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
 The node never clones this repository: the platform play packs
@@ -126,4 +126,4 @@ then, a line that mentions `orbctl`, `/mnt/mac` or `eth0` is correct.
 - The pinned versions of k3s and every tool: `versions.yaml`
   ([Versions](../reference/versions.md)).
 - What proves the node: the host contract in `specs/specs/host/`, run by
-  `make test-host` and by every deploy.
+  `make verify VANTAGE=node` and by every deploy.

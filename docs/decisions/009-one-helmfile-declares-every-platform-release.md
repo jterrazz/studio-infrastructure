@@ -34,7 +34,7 @@ is assembled, and it lists none: it reads each
 plus the upstream chart a manifest's `runtime.chart` pins) and the chart
 repositories. The host level is one more unit, `host/manifest.yaml`, of kind
 `Host`, released as `host` in the namespace `host`. Ansible holds no chart
-fact; it applies the file on the node, and `make diff` reads it from the Mac.
+fact; it applies the file on the node, and `make diff-live` reads it from the Mac.
 
 - **It lives in `src/kubernetes/`**, because the node only ever receives that
   subtree (staged to `/tmp/k8s-manifests`) and every path in it is relative.

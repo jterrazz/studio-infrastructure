@@ -1,0 +1,9 @@
+---
+argument_specs:
+  main:
+    short_description: Validate controller secrets inputs
+    options:
+      controller_secrets_scope:
+        type: str
+        choices: [site, platform]
+        default: platform

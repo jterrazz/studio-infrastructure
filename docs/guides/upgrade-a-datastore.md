@@ -31,7 +31,7 @@ and a SQLite file has no server to upgrade.
   loaded by the restore drill, so the upgrade exercises the same path a real
   restore would take.
 
-The procedure is two halves of `src/scripts/postgres-major.sh` around one
+The procedure is two halves of `tools/data/postgres-major.sh` around one
 merge. The script reads no secret: it dumps and loads inside the pod, as
 `POSTGRES_USER`, over the local socket.
 
@@ -58,7 +58,7 @@ sequenceDiagram
 
 ## 1. Check the preconditions
 
-- Last night's export is proved: `make export-drill`
+- Last night's export is proved: `make restore-test`
   ([Back up and restore](back-up-and-restore.md#2-prove-a-night-restores)).
 - No Main run is in progress: a deploy between the two halves would start
   the writers on an empty database at the wrong moment.
@@ -72,7 +72,7 @@ Name the namespace, the PostgreSQL deployment, then every deployment that
 writes to it.
 
 ```bash
-./src/scripts/postgres-major.sh prepare services-workspace plan-postgres plan-api plan-worker plan-web
+./tools/data/postgres-major.sh prepare services-workspace plan-postgres plan-api plan-worker plan-web
 ```
 
 | Unit | PostgreSQL deployment | Writers |
@@ -111,7 +111,7 @@ real write then risks being discarded.
 ## 4. Restore
 
 ```bash
-./src/scripts/postgres-major.sh restore services-workspace plan-postgres plan-api plan-worker plan-web
+./tools/data/postgres-major.sh restore services-workspace plan-postgres plan-api plan-worker plan-web
 ```
 
 `restore` stops the listed writers again and drops databases named in the
@@ -129,8 +129,8 @@ follow Main through Verify before reopening traffic.
 
 - The script ends on `every count identical (<n> tables)` and `writers
   started`.
-- The unit's checks pass in Studio OS, and `make smoke` is green.
-- The next night's export succeeds, and `make export-drill` loads it: the
+- The unit's checks pass in Studio OS, and `make verify` is green.
+- The next night's export succeeds, and `make restore-test` loads it: the
   drill container now uses the new major's image.
 
 The run of 2026-12-16, one unit at a time:

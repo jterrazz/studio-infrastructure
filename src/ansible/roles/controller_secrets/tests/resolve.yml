@@ -1,0 +1,25 @@
+---
+- name: Resolve the folder
+  block:
+    - name: Run the same assignment as the deploy
+      ansible.builtin.include_role:
+        name: controller_secrets
+        tasks_from: assign
+  rescue:
+    - name: Only an incomplete account may fail
+      ansible.builtin.assert:
+        that: scenario.expected is undefined
+        quiet: true
+    - name: Continue with the next folder
+      ansible.builtin.set_fact:
+        controller_secrets_rejected: "{{ scenario.name }}"
+
+- name: Check both accounts or require rejection
+  ansible.builtin.assert:
+    that:
+      - >-
+        (controller_secrets_rejected | default('') == scenario.name) if scenario.expected is undefined else
+        (registry_push_username == scenario.expected ~ '-user' and
+         registry_push_password == scenario.expected and
+         registry_pull_username == 'pull-user' and registry_pull_password == 'pull')
+    quiet: true

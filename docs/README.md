@@ -130,8 +130,8 @@ The same pages, grouped by the part of the system they describe.
 | [CI](reference/ci.md) | The workflows and what triggers each | written |
 | [External pairs](reference/external-pairs.md) | The few facts half outside the repository | written |
 
-Generated pages are rewritten by `make reference` and
-`make alerts-reference`, and `make check` fails when one is behind its
+Generated pages are rewritten by `make generate` and
+`make generate`, and `make check` fails when one is behind its
 source.
 
 ## Decisions

@@ -5,6 +5,6 @@
 set -eu
 [ -d /data/.git ] || git clone https://github.com/jterrazz/studio-knowledge.git /data
 cd /data
-[ -d .ok ] || node /usr/local/lib/node_modules/@inkeep/open-knowledge/dist/cli.mjs init --no-mcp --no-skills < /dev/null
+[ -d .ok ] || node /usr/local/lib/node_modules/@inkeep/open-knowledge/dist/cli.mjs init --no-mcp --no-skills </dev/null
 mkdir -p .ok/local
-[ -f .ok/local/config.yml ] || printf 'autoSync:\n  mode: full\n' > .ok/local/config.yml
+[ -f .ok/local/config.yml ] || printf 'autoSync:\n  mode: full\n' >.ok/local/config.yml

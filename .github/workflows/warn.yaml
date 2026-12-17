@@ -1,12 +1,17 @@
 name: Warn
 
 on:
-  workflow_run:
+  # hazard: notification only. No checkout, artifacts or code from the triggering run.
+  workflow_run:  # zizmor: ignore[dangerous-triggers]
     workflows: [Main, Check, Deploy, Images, Watch]
     branches: [main]
     types: [completed]
 
 permissions: {}
+
+concurrency:
+  group: notify-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
 
 jobs:
   warn:
@@ -16,7 +21,7 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event))
     permissions:
-      id-token: write
+      id-token: write # OIDC for the job’s infrastructure connection
     runs-on: ubuntu-26.04-arm
     steps:
       # hazard: a workflow_run job has OIDC access. Never check out the triggering revision.

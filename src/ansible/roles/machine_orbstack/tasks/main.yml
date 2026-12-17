@@ -1,0 +1,52 @@
+---
+# hazard: k3s crashloops without /dev/kmsg, which some VMs lack.
+- name: Check for /dev/kmsg
+  ansible.builtin.stat:
+    path: /dev/kmsg
+  register: machine_orbstack_kmsg_dev
+
+- name: Backfill /dev/kmsg
+  when: not machine_orbstack_kmsg_dev.stat.exists
+  block:
+    - name: Persist the /dev/kmsg symlink
+      ansible.builtin.copy:
+        dest: /etc/tmpfiles.d/orbstack-kmsg.conf
+        content: "L /dev/kmsg - - - - /dev/console\n"
+        mode: "0644"
+
+    - name: Create /dev/kmsg now
+      ansible.builtin.file:
+        src: /dev/console
+        dest: /dev/kmsg
+        state: link
+        force: true
+
+# value: every virtio-blk FLUSH is an F_FULLFSYNC on the Mac; runtime-only, so set at boot (ADR-008).
+- name: Install the virtio-blk write-through unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/virtio-blk-write-through.service
+    mode: "0644"
+    content: |
+      # Managed by Ansible (roles/node_base).
+      [Unit]
+      Description=Stop sending FLUSH to virtio-blk disks (each one is an F_FULLFSYNC on the Mac)
+      DefaultDependencies=no
+      After=local-fs.target
+      Before=k3s.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/bin/sh -c 'for f in /sys/block/vd*/queue/write_cache; do echo "write through" > "$f"; done'
+      ExecStop=/bin/sh -c 'for f in /sys/block/vd*/queue/write_cache; do echo "write back" > "$f"; done'
+
+      [Install]
+      WantedBy=multi-user.target
+  register: machine_orbstack_virtio_blk_unit
+
+- name: Enable the virtio-blk write-through unit
+  ansible.builtin.systemd_service:
+    name: virtio-blk-write-through.service
+    enabled: true
+    state: "{{ 'restarted' if machine_orbstack_virtio_blk_unit.changed else 'started' }}"
+    daemon_reload: true

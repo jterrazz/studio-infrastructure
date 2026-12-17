@@ -51,7 +51,7 @@ tests:
     values: ["../ci/service-workloads-values.yaml"]
     release: {"name": "ci-unit", "namespace": "services-workspace"}
     # hazard: hostPath.type is immutable: a flag that switched it would refuse the next deploy
-    # without it. A node's first deploy creates the directories instead (roles/releases).
+    # without it. A node's first deploy creates the directories instead (roles/platform_releases).
     set:
       context.createVolumes: true
     asserts:
@@ -61,7 +61,7 @@ tests:
   - it: exports every volume each night unless its manifest says otherwise, on the volume itself
     values: ["../ci/service-workloads-values.yaml"]
     release: {"name": "ci-unit", "namespace": "services-workspace"}
-    # invariant: the export on the node holds no list: it reads this annotation (roles/backup).
+    # invariant: the export on the node holds no list: it reads this annotation (roles/node_backup).
     set:
       storage.postgres.backup: none
     asserts:

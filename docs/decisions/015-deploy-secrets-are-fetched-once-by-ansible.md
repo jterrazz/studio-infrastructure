@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
-Revised 2026-12-16: the list is `group_vars/all/deploy-secrets.yml`, read by the `deploy_secrets` role, and the registry has a push pair and a pull pair.
+Revised 2026-12-16: the list is `group_vars/all/deploy-secrets.yml`, read by the `controller_secrets` role, and the registry has a push pair and a pull pair.
 
 Written 2026-10-24 from the comments in `group_vars`, `src/ansible/roles/secrets`,
 `roles/platform` and the app chart's registry pull-secret tests (commits
@@ -25,7 +25,7 @@ release Secrets and `helm get values`.
 ## Decision
 
 - **The deploy's secrets are one list**, `infisical_secrets` in
-  `group_vars/all/deploy-secrets.yml`, fetched by `roles/deploy_secrets` on
+  `group_vars/all/deploy-secrets.yml`, fetched by `roles/controller_secrets` on
   the controller (the laptop or the runner)
   before any role runs, failing on a missing key before anything deploys.
   Each folder is fetched explicitly, never recursively, so short key names

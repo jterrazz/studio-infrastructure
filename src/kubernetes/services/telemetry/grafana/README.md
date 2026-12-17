@@ -51,7 +51,7 @@ flowchart LR
 - **Notifications.** The relay receives incidents grouped by folder and
   alert name. The relay keeps one Slack message per incident and resolves it in place.
 - **The cleanup hook.** `hooks/folders.py` runs inside the alerts sidecar after each
-  deploy (`roles/releases`). It deletes rules no file provides any more, merges twin
+  deploy (`roles/platform_releases`). It deletes rules no file provides any more, merges twin
   folders of one title, and removes emptied folders. It never deletes a dashboard.
 
 ## Boundaries
@@ -109,7 +109,7 @@ flowchart LR
   stores a credential.
 - Both contact points use the relay. One handles incidents, the other only
   the watchdog ([rollout status](../../../../../docs/guides/connect-alert-monitors.md#rollout-status)).
-- `tests/engine.py` (`make test-alert-engine`) provisions the real rule files into a
+- `tests/engine.py` (`make test`) provisions the real rule files into a
   real Grafana in a container and checks evaluation and webhook delivery against
   `tests/receiver.py`. `tests/grafana-folders.test.sh` proves the cleanup hook.
 

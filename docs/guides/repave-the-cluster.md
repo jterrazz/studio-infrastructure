@@ -64,7 +64,7 @@ make -s redeploy-apps FLEET="$fleet"
 
 Use [Back up and restore](back-up-and-restore.md) to check the latest
 export, including Grafana. Inspect the snapshot listing with
-`make backup ARGS=--verify`. Independently check the entire archive on the
+`make backup MODE=verify`. Independently check the entire archive on the
 Mac. Set `IDENTITY_FILE` to the protected age identity file and `SNAPSHOT`
 to the archive you intend to use. Stop on any error or missing volume.
 
@@ -86,11 +86,11 @@ orb -m studio-infrastructure -u root /usr/local/bin/k3s-killall.sh
 First verify that the Mac share still holds every expected volume.
 The registry must be there too. The snapshot excludes it. A new VM has
 no local Grafana database directory, and a `Directory` PV cannot create
-one. Create the VM as in `src/scripts/deploy.sh` and prepare that one
+one. Create the VM as in `tools/deliver/deploy.sh` and prepare that one
 disposable path before the platform play.
 
 ```bash
-make destroy
+make destroy CONFIRM=studio-infrastructure
 orbctl create -a arm64 debian:trixie studio-infrastructure
 grafana=src/kubernetes/services/telemetry/grafana/manifest.yaml
 directory=$(yq -er '.storage.data.path' "$grafana")
@@ -128,7 +128,8 @@ compare all data counts before admitting traffic.
 
 ```bash
 helm list -A --failed          # empty
-make test                      # the platform contract, then the node itself
+make verify
+make verify VANTAGE=node
 kubectl get pv                 # every volume Bound, Retain
 ```
 
@@ -143,5 +144,5 @@ the cluster's signing key, which a rebuilt cluster replaces.
 | Every private hostname breaks | the new VM joined as `studio-infrastructure-2` | [the identity collision](operate.md#tailscale-identity-collision) |
 | Every MCP client gets 401 | the cluster signs ServiceAccount tokens with a new key | update the gateway's JWKS (`kubectl get --raw /openid/v1/jwks`) and mint the client tokens again, as the agentgateway README says |
 | A stateful pod stays Pending | its volume's directory is missing on the Mac | restore it from an export; never create it empty beside lost data |
-| `orbctl create` fails or the VM has no DNS | an OrbStack image change | read the hazards in `src/scripts/deploy.sh` and the `base` and `resolved` roles |
+| `orbctl create` fails or the VM has no DNS | an OrbStack image change | read the hazards in `tools/deliver/deploy.sh` and the `base` and `resolved` roles |
 | An application stays absent | its dispatch failed | run its Deploy workflow by hand in its repository |

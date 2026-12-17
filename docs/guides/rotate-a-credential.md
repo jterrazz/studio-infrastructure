@@ -40,10 +40,10 @@ flowchart LR
 | --- | --- |
 | Any Infisical-held secret of a unit | Change it in Infisical. The chart sets `syncConfig.resyncInterval: 5m`. Verify reconciliation before restarting anything. Then restart the workloads that read it. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n services-networking`. |
-| `CLOUDFLARE_DNS01_TOKEN` | A new token (Zone, DNS, Edit on `jterrazz.com`) in `/host`, then `make deploy-platform`, which rewrites `cloudflare-api-token`; revoke the old one. |
+| `CLOUDFLARE_DNS01_TOKEN` | A new token (Zone, DNS, Edit on `jterrazz.com`) in `/host`, then `make deploy LAYER=platform`, which rewrites `cloudflare-api-token`; revoke the old one. |
 | `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on every public zone; Account, Cloudflare Tunnel, Edit) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n services-networking`; revoke the old one. |
 | The registry accounts | Two accounts overlapping, never a swap: [step 2](#2-rotate-the-registry-accounts). |
-| The CI deploy SSH key | `ssh-keygen -t ed25519`, the public half into `security_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy` (a host role, so never from CI). |
+| The CI deploy SSH key | `ssh-keygen -t ed25519`, the public half into `node_access_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy` (a host role, so never from CI). |
 | The MCP client tokens | Mint a new ServiceAccount token with the audience `gateway-mcp`, as the agentgateway README describes; the old one remains valid until expiry. For a leak, change the allowed client identity as well. |
 
 Why two Cloudflare tokens: the DNS01 one is cert-manager's alone and edits
@@ -88,7 +88,7 @@ value: read it from Infisical and pass it through the environment.
    from Infisical alone. Restart the registry, then list the names again.
 
    ```bash
-   gh workflow run main.yaml -R jterrazz/studio-infrastructure   # or make deploy-platform
+   gh workflow run main.yaml -R jterrazz/studio-infrastructure   # or make deploy LAYER=platform
    kubectl rollout restart deploy/zot -n services-registry
    ```
 
@@ -98,7 +98,7 @@ while both accounts are live, and only then.
 ## Prove it
 
 - `kubectl get infisicalsecret -A`: every resource `Ready`.
-- `make smoke` green, and the unit that reads the secret passes its checks.
+- `make verify` green, and the unit that reads the secret passes its checks.
 - For the registry: an application's Deploy pushes and the node pulls
   (`kubectl get pod -A | grep ImagePull` is empty).
 - The old credential is revoked at its issuer, not only removed here.

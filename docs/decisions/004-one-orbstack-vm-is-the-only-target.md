@@ -30,7 +30,7 @@ a resolver (0.250.250.200) that silently drops queries.
 ## Decision
 
 There is one target: an OrbStack VM on the Mac, created by
-`src/scripts/deploy.sh` (`orbctl`) when absent and configured by Ansible. There is
+`tools/deliver/deploy.sh` (`orbctl`) when absent and configured by Ansible. There is
 no provisioning state and no `target` branch anywhere.
 
 - **The image is pinned and repaired, not tolerated.** `debian:trixie` is
@@ -66,7 +66,7 @@ no provisioning state and no `target` branch anywhere.
 - **Data lives on the Mac.** `/srv/studio/volumes`, the root of every
   persistent PV, is a symlink into OrbStack's share of the Mac home
   (`~/studio/volumes`), created by `deploy.sh` before the VM, so the data
-  survives `make destroy`.
+  survives `make destroy CONFIRM=studio-infrastructure`.
 - **The records Pulumi made are converged by the platform deploy**
   (`dns_records`, see [the private-hostnames record](012-private-hostnames-are-wildcard-zones.md)).
 

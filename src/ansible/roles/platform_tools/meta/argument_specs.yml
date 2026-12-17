@@ -1,0 +1,14 @@
+---
+argument_specs:
+  main:
+    short_description: Validate platform tools inputs
+    options:
+      platform_tools_helm_version:
+        type: str
+        required: true
+      platform_tools_helmfile_version:
+        type: str
+        required: true
+      platform_tools_helm_diff_version:
+        type: str
+        required: true

@@ -7,10 +7,12 @@
 # docs/remote-control/methods/docker.mdx, features/git/sync.mdx). Copying git and its libraries
 # into a distroless runtime would be a hand-kept list of shared objects; the slim image of the
 # same Debian release the standard builds on is the honest runtime.
-FROM node:24-trixie-slim AS runtime
+FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS runtime
 
 # value: git, the hard boot requirement; gh, the credential source (GH_TOKEN from the environment);
 # ca-certificates for both. Nothing else: no compiler, no editor, no curl.
+# outside: Debian replaces security revisions in its live package indexes.
+# hadolint ignore=DL3008
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git gh ca-certificates \
  && rm -rf /var/lib/apt/lists/*

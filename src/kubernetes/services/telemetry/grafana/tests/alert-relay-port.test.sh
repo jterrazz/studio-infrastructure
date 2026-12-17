@@ -9,22 +9,24 @@ FIXTURE="$CHART/ci/shared-relay-values.yaml"
 CONTACT="$GRAFANA/upstream/contact-point-slack.yaml"
 
 connection=$(yq -o=json '.connections.consumes[] | select(has("application"))' "$GRAFANA/manifest.yaml")
-app=$(jq -er '.application' <<< "$connection")
+app=$(jq -er '.application' <<<"$connection")
 APP="$app" yq -e '.applications | has(strenv(APP))' "$TREE/policy/applications.yaml" >/dev/null
 namespace=$(yq -r '.application.namespace' "$CHART/files/names.yaml" | sed "s/%s/$app/;s/%s/prod/")
 port=$(yq -er '.runtime[].port' "$FIXTURE")
-jq -e --argjson port "$port" '.ports | index($port) != null' <<< "$connection" >/dev/null
+jq -e --argjson port "$port" '.ports | index($port) != null' <<<"$connection" >/dev/null
 
 # invariant: render the shared relay fixture under the registered application's name.
-service=$(APP="$app" yq '.identity.name = strenv(APP) | .runtime = {strenv(APP): .runtime[]} | .health.probes = {strenv(APP): .health.probes[]}' "$FIXTURE" \
-    | helm template "$namespace" "$CHART" -n "$namespace" -f - \
-    --set context.environment=prod \
-    --set "context.image=registry.internal.jterrazz.com/$app@sha256:0000000000000000000000000000000000000000000000000000000000000000" \
-    | yq -e -o=json 'select(.kind == "Service")')
+service=$(APP="$app" yq '.identity.name = strenv(APP) | .runtime = {strenv(APP): .runtime[]} | .health.probes = {strenv(APP): .health.probes[]}' "$FIXTURE" |
+    helm template "$namespace" "$CHART" -n "$namespace" -f - \
+        --set context.environment=prod \
+        --set "context.image=registry.internal.jterrazz.com/$app@sha256:0000000000000000000000000000000000000000000000000000000000000000" |
+    yq -e -o=json 'select(.kind == "Service")')
 jq -e --arg app "$app" --arg ns "$namespace" --argjson port "$port" '
     .metadata.name == $app and (.metadata.namespace // $ns) == $ns and
     any(.spec.ports[]; .port == $port and .targetPort == $port)
-' <<< "$service" >/dev/null || { echo "No relay Service at $app.$namespace:$port"; exit 1; }
+' <<<"$service" >/dev/null || {
+    echo "No relay Service at $app.$namespace:$port"; exit 1
+}
 
 # invariant: the old UID must be removed from existing installations as well.
 yq -o=json '.' "$CONTACT" | jq -e --arg url "http://$app.$namespace.svc.cluster.local:$port/grafana" '

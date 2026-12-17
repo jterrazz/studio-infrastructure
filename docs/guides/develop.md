@@ -19,8 +19,8 @@ the estate has its own guide: [a service](add-a-service.md),
 
 ```mermaid
 flowchart LR
-  E["Edit the source<br/>(manifest, policy, template, role)"] --> G["make generate<br/>make reference"]
-  G --> R["make render-diff<br/>what the cluster would run"]
+  E["Edit the source<br/>(manifest, policy, template, role)"] --> G["make generate<br/>make generate"]
+  G --> R["make diff<br/>what the cluster would run"]
   R --> C["make check<br/>what CI runs on the tree"]
   C --> P["Pull request<br/>Check + upgrade test on k3d"]
   P --> M["Merge: Main deploys<br/>and verifies"]
@@ -30,9 +30,9 @@ flowchart LR
    folder, any snapshot and any generated reference page is rewritten by its
    generator.
 2. **Regenerate**: `make generate` (the catalog, the grants, the gateway's
-   server list, both kubeconform schemas), `make reference` and
-   `make alerts-reference` (the generated pages of the manual).
-3. **Read the render**: `make render-diff` compares what the tree renders
+   server list, both kubeconform schemas), `make generate` and
+   `make generate` (the generated pages of the manual).
+3. **Read the render**: `make diff` compares what the tree renders
    with a git ref, with no cluster. Read it before any change that touches a
    name, a port or a volume: its first section is the volumes, and a line
    that differs there is a datastore that would start empty.
@@ -50,7 +50,7 @@ green check, a change owes:
   `charts/manifest` (templates, schema, `values.yaml`, anything under
   `files/`: the names, the catalog, the grants) bumps `version:` in its
   `Chart.yaml`, adds a line to its `CHANGELOG.md` and records the new digest
-  in `charts/manifest.digests` (`make chart ARGS="digest src/kubernetes/charts/manifest"`).
+  in `charts/manifest.digests` (`make chart-digest`).
   The registry never takes a version twice, so a forgotten bump fails the
   next deploy, loudly ([Release](release.md#2-publish-the-chart)).
 - **A regenerated catalog, when a Service's exposure changes.** `make
@@ -146,13 +146,13 @@ twice is the point, not a duplication.
   Role `defaults/` hold what nobody should touch.
 - **Tool pins live in `versions.yaml`**, each with the digest of its
   archives. The plays read it with `vars_files`, CI installs binaries with
-  `src/scripts/tools.sh`, and the upgrade test derives its k3s image from
-  it. After an edit, `make tools` refreshes the pip and Galaxy inputs and
+  `tools/checks/toolchain.sh`, and the upgrade test derives its k3s image from
+  it. After an edit, `make generate` refreshes the pip and Galaxy inputs and
   `make check-versions` refuses stale ones. Unit images and upstream charts
   stay in their manifests.
 - **A role is one responsibility against one system.** The host play is
   `base`, `security`, `resolved`, `tailscale`, `k3s`, `backup`; the
-  platform play is `cluster_fixups` (CoreDNS and the objects of no
+  platform play is `platform_dns` (CoreDNS and the objects of no
   release), `cloudflare` (the records nothing else creates), `tools` (the
   node's helm and helmfile) and `releases` (every helmfile pass, with
   `bootstrap` for the Secrets Infisical cannot provide).
@@ -170,7 +170,7 @@ twice is the point, not a duplication.
   `claims`, then every release
   ([ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md)).
   One release is redeployed with
-  `./src/scripts/helmfile.sh apply -l name=<release>`.
+  `./tools/deliver/helmfile.sh apply -l name=<release>`.
 - **CI never runs the host layer**: those roles restart sshd and tailscaled
   under the runner's own session, and creating the VM is `orbctl` on the
   Mac. A change under a host role ships with `make deploy`.
@@ -183,7 +183,7 @@ twice is the point, not a duplication.
 
 The OrbStack image has quirks a stock server does not: `orb create debian`
 is bookworm, `orbctl create -u root` is broken, sshd is absent, the DHCP
-resolver drops queries. `src/scripts/deploy.sh` and the `base` and
+resolver drops queries. `tools/deliver/deploy.sh` and the `base` and
 `resolved` roles repair each, and every OrbStack image change is a review of
 them ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
 Storage tuning on this node spends fewer fsyncs, never fewer bytes: a guest
@@ -222,7 +222,7 @@ The whole picture is [Node](../concepts/node.md).
 
 | Name | Type | Content | Proxied |
 | --- | --- | --- | --- |
-| `*.internal` | CNAME | the node's tailnet name (`tailscale_dns_hostname`) | no |
+| `*.internal` | CNAME | the node's tailnet name (`node_tailnet_dns_hostname`) | no |
 | `*.staging` | CNAME | the node's tailnet name | no |
 | `tunnel` | CNAME | `<tunnel id>.cfargotunnel.com`, the tunnel token's `t` field | yes |
 
@@ -253,9 +253,9 @@ The manual is checked like code, and part of it is generated.
   `guides/`, `concepts/`, `reference/`) beside `decisions/`. Every page is
   linked from `docs/README.md`; a page with no row fails the check.
 - **Generated pages.** A reference page whose source is a file is written
-  by a program: `make reference` renders the pages read off the names
+  by a program: `make generate` renders the pages read off the names
   grammar, the policy, the manifests and `versions.yaml`, and
-  `make alerts-reference` renders the alert catalogue from the rule files,
+  `make generate` renders the alert catalogue from the rule files,
   the Records and each unit README's `## Alerts` section. `make check`
   fails when a committed page is behind its source. Edit the source, never
   the page; a generated region sits between `GENERATED` markers.
@@ -272,7 +272,7 @@ The manual is checked like code, and part of it is generated.
 
 ## Prove it
 
-`make check` is green, `make render-diff` shows only what you meant to
+`make check` is green, `make diff` shows only what you meant to
 change, and the pull request's Check, upgrade test included, passes
 ([Test](test.md)).
 
@@ -281,7 +281,7 @@ change, and the pull request's Check, upgrade test included, passes
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
 | `make check-generated` fails | a derived file is behind its source | `make generate`, commit the result |
-| `make chart` fails on the digest | the package changed without a version bump | bump `Chart.yaml`, record the digest |
+| `make check-chart` fails on the digest | the package changed without a version bump | bump `Chart.yaml`, record the digest |
 | A snapshot fails | the render changed | read the diff; if intended, `helm unittest -u` |
 | `make check-docs` names a page | a prose gate or a dead link | the finding carries its line and its rule |
 | `render-diff` shows one object removed and one added | a rename: objects are matched by namespace and name | read both halves as one change |

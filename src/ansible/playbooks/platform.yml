@@ -18,7 +18,7 @@
     # `apply` hands `always` to the included tasks so a `--tags` run still has its secrets.
     - name: Fetch the deploy's secrets from Infisical
       ansible.builtin.include_role:
-        name: deploy_secrets
+        name: controller_secrets
         apply:
           tags: [always]
       when: cloudflare_records_token is not defined
@@ -32,58 +32,30 @@
         manifest_dir: "/tmp/k8s-manifests-{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_lowercase', 'digits'], length=8) }}"
       tags: [always]
 
-    # invariant: staging and its cleanup change nothing deployed, so they run in a check run too,
-    # and a quiet deploy reports changed=0.
-    - name: Create the manifest directory on the node
-      ansible.builtin.file:
-        path: "{{ manifest_dir }}"
-        state: directory
-        mode: "0755"
-      changed_when: false
-      check_mode: false
+    - name: Prepare the manifest tree
+      ansible.builtin.import_role:
+        name: platform_staging
       tags: [always]
-
-    # value: one archive, not one round trip per file: the per-file copy was 266s of a 6-minute CI deploy.
-    - name: Pack src/kubernetes on the controller
-      community.general.archive:
-        path:
-          - "{{ (playbook_dir ~ '/../../kubernetes') | realpath }}"
-        dest: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/studio-platform.tgz"
-        mode: "0600"
-      delegate_to: localhost
-      become: false
-      run_once: true
-      changed_when: false
-      check_mode: false
-      tags: [always]
-
-    - name: Unpack it on the node
-      ansible.builtin.unarchive:
-        src: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/studio-platform.tgz"
-        dest: "{{ manifest_dir }}"
-      changed_when: false
-      check_mode: false
-      tags: [always]
-
-  roles:
-    - role: cluster_fixups
+    - name: Configure the bundled ingress controller
+      ansible.builtin.import_tasks: "{{ playbook_dir }}/../../kubernetes/services/networking/traefik/hooks/converge.yml"
       tags: [cluster]
-    - role: cloudflare
+  roles:
+    - role: platform_dns
+      tags: [cluster]
+    - role: controller_dns
       tags: [cloudflare]
-    - role: tools
+    - role: platform_tools
       vars:
-        helm_version: "{{ tools.helm.version }}"
-        helm_diff_version: "{{ tools['helm-diff'].version }}"
-        helmfile_version: "{{ tools.helmfile.version }}"
+        platform_tools_helm_version: "{{ tools.helm.version }}"
+        platform_tools_helm_diff_version: "{{ tools['helm-diff'].version }}"
+        platform_tools_helmfile_version: "{{ tools.helmfile.version }}"
       tags: [helm]
-    - role: releases
+    - role: platform_releases
       tags: [releases]
 
   post_tasks:
-    - name: Remove the staged manifests
-      ansible.builtin.file:
-        path: "{{ manifest_dir }}"
-        state: absent
-      changed_when: false
-      check_mode: false
+    - name: Remove this run's staging files
+      ansible.builtin.import_role:
+        name: platform_staging
+        tasks_from: cleanup
       tags: [always]

@@ -74,7 +74,7 @@ With nothing stored. The deploy job's GitHub OIDC token, audience
 `studio-infrastructure`, is accepted by the API server for a workflow of a
 `jterrazz` repository running on `main` or on a `v*` tag, as the user
 `github:jterrazz/<repo>`
-([the issuer rules](../../src/ansible/roles/k3s/templates/authentication.yaml.j2),
+([the issuer rules](../../src/ansible/roles/node_k3s/templates/authentication.yaml.j2),
 [ADR-017](../decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md)).
 The rules hold the account's id as well as its name, so a renamed or
 re-registered account mints nothing the API server accepts.

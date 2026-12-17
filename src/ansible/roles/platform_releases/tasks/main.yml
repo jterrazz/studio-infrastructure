@@ -1,0 +1,48 @@
+---
+# invariant: every helmfile release, in four passes: `pass: cluster` (the namespaces, which the
+# next Secrets land in; a repave has none yet), the Secrets Infisical cannot provide,
+# `pass: operators` (the CRDs), the ClusterIssuers, `pass: claims` (the volumes and Secrets later
+# passes mount), then every release (ADR-009). The helmfile derives each release and its pass
+# from services/<capability>/<service>/manifest.yaml and host/manifest.yaml; nothing here names a
+# service's folder but the three objects a release cannot write.
+- name: Install the cluster's own objects
+  ansible.builtin.include_tasks: apply.yml
+  vars:
+    helmfile_pass: cluster
+
+- name: Provide credentials before the operators start
+  ansible.builtin.import_role:
+    name: platform_bootstrap
+
+- name: Install cert-manager and the Infisical operator
+  ansible.builtin.include_tasks: apply.yml
+  vars:
+    helmfile_pass: operators
+
+- name: Reconcile the certificate issuers
+  ansible.builtin.import_tasks: "../../../../kubernetes/services/networking/cert-manager/hooks/converge.yml"
+
+# hazard: only on a node that holds no data yet (`-e platform_create_volumes=true`, a machine's
+# very first deploy). A Service's volume refuses a directory that is missing, always: on a node
+# that holds data a missing directory is a wrong path, and creating it would start a datastore
+# empty beside its data (charts/manifest, Storage). The catalog holds every Service's directories.
+- name: Create the volume directories of a node's first deploy
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: >-
+    {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/charts/manifest/files/generated/catalog.yaml') | from_yaml)
+       | map(attribute='spec.volumePaths', default=[]) | flatten | sort }}
+  when: platform_create_volumes | default(false) | bool
+
+- name: Install the platform releases
+  ansible.builtin.include_tasks: apply.yml
+  vars:
+    helmfile_pass: claims
+
+- name: Apply every platform release
+  ansible.builtin.include_tasks: apply.yml
+
+- name: Verify the alert rules and reconcile their folders
+  ansible.builtin.import_tasks: "../../../../kubernetes/services/telemetry/grafana/hooks/converge.yml"

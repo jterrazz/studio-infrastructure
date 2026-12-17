@@ -5,7 +5,7 @@ import { review } from './__setup__/review.ts';
 import type { Access } from './__setup__/review.ts';
 
 // invariant: a repository that owns no namespace: what it may do is what the GROUP may, which every
-// jterrazz repository's CI holds (src/ansible/roles/k3s/templates/authentication.yaml.j2).
+// jterrazz repository's CI holds (src/ansible/roles/node_k3s/templates/authentication.yaml.j2).
 const ANY_REPOSITORY = {
     groups: ['github-actions:jterrazz', 'system:authenticated'],
     user: 'github:jterrazz/platform-contract-probe',

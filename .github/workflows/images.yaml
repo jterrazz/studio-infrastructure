@@ -12,6 +12,10 @@ on:
   workflow_call:
   workflow_dispatch:
 
+concurrency:
+  group: platform-images
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -26,6 +30,8 @@ jobs:
       images: ${{ steps.plan.outputs.images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # invariant: derived from the tree, like the releases: no list of images here. A unit's image
       # is the one its manifest pulls from the in-house registry under the unit's own name.
@@ -66,7 +72,7 @@ jobs:
     # workflow can only narrow what its caller grants, so the calling job grants it too.
     permissions:
       contents: read
-      id-token: write
+      id-token: write # OIDC for the job’s infrastructure connection
     # invariant: one publication of a tag at a time, never cancelled.
     concurrency:
       group: image-${{ matrix.image.unit }}-${{ matrix.image.tag }}
@@ -77,6 +83,8 @@ jobs:
         image: ${{ fromJSON(needs.plan.outputs.images) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Connect to infrastructure
         uses: jterrazz/studio-actions/actions/connect-infra@7ad5c86a4cbc0b20dae398a2208cc3298c332fcb

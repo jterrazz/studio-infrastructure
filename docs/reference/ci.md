@@ -83,7 +83,7 @@ group `deploy-platform` queues, never cancels).
    token, reaches the node over SSH with the deploy key, and runs
    `platform.yml`. Then the host contract (`specs/specs/host`) runs against
    the node.
-3. **Publish manifest.** `src/scripts/chart.sh publish` pushes the chart
+3. **Publish manifest.** `tools/deliver/chart.sh publish` pushes the chart
    version if the registry lacks it, and refuses one whose digest is not the
    line of `manifest.digests`.
 4. **Verify.** The Watch jobs: a deploy is green only once the platform
