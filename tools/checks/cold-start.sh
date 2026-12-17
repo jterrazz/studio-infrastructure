@@ -21,8 +21,12 @@ after=$(kubectl get ns policies-inside -o jsonpath='{.metadata.uid}')
 kubectl wait --for=condition=Ready nodes --all --timeout=120s
 kubectl -n policies-inside wait --for=condition=Ready pod --all --timeout=120s
 # invariant: a stale Ready condition cannot stand in for a live workload.
-ip=$(kubectl -n policies-inside get pod server -o jsonpath='{.status.podIP}')
-[[ -n $ip ]]
-response=$(kubectl -n policies-inside exec client -- wget -q -T 5 -O - "http://$ip:3000")
-[[ $response == reachable ]]
-echo 'Cold start restored the namespace and its serving workload.'
+for _ in {1..30}; do
+    ip=$(kubectl -n policies-inside get pod server -o jsonpath='{.status.podIP}')
+    if [[ -n $ip ]] && response=$(kubectl -n policies-inside exec client -- wget -q -T 5 -O - "http://$ip:3000") && [[ $response == reachable ]]; then
+        echo 'Cold start restored the namespace and its serving workload.'
+        exit 0
+    fi
+    sleep 2
+done
+exit 1

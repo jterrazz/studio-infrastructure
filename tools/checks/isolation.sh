@@ -50,6 +50,7 @@ deny() {
 # invariant: a broken transport, absent peer or failed exec cannot be mistaken for isolation.
 allow "$outside" "$inside"
 allow "$inside" "$outside"
+export HELM_REGISTRY_CONFIG="$work/registry.json"
 helm template ci-test "$chart" -f "$chart/ci/test-values.yaml" -s templates/network-policy.yaml |
     kubectl -n "$inside" apply -f -
 sleep 10
