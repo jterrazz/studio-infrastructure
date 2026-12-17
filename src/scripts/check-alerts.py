@@ -85,8 +85,7 @@ def run(tmp):
         fixtures = read(path.parents[2] / "tests" / f"{path.stem}.cases.yaml")
         for rule in metrics:
             uid = rule["alert"]
-            key = uid.replace("platform-", "host-").replace("host-backup-stale", "host-snapshot-stale")
-            tests.append(cases(fixtures.pop(key), uid))
+            tests.append(cases(fixtures.pop(uid), uid))
         if fixtures or group["interval"] != "1m":
             raise ValueError(path)
         rules.append({"name": str(path), "interval": "1m", "rules": metrics})

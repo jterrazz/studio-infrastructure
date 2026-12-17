@@ -42,7 +42,7 @@ flowchart LR
 
 ## Before you commit
 
-`make check` (alias `make lint`) runs what CI runs on the tree; what each
+`make check` runs what CI runs on the tree; what each
 target proves is [Test](test.md#1-run-the-tree-side-checks). On top of a
 green check, a change owes:
 

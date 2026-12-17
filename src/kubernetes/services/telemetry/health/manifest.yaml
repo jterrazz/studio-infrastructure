@@ -5,7 +5,6 @@ identity:
   name: health
   title: Health
   description: Relays the last critical verdict to the external monitor.
-  owner: studio
 
 runtime:
   health:

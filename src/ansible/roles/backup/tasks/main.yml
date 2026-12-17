@@ -49,6 +49,7 @@
       [Service]
       Type=oneshot
       ExecStart=/usr/bin/flock /run/lock/studio-volumes.lock /usr/local/bin/studio-snapshot
+      ExecStopPost=/usr/bin/systemctl --no-block start k3s
   notify: Reload systemd
 
 # value: the first Sunday of the month at 03:30, when nobody reads the sites; Persistent catches a

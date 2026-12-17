@@ -6,7 +6,7 @@ node-ip: {{ k3s_node_ip }}
 # and runs its own compaction/snapshotting for ~150-300Mi more RSS and zero
 # benefit on one node (the cluster is reproducible from deploy.sh+Ansible and app
 # data is hostPath). Re-add it only when going multi-node HA.
-token: {{ k3s_cluster_token }}
+token-file: /etc/rancher/k3s/token
 
 # 0600, not 0644: this file is a cluster-admin credential. The cross-machine
 # read via /mnt/machines is closed by the nftables guard in roles/security, not

@@ -4,28 +4,46 @@
 # `make redeploy-apps` rebuilds from git; encrypted to a public key, so the node holds no secret
 # (ADR-024). Monthly: studio-export carries the nights (ADR-031).
 set -euo pipefail
+umask 077
 
-data=$(readlink -f /srv/studio/volumes)
+data=$(readlink -e /srv/studio/volumes)
+[[ "$data" == /mnt/mac/Users/*/studio/volumes && -d "$data/services" && -d "$data/applications" ]]
+mountpoint -q /mnt/mac
 out="$(dirname "$data")/backups"
 archive="$out/snapshot-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"
 mkdir -p "$out"
 
 # hazard: `systemctl stop k3s` leaves the containers writing; only killall stops them.
-/usr/local/bin/k3s-killall.sh >/dev/null 2>&1 || true
-trap 'systemctl start k3s' EXIT
+resume() {
+    rm -f "$archive.partial"
+    systemctl start k3s
+}
+trap resume EXIT
+trap 'exit 143' TERM INT HUP
+/usr/local/bin/k3s-killall.sh >/dev/null 2>&1
+[[ "$(systemctl show k3s -p ActiveState --value)" == inactive ]]
+if pgrep -x 'k3s|containerd|containerd-shim.*' >/dev/null; then
+    echo "A container runtime is still running" >&2
+    exit 1
+else
+    [[ $? == 1 ]]
+fi
 
 tar -czf - --exclude '.DS_Store' --exclude "$(basename "$data")/services/registry" \
     -C "$(dirname "$data")" "$(basename "$data")" \
     | age -r "{{ backup_age_recipient }}" -o "$archive.partial"
-mv "$archive.partial" "$archive"
-chmod 600 "$archive"
-
+test -s "$archive.partial"
 systemctl start k3s
+k3s kubectl wait --for=condition=Ready nodes --all --timeout=180s
+k3s kubectl get --raw=/readyz >/dev/null
+chmod 600 "$archive.partial"
+mv "$archive.partial" "$archive"
 trap - EXIT
 
 # invariant: node-exporter's textfile collector reads it; the host-snapshot-stale alert fires on its age.
 textfile=/var/lib/node-exporter/textfile
 echo "studio_snapshot_last_success_timestamp_seconds $(date +%s)" > "$textfile/studio_snapshot.prom.tmp"
+chmod 644 "$textfile/studio_snapshot.prom.tmp"
 mv "$textfile/studio_snapshot.prom.tmp" "$textfile/studio_snapshot.prom"
 
 ls -1t "$out"/snapshot-*.tar.gz.age | tail -n +{{ backup_snapshot_keep + 1 }} | xargs -r rm -f --

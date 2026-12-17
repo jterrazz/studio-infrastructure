@@ -1,3 +1,0 @@
----
-# hazard: the `.gotmpl` suffix makes helmfile render its `requiredEnv` calls (ADR-009).
-platform_helmfile: "{{ kubernetes_dir }}/helmfile.yaml.gotmpl"

@@ -23,13 +23,13 @@ because it needs neither the tailnet nor a kubeconfig.
 ```bash
 orb -m studio-infrastructure -u root kubectl get pod -A   # from the Mac, always
 ssh root@studio-infrastructure@orb                        # OrbStack's SSH proxy
-export KUBECONFIG=./kubeconfig.yaml                       # from a tailnet client
 ```
 
-Every `make deploy` writes `kubeconfig.yaml` with the node's MagicDNS name as
-its server, so the file works only from the tailnet; `make kubeconfig`
-rewrites it without a deploy. It is a cluster-admin credential, mode 0600 and
-ignored by git. The `orb` SSH alias lives in `~/.orbstack/ssh/config`, which
+The administrator credential stays on the node. CI uses short-lived OIDC.
+For a local diff set `KUBECONFIG` to an independently provisioned client
+file. Verify the pinned SSH host key against the node console after a
+rebuild and refresh the public API CA in studio-actions before moving the
+workflow pins. The `orb`The `orb` SSH alias lives in `~/.orbstack/ssh/config`, which
 is why `src/ansible/inventories/orbstack.yml` passes that file explicitly.
 
 ## 2. Take the three readings

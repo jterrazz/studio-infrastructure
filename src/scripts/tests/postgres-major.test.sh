@@ -5,7 +5,7 @@ script="$(cd "$(dirname "$0")" && pwd)/../postgres-major.sh"
 export OUT_DIR
 OUT_DIR=$(mktemp -d)
 export PG_CONTAINER="fk-check-$$" KUBECTL="$OUT_DIR/kubectl" NODE_SH=false
-trap 'docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true; rm -rf "$OUT_DIR"' EXIT
+trap 'docker rm -fv "$PG_CONTAINER" >/dev/null 2>&1 || true; rm -rf "$OUT_DIR"' EXIT
 docker run -d --name "$PG_CONTAINER" --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine >/dev/null
 for _ in {1..60}; do
     docker exec "$PG_CONTAINER" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres' >/dev/null 2>&1 && break

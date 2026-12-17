@@ -128,14 +128,9 @@ platform's policy, in one file ([The boundary](boundary.md),
   node's address; the RBAC behind it grants `list records` alone.
 - **One registry push account and one Infisical identity serve every
   repository.** The registry stops a chart version being overwritten, not one
-  repository pushing another's image. Separating them is in
-  [TODO.md](../../TODO.md), with pull request 38 for the operator's identity.
+  repository pushing another's image. The operator split in PR 38 waits on the founder.
 - **The Mac is trusted.** It reaches the node as root, holds the data and the
   backups, and its `.env` holds the deploy's Infisical identity.
-- **Paperclip's agents run under the founder's operations account** on the
-  agents' Mac, which can read the founder's MCP token and reach the cluster
-  Mac over ssh. The founder deferred a separate account until that machine
-  changes ([TODO.md](../../TODO.md)).
 - **`main` has no ruleset** on the public repositories: it accepts a force
   push. Deferred by the founder with the GitHub plan change.
 

@@ -5,7 +5,6 @@ identity:
   name: plan
   title: It's a Plan
   description: The project tracker the founder and his agents plan in.
-  owner: studio
   links:
     - name: Plan
       url: https://plan.internal.jterrazz.com
@@ -47,7 +46,6 @@ runtime:
       backups: /backups
     resources:
       cpu: 50m
-      memory: 256Mi
       memoryLimit: 768Mi
 
   # invariant: webhook and notification delivery, imports and the agent schedules, polled from the

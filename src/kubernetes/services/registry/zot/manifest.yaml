@@ -5,7 +5,6 @@ identity:
   name: zot
   title: Registry
   description: The in-house OCI registry, for the applications' images and the manifest chart.
-  owner: studio
   links:
     - name: Registry
       url: https://registry.internal.jterrazz.com

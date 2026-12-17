@@ -28,7 +28,7 @@ runs `make tools`, `make reference` and `make check`. The last step includes
 | `helm` | `v4.3.3` | helm/helm | pinned by digest |
 | `helmfile` | `v1.9.0` | helmfile/helmfile | pinned by digest |
 | `helm-diff` | `v3.15.16` | databus23/helm-diff | pinned by digest |
-| `k3s` | `v1.37.1+k3s1` | k3s-io/k3s | by version |
+| `k3s` | `v1.37.1+k3s1` | k3s-io/k3s | pinned by digest |
 | `k3d` | `v5.9.0` | k3d-io/k3d | pinned by digest |
 | `helm-unittest` | `v1.3.0` | helm-unittest/helm-unittest | pinned by digest |
 | `kubeconform` | `v0.8.0` | yannh/kubeconform | pinned by digest |

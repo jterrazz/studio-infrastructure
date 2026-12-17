@@ -5,7 +5,6 @@ identity:
   name: cli-proxy-api
   title: AI gateway
   description: The model gateway every application calls; it holds the estate's one Claude login.
-  owner: studio
   links:
     - name: Management
       url: https://gateway-ai.internal.jterrazz.com/management.html

@@ -5,7 +5,6 @@ identity:
   name: victoria-logs
   title: VictoriaLogs
   description: "The logs store: every pod's output and the OTLP logs, kept 90 days (ADR-005)."
-  owner: studio
 
 runtime:
   chart:

@@ -76,6 +76,11 @@ no provisioning state and no `target` branch anywhere.
   runner can, so CI only ever applies the platform layer.
 - A `target`, `manageDns` or `deployment_target` branch is never the answer;
   bringing a rented host back is a resurrection from git history
-  ([Resurrect Hetzner](../guides/resurrect-hetzner.md)).
+  at `dfc3c78^`. Revised 2026-12-17.
+  The former provider configuration assumed public DNS and local disks.
+  Validate the private entrypoints, storage roots, ownership and backups
+  on an isolated target before any such migration. Provision fresh keys
+  and verify both trust anchors from the console. A rented machine would
+  require a new decision and a tested recovery plan.
 - Every OrbStack image change is a review of the base and resolved roles,
   whose asserts fail loudly rather than leave a repair inert.

@@ -41,7 +41,7 @@ command -v sqlite3 > /dev/null || { error "sqlite3 is required"; exit 1; }
 container="studio-export-drill-$$"
 scratch=$(mktemp -d)
 # invariant: the decrypted copies live in one private directory and one container, both removed on exit.
-trap 'docker rm -f "$container" > /dev/null 2>&1 || true; rm -rf "$scratch"' EXIT
+trap 'docker rm -fv "$container" > /dev/null 2>&1 || true; rm -rf "$scratch"' EXIT
 chmod 700 "$scratch"
 
 IDENTITY=$(identity)
@@ -150,7 +150,7 @@ while IFS='	' read -r file kind volume _ image _ status <&3; do
     (set -e; "drill_$kind" "$file" "$image")
     result=$?
     set -e
-    docker rm -f "$container" > /dev/null 2>&1 || true
+    docker rm -fv "$container" > /dev/null 2>&1 || true
     if [ "$result" -eq 0 ]; then passed=$((passed + 1)); else failed=$((failed + 1)); error "$volume ($kind) does not restore"; fi
 done 3< <(grep -v '	skipped$' "$source_dir/index.tsv")
 
