@@ -21,10 +21,9 @@ The **Studio** Slack app has two jobs. The relay uses its bot token in
 `#alerts-critical` and `#alerts-warning`. CI uses its incoming webhook in
 `#alerts-warning`. Grafana only calls the relay.
 
-The scheduled Watch job renews **Infrastructure**. The **Alerting**
-receiver is provisioned, but the production relay lacks `HEARTBEAT_URL`.
-Its watchdog runs in the isolated engine test only. A successful Slack
-delivery does not prove that Better Stack received a heartbeat.
+Watch renews **Infrastructure** after both checks pass. Grafana sends the
+**Alerting** watchdog to the relay every five minutes. The relay checks
+Slack identity and reads both channels before it calls Better Stack.
 
 ## 1. Set delivery first
 
@@ -79,16 +78,18 @@ Studio health reports a timeout, an unexpected status or a missing keyword
    email and Slack, then save. The deadline is twenty minutes after a ping.
 2. Store its private URL directly in Infisical, project `studio-infrastructure`,
    environment `prod`, folder `/applications/studio-alerts`, key `HEARTBEAT_URL`.
-   Add it to the relay manifest and deploy. Never paste either URL into a pull
+   The relay manifest requires this key. Restart the relay after rotation. Never paste either URL into a pull
    request, a chat, a log or shell history.
 3. Open **Infrastructure**. Set a 24-hour period and two hours of grace.
    Store its URL only in the infrastructure repository’s Actions secret
    `WATCH_HEARTBEAT_URL`.
-   Only a green scheduled Watch run renews it. The daily schedule is 07:17 UTC.
-4. With the relay configured, move the tested watchdog from Grafana's
-   `src/kubernetes/services/telemetry/grafana/tests/watchdog.yaml` to its rule directory with the matching threshold
-   cases and runbook. Confirm actual receipts for both heartbeats in
-   Better Stack. Never seed a healthy status by hand.
+   Watch runs daily at 07:17 UTC. For a live test, dispatch Watch on
+   `main` with `renew_heartbeat` enabled. This resets the deadline and
+   can mask a missed schedule. Verify scheduled runs separately.
+   Confirm that **Renew Infrastructure** passed. It requires HTTP 2xx.
+4. Check the relay log for `Alerting heartbeat` with `accepted` true.
+   This records HTTP 2xx without the private URL. Confirm both receipts
+   in Better Stack. Never seed a healthy status by hand.
 
 ## Prove it
 
@@ -104,7 +105,7 @@ fault at a time:
 
 For each fault, verify that **Alerting** pings stop, an incident arrives by
 email and recovery follows a genuine fresh ping. Check **Infrastructure**
-independently. Its deadline is 26 hours after the last scheduled Watch ping.
+independently. Its deadline is 26 hours after the last successful Watch ping.
 Record times and outcomes only.
 
 ## Check the live policy

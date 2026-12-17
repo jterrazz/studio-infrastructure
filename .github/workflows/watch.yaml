@@ -9,6 +9,11 @@ on:
     # minutes a run.
     - cron: "17 7 * * *"
   workflow_dispatch:
+    inputs:
+      renew_heartbeat:
+        description: Renew Infrastructure after both checks pass
+        type: boolean
+        default: false
   workflow_call:
 
 permissions:
@@ -96,9 +101,12 @@ jobs:
         run: npx vitest --run specs/api/routes/public specs/api/boundary
 
   heartbeat:
-    name: Renew scheduled Watch
+    name: Renew Infrastructure
     needs: [smoke-tailnet, smoke-internet]
-    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.renew_heartbeat))
     runs-on: ubuntu-26.04-arm
     permissions: {}
     steps:

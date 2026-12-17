@@ -85,8 +85,9 @@ membership, read and write permissions and rate limits. Reconcile missing
 messages and thread replies. A fresh ping confirms reads only.
 
 For **Infrastructure** (24 hours plus two hours of grace), compare the
-scheduled Watch run with both job conclusions and the final ping. A green
-manual run leaves the scheduled deadline unchanged.
+scheduled Watch run with both job conclusions and the final ping. A manual
+run resets the deadline only when `renew_heartbeat` is enabled and the
+ping succeeds. Check for a missed schedule even after a successful test.
 
 ## Silence only with an end
 
