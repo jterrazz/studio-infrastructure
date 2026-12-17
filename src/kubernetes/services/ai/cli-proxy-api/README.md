@@ -41,6 +41,11 @@ flowchart LR
 
 ## Boundaries
 
+The management API separately requires `MANAGEMENT_PASSWORD`. Five failures
+from one address lock it out for thirty minutes. Run `tests/management.sh`
+against the pinned image with no network or data volume. Watch checks the
+public edge and the model listing without attempting a management login.
+
 - **No client key exists on purpose** (`api-keys` is empty). The applications its `to`
   names and the tailnet route are its whole boundary: adding a caller is a line in its
   `to`, reviewed here, plus the caller's own `consumes`.

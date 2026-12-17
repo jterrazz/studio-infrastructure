@@ -277,9 +277,11 @@ Every private route, including a health probe opt-out, must match one
 entry in `src/kubernetes/policy/private-routes.yaml`. The internet job
 asks each public edge for the private host and path and requires HTTP 403.
 DNS failure alone cannot satisfy that test. The tailnet job checks each
-additional login gate without a cookie or token. A tailnet entry relies on
-device membership alone. The model gateway challenges management requests
-and keeps model traffic available to its existing callers.
+additional login gate without a cookie or token. A tailnet entry exercises the network gate.
+The model gateway also challenges management requests. Its [isolated
+test](../../src/kubernetes/services/ai/cli-proxy-api/tests/management.sh)
+checks a refusal and a successful login with a fixture. Repeating the
+refusal on the live gateway would ban the shared proxy.
 
 ## What nothing proves
 
