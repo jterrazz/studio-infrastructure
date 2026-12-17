@@ -633,7 +633,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\"}[$__rate_interval]))",
+          "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\"}[$__rate_interval])) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_capability=~\"${capability:regex}\"}",
           "legendFormat": "{{namespace}}",
           "refId": "A"
         }
@@ -700,7 +700,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\"})",
+          "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\"}) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_capability=~\"${capability:regex}\"}",
           "legendFormat": "{{namespace}}",
           "refId": "A"
         }
@@ -936,7 +936,26 @@
   "refresh": "1m",
   "schemaVersion": 39,
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "capability",
+        "type": "query",
+        "label": "Capability",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "query": "label_values(kube_namespace_labels, label_studio_jterrazz_com_capability)",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2
+      }
+    ]
   },
   "annotations": {
     "list": [

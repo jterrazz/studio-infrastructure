@@ -63,7 +63,7 @@ nothing: it is one unit.
 | host | namespace | `host` | `host` |
 | host | Infisical folder | `/host` | `/host` |
 | host | Grafana folder | `Host` | `Host` |
-| service | namespace | `services-%s` | `services-analytics` |
+| service | namespace | `%s-%s` | `analytics-openpanel` |
 | service | Infisical folder | `/services/%s/%s` | `/services/analytics/openpanel` |
 | service | volume directory root | `/srv/studio/volumes/services/%s/%s` | `/srv/studio/volumes/services/analytics/openpanel` |
 | service | Grafana folder | `Services/%s/%s` | `Services/analytics/openpanel` |

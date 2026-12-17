@@ -60,12 +60,15 @@ async function podsOfTheCluster(): Promise<Pod[]> {
 
 const TIER = 'studio.jterrazz.com/tier';
 const APP = 'studio.jterrazz.com/app';
-const PLATFORM_NAMESPACE = /^(?:default|kube-.+|host|services-.+)$/u;
 
 // hazard: the upgrade test's k3d cluster deploys no app, so a peer naming apps (Grafana's egress to
 // studio-alerts, the collector's ingress from every app namespace, a provider's `to: [<app>]`) cannot
 // match there; the live cluster judges it.
-function namesAnAbsentApp({ namespaceSelector }: Peer, hasApps: boolean): boolean {
+function namesAnAbsentApp(
+    { namespaceSelector }: Peer,
+    hasApps: boolean,
+    labelsOf: Map<string, Record<string, string>>,
+): boolean {
     if (hasApps || namespaceSelector === undefined) {
         return false;
     }
@@ -73,7 +76,7 @@ function namesAnAbsentApp({ namespaceSelector }: Peer, hasApps: boolean): boolea
     const name = matchLabels['kubernetes.io/metadata.name'];
 
     return (
-        (name !== undefined && !PLATFORM_NAMESPACE.test(name)) ||
+        (name !== undefined && labelsOf.get(name)?.[TIER] === 'application') ||
         matchLabels[APP] !== undefined ||
         matchLabels[TIER] === 'application' ||
         matchExpressions.some(
@@ -132,7 +135,9 @@ describe('selectors', () => {
             return [
                 ...(selects({ podSelector: spec.podSelector }) ? [] : [`${where}: selects no pod`]),
                 ...peers
-                    .filter(([, peer]) => !selects(peer) && !namesAnAbsentApp(peer, hasApps))
+                    .filter(
+                        ([, peer]) => !selects(peer) && !namesAnAbsentApp(peer, hasApps, labelsOf),
+                    )
                     .map(
                         ([way, peer]) => `${where}: ${way} ${JSON.stringify(peer)} matches nothing`,
                     ),

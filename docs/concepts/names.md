@@ -31,7 +31,7 @@ A unit's place in the repository is its place in every other system.
 
 ```mermaid
 flowchart LR
-  unit["services/analytics/openpanel"] --> ns["namespace<br/>services-analytics"]
+  unit["services/analytics/openpanel"] --> ns["namespace<br/>analytics-openpanel"]
   unit --> secrets["Infisical<br/>/services/analytics/openpanel"]
   unit --> folder["Grafana folder<br/>Services/analytics/openpanel"]
   unit --> volumes["volumes<br/>/srv/studio/volumes/services/analytics/openpanel/"]
@@ -41,7 +41,7 @@ flowchart LR
 | System | Host level | A service | An application |
 | --- | --- | --- | --- |
 | Repository | `src/kubernetes/host/` | `src/kubernetes/services/<capability>/<service>/` | its own repository, `.infrastructure/` |
-| Namespace | `host` | `services-<capability>` | `<app>-<environment>` |
+| Namespace | `host` | `<capability>-<service>` | `<app>-<environment>` |
 | Infisical | `/host` | `/services/<capability>/<service>` | `/applications/<app>` |
 | Grafana | `Host` | `Services/<capability>/<service>` | `Applications/<app>` |
 | Volumes | none | `/srv/studio/volumes/services/<capability>/<service>/<volume>` | `/srv/studio/volumes/applications/<app>/<environment>/<volume>` |
@@ -65,8 +65,8 @@ also constrains paths and namespace shapes. `make check` compares the tree and t
   `signews-api`, `studio-os`. That one name is its release, image, volume
   prefix and secrets folder.
 - **A workload inside a unit is prefixed by the unit**: `plan-api`,
-  `openpanel-postgres`. Two units share a capability's namespace, so an
-  unprefixed `postgres` would collide.
+  `openpanel-postgres`. The prefix keeps the workload recognizable in
+  cluster-wide reports.
 
 ## What a hostname is called
 
@@ -108,7 +108,7 @@ here so that nobody "fixes" one.
 | `registry.internal.jterrazz.com` | never to be renamed | every image reference in every repository and every running pod contains it |
 | `analytics.jterrazz.com` | names a function, served by OpenPanel | the ingest address is embedded in the public sites' pages; it is a contract, not a product |
 | OpenKnowledge | a service some plans retired | kept: it is the knowledge base the agents read through the MCP door |
-| Traefik in `kube-system` | a service outside `services-networking` | k3s bundles and runs it there; the unit declares its connections all the same |
+| Traefik in `kube-system` | the bundled controller and its shared middlewares | k3s bundles and runs it there; the unit declares its connections all the same |
 | Infisical project `studio-ci` | a second project beside the mirrored tree | a separate project is the cleanest boundary for an identity federated from GitHub |
 
 The two Macs also carry names that predate the rule. Their new names are

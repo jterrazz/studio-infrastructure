@@ -108,10 +108,10 @@ tests:
       - ../ci/service-workloads-values.yaml
     set:
       context.emit: catalog
-    release: { namespace: services-workspace }
+    release: { namespace: workspace-ci-unit }
     asserts:
       - isKind: { of: Record }
-      - equal: { path: spec.namespace, value: services-workspace }
+      - equal: { path: spec.namespace, value: workspace-ci-unit }
       - matchSnapshot: { path: spec.exposes }
       - matchSnapshot: { path: spec.volumePaths }
       - matchSnapshot: { path: spec.selector }
@@ -153,8 +153,8 @@ tests:
           to: [applications]
           capability:
             env:
-              BASE_URL: http://ci-chart.services-workspace:8317
+              BASE_URL: http://ci-chart.workspace-ci-chart:8317
     asserts:
       - equal:
           path: spec.exposes[0].env.BASE_URL
-          value: http://ci-chart.services-workspace:8317
+          value: http://ci-chart.workspace-ci-chart:8317

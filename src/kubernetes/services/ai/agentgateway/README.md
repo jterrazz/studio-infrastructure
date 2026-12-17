@@ -124,7 +124,7 @@ cluster's admin, straight into `~/.config/studio-mcp/keys.env` (0600, sourced by
 ```sh
 # value: one line per client; a failed mint writes nothing.
 mint() { T=$(ssh jterrazz.agent@100.122.88.89 "export PATH=\$HOME/.orbstack/bin:\$PATH; \
-  orb -m studio-infrastructure sudo k3s kubectl -n services-ai create token $1 \
+  orb -m studio-infrastructure sudo k3s kubectl -n ai-agentgateway create token $1 \
   --audience gateway-mcp --duration 8760h </dev/null") && [ -n "$T" ] \
   && sed -i '' "/^$2=/d" ~/.config/studio-mcp/keys.env \
   && printf '%s=%s\n' "$2" "$T" >> ~/.config/studio-mcp/keys.env; unset T; }
@@ -208,8 +208,8 @@ their servers and policies, the raw config and a tool playground.
 ### Operations
 
 ```bash
-kubectl logs -n services-ai deploy/agentgateway --tail=50     # one line per request, with `client`
-kubectl port-forward -n services-ai deploy/agentgateway 15000  # the admin port: config_dump, never exposed
+kubectl logs -n ai-agentgateway deploy/agentgateway --tail=50     # one line per request, with `client`
+kubectl port-forward -n ai-agentgateway deploy/agentgateway 15000  # the admin port: config_dump, never exposed
 ```
 
 - **Upgrade**: bump the tag, then validate with the pinned binary and every file under

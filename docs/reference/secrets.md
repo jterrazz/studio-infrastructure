@@ -85,7 +85,7 @@ Three more secrets are read outside that list:
 
 | Secret | Where | Read by |
 | --- | --- | --- |
-| `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` | `.env` on the Mac, GitHub secrets of this repository in CI | the deploy itself, which also writes them into `services-secrets/infisical-credentials` for the operator |
+| `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` | `.env` on the Mac, GitHub secrets of this repository in CI | the deploy itself, which also writes them into `secrets-infisical/infisical-credentials` for the operator |
 | `BACKUP_AGE_IDENTITY` | `/host` | `make backup MODE=verify` and `make restore-test`, on the Mac alone; the node holds only the public half |
 | `CI_DEPLOY_SSH_PRIVATE` | a GitHub secret of this repository | Deploy, to reach the node as root over the tailnet |
 

@@ -23,7 +23,7 @@ groups:
     policies:
       authorization:
         rules:
-        - allow: 'jwt["kubernetes.io"].namespace == "services-ai" && jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder"'
+        - allow: 'jwt["kubernetes.io"].namespace == "ai-agentgateway" && jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder"'
         - allow: 'jwt["kubernetes.io"].namespace == "studio-prober-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-prober"'
       mcpAuthorization:
         rules:
@@ -46,7 +46,7 @@ servers:
     # {host, port, path} form keeps the query string, which the URL form drops.
     target:
       name: plan
-      mcp: {host: plan-api.services-workspace.svc.cluster.local, port: 3000, path: "/mcp?tools=catalog"}
+      mcp: {host: plan-api.workspace-plan.svc.cluster.local, port: 3000, path: "/mcp?tools=catalog"}
       policies:
         backendAuth: {key: {file: /secrets/PLAN_API_KEY}}
     rules:
@@ -89,7 +89,7 @@ servers:
       scope: a service account `mcp-grafana`, role Viewer; the server also runs --disable-write
     target:
       name: grafana
-      mcp: {host: grafana-mcp.services-telemetry.svc.cluster.local, port: 8000, path: /mcp}
+      mcp: {host: grafana-mcp.telemetry-grafana.svc.cluster.local, port: 8000, path: /mcp}
     rules:
       - 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "grafana"'
     manifest: >-
@@ -103,8 +103,8 @@ servers:
           port: 8000
           # hazard: the server refuses any Host but these on every path of its port, /healthz too:
           # its Service name for the gateway, nothing else; the kubelet probes the second port.
-          args: ["-t", "streamable-http", "--address", "0.0.0.0:8000", "--allowed-hosts", "grafana-mcp.services-telemetry.svc.cluster.local", "--healthz-address", "0.0.0.0:8001", "--disable-write"]
-          env: {GRAFANA_URL: "http://grafana.services-telemetry.svc.cluster.local:3000"}
+          args: ["-t", "streamable-http", "--address", "0.0.0.0:8000", "--allowed-hosts", "grafana-mcp.telemetry-health.svc.cluster.local", "--healthz-address", "0.0.0.0:8001", "--disable-write"]
+          env: {GRAFANA_URL: "http://grafana.telemetry-grafana.svc.cluster.local:3000"}
           secrets: [GRAFANA_SERVICE_ACCOUNT_TOKEN]
           resources: {cpu: 10m, memory: 48Mi, memoryLimit: 128Mi}
       connections:

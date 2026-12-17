@@ -10,7 +10,7 @@ the knowledge is in [docs/README.md](docs/README.md).
 Everything that runs is a **unit**: one folder, one `manifest.yaml`, of kind
 `Host`, `Service` or `Application`. A third-party tool is a `Service`, in
 `src/kubernetes/services/<capability>/<service>/`, namespace
-`services-<capability>`, secrets `/services/<capability>/<service>`; the
+`<capability>-<service>`, secrets `/services/<capability>/<service>`; the
 founder's code is an `Application`, in its own repository's `.infrastructure/`,
 namespace `<app>-<environment>`, deployed by its own CI as its GitHub OIDC
 identity. Two charts: `cluster` (namespaces, RBAC, admission, the Record CRD)

@@ -7,3 +7,5 @@ repositoryApplications: {}
 grants:
   records: []
   checked-units: []
+operatorNamespace: ""
+quota: {}

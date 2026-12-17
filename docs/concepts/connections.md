@@ -134,7 +134,7 @@ application from answering for another's hostname.
 
 ## Inside a namespace
 
-Two units that share a capability's namespace do not reach each other unless
+Two units in the same capability do not reach each other unless
 one exposes to the other. The workloads of one unit do. Ports are pod ports
 everywhere: the cluster's network plugin judges a policy after address
 translation, so the Service, the route and the policy all carry the number

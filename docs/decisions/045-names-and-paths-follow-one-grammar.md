@@ -11,6 +11,8 @@ and extends their rules to hostnames, paths and the exceptions.
 
 Revised 2026-12-16 to retire old hostnames at client cutover.
 
+Revised 2026-12-17 for one namespace per service (ADR-045).
+
 ## Context
 
 ADR-023 had been revised five times, each revision one more name. Three
@@ -32,7 +34,7 @@ downtime for it.
 
 - **One tree, mirrored by every system.** The host level, then
   `services/<capability>/<service>`, then `applications/<app>`. Namespaces are
-  `host`, `services-<capability>` and `<app>-<environment>`; Infisical folders
+  `host`, `<capability>-<service>` and `<app>-<environment>`; Infisical folders
   `/host`, `/services/<capability>/<service>` and `/applications/<app>`;
   Grafana folders `Host`, `Services/<capability>/<service>` and
   `Applications/<app>`.
@@ -65,10 +67,14 @@ downtime for it.
   across zones), `plan` with `plan-api` (its authentication library needs a
   host, not a path), `registry` (never renamed: every image reference holds
   it), `analytics.jterrazz.com` (embedded in the sites), Traefik in
-  `kube-system` (k3s runs it there), the Infisical project `studio-ci` (a
+  `kube-system` (including its shared middlewares, TLS store and wildcard certificates), the Infisical project `studio-ci` (a
   federated identity's own boundary), and OpenKnowledge, which stays.
 
 ## Consequences
+
+- A service has its own security level, quota and Secret boundary. An application
+  may share its prefix. Admission and rendering refuse an exact namespace collision.
+- Metrics retain their original namespace label. History spans two series at cutover.
 
 - One word finds a unit's code, pods, secrets, dashboards and data, and a
   path says who owns what it holds.

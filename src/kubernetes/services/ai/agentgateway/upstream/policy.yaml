@@ -59,7 +59,7 @@ mcp:
       # invariant: who enters: 403 for any other identity, before a server is reached.
       authorization:
         rules:
-        - allow: 'jwt["kubernetes.io"].namespace == "services-ai" && jwt["kubernetes.io"].serviceaccount.name in ["mcp-client-founder", "mcp-client-agents"]'
+        - allow: 'jwt["kubernetes.io"].namespace == "ai-agentgateway" && jwt["kubernetes.io"].serviceaccount.name in ["mcp-client-founder", "mcp-client-agents"]'
         - allow: 'jwt["kubernetes.io"].namespace == "studio-prober-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-prober"'
       # invariant: what each client may list and call; a tool no rule allows is neither listed nor
       # callable (`unknown resource`).

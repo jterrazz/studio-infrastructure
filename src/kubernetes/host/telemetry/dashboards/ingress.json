@@ -423,7 +423,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (namespace) (label_replace(increase(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__range]), \"namespace\", \"$1\", \"service\", \"^(.+?-(?:prod|staging)|platform-[a-z]+|services-[a-z]+|studio-[a-z]+)-.*\"))",
+          "expr": "sum by (namespace) (label_replace(increase(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__range]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\"))",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -435,7 +435,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (namespace) (label_replace(increase(traefik_service_requests_total{service=~\"${namespace:regex}-.+\", code=~\"5..\"}[$__range]), \"namespace\", \"$1\", \"service\", \"^(.+?-(?:prod|staging)|platform-[a-z]+|services-[a-z]+|studio-[a-z]+)-.*\"))",
+          "expr": "sum by (namespace) (label_replace(increase(traefik_service_requests_total{service=~\"${namespace:regex}-.+\", code=~\"5..\"}[$__range]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\"))",
           "legendFormat": "",
           "refId": "B",
           "instant": true,
@@ -447,7 +447,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "histogram_quantile(0.95, sum by (namespace, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~\"${namespace:regex}-.+\"}[$__range]), \"namespace\", \"$1\", \"service\", \"^(.+?-(?:prod|staging)|platform-[a-z]+|services-[a-z]+|studio-[a-z]+)-.*\")))",
+          "expr": "histogram_quantile(0.95, sum by (namespace, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~\"${namespace:regex}-.+\"}[$__range]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\")))",
           "legendFormat": "",
           "refId": "C",
           "instant": true,
@@ -614,7 +614,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (namespace) (label_replace(rate(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__rate_interval]), \"namespace\", \"$1\", \"service\", \"^(.+?-(?:prod|staging)|platform-[a-z]+|services-[a-z]+|studio-[a-z]+)-.*\"))",
+          "expr": "sum by (namespace) (label_replace(rate(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__rate_interval]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\"))",
           "legendFormat": "{{namespace}}",
           "refId": "A"
         }
@@ -680,7 +680,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (namespace) (label_replace(increase(traefik_service_requests_total{service=~\"${namespace:regex}-.+\", code=~\"5..\"}[5m]), \"namespace\", \"$1\", \"service\", \"^(.+?-(?:prod|staging)|platform-[a-z]+|services-[a-z]+|studio-[a-z]+)-.*\")) > 0",
+          "expr": "sum by (namespace) (label_replace(increase(traefik_service_requests_total{service=~\"${namespace:regex}-.+\", code=~\"5..\"}[5m]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\")) > 0",
           "legendFormat": "{{namespace}}",
           "refId": "A"
         }
@@ -748,7 +748,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "histogram_quantile(0.95, sum by (namespace, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~\"${namespace:regex}-.+\"}[5m]), \"namespace\", \"$1\", \"service\", \"^(.+?-(?:prod|staging)|platform-[a-z]+|services-[a-z]+|studio-[a-z]+)-.*\")))",
+          "expr": "histogram_quantile(0.95, sum by (namespace, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~\"${namespace:regex}-.+\"}[5m]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\")))",
           "legendFormat": "{{namespace}}",
           "refId": "A"
         }
@@ -1382,7 +1382,7 @@
     "list": [
       {
         "name": "namespace",
-        "label": "app",
+        "label": "Namespace",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -1390,13 +1390,13 @@
         },
         "multi": true,
         "includeAll": true,
-        "allValue": ".+",
+        "allValue": null,
         "query": {
-          "query": "query_result(sum by (service) (increase(traefik_service_requests_total[$__range])) > 0)",
+          "query": "label_values(kube_namespace_labels, namespace)",
           "refId": "ns"
         },
-        "definition": "query_result(sum by (service) (increase(traefik_service_requests_total[$__range])) > 0)",
-        "regex": "/service=\"(.+?-(?:prod|staging)|platform-[a-z]+|services-[a-z]+|studio-[a-z]+)-/",
+        "definition": "label_values(kube_namespace_labels, namespace)",
+        "regex": "",
         "refresh": 2,
         "sort": 1,
         "current": {

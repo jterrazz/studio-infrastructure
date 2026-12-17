@@ -73,7 +73,7 @@ flowchart LR
 | Identity | Held by | Can read |
 | --- | --- | --- |
 | the deploy's machine identity | `.env` on the Mac, this repository's GitHub secrets | the whole `studio-infrastructure` project |
-| the operator's credentials | a Secret in `services-secrets`, written by the deploy | what each `InfisicalSecret` asks, checked by admission for applications |
+| the operator's credentials | a Secret in `secrets-infisical`, written by the deploy | what each `InfisicalSecret` asks, checked by admission for applications |
 | `studio-ci` | nobody: federated from GitHub for `main` and version tags | the registry accounts and CI warning webhook |
 
 The founder never hands a secret's value to an agent. During the migration

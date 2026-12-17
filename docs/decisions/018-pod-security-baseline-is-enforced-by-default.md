@@ -12,6 +12,8 @@ it is rendered onto the node.
 Revised 2026-10-25: host access granted per workload by an admission policy;
 `platform-networking` is `baseline` since cloudflared left the host network.
 
+Revised 2026-12-17 for one namespace per service (ADR-045).
+
 ## Context
 
 Platform namespaces labelled themselves with Pod Security levels in
@@ -30,7 +32,7 @@ all (audit 2026-10-24).
   and helm-install pods need NET_ADMIN.
 - **Service namespaces are derived from the tree**, with the level
   `policy/cluster.yaml` sets: `baseline` by default, and
-  `services-telemetry` alone enforces `privileged`, because node-exporter and
+  `agents-node-exporter` and `agents-node-logs` alone enforce `privileged`, because node-exporter and
   the log collector need the host network and hostPath, which baseline
   forbids. Never `kubectl create ns`, and never helm's
   `--create-namespace`, which would create an unlabelled namespace first and
@@ -42,7 +44,7 @@ all (audit 2026-10-24).
   narrows it for the whole cluster: a pod asking for the host network, PID or
   IPC namespace, a hostPath volume or a privileged container is admitted only
   in `kube-system` or under the `node-exporter` and `otel-collector`
-  ServiceAccounts of `services-telemetry`. A namespace grouped by privilege
+  ServiceAccounts in their respective agent namespaces. A namespace grouped by privilege
   instead of by domain was rejected: it would split the telemetry stack and
   name a namespace after a property instead of its contents.
 - **An app cannot opt out**: the ownership policy refuses a `privileged`

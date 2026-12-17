@@ -3,7 +3,7 @@
     name: agentgateway
   spec:
     capability: ai
-    namespace: services-ai
+    namespace: ai-agentgateway
     selector:
       studio.jterrazz.com/unit: agentgateway
     volumes: []
@@ -27,7 +27,7 @@
     name: cert-manager
   spec:
     capability: networking
-    namespace: services-networking
+    namespace: networking-cert-manager
     selector:
       app.kubernetes.io/instance: cert-manager
     volumes: []
@@ -49,7 +49,7 @@
     name: cli-proxy-api
   spec:
     capability: ai
-    namespace: services-ai
+    namespace: ai-cli-proxy-api
     selector:
       studio.jterrazz.com/unit: cli-proxy-api
     volumes:
@@ -65,7 +65,7 @@
           app.kubernetes.io/name: cli-proxy-api
           studio.jterrazz.com/unit: cli-proxy-api
         env:
-          GATEWAY_AI_BASE_URL: http://cli-proxy-api.services-ai.svc.cluster.local:8317/v1
+          GATEWAY_AI_BASE_URL: http://cli-proxy-api.ai-cli-proxy-api.svc.cluster.local:8317/v1
       - name: web
         to:
           - tailnet
@@ -77,7 +77,7 @@
     name: cloudflared
   spec:
     capability: networking
-    namespace: services-networking
+    namespace: networking-cloudflared
     selector:
       studio.jterrazz.com/unit: cloudflared
     volumes: []
@@ -87,7 +87,7 @@
     name: external-dns
   spec:
     capability: networking
-    namespace: services-networking
+    namespace: networking-external-dns
     selector:
       app.kubernetes.io/instance: external-dns
     volumes: []
@@ -97,7 +97,7 @@
     name: grafana
   spec:
     capability: telemetry
-    namespace: services-telemetry
+    namespace: telemetry-grafana
     selector:
       app.kubernetes.io/instance: grafana
     volumes:
@@ -116,7 +116,7 @@
     name: health
   spec:
     capability: telemetry
-    namespace: services-telemetry
+    namespace: telemetry-health
     selector:
       studio.jterrazz.com/unit: health
     volumes: []
@@ -133,7 +133,7 @@
     name: infisical
   spec:
     capability: secrets
-    namespace: services-secrets
+    namespace: secrets-infisical
     selector:
       app.kubernetes.io/instance: infisical
     volumes: []
@@ -143,7 +143,7 @@
     name: kube-state-metrics
   spec:
     capability: telemetry
-    namespace: services-telemetry
+    namespace: telemetry-kube-state-metrics
     selector:
       app.kubernetes.io/instance: kube-state-metrics
     volumes: []
@@ -159,7 +159,7 @@
     name: node-exporter
   spec:
     capability: agents
-    namespace: services-agents
+    namespace: agents-node-exporter
     selector:
       app.kubernetes.io/instance: node-exporter
     volumes: []
@@ -169,7 +169,7 @@
     name: node-logs
   spec:
     capability: agents
-    namespace: services-agents
+    namespace: agents-node-logs
     selector:
       app.kubernetes.io/instance: node-logs
     volumes: []
@@ -185,7 +185,7 @@
     name: openknowledge
   spec:
     capability: workspace
-    namespace: services-workspace
+    namespace: workspace-openknowledge
     selector:
       studio.jterrazz.com/unit: openknowledge
     volumes:
@@ -211,7 +211,7 @@
     name: openpanel
   spec:
     capability: analytics
-    namespace: services-analytics
+    namespace: analytics-openpanel
     selector:
       studio.jterrazz.com/unit: openpanel
     volumes:
@@ -248,7 +248,7 @@
     name: otel-collector
   spec:
     capability: telemetry
-    namespace: services-telemetry
+    namespace: telemetry-otel-collector
     selector:
       app.kubernetes.io/instance: otel-collector
     volumes: []
@@ -261,7 +261,7 @@
         selector:
           app.kubernetes.io/instance: otel-collector
         env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.services-telemetry:4318
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.telemetry-otel-collector:4318
       - name: otlp-grpc
         to:
           - applications
@@ -278,7 +278,7 @@
     name: paperclip
   spec:
     capability: ai
-    namespace: services-ai
+    namespace: ai-paperclip
     selector:
       studio.jterrazz.com/unit: paperclip
     volumes:
@@ -299,7 +299,7 @@
     name: plan
   spec:
     capability: workspace
-    namespace: services-workspace
+    namespace: workspace-plan
     selector:
       studio.jterrazz.com/unit: plan
     volumes:
@@ -352,7 +352,7 @@
     name: victoria-logs
   spec:
     capability: telemetry
-    namespace: services-telemetry
+    namespace: telemetry-victoria-logs
     selector:
       app.kubernetes.io/instance: victoria-logs
     volumes:
@@ -373,7 +373,7 @@
     name: victoria-metrics
   spec:
     capability: telemetry
-    namespace: services-telemetry
+    namespace: telemetry-victoria-metrics
     selector:
       app.kubernetes.io/instance: victoria-metrics
     volumes:
@@ -395,11 +395,13 @@
         port: 8427
         selector:
           app.kubernetes.io/instance: victoria-metrics
+        env:
+          METRICS_STORE_URL: http://victoria-metrics.telemetry-victoria-metrics.svc.cluster.local:8427
 - metadata:
     name: victoria-traces
   spec:
     capability: telemetry
-    namespace: services-telemetry
+    namespace: telemetry-victoria-traces
     selector:
       app.kubernetes.io/instance: victoria-traces
     volumes:
@@ -419,7 +421,7 @@
     name: zot
   spec:
     capability: registry
-    namespace: services-registry
+    namespace: registry-zot
     selector:
       studio.jterrazz.com/unit: zot
     volumes:

@@ -113,8 +113,8 @@ volume, or a refresh token Claude no longer accepts. Two ways land the same toke
    prints and approve:
 
    ```bash
-   kubectl -n services-ai port-forward deploy/cli-proxy-api 54545:54545
-   kubectl -n services-ai exec -it deploy/cli-proxy-api -c cli-proxy-api -- \
+   kubectl -n ai-cli-proxy-api port-forward deploy/cli-proxy-api 54545:54545
+   kubectl -n ai-cli-proxy-api exec -it deploy/cli-proxy-api -c cli-proxy-api -- \
      /CLIProxyAPI/CLIProxyAPI -config /CLIProxyAPI/config.yaml -claude-login -no-browser
    ```
 

@@ -66,18 +66,19 @@ and an application is ownership of the code, not importance
 the alert relay and the prober are applications, because the founder wrote
 them.
 
-## Seven capabilities
+## Eight capabilities
 
 A capability is what the cluster offers, and it is the folder above a service
 ([ADR-032](../decisions/032-a-capability-is-the-one-name-of-a-platform-service.md)).
-Listing `src/kubernetes/services/` lists what the cluster can do.
+Each service gets its own namespace. Traefik and its middlewares live in `kube-system`.
 
 | Capability | Brings | Services |
 | --- | --- | --- |
 | `networking` | the two ways in, names and certificates | traefik, cloudflared, external-dns, cert-manager |
 | `secrets` | each unit's secrets, synced from Infisical | infisical |
 | `registry` | the images and the published chart | zot |
-| `telemetry` | metrics, logs, traces, dashboards, alerts, the public verdict | victoria-metrics, victoria-logs, victoria-traces, otel-collector, kube-state-metrics, node-exporter, grafana, health |
+| `telemetry` | metrics, logs, traces, dashboards, alerts, the public verdict | victoria-metrics, victoria-logs, victoria-traces, otel-collector, kube-state-metrics, grafana, health |
+| `agents` | one privileged namespace per node agent | node-exporter, node-logs |
 | `analytics` | product analytics for the public sites | openpanel |
 | `workspace` | where the founder and agents plan and write | plan, openknowledge |
 | `ai` | the model gateway, the MCP door, the agent control plane | cli-proxy-api, agentgateway, paperclip |

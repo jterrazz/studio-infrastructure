@@ -454,7 +454,7 @@ tests:
             policyTypes: [Ingress]
             ingress:
               - from:
-                  - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-networking } }
+                  - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: networking-ci-tunnel } }
                     podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-tunnel } }
                 ports: [{ port: 8090 }]
 
@@ -483,7 +483,7 @@ tests:
   # invariant: a Service of several workloads is one release
   - it: selects a Service's pods on the workload and the unit
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/workloads.yaml
     documentSelector: { path: 'spec.template.spec.containers[0].name', value: ci-api }
     asserts:
@@ -496,7 +496,7 @@ tests:
 
   - it: renders a Service for a workload with a port, on that port, and none for a worker
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/workloads.yaml
     asserts:
       - containsDocument: { kind: Service, apiVersion: v1, name: ci-api, any: true }
@@ -507,7 +507,7 @@ tests:
 
   - it: never fakes a probe or a port for a workload that listens nowhere
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/workloads.yaml
     documentSelector: { path: metadata.name, value: ci-worker }
     asserts:
@@ -526,7 +526,7 @@ tests:
 
   - it: gives a Service no application telemetry identity, which its image would not read
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/workloads.yaml
     documentSelector: { path: metadata.name, value: ci-worker }
     asserts:
@@ -537,7 +537,7 @@ tests:
 
   - it: probes a port that speaks no HTTP by connecting to it
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/workloads.yaml
     documentSelector: { path: 'spec.template.spec.containers[0].name', value: ci-objects }
     asserts:
@@ -547,7 +547,7 @@ tests:
 
   - it: reads one synced Secret for the whole unit, each workload its own keys
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/secrets.yaml
     asserts:
       - hasDocuments:
@@ -561,7 +561,7 @@ tests:
 
   - it: mounts secret files as directories of declared keys, never a subPath the kubelet would not refresh
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/workloads.yaml
     documentSelector: { path: 'spec.template.spec.containers[0].name', value: ci-objects }
     asserts:
@@ -580,7 +580,7 @@ tests:
 
   - it: scopes a consumed flow to the workloads that need it, so a datastore dials nothing
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/network-policy.yaml
     asserts:
       - equal:
@@ -604,7 +604,7 @@ tests:
 
   - it: admits a Service consumer through the capability it is filed under
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/network-policy.yaml
     documentSelector: { path: metadata.name, value: ci-api }
     asserts:
@@ -612,13 +612,13 @@ tests:
           path: spec.egress
           content:
             to:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telemetry-ci-collector } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: ci-collector } }
             ports: [{ port: 8428 }]
 
   - it: admits every application namespace for `applications`, and a unit by its pods
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/network-policy.yaml
     documentSelector: { path: metadata.name, value: ci-objects }
     asserts:
@@ -626,14 +626,14 @@ tests:
           path: spec.ingress
           content:
             from:
-              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telemetry-ci-scraper } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: ci-scraper } }
               - namespaceSelector: { matchLabels: { studio.jterrazz.com/tier: application } }
             ports: [{ port: 9000 }]
 
   - it: renders an address as that one host, /32, on its ports, for the workloads that name it
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/network-policy.yaml
     documentSelector: { path: metadata.name, value: ci-api }
     asserts:
@@ -645,7 +645,7 @@ tests:
 
   - it: hard-fails an address that is a range or not an address
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       connections.consumes:
         - { name: ci-host, address: 300.1.1.1, ports: [22] }
@@ -655,7 +655,7 @@ tests:
 
   - it: gives a Service no port but its pods', since nothing was ever written against another
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/workloads.yaml
     documentSelector: { path: kind, value: Service, matchMany: true }
     asserts:
@@ -666,7 +666,7 @@ tests:
 
   - it: renders no namespace baseline, which the cluster chart owns for a platform namespace
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/network-policy.yaml
     asserts:
       - notEqual:
@@ -675,7 +675,7 @@ tests:
 
   - it: hard-fails a mount that names no declared volume
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       runtime.ci-api.mounts.cache: /cache
     asserts:
@@ -684,7 +684,7 @@ tests:
 
   - it: hard-fails an entry that names no workload when the unit has several
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       connections.exposes:
         - { name: api, kind: http, host: x.internal.jterrazz.com, to: [tailnet] }
@@ -694,7 +694,7 @@ tests:
 
   - it: hard-fails a file the deployer supplied no content for
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     template: templates/workloads.yaml
     set:
       runtime.ci-api.files:
@@ -705,7 +705,7 @@ tests:
 
   - it: hard-fails a Service whose deployer names no capability
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       context.capability: ""
     asserts:

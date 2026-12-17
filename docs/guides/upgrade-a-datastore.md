@@ -72,14 +72,14 @@ Name the namespace, the PostgreSQL deployment, then every deployment that
 writes to it.
 
 ```bash
-./tools/data/postgres-major.sh prepare services-workspace plan-postgres plan-api plan-worker plan-web
+./tools/data/postgres-major.sh prepare workspace-plan plan-postgres plan-api plan-worker plan-web
 ```
 
 | Unit | PostgreSQL deployment | Writers |
 | --- | --- | --- |
-| plan | `services-workspace/plan-postgres` | `plan-api plan-worker plan-web` |
-| paperclip | `services-ai/paperclip-postgres` | `paperclip` |
-| openpanel | `services-analytics/openpanel-postgres` | `openpanel-api openpanel-worker openpanel-dashboard` |
+| plan | `workspace-plan/plan-postgres` | `plan-api plan-worker plan-web` |
+| paperclip | `ai-paperclip/paperclip-postgres` | `paperclip` |
+| openpanel | `analytics-openpanel/openpanel-postgres` | `openpanel-api openpanel-worker openpanel-dashboard` |
 
 In order, `prepare`:
 
@@ -111,7 +111,7 @@ real write then risks being discarded.
 ## 4. Restore
 
 ```bash
-./tools/data/postgres-major.sh restore services-workspace plan-postgres plan-api plan-worker plan-web
+./tools/data/postgres-major.sh restore workspace-plan plan-postgres plan-api plan-worker plan-web
 ```
 
 `restore` stops the listed writers again and drops databases named in the

@@ -12,7 +12,7 @@ This page says what the chart **renders** from a manifest and why. What each key
 | Kind        | Namespace                                         | Release               | Secrets folder                 |
 | ----------- | ------------------------------------------------- | --------------------- | ------------------------------ |
 | Host        | `host` | `host` | `/host` |
-| Service     | `services-<capability>`, from the folder above it | `<service>`           | `/services/<capability>/<svc>` |
+| Service     | `<capability>-<service>`, from the folder above it | `<service>`           | `/services/<capability>/<svc>` |
 | Application | `<app>-<environment>`     | the namespace's name  | `/applications/<app>`          |
 
 An Application's `environments.<name>` is one release each, its block merged into the base

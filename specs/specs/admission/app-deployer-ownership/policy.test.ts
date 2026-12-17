@@ -71,7 +71,7 @@ const CASES: Case[] = [
         ),
         RECORD_INVALID,
     ],
-    ...[NS_A, NS_B, 'services-telemetry'].map((target): Case => [
+    ...[NS_A, NS_B, 'telemetry-victoria-metrics'].map((target): Case => [
         `cannot grant access in ${target}`,
         create(binding(target, 'app-namespace-admin', `github:jterrazz/${A}`)),
         `refused: User "github:jterrazz/${A}" cannot create resource "rolebindings" in API group "rbac.authorization.k8s.io" in the namespace "${target}"`,

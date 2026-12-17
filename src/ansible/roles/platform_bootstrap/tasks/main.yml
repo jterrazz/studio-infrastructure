@@ -8,7 +8,7 @@
       kind: Secret
       metadata:
         name: cloudflare-api-token
-        namespace: services-networking
+        namespace: "{{ studio_names.service.namespace | format('networking', 'cert-manager') }}"
       type: Opaque
       stringData:
         api-token: "{{ cloudflare_dns01_token }}"
@@ -22,7 +22,7 @@
       kind: Secret
       metadata:
         name: infisical-credentials
-        namespace: services-secrets
+        namespace: "{{ studio_names.service.namespace | format(studio_names.secrets.operator.capability, studio_names.secrets.operator.service) }}"
       type: Opaque
       stringData:
         clientId: "{{ controller_secrets_infisical_client_id }}"
@@ -40,7 +40,7 @@
     kubeconfig: "{{ kubeconfig }}"
     kind: Secret
     name: registry-auth
-    namespace: services-registry
+    namespace: "{{ studio_names.service.namespace | format('registry', 'zot') }}"
   register: platform_bootstrap_registry_auth_live
   no_log: true
 
@@ -81,7 +81,7 @@
       kind: Secret
       metadata:
         name: registry-auth
-        namespace: services-registry
+        namespace: "{{ studio_names.service.namespace | format('registry', 'zot') }}"
       type: Opaque
       stringData:
         htpasswd: "{{ platform_bootstrap_htpasswd_result.results | map(attribute='stdout') | map('trim') | reject('equalto', '') | join('\n') }}"

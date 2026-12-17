@@ -1,0 +1,26 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: namespace-identity
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces]
+  validations:
+    - expression: >-
+        !(object.metadata.name in {{ keys .Values.namespaces | sortAlpha | toJson }}) ||
+        (has(object.metadata.labels) && !('studio.jterrazz.com/app' in object.metadata.labels) &&
+         object.metadata.labels['studio.jterrazz.com/tier'] == 'service')
+      message: an application cannot take a service namespace
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: namespace-identity
+spec:
+  policyName: namespace-identity
+  validationActions: [Deny]

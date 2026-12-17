@@ -38,6 +38,9 @@ connections:
       kind: http
       port: 8427
       to: [studio-prober, studio-os]
+      capability:
+        env:
+          METRICS_STORE_URL: http://victoria-metrics.telemetry-victoria-metrics.svc.cluster.local:8427
   # invariant: scrape targets are discovered at runtime, the kubelet and the API server among them;
   # each namespace guards its own ingress.
   consumes: [anywhere]

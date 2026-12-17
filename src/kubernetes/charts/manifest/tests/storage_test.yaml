@@ -4,14 +4,14 @@ tests:
   # invariant: a volume is a directory of the node, always written and never moved
   - it: emits one PV and one PVC per named volume
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     asserts:
       - hasDocuments:
           count: 8
 
   - it: names the PV <unit>-<volume> at the directory the manifest writes, kept when released
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     documentSelector: { path: metadata.name, value: ci-unit-postgres, matchMany: true }
     asserts:
       - equal:
@@ -28,7 +28,7 @@ tests:
 
   - it: takes a directory verbatim, whatever the unit and the volume are called
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     documentSelector: { path: spec.capacity.storage, value: 20Gi }
     asserts:
       - equal:
@@ -40,7 +40,7 @@ tests:
 
   - it: requires a Service's directory to exist, so a wrong path holds the pod instead of starting it empty
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
     asserts:
       - equal:
@@ -49,7 +49,7 @@ tests:
 
   - it: has no way to render another type, since the type of a volume that exists cannot change
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     # hazard: hostPath.type is immutable: a flag that switched it would refuse the next deploy
     # without it. A node's first deploy creates the directories instead (roles/platform_releases).
     set:
@@ -60,7 +60,7 @@ tests:
 
   - it: exports every volume each night unless its manifest says otherwise, on the volume itself
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     # invariant: the export on the node holds no list: it reads this annotation (roles/node_backup).
     set:
       storage.postgres.backup: none
@@ -75,16 +75,16 @@ tests:
 
   - it: reserves the volume for its own claim, so a released one is never bound from another namespace
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     documentSelector: { path: spec.capacity.storage, value: 2Gi }
     asserts:
       - equal:
           path: spec.claimRef
-          value: { namespace: services-workspace, name: ci-unit-postgres }
+          value: { namespace: workspace-ci-unit, name: ci-unit-postgres }
 
   - it: names the claim <unit>-<volume> and binds it to its volume by name
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     documentSelector: { path: spec.volumeName, value: ci-unit-backups }
     asserts:
       - isKind:
@@ -101,7 +101,7 @@ tests:
 
   - it: pins every PV to the node holding the data
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     documentSelector: { path: spec.capacity.storage, value: 1Gi }
     asserts:
       - equal:
@@ -110,7 +110,7 @@ tests:
 
   - it: omits nodeAffinity entirely when no node name is supplied
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       context.nodeName: ""
     documentSelector: { path: spec.capacity.storage, value: 1Gi }
@@ -120,7 +120,7 @@ tests:
 
   - it: hard-fails a volume declared without a size
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       storage.cache: { path: /srv/studio/volumes/ci-unit/cache }
     asserts:
@@ -129,7 +129,7 @@ tests:
 
   - it: hard-fails a volume declared without a directory, which is never derived
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       storage.cache: { size: 1Gi }
     asserts:
@@ -138,7 +138,7 @@ tests:
 
   - it: hard-fails a Service's relative directory, which would hang off the unit's name
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       storage.cache: { size: 1Gi, path: cache }
     asserts:
@@ -146,7 +146,7 @@ tests:
 
   - it: hard-fails a directory outside /var/lib
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       storage.cache: { size: 1Gi, path: /etc/ci-unit }
     asserts:
@@ -154,7 +154,7 @@ tests:
 
   - it: hard-fails two volumes of one unit on one directory
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       storage.cache: { size: 1Gi, path: /srv/studio/volumes/ci-unit/postgres }
     asserts:
@@ -163,7 +163,7 @@ tests:
 
   - it: hard-fails a volume nested in another of the unit
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       storage.cache: { size: 1Gi, path: /srv/studio/volumes/ci-unit/postgres/cache }
     asserts:
@@ -172,7 +172,7 @@ tests:
 
   - it: hard-fails a Service's volume inside another unit's directory
     values: ["../ci/service-workloads-values.yaml"]
-    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
     set:
       context.catalog.units.ci-scraper.volumes: [/srv/studio/volumes/ci-unit]
     asserts:
@@ -187,7 +187,7 @@ tests:
       context.capability: telemetry
     release:
       name: victoria-metrics
-      namespace: services-telemetry
+      namespace: telemetry-victoria-metrics
     asserts:
       - hasDocuments:
           count: 2
@@ -215,7 +215,7 @@ tests:
       context.capability: telemetry
     release:
       name: victoria-logs
-      namespace: services-telemetry
+      namespace: telemetry-victoria-logs
     asserts:
       - hasDocuments:
           count: 2
@@ -243,7 +243,7 @@ tests:
       context.capability: telemetry
     release:
       name: victoria-traces
-      namespace: services-telemetry
+      namespace: telemetry-victoria-traces
     asserts:
       - hasDocuments:
           count: 2
@@ -271,7 +271,7 @@ tests:
       context.capability: telemetry
     release:
       name: grafana
-      namespace: services-telemetry
+      namespace: telemetry-grafana
     asserts:
       - hasDocuments:
           count: 2
@@ -299,7 +299,7 @@ tests:
       context.capability: registry
     release:
       name: zot
-      namespace: services-registry
+      namespace: registry-zot
     asserts:
       - hasDocuments:
           count: 2
@@ -327,7 +327,7 @@ tests:
       context.capability: analytics
     release:
       name: openpanel
-      namespace: services-analytics
+      namespace: analytics-openpanel
     asserts:
       - hasDocuments:
           count: 6
@@ -371,7 +371,7 @@ tests:
       context.capability: workspace
     release:
       name: plan
-      namespace: services-workspace
+      namespace: workspace-plan
     asserts:
       - hasDocuments:
           count: 6
@@ -415,7 +415,7 @@ tests:
       context.capability: workspace
     release:
       name: openknowledge
-      namespace: services-workspace
+      namespace: workspace-openknowledge
     asserts:
       - hasDocuments:
           count: 2
@@ -443,7 +443,7 @@ tests:
       context.capability: ai
     release:
       name: paperclip
-      namespace: services-ai
+      namespace: ai-paperclip
     asserts:
       - hasDocuments:
           count: 4
@@ -479,7 +479,7 @@ tests:
       context.capability: ai
     release:
       name: cli-proxy-api
-      namespace: services-ai
+      namespace: ai-cli-proxy-api
     asserts:
       - hasDocuments:
           count: 2

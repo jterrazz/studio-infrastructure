@@ -25,7 +25,7 @@ one diff, and lets everything else be derived from it
 | Kind | What it is | Namespace | Secrets folder | Grafana folder |
 | --- | --- | --- | --- | --- |
 | `Host` | the node, the cluster and the ingress seen as one; runs nothing | `host` | `/host` | `Host` |
-| `Service` | a third-party tool | `services-<capability>` | `/services/<capability>/<service>` | `Services/<capability>/<service>` |
+| `Service` | a third-party tool | `<capability>-<service>` | `/services/<capability>/<service>` | `Services/<capability>/<service>` |
 | `Application` | the founder's code, one release per environment | `<app>-<environment>` | `/applications/<app>` | `Applications/<app>` |
 
 A unit never writes any of these. The chart derives them from the unit's kind,

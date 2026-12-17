@@ -33,7 +33,7 @@ server:
   # 8427 forwards the read-only query API to the store on 127.0.0.1:8428 and refuses every other
   # path (import, write, delete_series, snapshots), so a reader cannot write or delete a series.
   # outside: the Service is headless (the chart's clusterIP None), so
-  # victoria-metrics.services-telemetry.svc:8427 reaches this container with no Service port.
+  # victoria-metrics.telemetry-victoria-metrics.svc:8427 reaches this container with no Service port.
   extraContainers:
     - name: vmauth
       # value: the store's own release, v1.153.0 (chart 0.48.0's appVersion); multi-arch index digest.

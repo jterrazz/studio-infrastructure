@@ -224,7 +224,7 @@ job after the play, over its SSH connection.
 | `policy/schema/` | strict Ajv compilation and an invalid manifest | local and CI |
 | `policy/rbac/` | exactly the allow-listed service accounts may list Secrets; the application deployers neither list Secrets nor exec | the API server |
 | `policy/traefik/` | no Service holds a nodePort, Traefik admits `100.64.0.0/10` alone, every route sits on `tunnel` or `websecure`, no private host on the tunnel | the API server |
-| `policy/namespaces/ownership.test.ts` | every namespace states its tier; a service lives in `services-<capability>`, an application in `<app>-<env>` with its repository | the API server |
+| `policy/namespaces/ownership.test.ts` | every namespace states its tier; a service lives in `<capability>-<service>`, an application in `<app>-<env>` with its repository | the API server |
 | `policy/network-policies/` | every NetworkPolicy selects pods some controller creates, and every peer it names exists | the API server |
 | `policy/agentgateway/jwks.test.ts` | the gateway's key set is the cluster's signing key | the API server |
 | `health/` | workloads ready, Services with endpoints, Certificates Ready, volumes Bound and `Retain` | the API server |

@@ -68,5 +68,5 @@ health:
       level: detail
       severity: warning
       metric:
-        query: min(agentgateway_config_synchronized{namespace="services-ai"})
+        query: min(agentgateway_config_synchronized{namespace="ai-agentgateway"})
         below: 1

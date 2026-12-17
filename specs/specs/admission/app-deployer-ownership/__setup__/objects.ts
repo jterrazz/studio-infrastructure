@@ -228,7 +228,7 @@ export const infisicalSecret = (
             universalAuth: {
                 credentialsRef: {
                     secretName: 'infisical-credentials',
-                    secretNamespace: 'services-secrets',
+                    secretNamespace: 'secrets-infisical',
                 },
                 secretsScope: { envSlug: env, projectSlug: project, secretsPath: path },
             },

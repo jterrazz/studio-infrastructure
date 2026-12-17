@@ -299,7 +299,7 @@ def render_cluster():
             (
                 f"`podSecurity.exceptions.{capability}`",
                 code(level),
-                f"the level of `{fill(names()['service']['namespace'], (capability,))}` alone",
+                f"the level of `{capability}` alone",
             )
         )
     return table(("Key", "Value", "Grants"), rows)
@@ -363,7 +363,7 @@ def render_services():
                     "<br/>".join(code(host) for host in hosts) or "no host",
                 )
             )
-        namespace = fill(grammar["service"]["namespace"], (capability,))
+        namespace = fill(grammar["service"]["namespace"], (capability, "<service>"))
         sections.append(
             f"## {capability}\n\nNamespace `{namespace}`, secrets under "
             f"`{fill(grammar['service']['secrets'], (capability, '<service>'))}`.\n\n"

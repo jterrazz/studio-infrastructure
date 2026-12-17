@@ -110,7 +110,7 @@ connections:
     - name: rpc
       kind: tcp
       port: 9000
-      to: [ci-test-client, ci-provider, analytics]
+      to: [ci-test-client, ci-provider]
   # invariant: a capability, a unit, the internet, an address, an Application.
   consumes:
     - telemetry
@@ -210,11 +210,11 @@ context:
       telemetry:
         unit: ci-collector
         env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.services-telemetry:4318
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://ci-collector.telemetry-ci-collector:4318
     units:
       ci-collector:
         capability: telemetry
-        namespace: services-telemetry
+        namespace: telemetry-ci-collector
         selector: { app.kubernetes.io/name: ci-collector-chart }
         exposes:
           - { name: telemetry, port: 4318, to: [applications], selector: { app.kubernetes.io/name: ci-collector-chart } }
@@ -222,7 +222,7 @@ context:
           - { name: metrics, port: 8888, to: [ci-scraper], selector: { app.kubernetes.io/name: ci-collector-chart } }
       ci-provider:
         capability: analytics
-        namespace: services-analytics
+        namespace: analytics-ci-provider
         selector: { studio.jterrazz.com/unit: ci-provider }
         exposes:
           - name: api

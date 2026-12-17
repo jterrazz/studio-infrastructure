@@ -1,0 +1,29 @@
+{{- with .Values.quota }}
+{{- range $name, $ns := $.Values.namespaces }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: budget
+  namespace: {{ $name }}
+spec:
+  hard:
+    {{- if $ns.unit }}
+    {{- mergeOverwrite (deepCopy $.Values.quota.hard) (index $.Values.quota.overrides $name | default dict) | toYaml | nindent 4 }}
+    persistentvolumeclaims: {{ $ns.claims | quote }}
+    {{- else }}
+    pods: "0"
+    {{- end }}
+{{- if $ns.unit }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: defaults
+  namespace: {{ $name }}
+spec:
+  limits:
+    - {{ $.Values.quota.container | toJson }}
+{{- end }}
+{{- end }}
+{{- end }}

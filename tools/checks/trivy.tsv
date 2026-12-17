@@ -1,5 +1,5 @@
-KSV-0009	DaemonSet.services-agents.node-exporter
-KSV-0010	DaemonSet.services-agents.node-exporter
+KSV-0009	DaemonSet.agents-node-exporter.node-exporter
+KSV-0010	DaemonSet.agents-node-exporter.node-exporter
 KSV-0014	Deployment.default.agentgateway
 KSV-0014	Deployment.default.cli-proxy-api
 KSV-0014	Deployment.default.cloudflared
@@ -22,7 +22,7 @@ KSV-0014	Deployment.default.plan-postgres
 KSV-0014	Deployment.default.plan-web
 KSV-0014	Deployment.default.plan-worker
 KSV-0014	Deployment.default.zot
-KSV-0014	StatefulSet.services-telemetry.victoria-metrics
+KSV-0014	StatefulSet.telemetry-victoria-metrics.victoria-metrics
 KSV-0041	ClusterRole.default.app-namespace-admin
 KSV-0041	ClusterRole.default.cert-manager-cainjector
 KSV-0041	ClusterRole.default.cert-manager-controller-certificates
@@ -38,8 +38,8 @@ KSV-0056	ClusterRole.default.cert-manager-controller-challenges
 KSV-0056	ClusterRole.default.cert-manager-controller-challenges
 KSV-0109	ConfigMap.default.agentgateway-files
 KSV-0109	ConfigMap.default.openknowledge-files
-KSV-0109	ConfigMap.services-telemetry.grafana-sidecar-reload
+KSV-0109	ConfigMap.telemetry-grafana.grafana-sidecar-reload
 KSV-0114	ClusterRole.default.cert-manager-cainjector
-KSV-0118	Deployment.services-agents.node-logs
-KSV-0118	Deployment.services-telemetry.otel-collector
-KSV-0121	DaemonSet.services-agents.node-exporter
+KSV-0118	Deployment.agents-node-logs.node-logs
+KSV-0118	Deployment.telemetry-otel-collector.otel-collector
+KSV-0121	DaemonSet.agents-node-exporter.node-exporter

@@ -20,7 +20,7 @@ after its software, since the capability already says its role.
 
 ## agents
 
-Namespace `services-agents`, secrets under `/services/agents/<service>`.
+Namespace `agents-<service>`, secrets under `/services/agents/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Namespace `services-agents`, secrets under `/services/agents/<service>`.
 
 ## ai
 
-Namespace `services-ai`, secrets under `/services/ai/<service>`.
+Namespace `ai-<service>`, secrets under `/services/ai/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ Namespace `services-ai`, secrets under `/services/ai/<service>`.
 
 ## analytics
 
-Namespace `services-analytics`, secrets under `/services/analytics/<service>`.
+Namespace `analytics-<service>`, secrets under `/services/analytics/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Namespace `services-analytics`, secrets under `/services/analytics/<service>`.
 
 ## networking
 
-Namespace `services-networking`, secrets under `/services/networking/<service>`.
+Namespace `networking-<service>`, secrets under `/services/networking/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Namespace `services-networking`, secrets under `/services/networking/<service>`.
 
 ## registry
 
-Namespace `services-registry`, secrets under `/services/registry/<service>`.
+Namespace `registry-<service>`, secrets under `/services/registry/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ Namespace `services-registry`, secrets under `/services/registry/<service>`.
 
 ## secrets
 
-Namespace `services-secrets`, secrets under `/services/secrets/<service>`.
+Namespace `secrets-<service>`, secrets under `/services/secrets/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ Namespace `services-secrets`, secrets under `/services/secrets/<service>`.
 
 ## telemetry
 
-Namespace `services-telemetry`, secrets under `/services/telemetry/<service>`.
+Namespace `telemetry-<service>`, secrets under `/services/telemetry/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ Namespace `services-telemetry`, secrets under `/services/telemetry/<service>`.
 
 ## workspace
 
-Namespace `services-workspace`, secrets under `/services/workspace/<service>`.
+Namespace `workspace-<service>`, secrets under `/services/workspace/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |

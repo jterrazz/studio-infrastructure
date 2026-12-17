@@ -1,8 +1,8 @@
 states a workload unit's namespace, its pods, each entry's pod port and consumers, and its volumes' directories:
   1: |
-    - address: ci-api.services-workspace.svc.cluster.local:3000
+    - address: ci-api.workspace-ci-unit.svc.cluster.local:3000
       host: ci-api.internal.jterrazz.com
-      internal: http://ci-api.services-workspace.svc.cluster.local:3000/
+      internal: http://ci-api.workspace-ci-unit.svc.cluster.local:3000/
       kind: http
       name: api
       port: 3000
@@ -12,9 +12,9 @@ states a workload unit's namespace, its pods, each entry's pod port and consumer
       to:
         - tailnet
       url: https://ci-api.internal.jterrazz.com/
-    - address: ci-api.services-workspace.svc.cluster.local:3000
+    - address: ci-api.workspace-ci-unit.svc.cluster.local:3000
       host: ci-ingest.jterrazz.com
-      internal: http://ci-api.services-workspace.svc.cluster.local:3000/track
+      internal: http://ci-api.workspace-ci-unit.svc.cluster.local:3000/track
       kind: http
       name: ingest
       port: 3000
@@ -24,7 +24,7 @@ states a workload unit's namespace, its pods, each entry's pod port and consumer
       to:
         - internet
       url: https://ci-ingest.jterrazz.com/api/track
-    - address: ci-objects.services-workspace.svc.cluster.local:9000
+    - address: ci-objects.workspace-ci-unit.svc.cluster.local:9000
       kind: tcp
       name: objects
       port: 9000

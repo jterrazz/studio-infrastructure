@@ -13,6 +13,8 @@ Revised 2026-10-25: the baselines are rendered from values by the `cluster` char
 
 Revised 2026-12-15: a unit declares its flows in the `connections` block of its manifest, rendered by `charts/manifest`, and an application's namespace gets the same default-deny baseline ([ADR-034](034-a-flow-exists-when-both-sides-consent.md)).
 
+Revised 2026-12-17 for one namespace per service (ADR-045).
+
 ## Context
 
 k3s enforces NetworkPolicy, and several stores authenticate nothing:

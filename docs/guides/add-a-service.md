@@ -19,7 +19,7 @@ is always the best template.
 
 The design removes most registration steps, and looking for them wastes
 time. The helmfile derives the release from the folder, the namespace
-`services-<capability>` from the capability's folder, the secrets path, the
+`<capability>-<service>` from the capability's folder, the secrets path, the
 Grafana folder and the Record from the unit's identity
 ([ADR-032](../decisions/032-a-capability-is-the-one-name-of-a-platform-service.md)).
 No list of services exists anywhere to add a line to.
@@ -156,10 +156,10 @@ snapshot diff before `helm unittest -u` accepts it.
 
 A merge deploys it ([Release](release.md)). Then:
 
-- `kubectl get records -n services-<capability>` shows its Record;
+- `kubectl get records -n <capability>-<service>` shows its Record;
 - os shows the unit with its checks green;
 - `make verify` probes its routes;
-- `kubectl get infisicalsecret -n services-<capability>` is `Ready`.
+- `kubectl get infisicalsecret -n <capability>-<service>` is `Ready`.
 
 ## If it goes wrong
 
