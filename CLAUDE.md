@@ -78,7 +78,7 @@ make diff # what the tree changes against a git ref, without a cluster
 make generate    # refresh the catalog, grants and schemas after editing a manifest
 make generate   # refresh the generated reference pages
 make deploy      # create the VM if absent, then Ansible site.yml
-make diff        # what a platform deploy would change, without changing it
+make diff-live        # what a platform deploy would change, without changing it
 make verify       # the platform contract from this Mac
 make test        # isolated backup and alert delivery checks
 make verify VANTAGE=node  # node contract

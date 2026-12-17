@@ -66,7 +66,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - run: make check-versions
+      - run: make ci-gates GATES="check-versions"
       - run: make ci-tools TOOLS="shellcheck actionlint shfmt hadolint ruff zizmor helm"
 
       - name: Install export test dependencies
@@ -74,7 +74,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends age sqlite3 jq
 
-      - run: make check-scripts check-workflows
+      - run: make ci-gates GATES="check-scripts check-workflows"
         # hazard: the hosted runner's Docker Hub login can fail even for public test images.
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/public-images
@@ -94,7 +94,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Content check
-        run: make check-docs
+        run: make ci-gates GATES="check-docs"
 
   specs:
     name: Specs
@@ -109,7 +109,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - run: make check-specs
+      - run: make ci-gates GATES="check-specs"
 
   ansible:
     name: Ansible
@@ -131,7 +131,7 @@ jobs:
         working-directory: src/ansible
         run: ansible-galaxy collection install -r generated/requirements.yml
 
-      - run: make check-ansible check-yaml
+      - run: make ci-gates GATES="check-ansible check-yaml"
 
   kubernetes:
     name: Kubernetes
@@ -143,9 +143,7 @@ jobs:
 
       - run: make ci-tools TOOLS="helm helmfile helm-unittest kubeconform trivy"
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age sqlite3 jq
-      - run: make check-charts check-alerts check-reference test
-        env:
-          DOCKER_CONFIG: ${{ runner.temp }}/public-images
+      - run: make ci-gates GATES="check-charts check-alerts check-reference test"
         # hazard: the hosted runner's Docker Hub login can fail even for public test images.
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/public-images
@@ -159,7 +157,7 @@ jobs:
           persist-credentials: false
 
       - run: make ci-tools TOOLS="gitleaks"
-      - run: make check-secrets
+      - run: make ci-gates GATES="check-secrets"
 
   # invariant: the real platform.yml on a throwaway k3d cluster, base tree then this one: it proves
   # releases apply, never that pods start; nothing leaves the runner (ADR-021).
@@ -196,4 +194,4 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           DISPATCH_BASE: ${{ inputs.base }}
-        run: make rehearse
+        run: make ci-gates GATES="rehearse"

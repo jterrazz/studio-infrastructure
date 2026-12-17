@@ -32,7 +32,7 @@ kind: PersistentVolume
 metadata:
   name: {{ $spec.pv }}
   {{- /* invariant: every volume is exported each night unless its manifest says `backup: none`;
-         the export on the node reads this annotation and holds no list (roles/node_backup). */}}
+         the export on the node reads this annotation and holds no list (roles/backup). */}}
   {{- with $spec.backup }}
   annotations:
     studio.jterrazz.com/backup: {{ . | quote }}

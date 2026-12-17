@@ -307,9 +307,9 @@ provide $PLATFORM_RULES cli-proxy-api-refresh-failing contract-probe-check-faili
 observed=$(prod_evening ho pl)
 state "${observed}"
 run host-mid
-expected=$(cat "$work/host-mid.err")
+diagnostic=$(cat "$work/host-mid.err")
 observed=$(cat "$work/host-mid.code")
-check "host move, rules first: exits 0, nothing on stderr" equals "${observed} ${expected}" "0 "
+check "host move, rules first: exits 0, nothing on stderr" equals "${observed} ${diagnostic}" "0 "
 observed=$(tree)
 check "host move, rules first: Services/telemetry/platform still holds the dashboards and stays" equals "${observed}" "Applications@ Host@ Services@ ai@Services cli-proxy-api@ai contract-probe-legacy@ contract-probe-prober@Applications platform@telemetry telemetry@Services"
 observed=$(q 'len(s["rules"])')

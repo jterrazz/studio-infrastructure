@@ -76,6 +76,10 @@ rehearse: specs/node_modules/.install ## Install, upgrade and test a disposable 
 doctor: ## Check the tools and their versions
 	@tools/checks/doctor.sh
 
+.PHONY: ci-gates
+ci-gates:
+	@tools/checks/gates.sh $(GATES)
+
 ci-tools:
 	@tools/checks/toolchain.sh $(TOOLS)
 

@@ -6,6 +6,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 git grep -IlE '^#!.*(ba)?sh$' -- tools src >"$work/paths"
 files=()
+format=()
 while IFS= read -r path; do
     if [[ $path == *.j2 ]]; then
         target="$work/${path##*/}"
@@ -13,6 +14,12 @@ while IFS= read -r path; do
         path=$target
     fi
     files+=("$path")
+    # invariant: the published 3.x helper is pinned byte for byte until the next chart release.
+    if [[ $path == src/kubernetes/charts/manifest/deployer/context.sh ]]; then
+        shfmt -d -i 2 -sr -ci "$path"
+    else
+        format+=("$path")
+    fi
 done <"$work/paths"
-shfmt -d -i 4 -ci "${files[@]}"
+shfmt -d -i 4 -ci "${format[@]}"
 shellcheck -x -P SCRIPTDIR --severity=style -o check-set-e-suppressed,check-extra-masked-returns -f gcc "${files[@]}"
