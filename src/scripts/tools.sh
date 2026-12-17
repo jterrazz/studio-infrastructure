@@ -10,11 +10,11 @@ requirements() {
     mkdir -p "$out"
     {
         echo "$header"
-        yq -er '.tools[] | select(.datasource == "pypi" and (.depName | test("^ansible-"))) | .depName + "==" + .version' versions.yaml
+        yq -er '.tools[] | select((.package // "") | test("^ansible-")) | .package + "==" + .version' versions.yaml
     } > "$out/requirements.txt"
     {
         echo "$header"
-        yq -e '{"collections": [.collections[] | {"name": ("https://github.com/" + .depName + ".git"), "type": "git", "version": .version}]}' versions.yaml
+        yq -e '{"collections": [.collections[] | {"name": ("https://github.com/" + .repository + ".git"), "type": "git", "version": .version}]}' versions.yaml
     } > "$out/requirements.yml"
 }
 
@@ -22,7 +22,7 @@ install_tool() {
     local tool=$1 version number repo url file sha member
     version=$(pin "$tool")
     number=${version#v}
-    repo=$(TOOL=$tool yq -er '.tools[strenv(TOOL)].depName' versions.yaml)
+    repo=$(TOOL=$tool yq -er '.tools[strenv(TOOL)].repository' versions.yaml)
     sha=$(TOOL=$tool yq -er '.tools[strenv(TOOL)].sha256.arm64' versions.yaml)
     url="https://github.com/$repo/releases/download/$version"
     member=$tool

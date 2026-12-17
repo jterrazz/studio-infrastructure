@@ -6,6 +6,7 @@
 Revised 2026-10-25: `specs/specs/health` joined the suite, and the
 `private_hostnames` inventory left with the list.
 Revised 2026-10-27: the annotations it reads are `studio.jterrazz.com/smoke-*` ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
+Revised 2026-12-17. A human or agent now updates npm dependencies and the lockfile together.
 
 ## Context
 
@@ -74,7 +75,7 @@ each claim needs.
   the next audit, and each probe that fails says which host and why
   (`unreachable: dns`, a status outside the contract, a margin in days).
 - Two runs of `npm ci` and a Node toolchain join the workflows; the
-  suite's lockfile pins it, and Renovate's npm manager watches it.
+  suite's lockfile pins its dependencies.
 - The live Pod Security default is proven on the node with its admin
   `kubectl`, not by `platform-reader`, which may not create pods even in a
   dry run.

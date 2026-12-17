@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-08-30
 Revised 2026-12-16: the tool pins now live in `versions.yaml`; a service's namespace is `services-<capability>`, the host unit is derived beside the services, the namespaces come from the tree and `policy/cluster.yaml`, and the helmfile reads no secret from the environment.
+Revised 2026-12-17. A human or agent now updates chart pins directly in each manifest.
 
 Written 2026-10-24 from the comments in `src/kubernetes/helmfile.yaml.gotmpl`,
 `src/ansible/roles/platform/` and `group_vars` (commit 4b69385, and the Helm 4
@@ -20,7 +21,7 @@ pass applies the `<service>-manifest` releases ([ADR-033](033-one-manifest-per-u
 
 Platform releases used to be hand-written `helm upgrade --install` tasks in
 Ansible, each with its chart name, version and values path, plus a
-`helm repo add` list, a preview script and Renovate rules repeating the same
+`helm repo add` list, a preview script and dependency update rules repeating the same
 facts. A release could be declared in one place and pinned in another, and
 nothing rendered the whole set before a deploy touched the cluster.
 

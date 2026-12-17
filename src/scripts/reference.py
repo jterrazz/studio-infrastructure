@@ -221,14 +221,14 @@ def render_services():
 
 def render_tools():
     tools = read(ROOT / "versions.yaml")["tools"]
-    rows = [(code(name), code(tool["version"]), tool.get("depName", "the runtime line"),
+    rows = [(code(name), code(tool["version"]), tool.get("repository") or tool.get("package", "the runtime line"),
              "pinned by digest" if "sha256" in tool else "by version")
             for name, tool in tools.items()]
     return table(("Tool", "Version", "Upstream", "Download"), rows)
 
 
 def render_collections():
-    rows = [(code(entry["depName"].split("/")[-1]), code(entry["version"]), entry["depName"])
+    rows = [(code(entry["repository"].split("/")[-1]), code(entry["version"]), entry["repository"])
             for entry in read(ROOT / "versions.yaml")["collections"]]
     return table(("Ansible collection", "Version", "Upstream"), rows)
 
