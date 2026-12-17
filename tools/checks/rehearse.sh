@@ -31,6 +31,10 @@ k3d cluster create "$name" --image "rancher/k3s:${version//+/-}" \
     --api-port 127.0.0.1:0 --kubeconfig-update-default=false --kubeconfig-switch-context=false \
     --k3s-arg "--disable=local-storage@server:0" --wait
 k3d kubeconfig get "$name" >"$KUBECONFIG"
+# outside: k3d records port zero verbatim. Read the actual loopback binding from Docker.
+endpoint=$(docker port "k3d-$name-serverlb" 6443/tcp)
+[[ $endpoint =~ ^127\.0\.0\.1:[1-9][0-9]*$ ]]
+kubectl config set-cluster "k3d-$name" --server="https://$endpoint"
 context=$(kubectl config current-context)
 [[ "$context" == "k3d-$name" ]]
 node=$(kubectl get nodes -o name)
@@ -66,3 +70,5 @@ deploy "$work/base" -e grafana_admin_password=ci-dummy --skip-tags cloudflare,pu
 deploy . -e platform_cluster_values=charts/cluster/tests/fixtures/policy/applications.yaml --skip-tags cloudflare
 deploy . --skip-tags cluster,cloudflare,helm,releases --check
 (cd specs && npx vitest --run --no-file-parallelism specs/cluster specs/admission)
+tools/checks/isolation.sh "$name"
+tools/checks/cold-start.sh "$name"

@@ -136,6 +136,17 @@ Writing the cases is [Add an alert](add-an-alert.md).
 
 ## The upgrade test runs the deploy itself
 
+On a disposable Linux arm64 runner, `DISPOSABLE_RUNNER=yes make rehearse`
+creates its own k3d cluster and kubeconfig. Never point it at a workstation
+or a production node. The Ansible inventory uses the runner as localhost.
+
+Four temporary pods prove connectivity before the manifest policies land.
+Two cross-namespace connections then have to fail inside wget while both
+local pairs still work. An API error fails the test. The runner kills and
+restarts its own k3d server, checks the namespace UID and fetches the same
+page again. This proves the probe workloads recover. Real services need
+their own credentials and their own data.
+
 The Upgrade test is a job of the Check workflow. It creates a k3d cluster at
 the production k3s version and runs the real `platform.yml` twice: from the
 base tree (the pull request's base, the commit before a push, or a
