@@ -42,7 +42,9 @@ jobs:
           persist-credentials: false
 
       - name: Join the tailnet
-        uses: jterrazz/studio-actions/actions/connect-infra@9325d916e4b788db00aa32a47201b54378f7b160
+        uses: jterrazz/studio-actions/actions/connect-infra@8fbf72330325f7355b9fe0bf18c8894b1d4e6e48
+        with:
+          registry-login: "false"
 
       - run: make -s ci-runtimes >> "$GITHUB_ENV"
       - name: Setup Python
@@ -115,7 +117,7 @@ jobs:
         with:
           persist-credentials: true # zizmor: ignore[artipacked]
 
-      - uses: jterrazz/studio-actions/actions/connect-infra@9325d916e4b788db00aa32a47201b54378f7b160
+      - uses: jterrazz/studio-actions/actions/connect-infra@8fbf72330325f7355b9fe0bf18c8894b1d4e6e48
       - run: make ci-tools TOOLS="helm"
       - run: make ci-publish
 

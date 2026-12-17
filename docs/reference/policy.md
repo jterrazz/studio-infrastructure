@@ -51,7 +51,7 @@ read, and refuses a right other than `records` and `checked-units`.
 | Key | Value | Grants |
 | --- | --- | --- |
 | `environments` | `prod`, `staging` | the environments an application may deploy to; any other fails admission |
-| `podSecurity.default` | `baseline` | the Pod Security level every namespace enforces |
+| `podSecurity.default` | `restricted` | the Pod Security level every namespace enforces |
 | `podSecurity.exceptions.telemetry` | `privileged` | the level of `services-telemetry` alone |
 
 <!-- /GENERATED:cluster -->
