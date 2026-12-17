@@ -109,6 +109,14 @@ is written only when every export of a night succeeded;
 `studio_snapshot_last_success_timestamp_seconds` after each snapshot. The
 `host` unit's rules alert on their age.
 
+## Refusing an ambiguous backup
+
+The export compares volume paths with every Record before opening a dump.
+A missing or repeated path, two engines on one volume or a file changing
+under tar fails the run. The snapshot requires the Mac mount, a stopped
+service and no surviving container runtime. A failure restarts k3s and
+discards the partial archive. Only a ready node and API allow publication.
+
 ## 1. Take a copy now
 
 | Gesture | Does |

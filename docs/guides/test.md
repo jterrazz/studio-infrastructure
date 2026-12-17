@@ -61,7 +61,7 @@ a Service's consent to its client.
 
 ## 1. Run the tree-side checks
 
-`make check` (alias `make lint`) is the local form of the Check workflow's
+`make check` is the local form of the Check workflow's
 tree-side jobs. CI also runs the isolated Grafana engine and, on platform
 changes, the upgrade test.
 
@@ -145,9 +145,6 @@ dispatched `base`), then from this one
 - It proves every release applies on top of the previous tree: schemas, Pod
   Security, the admission policies, immutable fields, a task that breaks on
   a second run. Each helmfile pass ends on `helm list --failed`.
-- Between the two deploys it rehearses a volume move
-  (`src/scripts/tests/namespace-upgrade.sh`), the proof the path and
-  namespace window of 2026-12-16 was rehearsed on.
 - It then runs `specs/specs/cluster` and `specs/specs/admission` against the
   cluster as admin (`make test-upgrade`), never `specs/specs/health`.
 - It does not prove pods start: with dummy secrets most cannot, nothing
@@ -227,7 +224,7 @@ make test                    # smoke, then test-host
 make test-admission KUBECONFIG=<a k3d kubeconfig>   # a throwaway cluster only
 ```
 
-`make smoke CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then `./kubeconfig.yaml`,
+`make smoke CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then the kubectl default,
 instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset. The
 admission specs impersonate application identities and create namespaces,
 so supply a

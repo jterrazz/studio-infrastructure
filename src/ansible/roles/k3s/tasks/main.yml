@@ -14,32 +14,18 @@
 - name: Check if k3s is installed
   ansible.builtin.stat:
     path: /usr/local/bin/k3s
+    checksum_algorithm: sha256
   register: k3s_binary
 
-- name: Get the installed k3s version
-  ansible.builtin.command: k3s --version
-  register: k3s_current_version
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  when: k3s_binary.stat.exists
-
-- name: Determine if k3s needs installation
-  ansible.builtin.set_fact:
-    k3s_needs_install: "{{ not k3s_binary.stat.exists or (k3s_version not in (k3s_current_version.stdout | default(''))) }}"
+- name: Require the verified node architecture
+  ansible.builtin.assert:
+    that: ansible_facts.architecture == 'aarch64'
 
 # hazard: generated once; a new token on an existing cluster invalidates its registration.
 - name: Check if the k3s token file exists
   ansible.builtin.stat:
     path: /etc/rancher/k3s/token
   register: k3s_token_file
-
-- name: Read the existing token
-  ansible.builtin.slurp:
-    src: /etc/rancher/k3s/token
-  register: k3s_existing_token
-  when: k3s_token_file.stat.exists
-  no_log: true
 
 - name: Generate a new token if none exists
   ansible.builtin.command: openssl rand -hex 32
@@ -48,19 +34,9 @@
   when: not k3s_token_file.stat.exists
   no_log: true
 
-- name: Set the k3s token fact
-  ansible.builtin.set_fact:
-    k3s_cluster_token: >-
-      {%- if k3s_token_file.stat.exists -%}
-        {{ k3s_existing_token.content | b64decode | trim }}
-      {%- else -%}
-        {{ k3s_generated_token.stdout }}
-      {%- endif -%}
-  no_log: true
-
 - name: Save the token to file
   ansible.builtin.copy:
-    content: "{{ k3s_cluster_token }}"
+    content: "{{ k3s_generated_token.stdout }}"
     dest: /etc/rancher/k3s/token
     mode: "0600"
   when: not k3s_token_file.stat.exists
@@ -108,29 +84,36 @@
   ansible.builtin.template:
     src: config.yaml.j2
     dest: /etc/rancher/k3s/config.yaml
-    mode: "0640"
+    mode: "0600"
+  no_log: true
+  diff: false
   notify: Restart k3s
 
-- name: Download the k3s install script
+- name: Verify the k3s installer before replacing the binary
   ansible.builtin.get_url:
-    url: https://get.k3s.io
-    dest: /tmp/k3s-install.sh
-    mode: "0755"
-  when: k3s_needs_install
+    url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ tools.k3s.installer.commit }}/install.sh"
+    checksum: "sha256:{{ tools.k3s.installer.sha256 }}"
+    dest: /etc/rancher/k3s/install.sh
+    mode: "0700"
 
-- name: Install k3s
-  ansible.builtin.shell: |
-    INSTALL_K3S_VERSION={{ k3s_version }} sh /tmp/k3s-install.sh
-  environment:
-    K3S_TOKEN: "{{ k3s_cluster_token }}"
-  changed_when: true
-  when: k3s_needs_install
+- name: Download the pinned server
+  ansible.builtin.get_url:
+    url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version }}/k3s-arm64"
+    checksum: "sha256:{{ tools.k3s.sha256.arm64 }}"
+    dest: /usr/local/bin/k3s
+    mode: "0755"
+  when: k3s_binary.stat.checksum | default('') != tools.k3s.sha256.arm64
   notify: Restart k3s
 
-- name: Cleanup the install script
-  ansible.builtin.file:
-    path: /tmp/k3s-install.sh
-    state: absent
+- name: Install the unit from verified local files
+  ansible.builtin.command: /bin/sh /etc/rancher/k3s/install.sh server
+  args:
+    creates: /etc/systemd/system/k3s.service
+  environment:
+    INSTALL_K3S_SKIP_DOWNLOAD: "true"
+    INSTALL_K3S_SKIP_START: "true"
+    INSTALL_K3S_SKIP_SELINUX_RPM: "true"
+  notify: Restart k3s
 
 - name: Enable the k3s service
   ansible.builtin.systemd_service:
@@ -193,22 +176,6 @@
   ansible.builtin.file:
     path: /etc/rancher/k3s/k3s.yaml
     mode: "0600"
-
-- name: Create the .kube directory for root
-  ansible.builtin.file:
-    path: /root/.kube
-    state: directory
-    mode: "0700"
-
-- name: Copy the kubeconfig for root
-  ansible.builtin.copy:
-    src: /etc/rancher/k3s/k3s.yaml
-    dest: /root/.kube/config
-    remote_src: true
-    mode: "0600"
-
-- name: Publish the kubeconfig to the machine that ran the playbook
-  ansible.builtin.import_tasks: kubeconfig.yml
 
 - name: Install the image-prune service and timer
   ansible.builtin.template:

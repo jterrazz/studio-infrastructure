@@ -151,7 +151,7 @@ The full path of a change, from pull request to verified deploy, is
 - **A second target.** A rented server ran this stack until autumn 2026.
   Keeping both meant a `target` branch in every role. The Mac is the only
   target, and bringing a rented one back is a documented exception
-  ([Resurrect Hetzner](../guides/resurrect-hetzner.md)).
+  ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
 - **A chart per kind of workload.** Two charts, one for applications and one
   for platform services, described the same things twice and drifted
   ([ADR-010](../decisions/010-every-workload-renders-through-two-charts.md),

@@ -3,6 +3,7 @@
 # database through its own engine, anything else as files; encrypted to the snapshot's public
 # key, so the node holds no secret (ADR-031).
 set -euo pipefail
+umask 077
 
 # shellcheck disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/export-counts.sh"
@@ -98,13 +99,18 @@ engine_of() {
 # never forgotten: `skip` is declared (the PV's studio.jterrazz.com/backup annotation, a staging
 # label, EXPORT_SKIP_VOLUMES), and the engine is read off the image of the pod that mounts it.
 plan() {
-    kube get pods -A -o json > "$work/pods.json"
+    kube get pods -A -o json | jq '{items: [.items[] | {
+        metadata: (.metadata | {name, namespace, deletionTimestamp}),
+        status: {phase: .status.phase, containerStatuses: [.status.containerStatuses[]? | {ready}]},
+        spec: {volumes: [.spec.volumes[]? | {name, persistentVolumeClaim}],
+               containers: [.spec.containers[] | {name, image, volumeMounts}]}
+    }]}' > "$work/pods.json"
     kube get pv -o json | jq -r --slurpfile pods "$work/pods.json" --arg skip "$EXPORT_SKIP_VOLUMES" "$PODS"'
         ($skip | split(" ") | map(select(. != ""))) as $listed
         | [$pods[0].items[] | live] as $scheduled
         | .items[]
         | (.spec.hostPath.path // .spec.local.path) as $path
-        | select($path)
+        | if ($path | type) != "string" or ($path | startswith("/") | not) then error("missing volume path") else . end
         | . as $pv
         | [ $scheduled[]
             | select(.metadata.namespace == $pv.spec.claimRef.namespace)
@@ -117,7 +123,8 @@ plan() {
             | { pod: $pod.metadata.name, container: .name, image, engine: (.image | engine), ready: ($pod | ready) }
           ] as $mounts
         | [$mounts[] | select(.engine | database)] as $databases
-        | ([$databases[] | select(.ready)][0] // $databases[0]) as $database
+        | if ($databases | length) > 1 then error("ambiguous database writers") else . end
+        | $databases[0] as $database
         | (if $pv.metadata.annotations["studio.jterrazz.com/backup"] == "none" then "skip:declared"
            elif $pv.metadata.labels["studio.jterrazz.com/environment"] == "staging" then "skip:staging"
            elif ($listed | index($pv.metadata.name)) then "skip:listed"
@@ -186,7 +193,7 @@ export_sqlite() {
 
 # invariant: the whole volume, with each SQLite database at most three levels down replaced by its
 # consistent copy; a database deeper than that is archived as the file it is.
-# outside: GNU tar exits 1 when a file changed while it was read, which a live volume does; 2 is a failure.
+# outside: GNU tar exits 1 when a file changed while it was read, so its archive is inconsistent.
 export_files() {
     local volume=$1 path=$2 namespace=$3 image=$6 file="$1.files.tar.gz.age" candidate relative stages
     local excludes=(--exclude .DS_Store)
@@ -201,7 +208,7 @@ export_files() {
     tar -czvf - "${excludes[@]}" -C "$path" . 2> "$work/tar.log" | seal "$file"
     stages=("${PIPESTATUS[@]}")
     set -e
-    [ "${stages[0]}" -le 1 ] || { cat "$work/tar.log" >&2; return 1; }
+    [ "${stages[0]}" -eq 0 ] || { echo "inconsistent archive" >&2; return 1; }
     [ "${stages[1]}" -eq 0 ] || { echo "sealing $file failed" >&2; return 1; }
     printf '%s\t(entries)\t%s\n' "$file" "$(grep -vc '^tar: ' "$work/tar.log")" >> "$work/counts.tsv"
     record "$file" files "$volume" "$namespace" "$image" "$(size "$file")" ok
@@ -210,6 +217,14 @@ export_files() {
 settle
 plan > "$work/plan.tsv"
 [ -s "$work/plan.tsv" ] || { echo "no persistent volume found: refusing to call an empty export a success" >&2; exit 1; }
+# invariant: a partial PV listing or duplicate path must never advance retention.
+kube get records -A -o json | jq -e '[.items[].spec.volumePaths[]?] | sort' > "$work/expected.json"
+cut -f3 "$work/plan.tsv" | jq -R -s -e --slurpfile expected "$work/expected.json" '
+    split("\n") | map(select(length > 0)) | sort
+    | length > 0 and . == unique and . == $expected[0]' >/dev/null || {
+    echo "volume plan differs from Records" >&2
+    exit 1
+}
 : > "$work/index.tsv"
 : > "$work/counts.tsv"
 
@@ -295,6 +310,7 @@ previous="$EXPORT_TEXTFILE/studio_export.prom"
         END { for (key in status) { split(key, part, "\t"); print "-\t" part[2] "\t" part[1] "\t-\t-\t" bytes[key] "\t" status[key] } }' \
         "$work/index.tsv" | sort)
 } > "$EXPORT_TEXTFILE/studio_export.prom.tmp"
+chmod 644 "$EXPORT_TEXTFILE/studio_export.prom.tmp"
 mv "$EXPORT_TEXTFILE/studio_export.prom.tmp" "$EXPORT_TEXTFILE/studio_export.prom"
 
 # value: the EXPORT_KEEP newest nights in which every export succeeded stay. A night with a failure

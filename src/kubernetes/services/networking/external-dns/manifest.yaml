@@ -5,7 +5,6 @@ identity:
   name: external-dns
   title: external-dns
   description: Publishes each public route's hostname as a proxied CNAME to the tunnel (ADR-026).
-  owner: studio
 
 runtime:
   chart:

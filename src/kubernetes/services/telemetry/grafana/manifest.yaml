@@ -5,7 +5,6 @@ identity:
   name: grafana
   title: Grafana
   description: Dashboards and alert rules, provisioned from every unit's telemetry/ folder.
-  owner: studio
   links:
     - name: Grafana
       url: https://grafana.internal.jterrazz.com

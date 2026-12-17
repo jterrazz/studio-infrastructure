@@ -8,7 +8,6 @@ identity:
   name: host
   title: Host
   description: The node, the cluster and the ingress, seen as one.
-  owner: studio
   links:
     - name: Repository
       url: https://github.com/jterrazz/studio-infrastructure

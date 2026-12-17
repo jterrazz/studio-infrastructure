@@ -5,7 +5,6 @@ identity:
   name: kube-state-metrics
   title: kube-state-metrics
   description: The state of the cluster's objects as metrics (ADR-005).
-  owner: studio
 
 runtime:
   chart:

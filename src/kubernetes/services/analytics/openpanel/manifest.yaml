@@ -5,7 +5,6 @@ identity:
   name: openpanel
   title: OpenPanel
   description: Self-hosted product analytics; the dashboard is private, the ingest public.
-  owner: studio
   links:
     - name: Dashboard
       url: https://openpanel.internal.jterrazz.com
@@ -143,7 +142,6 @@ runtime:
       # invariant: run once, on an empty data directory.
       /docker-entrypoint-initdb.d/init-db.sh: upstream/clickhouse-init-db.sh
     resources:
-      cpu: 100m
       memory: 512Mi
       memoryLimit: 1536Mi
 

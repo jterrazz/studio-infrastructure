@@ -1,5 +1,5 @@
 ---
-# hazard: also run alone by deploy-platform.yaml: never assume site.yml's host plays ran.
+# hazard: also run alone by deploy.yaml: never assume site.yml's host plays ran.
 # invariant: dependency order; one release is `helmfile apply -l name=<release>`, not a tag (ADR-009).
 - name: Deploy the platform layer
   hosts: cluster

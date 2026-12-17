@@ -5,7 +5,6 @@ identity:
   name: paperclip
   title: Paperclip
   description: The control plane the founder runs his AI agents from.
-  owner: studio
   links:
     - name: Paperclip
       url: https://paperclip.internal.jterrazz.com
@@ -40,7 +39,6 @@ runtime:
     mounts:
       home: /paperclip
     resources:
-      cpu: 100m
       memory: 768Mi
       # value: the server and two or three agent runs at once; agents moved to an SSH environment
       # bring it back to the server's own size.

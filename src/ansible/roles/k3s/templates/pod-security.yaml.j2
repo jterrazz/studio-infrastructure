@@ -1,15 +1,6 @@
 # Managed by Ansible (roles/k3s).
 #
-# invariant: the DEFAULT Pod Security level, for every namespace that carries no
-# `pod-security.kubernetes.io/*` label of its own. The platform namespaces label
-# themselves (kubernetes/charts/cluster/values.yaml); the app namespaces are
-# created by each app's CI and label nothing, so before this file they ran
-# with no admission check at all (audit 2026-10-24).
-#
-# baseline is enforced: every app pod passed it in a server-side dry run on
-# 2026-10-24. restricted is only audited: the app chart's fix-permissions init
-# container runs as root with CHOWN/FOWNER/DAC_OVERRIDE, which restricted
-# refuses and baseline allows.
+# invariant: namespaces without explicit labels inherit these levels.
 apiVersion: apiserver.config.k8s.io/v1
 kind: AdmissionConfiguration
 plugins:

@@ -20,14 +20,8 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   covers `REGISTRY_PUSH_*` alongside the `REGISTRY_PULL_*` pair it needs.
   Separate their read permissions when the operator can be limited to the
   pull pair.
-- **jterrazz-web's server analytics**: its server reads
-  `OPENPANEL_CLIENT_SECRET`, but its manifest declares no secret and its keys
-  sit in the Infisical folder `/jterrazz-web`, outside the tree; they move to
-  `/applications/jterrazz-web` with the manifest line, in that repository.
-- **The founder's configuration**: one registry push account and one Infisical identity per repository; the
-  Tailscale ACL and GitHub environment rules the security audit listed.
+- **The founder configures** the Tailscale ACL and GitHub environments.
 - **Checks that wait on code elsewhere**, not written as checks until then:
-  signews-web and jterrazz-web `alive: /healthz` (a route in each app);
   cloudflared, external-dns, Infisical and agentgateway (their `/metrics`
   scraped), OpenPanel's queue depth (openpanel-worker metrics) and
   disk used per hostPath volume (nothing offers it).
@@ -41,19 +35,9 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   and `HostName`. Replace `agent-mac` with `studio-vm-linux` in the tailnet
   policy (four uses, three in tests), then rename the Paperclip environment
   from `agent-mac` to `studio-vm-linux`. Update this repository and the agent memory files with the actual names.
-- **Paperclip's agents get their own macOS account** (security S1, deferred by
-  the owner on 2026-12-15 until the Mac or the VM changes). They run as
-  `jterrazz.ops` (key `paperclip-environment` in `authorized_keys`, with no
-  `from=` or `command=`), which can read `~/.config/studio-mcp/keys.env` (the
-  founder's MCP token) and holds the ssh key of the cluster's Mac, so
-  cluster-admin, every Secret and Infisical's credential. The fix is a
-  separate user that sees `agents.mcp.json` and `MCP_TOKEN_AGENTS` alone,
-  `from=` on the key, and no `source` of `keys.env` in `.zprofile`; set up
-  with the new machine rather than retrofitted.
-- **Rulesets on the public repositories' `main`** (security audit F6, deferred
-  by the owner on 2026-12-15): studio-infrastructure and studio-actions have
-  none, so `main` takes a force push or a deletion. A ruleset forbidding both,
-  and requiring the `Check` status, keeps the owner's direct merges.
+- **Protect main and release tags.** The founder deferred rulesets and
+  GitHub Pro on 2026-12-17. Require green checks and block deletion and
+  force pushes on the public repositories. Review Pro for private callers.
 - **The Record CRD outlives its release.** It is a template of `cluster`, so
   an uninstall of that release deletes every Record; moving it to its own
   release or a `crds/` file is a chart change.
@@ -62,23 +46,13 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 
 ## Standing work
 
-- **Offsite backup** (deferred by the owner, 2026-12-15). The exports and the
-  snapshots sit on the Mac, beside the data: a lost disk loses both. Backblaze
-  B2 is the pick (10 GB free, then $6/TB/month; a provider other than
-  Cloudflare, so losing that account loses no backup). The owner creates a
-  private bucket (30-day lifecycle, Object Lock if offered), a key scoped to it
-  with `writeFiles` and `listFiles` alone (a compromised node can neither read
-  nor erase the history), and `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`
-  under `/host`. Then `rclone copy` of each night's `exports/<stamp>/` after a
-  good export (ADR-031, already age-encrypted, not the snapshots) and a metric
-  `studio_export_offsite_last_success_timestamp_seconds` with its rule.
-- **The secrets leave Infisical with the offsite step.** Each night, a read-only
-  identity exports every folder (prod, staging and the `studio-ci` project),
-  age-encrypted like the data exports, and the copy goes offsite with them.
-  Today Infisical is the only copy of every secret, `BACKUP_AGE_IDENTITY`
-  included: losing the account loses the key to every backup. The recovery
-  key is then kept by the owner outside any service it protects (password
-  manager), the one secret that cannot be regenerated.
+- **Keep the age recovery key and an immutable copy offsite.** Deferred by
+  the founder on 2026-12-17. Keep the key outside Infisical in the owner’s
+  password manager with an offline copy. Upload encrypted nightly exports
+  and an encrypted export of every Infisical folder to a private B2 bucket
+  with 30 days of Object Lock. Use a write-only key on the uploader and a
+  separate recovery credential. Prove a restore on another machine without
+  Infisical or the original disk. Alert on a missed copy or drill.
 - **The restore drill runs by hand.** `make export-drill` needs
   `BACKUP_AGE_IDENTITY`, so nothing alerts when nobody ran it. Unblocked by a
   place that may hold the private key and run docker: the station server, or

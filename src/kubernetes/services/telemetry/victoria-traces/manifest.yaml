@@ -5,7 +5,6 @@ identity:
   name: victoria-traces
   title: VictoriaTraces
   description: The traces store, kept 30 days (ADR-005).
-  owner: studio
 
 runtime:
   chart:

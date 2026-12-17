@@ -1,5 +1,5 @@
 ---
-# outside: the VM over Tailscale, for deploy-platform.yaml; the key is the CI_DEPLOY_SSH_PRIVATE
+# outside: the VM over Tailscale, for deploy.yaml; the key is the CI_DEPLOY_SSH_PRIVATE
 # secret, paired with security_ci_deploy_pubkey.
 all:
   children:
@@ -8,4 +8,4 @@ all:
         studio-infrastructure:
           ansible_host: studio-infrastructure.tail77a797.ts.net
           ansible_user: root
-          ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes"
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ inventory_dir }}/known_hosts -o IdentitiesOnly=yes"

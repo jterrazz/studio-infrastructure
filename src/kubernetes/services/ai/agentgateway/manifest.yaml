@@ -5,7 +5,6 @@ identity:
   name: agentgateway
   title: MCP gateway
   description: The one door to every MCP server the founder and his agents use; a client is a ServiceAccount and sees the groups and tools its rules open.
-  owner: studio
   links:
     - name: Gateway
       url: https://gateway-mcp.internal.jterrazz.com/ui

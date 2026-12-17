@@ -6,8 +6,6 @@
 #
 #   ./src/ansible/roles/backup/tests/export-roundtrip.test.sh
 #
-# outside: ROUNDTRIP_ROOT must be a directory the docker VM shares with this machine (colima and
-# OrbStack share $HOME, not macOS's /var/folders), hence the default under $HOME.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXPORT="$SCRIPT_DIR/../files/studio-export.sh"
@@ -29,9 +27,7 @@ root=$(mktemp -d "${ROUNDTRIP_ROOT:-$HOME/.cache/studio-export-roundtrip}/run.XX
 postgres="roundtrip-postgres-$$"
 clickhouse="roundtrip-clickhouse-$$"
 cleanup() {
-    docker rm -f "$postgres" "$clickhouse" > /dev/null 2>&1 || true
-    # outside: ClickHouse's files belong to the container's user; only a container can remove them.
-    docker run --rm -v "$root:/root-dir" --entrypoint sh "$POSTGRES_IMAGE" -c 'rm -rf /root-dir/data/clickhouse' > /dev/null 2>&1 || true
+    docker rm -fv "$postgres" "$clickhouse" > /dev/null 2>&1 || true
     rm -rf "$root"
 }
 trap cleanup EXIT
@@ -48,9 +44,9 @@ wait_for() {
 echo "▶ Sources"
 data="$root/data"
 mkdir -p "$root/bin" "$root/textfile" "$root/work" "$data/postgres" "$data/clickhouse" "$data/app/database" "$data/home/secrets"
-chmod 777 "$data/clickhouse"
+mkdir "$data/clickhouse/backups"
 docker run -d --name "$postgres" -e POSTGRES_USER=app -e POSTGRES_DB=app -e POSTGRES_PASSWORD=source "$POSTGRES_IMAGE" > /dev/null
-docker run -d --name "$clickhouse" -e CLICKHOUSE_SKIP_USER_SETUP=1 -v "$data/clickhouse:/var/lib/clickhouse" "$CLICKHOUSE_IMAGE" > /dev/null
+docker run -d --name "$clickhouse" -e CLICKHOUSE_SKIP_USER_SETUP=1 "$CLICKHOUSE_IMAGE" > /dev/null
 wait_for docker exec "$postgres" pg_isready -h 127.0.0.1 -U app
 wait_for docker exec "$clickhouse" clickhouse-client --query "SELECT 1"
 docker exec "$postgres" psql -X -q -U app -d app -c "
@@ -102,13 +98,20 @@ cat > "$root/bin/kubectl" << 'SHIM'
 set -euo pipefail
 case "$1 $2" in
     "get pods") cat "$SHIM_ROOT/pods.json"; exit ;;
+    "get records")
+        jq '{items:[{spec:{volumePaths:[.items[].spec.hostPath.path]}}]}' "$SHIM_ROOT/pv.json"
+        exit ;;
     "get pv") cat "$SHIM_ROOT/pv.json"; exit ;;
 esac
 [ "$1" = exec ] || { echo "kubectl shim: unexpected $*" >&2; exit 64; }
 pod=$4
 while [ "$1" != -- ]; do shift; done
 shift
-exec docker exec "$pod" "$@"
+# outside: copy the completed native archive across the Docker VM boundary.
+docker exec "$pod" "$@"
+if [[ $1 == clickhouse-client && ${3:-} == BACKUP* ]]; then
+    docker cp -q "$pod:/var/lib/clickhouse/backups/." "$SHIM_ROOT/data/clickhouse/backups"
+fi
 SHIM
 chmod +x "$root/bin/kubectl"
 

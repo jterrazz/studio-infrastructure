@@ -1,8 +1,7 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** The repository this suite sits in, whose root holds the kubeconfig `make kubeconfig` writes. */
+/** The repository this suite sits in. */
 export const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 /** What one kubectl run answered: its exit code and both streams, never thrown. */
@@ -23,19 +22,15 @@ export type KubeList<T extends KubeObject = KubeObject> = { items: T[] };
 
 const REACH =
     'Reach the cluster with CLUSTER_KUBECTL="orb -m studio-infrastructure -u root kubectl" (the Mac), ' +
-    'KUBECONFIG=<file> (CI, k3d), or `make kubeconfig` (a machine on the tailnet).';
+    'KUBECONFIG=<file> (CI, k3d), or the kubectl default.';
 
 // invariant: in order: CLUSTER_KUBECTL (a whole command line, the Mac's `orb ... kubectl`), then
-// $KUBECONFIG (CI's OIDC file, k3d's), then the repository's kubeconfig.yaml, then kubectl's own default.
+// $KUBECONFIG (CI's OIDC file, k3d's), then kubectl's own default.
 /** The kubectl command line this machine reaches the API server with. */
 export function kubectlCommand(env: NodeJS.ProcessEnv = process.env): string[] {
     const declared = env.CLUSTER_KUBECTL?.trim() ?? '';
     if (declared !== '') {
         return declared.split(/\s+/u);
-    }
-    const local = `${REPOSITORY_ROOT}kubeconfig.yaml`;
-    if ((env.KUBECONFIG ?? '') === '' && existsSync(local)) {
-        return ['kubectl', '--kubeconfig', local];
     }
 
     return ['kubectl'];

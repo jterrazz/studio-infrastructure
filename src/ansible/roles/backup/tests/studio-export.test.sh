@@ -110,7 +110,12 @@ case "$1 $2" in
             cat "$STUB_ROOT/pods${STUB_DEAD:+-dead}.json"
         fi
         exit ;;
-    "get pv") [ -z "${STUB_NO_VOLUMES:-}" ] || { echo '{"items":[]}'; exit; }; cat "$STUB_ROOT/pv${STUB_DEAD:+-dead}.json"; exit ;;
+    "get records")
+        jq '{items:[{spec:{volumePaths:[.items[].spec.hostPath.path]}}]}' "$STUB_ROOT/pv${STUB_DEAD:+-dead}.json"
+        exit ;;
+    "get pv")
+        if [ -n "${STUB_MISSING:-}" ]; then jq 'del(.items[0])' "$STUB_ROOT/pv.json"; exit; fi
+        [ -z "${STUB_NO_VOLUMES:-}" ] || { echo '{"items":[]}'; exit; }; cat "$STUB_ROOT/pv${STUB_DEAD:+-dead}.json"; exit ;;
 esac
 [ "$1" = exec ] || { echo "stub kubectl: unexpected $*" >&2; exit 64; }
 pod=$4
@@ -149,7 +154,7 @@ run() {
         EXPORT_TEXTFILE="$root/textfile" EXPORT_KUBECTL="$root/bin/kubectl" bash "$EXPORT" > "$root/stdout" 2> "$root/stderr"
 }
 newest() { find "$root/exports" -mindepth 1 -maxdepth 1 -type d | sort | tail -1; }
-count_nights() { find "$root/exports" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' '; }
+
 status_of() { awk -F'\t' -v volume="$1" -v kind="$2" '$3 == volume && $2 == kind { print $7 }' "$night/index.tsv"; }
 
 echo "▶ Every volume exported the way its content asks"
@@ -278,6 +283,9 @@ check "its directory is not archived in its place" equals "$(find "$night" -name
 
 echo "▶ An empty cluster is not a success"
 rm -f "$root/bin/date" "$root/bin/sleep" "$root/pod-calls"
+missing() { ! STUB_MISSING=1 run; }
+check "a PV missing from the observed plan fails the export" missing
+check "the mismatch is explicit" contains "$root/stderr" "volume plan differs from Records"
 empty() { ! STUB_NO_VOLUMES=1 run; }
 check "no volume found fails the run" empty
 check "and says why" contains "$root/stderr" "no persistent volume found"

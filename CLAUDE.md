@@ -73,7 +73,7 @@ a list that names one is stale, never a cue to bring it back.
 ## Gestures
 
 ```bash
-make check       # everything CI runs on the tree (alias: make lint)
+make check       # everything CI runs on the tree
 make render-diff # what the tree changes against a git ref, without a cluster
 make generate    # refresh the catalog, grants and schemas after editing a manifest
 make reference   # refresh the generated reference pages

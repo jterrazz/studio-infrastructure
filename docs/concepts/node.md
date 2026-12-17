@@ -95,7 +95,7 @@ differences that shaped the tree.
 - **A rented server as a second target**: one target, no branch
   ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)). The
   way back, if ever needed, is
-  [Resurrect Hetzner](../guides/resurrect-hetzner.md).
+  [ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md).
 - **etcd or a second node.** A quorum of one is a liability with no benefit.
 - **GitOps on the node.** The node holds no repository and no deploy
   credential beyond what the operator syncs.

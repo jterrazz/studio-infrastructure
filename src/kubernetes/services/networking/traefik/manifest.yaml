@@ -5,7 +5,6 @@ identity:
   name: traefik
   title: Traefik
   description: The one door of the cluster; every route of every unit is served by it.
-  owner: studio
 
 # outside: k3s installs and runs it; this repository owns its values alone (ADR-003).
 runtime:

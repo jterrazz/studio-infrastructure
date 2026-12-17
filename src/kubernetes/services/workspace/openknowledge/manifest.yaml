@@ -5,7 +5,6 @@ identity:
   name: openknowledge
   title: OpenKnowledge
   description: The estate's knowledge base, a live clone of jterrazz/studio-knowledge with an editor and an MCP server.
-  owner: studio
   links:
     - name: Editor
       url: https://openknowledge.internal.jterrazz.com
@@ -79,7 +78,6 @@ runtime:
       data: /data
     resources:
       cpu: 50m
-      memory: 256Mi
       memoryLimit: 1Gi
 
 storage:

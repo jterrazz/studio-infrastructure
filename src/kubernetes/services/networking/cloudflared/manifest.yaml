@@ -5,7 +5,6 @@ identity:
   name: cloudflared
   title: Cloudflare Tunnel
   description: The public ingress, an outbound tunnel from the Cloudflare edge to Traefik (ADR-002).
-  owner: studio
 
 runtime:
   cloudflared:

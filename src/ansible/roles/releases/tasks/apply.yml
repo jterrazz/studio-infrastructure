@@ -5,7 +5,7 @@
 - name: "Apply the platform Helm releases ({{ helmfile_pass | default('every release') }})"
   ansible.builtin.command:
     cmd: >-
-      helmfile --file {{ platform_helmfile }}
+      helmfile --file {{ kubernetes_dir }}/helmfile.yaml.gotmpl
       apply --detailed-exitcode --concurrency 1 --allow-no-matching-release
       {{ ('--selector pass=' ~ helmfile_pass) if (helmfile_pass | default('')) else '' }}
   environment:

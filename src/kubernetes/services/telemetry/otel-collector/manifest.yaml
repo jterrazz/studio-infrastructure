@@ -5,7 +5,6 @@ identity:
   name: otel-collector
   title: OpenTelemetry Collector
   description: Receives every application's OTLP, tails every pod's log, and writes the three stores.
-  owner: studio
 
 runtime:
   chart:

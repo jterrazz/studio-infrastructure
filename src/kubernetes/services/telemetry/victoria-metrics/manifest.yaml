@@ -5,7 +5,6 @@ identity:
   name: victoria-metrics
   title: VictoriaMetrics
   description: The metrics store, and the scraper of every annotated pod (ADR-005).
-  owner: studio
 
 runtime:
   chart:

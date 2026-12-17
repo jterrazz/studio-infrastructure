@@ -1,14 +1,11 @@
 # outside: one k3s cluster on an OrbStack VM on this Mac; src/scripts/deploy.sh is the entry point.
 
 .DEFAULT_GOAL := help
-.PHONY: check-names help deploy deploy-platform destroy redeploy-apps kubeconfig diff render-diff generate check-generated chart backup export-drill test-export smoke test-host test test-admission check-tools test-upgrade check check-ansible check-scripts check-charts check-workflows check-secrets lint check-docs check-specs check-versions tools
+.PHONY: check-names help deploy deploy-platform destroy redeploy-apps diff render-diff generate check-generated chart backup export-drill test-export smoke test-host test test-admission check-tools test-upgrade check check-ansible check-scripts check-charts check-workflows check-secrets check-docs check-specs check-versions tools
 
 VM_NAME := studio-infrastructure
-KUBECONFIG_FILE := kubeconfig.yaml
-NODE_FQDN := $(shell awk '/ansible_host:/ {print $$2; exit}' src/ansible/inventories/tailnet.yml)
-
 # outside: the suite reaches the cluster and the node through OrbStack, with no tailnet;
-# `CLUSTER_KUBECTL=` falls back to $$KUBECONFIG, then ./kubeconfig.yaml.
+# `CLUSTER_KUBECTL=` falls back to $$KUBECONFIG, then the kubectl default.
 CLUSTER_KUBECTL ?= orb -m $(VM_NAME) -u root kubectl
 HOST_SHELL ?= orb -m $(VM_NAME) -u root
 export CLUSTER_KUBECTL HOST_SHELL
@@ -34,16 +31,6 @@ redeploy-apps: ## Trigger every app's CI to rebuild and redeploy (ARGS=--dry-run
 specs/node_modules/.install: specs/package-lock.json
 	cd specs && npm ci
 	@touch specs/node_modules/.install
-
-# invariant: k3s writes the address it binds, the node's; the MagicDNS rewrite makes the file
-# usable from a tailnet client.
-kubeconfig: ## Regenerate ./kubeconfig.yaml from the VM (server = MagicDNS name)
-	@orb -m $(VM_NAME) -u root cat /etc/rancher/k3s/k3s.yaml \
-		| sed -E 's#https://[^/:]+:6443#https://$(NODE_FQDN):6443#' > $(KUBECONFIG_FILE)
-	@chmod 600 $(KUBECONFIG_FILE)
-	@grep -q 'server: https://$(NODE_FQDN):6443' $(KUBECONFIG_FILE) \
-		|| { echo "✗ server address not rewritten in $(KUBECONFIG_FILE)"; exit 1; }
-	@echo "✓ $(KUBECONFIG_FILE) points at https://$(NODE_FQDN):6443 (needs the tailnet)"
 
 diff: ## Preview what a platform deploy would change (helmfile diff, read-only)
 	./src/scripts/helmfile.sh diff
@@ -138,9 +125,6 @@ check-docs: ## Check the repository as content (manual layout, Markdown, comment
 
 check-specs: specs/node_modules/.install ## Check the specs project (types, lint, format, test conventions)
 	cd specs && npx typescript check
-
-# invariant: `lint` is the name every app repo's CI interface uses.
-lint: check
 
 help:
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ { printf "  \033[33m%-16s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
