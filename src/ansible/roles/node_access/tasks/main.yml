@@ -75,4 +75,5 @@
     user: root
     key: "{{ node_access_ci_deploy_pubkey }}"
     state: present
+    key_options: 'restrict,from="100.64.0.0/10"'
     comment: "ci-deploy (studio-infrastructure GHA)"

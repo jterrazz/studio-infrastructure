@@ -1,6 +1,6 @@
 environments: [prod, staging]
 # invariant: the node exporter and the log collector mount host files.
 podSecurity:
-  default: baseline
+  default: restricted
   exceptions:
     telemetry: privileged

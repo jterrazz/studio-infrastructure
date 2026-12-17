@@ -5,6 +5,7 @@
   ansible.builtin.command:
     argv: [helm, version, --template, "{% raw %}{{.Version}}{% endraw %}"]
   register: platform_tools_helm_installed
+  check_mode: false
   changed_when: false
   failed_when: false
 
@@ -41,6 +42,7 @@
       helm plugin list | awk '$1 == "diff" { print $2 }'
     executable: /bin/bash
   register: platform_tools_helm_diff_installed
+  check_mode: false
   changed_when: false
   failed_when: false
 
@@ -87,6 +89,7 @@
   ansible.builtin.command:
     argv: [helmfile, --version]
   register: platform_tools_helmfile_installed
+  check_mode: false
   changed_when: false
   failed_when: false
 

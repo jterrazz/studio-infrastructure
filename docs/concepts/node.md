@@ -18,6 +18,35 @@ configuration branch. A Mac mini the founder already owned can do the same job. 
 and shares a folder with macOS, which is exactly what lets the data outlive
 the VM ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
 
+### Deployment and drift
+
+The nightly Node drift job runs `playbooks/site.yml --check` with the
+pinned host key. Reproduce it from the controller with
+`make deploy LAYER=check`. The report lists changed tasks and a recap.
+It excludes file diffs because templates can hold credentials. The
+scheduled Watch and drift jobs join the tailnet without registry login.
+
+The [k3s hardening guide](https://docs.k3s.io/security/hardening-guide)
+informs the settings in `node_k3s`. The role checks the four kubelet
+kernel settings, uses the pinned server binary, limits idle streams to
+five minutes and constrains TLS suites. The API server enables
+NodeRestriction, EventRateLimit and metadata auditing. Service account
+tokens keep their requested lifetime. The controller removes terminated
+pods above 100. Kubernetes encrypts Secrets on disk. A successful
+`make rehearse` checks the synthetic issuer claims and the Debian SSH,
+storage, updates and backup roles. Check the real node separately with
+`make verify VANTAGE=node`.
+
+The input guard drops unknown interfaces. The CI SSH key accepts
+tailnet IPv4 sources only. Keep the OrbStack console open through the
+first host rollout. The Kubernetes issuer assigns Watch to its own
+group. Deployment jobs need the repository's Deploy workflow and the
+shared Deploy pinned to a full commit. Rotate caller pins before
+activating this issuer. Pod Security defaults to restricted. The
+telemetry exception stays explicit in `policy/cluster.yaml`, with host
+access limited to the two agent accounts. System load-balancer pods in
+`kube-system` require a separate exemption.
+
 ## The stack, from the wall socket up
 
 ```mermaid

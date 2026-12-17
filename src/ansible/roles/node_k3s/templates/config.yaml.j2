@@ -38,18 +38,25 @@ bind-address: {{ node_k3s_node_ip }}
 # fatals. Not /run/systemd/resolve/resolv.conf: it carries Tailscale's `search tail77a797.ts.net`,
 # which turns every external lookup of a pod into two more forwarded queries that cannot succeed,
 # since CoreDNS forwards *.ts.net to the public resolvers, not to MagicDNS (ADR-040).
+protect-kernel-defaults: true
+kube-controller-manager-arg:
+  - "terminated-pod-gc-threshold=100"
 kubelet-arg:
+  - "streaming-connection-idle-timeout=5m"
+  - "tls-cipher-suites=TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305"
   - "resolv-conf={{ node_k3s_resolv_conf }}"
 
 kube-apiserver-arg:
+  - "enable-admission-plugins=NodeRestriction,EventRateLimit"
+  - "service-account-extend-token-expiration=false"
   # Audit trail for "who changed what". k3s writes no audit log by default, so
   # a compromised token leaves no record at all. metadata level only: it logs
   # request metadata, never request/response bodies, which is what keeps
   # Secret contents out of the log file.
   - "audit-log-path={{ node_k3s_data_dir }}/server/logs/audit.log"
   - "audit-log-maxage=30"
-  - "audit-log-maxbackup=3"
-  - "audit-log-maxsize=64"
+  - "audit-log-maxbackup=10"
+  - "audit-log-maxsize=100"
   - "audit-policy-file=/etc/rancher/k3s/audit-policy.yaml"
   # GitHub Actions OIDC as an identity source: authentication.yaml.j2.
   - "authentication-config=/etc/rancher/k3s/authentication.yaml"
@@ -62,12 +69,6 @@ kube-apiserver-arg:
 # sits in plaintext in state.db, and that file is readable by any other
 # OrbStack machine through /mnt/machines/<name>/, which is not an isolation
 # boundary.
-#
-# Verify by value, never by `strings | grep -c password`: that count is
-# dominated by CRD schemas and ConfigMaps, which are not encrypted by design
-# and never were secrets. The real check is
-#   kubectl get secret <n> -o jsonpath='{.data.*}' | base64 -d
-#   grep -a "<that value>" state.db     # must find nothing
 #
 # Enabling only encrypts secrets written AFTER the restart. Existing ones stay
 # plaintext until `k3s secrets-encrypt reencrypt --force` rewrites them, which

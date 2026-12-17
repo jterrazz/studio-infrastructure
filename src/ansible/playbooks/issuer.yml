@@ -1,0 +1,11 @@
+---
+- name: Render the issuer for synthetic admission tests
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Render the API server's authentication rules
+      ansible.builtin.template:
+        src: ../roles/node_k3s/templates/authentication.yaml.j2
+        dest: "{{ output }}/authentication.yaml"
+        mode: "0600"

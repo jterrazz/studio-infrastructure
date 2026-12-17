@@ -42,6 +42,7 @@
         | awk '/Network File:/ {print $3; exit}'
     executable: /bin/bash
   register: node_resolved_networkd_file
+  check_mode: false
   changed_when: false
 
 # invariant: a drop-in beside a renamed .network file is inert, so fail loudly instead.

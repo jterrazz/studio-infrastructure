@@ -34,7 +34,7 @@ spec:
       expression: "'studio.jterrazz.com/repository'"
     # hazard: a grant: the repositories whose app is named apart from them, each with the apps it
     # may deploy (values.yaml, repositoryApplications; ADR-029).
-    - name: repositoryApps
+    - name: repositoryApplications
       expression: {{ .Values.repositoryApplications | toJson | quote }}
     - name: newOwner
       expression: "object == null || !has(object.metadata.labels) || !(variables.key in object.metadata.labels) ? '' : object.metadata.labels[variables.key]"
@@ -80,7 +80,7 @@ spec:
     - name: appIsTheRepository
       expression: >-
         variables.app != '' && (variables.app == variables.repo ||
-        (variables.repo in variables.repositoryApps && variables.app in variables.repositoryApps[variables.repo]))
+        (variables.repo in variables.repositoryApplications && variables.app in variables.repositoryApplications[variables.repo]))
     - name: secretsEnv
       expression: >-
         namespaceObject == null || !has(namespaceObject.metadata.labels) ? '' :
@@ -93,7 +93,7 @@ spec:
       expression: "variables.app in variables.applicationHosts ? variables.applicationHosts[variables.app] : []"
     # invariant: the apps the repository may act as, for an object no namespace speaks for.
     - name: repositoryOwnApps
-      expression: "[variables.repo] + (variables.repo in variables.repositoryApps ? variables.repositoryApps[variables.repo] : [])"
+      expression: "[variables.repo] + (variables.repo in variables.repositoryApplications ? variables.repositoryApplications[variables.repo] : [])"
     # invariant: a volume belongs to an instance, <app> or <app>-<environment>, which is the
     # namespace of the one claim it names (charts/manifest, storage.yaml): the claim's namespace is
     # the key, since a name or a path can be spelled to look like anybody's and a claim can be
@@ -132,8 +132,8 @@ spec:
         !variables.isNamespace || object == null || (
           has(object.metadata.labels) && 'studio.jterrazz.com/app' in object.metadata.labels && (
             object.metadata.labels['studio.jterrazz.com/app'] == variables.repo ||
-            (variables.repo in variables.repositoryApps &&
-             object.metadata.labels['studio.jterrazz.com/app'] in variables.repositoryApps[variables.repo])
+            (variables.repo in variables.repositoryApplications &&
+             object.metadata.labels['studio.jterrazz.com/app'] in variables.repositoryApplications[variables.repo])
           )
         )
       messageExpression: "'an app namespace states an app named ' + variables.repo + ', or one the policy pairs with it'"

@@ -1,0 +1,45 @@
+---
+- name: Maintain the proxied tunnel alias
+  community.general.cloudflare_dns:
+    api_token: "{{ cloudflare_records_token }}"
+    zone: "{{ dns_zone }}"
+    record: tunnel
+    type: CNAME
+    value: "{{ controller_secrets_tunnel.CLOUDFLARE_TUNNEL_ID }}.cfargotunnel.com"
+    proxied: true
+    solo: true
+    state: present
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Read the tunnel's remote config
+  ansible.builtin.uri:
+    url: "{{ controller_dns_tunnel_api }}"
+    headers:
+      Authorization: "Bearer {{ controller_secrets_tunnel.CLOUDFLARE_TUNNEL_ADMIN_TOKEN }}"
+  check_mode: false
+  register: controller_dns_tunnel_config
+  no_log: true
+  delegate_to: localhost
+  become: false
+
+- name: Converge the tunnel's catch-all rule
+  ansible.builtin.uri:
+    url: "{{ controller_dns_tunnel_api }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ controller_secrets_tunnel.CLOUDFLARE_TUNNEL_ADMIN_TOKEN }}"
+    body_format: json
+    body:
+      config:
+        ingress:
+          - service: "{{ controller_dns_tunnel_service }}"
+  when: >-
+    (controller_dns_tunnel_config.json.result.config.ingress | default([]))
+    | map('dict2items') | map('selectattr', 'key', 'in', ['hostname', 'service']) | map('items2dict') | list
+    != [{'service': controller_dns_tunnel_service}]
+  changed_when: true
+  no_log: true
+  delegate_to: localhost
+  become: false

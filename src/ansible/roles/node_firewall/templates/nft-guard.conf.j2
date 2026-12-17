@@ -1,11 +1,11 @@
-# Managed by Ansible (roles/node_access).
+# Managed by Ansible (roles/node_firewall).
 # invariant: the node's one firewall, ahead of k3s' own rules (priority -10): the tailnet reaches
 # SSH, Traefik and the API server, the hypervisor host reaches everything, pods reach the node,
 # and nothing else opens a connection (ADR-006).
 
 table inet studio_guard {
   chain input {
-    type filter hook input priority -10; policy accept;
+    type filter hook input priority -10; policy drop;
 
     iif "lo" accept
     ct state established,related accept

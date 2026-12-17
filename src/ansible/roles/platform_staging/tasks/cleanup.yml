@@ -1,7 +1,7 @@
 ---
 - name: Remove the staged manifests
   ansible.builtin.file:
-    path: "{{ manifest_dir }}"
+    path: "{{ platform_staging_dir }}"
     state: absent
   changed_when: false
   check_mode: false
@@ -9,7 +9,7 @@
 
 - name: Remove the controller archive
   ansible.builtin.file:
-    path: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/{{ manifest_dir | basename }}.tgz"
+    path: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/{{ platform_staging_dir | basename }}.tgz"
     state: absent
   delegate_to: localhost
   become: false

@@ -49,6 +49,19 @@
     tasks_from: facts
   when: node_tailnet_ip is not defined
 
+- name: Set the kernel defaults the kubelet verifies on every boot
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-kubelet.conf
+    sysctl_set: true
+    state: present
+  loop:
+    - { key: vm.panic_on_oom, value: "0" }
+    - { key: vm.overcommit_memory, value: "1" }
+    - { key: kernel.panic, value: "10" }
+    - { key: kernel.panic_on_oops, value: "1" }
+
 - name: Generate the audit policy
   ansible.builtin.template:
     src: audit-policy.yaml.j2
@@ -136,6 +149,7 @@
 - name: Verify the cluster is running
   ansible.builtin.command: k3s kubectl get nodes
   register: node_k3s_nodes
+  check_mode: false
   changed_when: false
   retries: 10
   delay: 5
@@ -155,6 +169,7 @@
 - name: Check the secrets encryption status
   ansible.builtin.command: k3s secrets-encrypt status
   register: node_k3s_secrets_encrypt
+  check_mode: false
   changed_when: false
   failed_when: false
 

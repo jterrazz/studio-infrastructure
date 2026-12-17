@@ -20,8 +20,8 @@ REF ?= origin/main
 CHART ?= src/kubernetes/charts/manifest
 export LAYER MODE CONFIRM PHASE VANTAGE REF CHART FLEET APPLY
 
-deploy: ## Configure the site or just the platform (LAYER=site|platform)
-	@case "$$LAYER" in site) tools/deliver/deploy.sh ;; platform) tools/deliver/deploy.sh --platform ;; *) exit 2 ;; esac
+deploy: ## Configure the site or just the platform (LAYER=site|platform|check)
+	@case "$$LAYER" in site) tools/deliver/deploy.sh ;; platform) tools/deliver/deploy.sh --platform ;; check) tools/deliver/deploy.sh --check ;; *) exit 2 ;; esac
 
 destroy: ## Delete the VM after confirming its name (CONFIRM=studio-infrastructure)
 	@test "$$CONFIRM" = "$(VM_NAME)" || { echo "Confirm the VM name with CONFIRM=$(VM_NAME)"; exit 2; }

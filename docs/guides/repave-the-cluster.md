@@ -113,7 +113,8 @@ the gateway. Old tokens can still pass offline checks against an old key.
 After a rebuild, renew the SSH and API trust pins from the console as in
 [Emergency access](emergency-access.md). Confirm the saved revisions
 still use a trusted pipeline before restoring traffic. A release instance
-uses its recorded version tag. A push instance requires the recorded
+uses the current workflow on main with the recorded version tag and commit.
+The workflow rejects a moved tag or a newer release. A push instance requires the recorded
 commit to remain the head of main. Rebuilding can change the image digest
 when a base image moves. Check the new scan before accepting that change.
 

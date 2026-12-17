@@ -8,4 +8,5 @@ all:
         studio-infrastructure:
           ansible_host: studio-infrastructure.tail77a797.ts.net
           ansible_user: root
+          node_storage_owner: jterrazz.agent
           ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ inventory_dir }}/known_hosts -o IdentitiesOnly=yes"

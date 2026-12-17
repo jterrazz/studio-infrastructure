@@ -63,7 +63,6 @@ It fetches only what the cluster's own operator cannot provide.
 | --- | --- | --- | --- |
 | `studio-infrastructure` | `/host` | `CLOUDFLARE_DNS01_TOKEN` | both playbooks |
 | `studio-infrastructure` | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN` | both playbooks |
-| `studio-infrastructure` | `/services/networking/cloudflared` | `CLOUDFLARE_TUNNEL_TOKEN` | both playbooks |
 | `studio-ci` | `/` | `REGISTRY_PUSH_USERNAME` | both playbooks |
 | `studio-ci` | `/` | `REGISTRY_PUSH_PASSWORD` | both playbooks |
 | `studio-ci` | `/` | `REGISTRY_PULL_USERNAME` | both playbooks |
@@ -76,8 +75,8 @@ It fetches only what the cluster's own operator cannot provide.
 | Key | What it is for |
 | --- | --- |
 | `CLOUDFLARE_DNS01_TOKEN` | cert-manager's DNS-01 challenge. The deploy writes it into the Secret `cloudflare-api-token`, since cert-manager is installed before the operator |
-| `CLOUDFLARE_RECORDS_TOKEN` | the DNS records no release owns, written by the `cloudflare` role; external-dns syncs the same key for the records of public routes |
-| `CLOUDFLARE_TUNNEL_TOKEN` | the tunnel the `cloudflare` role configures; cloudflared syncs the same key to dial it |
+| `CLOUDFLARE_RECORDS_TOKEN` | DNS only, shared by controller_dns and external-dns |
+| `CLOUDFLARE_TUNNEL_TOKEN` | cloudflared alone, through its operator-managed Secret |
 | `REGISTRY_PUSH_USERNAME`, `REGISTRY_PUSH_PASSWORD` | the registry's write account, hashed into the Secret `registry-auth` that zot mounts; CI logs in with it to push images and the chart |
 | `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD` | the read-only account, hashed into the same Secret; every unit whose image is in the registry pulls with it |
 | `TAILSCALE_OAUTH_CLIENT_ID`, `TAILSCALE_OAUTH_CLIENT_SECRET` | joining the node to the tailnet, a host-layer gesture, so fetched by `site.yml` alone |

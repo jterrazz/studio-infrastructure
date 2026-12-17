@@ -1,6 +1,7 @@
 ---
 # invariant: the ClusterIP Service the Traefik HelmChartConfig adds for its tunnel entrypoint.
 controller_dns_tunnel_service: http://traefik-tunnel.kube-system.svc.cluster.local:80
-controller_dns_tunnel_ids: "{{ cloudflare_tunnel_token | b64decode | from_json }}"
+controller_dns_account: "{{ controller_secrets_tunnel.CLOUDFLARE_ACCOUNT_ID }}"
+controller_dns_tunnel_id: "{{ controller_secrets_tunnel.CLOUDFLARE_TUNNEL_ID }}"
 controller_dns_tunnel_api: >-
-  https://api.cloudflare.com/client/v4/accounts/{{ controller_dns_tunnel_ids.a }}/cfd_tunnel/{{ controller_dns_tunnel_ids.t }}/configurations
+  https://api.cloudflare.com/client/v4/accounts/{{ controller_dns_account }}/cfd_tunnel/{{ controller_dns_tunnel_id }}/configurations

@@ -119,3 +119,5 @@ collections:
     version: "1.1.5"
   - repository: ansible-collections/ansible.posix
     version: "2.2.2"
+  - repository: ansible-collections/community.docker
+    version: "5.4.1"

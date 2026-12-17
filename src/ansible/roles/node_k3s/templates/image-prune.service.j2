@@ -5,4 +5,10 @@ After=k3s.service
 
 [Service]
 Type=oneshot
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
 ExecStart=/usr/local/bin/k3s crictl rmi --prune

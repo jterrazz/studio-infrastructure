@@ -15,18 +15,28 @@ const probe = (securityContext: Record<string, unknown>): string =>
 const DRY_RUN = ['kubectl', 'create', '--dry-run=server', '-f', '-'];
 
 describe('pod-security', () => {
-    test('an unlabelled namespace refuses a privileged pod, by the baseline default', async () => {
+    test('an unlabelled namespace refuses a privileged pod, by the cluster default', async () => {
         // Given - a privileged pod, offered to the unlabelled `default` namespace
         const outcome = await onHost(DRY_RUN, probe({ privileged: true }));
 
-        // Then - Pod Security refuses it at baseline, for privileged; the rest of the sentence is the API server's to reword
+        // Then - Pod Security refuses it for privileged; the rest of the sentence is the API server's to reword
         expect(outcome.code).toBe(1);
-        expect(outcome.stderr).toMatch(/violates PodSecurity "baseline:[^"]+": privileged/u);
+        expect(outcome.stderr).toMatch(
+            /violates PodSecurity "(?:baseline|restricted):[^"]+": .*privileged/u,
+        );
     });
 
-    test('an unlabelled namespace admits a pod baseline allows, so the refusal above is Pod Security', async () => {
+    test('an unlabelled namespace admits a pod restricted allows, so the refusal above is Pod Security', async () => {
         // Given - the same pod, unprivileged
-        const outcome = await onHost(DRY_RUN, probe({ allowPrivilegeEscalation: false }));
+        const outcome = await onHost(
+            DRY_RUN,
+            probe({
+                allowPrivilegeEscalation: false,
+                capabilities: { drop: ['ALL'] },
+                runAsNonRoot: true,
+                seccompProfile: { type: 'RuntimeDefault' },
+            }),
+        );
 
         // Then - admitted, in a dry run that leaves nothing behind
         expect({ code: outcome.code, stdout: outcome.stdout.trim() }).toStrictEqual({
