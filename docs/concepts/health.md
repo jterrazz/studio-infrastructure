@@ -213,8 +213,8 @@ These hold by construction, not by convention.
 - **A query fails while ingestion works.** The prober and Studio OS
   reach VictoriaMetrics through vmauth on port 8427. Check that read path
   independently of Grafana's connection to port 8428 ([Security](security.md)).
-- **The Record CRD belongs to the `cluster` release.** Uninstalling that
-  release deletes every Record; each comes back with its unit's next deploy.
+- **The cluster chart retains the Record definition on uninstall.** Direct
+  deletion of the CRD still removes every Record.
 
 ## Where it lives
 
@@ -226,4 +226,4 @@ These hold by construction, not by convention.
 | The readers' grants | `src/kubernetes/policy/applications.yaml` |
 | The prober and its generic rule | studio-prober's repository |
 | The public relay | `src/kubernetes/services/telemetry/health/` |
-| The proof | the chart's `records_test.yaml` and `verdict_test.yaml`, `specs/specs/health/` on the live cluster |
+| The proof | the chart's `telemetry_test.yaml` and `contract_test.yaml`, `specs/specs/health/` on the live cluster |

@@ -19,15 +19,15 @@ Admission still derives its default namespace rights from its repository.
 
 <!-- GENERATED:applications -->
 
-| Application | Hosts it may route | Grants | Deployed by |
-| --- | --- | --- | --- |
-| `jterrazz-web` | `www.jterrazz.com`, `jterrazz.com`, `blog.jterrazz.com` | none | `jterrazz/jterrazz-web` (its own name) |
-| `signews-api` | `signews.jterrazz.com`, `signews-next.jterrazz.com`, `signews.internal.jterrazz.com`, `signews.staging.jterrazz.com` | none | `jterrazz/signews-api` (its own name) |
-| `signews-web` | `sig.news` | none | `jterrazz/signews-web` (its own name) |
-| `spwn-web` | `spwn.sh` | none | `jterrazz/spwn-web` (its own name) |
-| `studio-alerts` | none | none | `jterrazz/studio-alerts` (its own name) |
-| `studio-os` | `os.internal.jterrazz.com` | `records` | `jterrazz/studio-os` (its own name) |
-| `studio-prober` | none | `records`, `checked-units` | `jterrazz/studio-prober` (its own name) |
+| Application | Instances | Hosts it may route | Grants | Deployed by |
+| --- | --- | --- | --- | --- |
+| `jterrazz-web` | `prod (push)` | `www.jterrazz.com`, `jterrazz.com`, `blog.jterrazz.com` | none | `jterrazz/jterrazz-web` (its own name) |
+| `signews-api` | `prod (release)`, `staging (push)` | `signews.jterrazz.com`, `signews-next.jterrazz.com`, `signews.internal.jterrazz.com`, `signews.staging.jterrazz.com` | none | `jterrazz/signews-api` (its own name) |
+| `signews-web` | `prod (push)` | `sig.news` | none | `jterrazz/signews-web` (its own name) |
+| `spwn-web` | `prod (push)` | `spwn.sh` | none | `jterrazz/spwn-web` (its own name) |
+| `studio-alerts` | `prod (push)` | none | none | `jterrazz/studio-alerts` (its own name) |
+| `studio-os` | `prod (push)` | `os.internal.jterrazz.com` | `records` | `jterrazz/studio-os` (its own name) |
+| `studio-prober` | `prod (push)` | none | `records`, `checked-units` | `jterrazz/studio-prober` (its own name) |
 
 <!-- /GENERATED:applications -->
 

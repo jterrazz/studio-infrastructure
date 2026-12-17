@@ -2,7 +2,7 @@
 # two environments that differ (staging deploys on push, prod on release, each with its own env
 # and hosts). It reaches the startup task, secrets, `path: .` storage, the NODE_OPTIONS heap cap,
 # `alive` beside `ready`, an `mcp` entry kept at its prefix, a sub-path on two public hosts and a
-# tailnet host. Rendered by tests/scenarios_test.yaml and storage_paths_test.yaml, and by
+# tailnet host. Rendered by tests/scenarios_test.yaml and storage_test.yaml, and by
 # kubeconform in check.yaml.
 apiVersion: studio.jterrazz.com/v2
 kind: Application

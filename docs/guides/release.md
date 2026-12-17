@@ -98,8 +98,8 @@ redeploys with the new pin.
 2. Move the pin in studio-actions.
 3. Redeploy: a push to `main` for an environment that deploys on push, a
    `v*` tag for one that deploys on release.
-   `make redeploy-apps ARGS=--dry-run` lists the fleet as the cluster knows
-   it; without the flag it dispatches each repository's Deploy, 20 s apart.
+   `make redeploy-apps` saves the fleet and its exact releases to standard
+   output. Replay is explicit in [Repave](repave-the-cluster.md).
 
 A consumer and its provider switch in the same window. When the provider's
 side lands first and the consumer waits for a later step, the consumer

@@ -98,7 +98,7 @@ storage:
 - **`path` is absolute and always written**, under the root the names
   grammar gives the unit. It is the one fact never derived: a derived path
   that differed from where the data is would start a datastore empty. Add
-  the line to `charts/manifest/tests/storage_paths_test.yaml`.
+  the line to `charts/manifest/tests/storage_test.yaml`.
 - **Create the directory before the first deploy.** A volume is
   `hostPath.type: Directory` and refuses a directory that does not exist,
   and no deploy creates one on a node that holds data. For a new Service

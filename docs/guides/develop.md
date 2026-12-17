@@ -159,7 +159,7 @@ twice is the point, not a duplication.
 - **A volume's directory is written, never derived**:
   `storage.<volume>.path`, absolute for a Service, relative to
   `/srv/studio/volumes/applications/<app>/<environment>` for an
-  Application. `charts/manifest/tests/storage_paths_test.yaml` pins every
+  Application. `charts/manifest/tests/storage_test.yaml` pins every
   Service's; a line there changes only with a migration of the data it
   names. Every volume is `hostPath.type: Directory`: a missing directory
   stops the pod instead of starting a datastore empty.
@@ -176,8 +176,8 @@ twice is the point, not a duplication.
   Mac. A change under a host role ships with `make deploy`.
 - **The cluster is discovered, never listed.** The platform contract probes
   what each route's `studio.jterrazz.com/smoke-*` annotations say, the
-  prober runs what each Record says, and `make redeploy-apps` reads
-  `studio.jterrazz.com/repository` off the application Deployments.
+  prober runs what each Record says, and `make redeploy-apps` matches
+  each Record to policy and its GitHub receipts.
 
 ## The node is built one way
 

@@ -1,6 +1,6 @@
 # invariant: a synthetic Application, never a copy of one: the shape of a platform reader, shared,
 # scraped by VictoriaMetrics, probed but checking nothing of its own. It consumes nothing granted by
-# name: tests/grants_test.yaml renders it under the names files/generated/grants.yaml grants (the policy under
+# name: tests/connections_test.yaml renders it under the names files/generated/grants.yaml grants (the policy under
 # test) and adds what they consume.
 apiVersion: studio.jterrazz.com/v2
 kind: Application

@@ -315,7 +315,7 @@ tests:
             apiGroups: [cert-manager.io]
 
   - it: pins the registry pull template the manifest chart renders
-    # hazard: hand-synced with charts/manifest/tests/registry_pull_secret_test.yaml.
+    # hazard: hand-synced with charts/manifest/tests/secrets_test.yaml.
     documentSelector:
       path: kind
       value: ValidatingAdmissionPolicy

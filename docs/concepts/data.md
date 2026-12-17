@@ -137,7 +137,7 @@ settings do not establish legal obligations.
 
 - The volume template and its refusals:
   `src/kubernetes/charts/manifest/templates/storage.yaml`, pinned path by
-  path in the chart's `storage_paths_test.yaml` suite.
+  path in the chart's `storage_test.yaml` suite.
 - The export, the snapshot and their timers: `src/ansible/roles/backup/`.
 - The gestures: `make backup`, `make export-drill`, `make test-export`.
 - The proof on the live cluster: `specs/specs/health/volumes/bound.test.ts`

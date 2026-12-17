@@ -38,9 +38,6 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 - **Protect main and release tags.** The founder deferred rulesets and
   GitHub Pro on 2026-12-17. Require green checks and block deletion and
   force pushes on the public repositories. Review Pro for private callers.
-- **The Record CRD outlives its release.** It is a template of `cluster`, so
-  an uninstall of that release deletes every Record; moving it to its own
-  release or a `crds/` file is a chart change.
 - **`render-diff` compares `matchExpressions`**, and pairs a renamed object
   with its old name (today a rename reads as one removed, one added).
 
