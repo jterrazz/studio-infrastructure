@@ -114,7 +114,7 @@ its hosts against the grants.
 
 Before the first deploy of a **new** environment with storage, the platform
 operator runs this from the infrastructure checkout on the cluster Mac, as
-the account that owns `~/studio`. Use the reviewed manifest at the revision
+the account that owns `~/.local/share/studio-infrastructure`. Use the reviewed manifest at the revision
 about to ship and the chart version pinned by studio-actions. Keep CI idle.
 
 ```bash

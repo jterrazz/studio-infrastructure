@@ -33,7 +33,7 @@ flowchart LR
   `/applications/<app>` for an Application, in the environment of the release.
 - A unit that pulls from our registry gets a second `InfisicalSecret`, which builds the
   pull secret `registry-credentials` from the separate project `studio-ci`.
-- The operator authenticates with one machine identity, the Secret `infisical-credentials`
+- The operator authenticates with `studio-host` through the Secret `infisical-credentials`
   in `secrets-infisical`, written by the deploy's `bootstrap` role.
 
 ## Boundaries
@@ -53,9 +53,8 @@ flowchart LR
 - **Merging `studio-ci` into the main project**: a separate project is the cleanest
   boundary for the identity GitHub federates into, and registry push keys in a folder the
   registry reads would break the mirror rule.
-- **One identity per capability or custom roles**: Infisical's free plan has neither
-  folder permissions nor custom roles (five identities at most). What it does allow,
-  additional privileges, is the route of the pending split below.
+- **A separate operator identity** would still read `/host` on the free plan.
+  The project slots are full and roles cannot restrict access by folder.
 - **The chart's default object names**: the upstream chart cuts names at 15 characters,
   which rendered `infisical-secre-*`. `fullnameOverride: infisical` keeps them readable.
 
@@ -70,10 +69,9 @@ flowchart LR
 - **Infisical is the only copy of every secret**, the backups' private key included.
   Losing the account loses the key to every backup until secrets are exported offsite
   (TODO.md).
-- **One identity reads everything today.** The same identity serves the deploy and the
-  operator, so a pod that could read `infisical-credentials` would read `/host` too. PR
-  #38 hands the operator its own identity; it is open, not merged. The operator can also
-  read the registry push account in `studio-ci` beside the pull pair it needs (TODO.md).
+- **The operator shares `studio-host` with the deploy.** It can read `/host` and
+  the registry push account beside the pull pair it needs. The founder
+  [accepts this risk](../../../../../docs/concepts/security.md#what-the-gates-do-not-cover).
 
 ## Not in code
 

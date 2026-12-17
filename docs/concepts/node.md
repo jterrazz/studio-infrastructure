@@ -52,7 +52,7 @@ access limited to the two agent accounts. System load-balancer pods in
 ```mermaid
 flowchart TB
   subgraph mac["Mac mini (macOS)"]
-    data[("~/studio<br/>volumes and backups")]
+    data[("~/.local/share/studio-infrastructure<br/>volumes and backups")]
     subgraph orb["OrbStack"]
       subgraph vm["VM studio-infrastructure, Debian 13 arm64"]
         guard["nft guard, sshd, Tailscale"]
@@ -66,7 +66,7 @@ flowchart TB
 ```
 
 - **The Mac** is trusted. It reaches the VM as root, holds the data folder and
-  the local deploy identity.
+  the credentials for `studio-host`.
 - **The VM** is named `studio-infrastructure` and joins the tailnet under that
   name, so every private hostname and the API server resolve to it.
 - **k3s** runs as a single node on SQLite instead of etcd: one process, one

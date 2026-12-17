@@ -129,12 +129,16 @@ platform's policy, in one file ([The boundary](boundary.md),
 - **The two Record readers dial port 6443 at any address.** The network
   plugin judges egress after address translation, so the API server is the
   node's address; the RBAC behind it grants `list records` alone.
-- **One registry push account and one Infisical identity serve every
-  repository.** The registry stops a chart version being overwritten, not one
-  repository pushing another's image. The founder deferred the split between
-  `studio-host` and `studio-cluster` to the Infisical console step in PR 38.
+- **Repositories share a registry push account.** A repository can push
+  another's image, though the registry refuses to overwrite a chart version.
+- **The deploy and operator share `studio-host`.** The founder accepts
+  [access to the backup key](secrets.md#the-one-secret-that-cannot-be-regenerated)
+  for now. The operator runs alone in `secrets-infisical`, Pod Security
+  Admission enforces Restricted there, and only the operator's service
+  account in that namespace can read `infisical-credentials`. Cluster-wide
+  readers such as Traefik and cert-manager also have access.
 - **The Mac is trusted.** It reaches the node as root, holds the data and the
-  backups, and its `.env` holds the deploy's Infisical identity.
+  backups, and keeps `studio-host` credentials in `~/.config/studio-infrastructure/.env`.
 - **`main` has no ruleset** on the public repositories: it accepts a force
   push. Deferred by the founder with the GitHub plan change.
 

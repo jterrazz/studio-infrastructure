@@ -85,7 +85,7 @@ Three more secrets are read outside that list:
 
 | Secret | Where | Read by |
 | --- | --- | --- |
-| `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` | `.env` on the Mac, GitHub secrets of this repository in CI | the deploy itself, which also writes them into `secrets-infisical/infisical-credentials` for the operator |
+| `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` | `~/.config/studio-infrastructure/.env` on the Mac, GitHub secrets of this repository in CI | the deploy as `studio-host`, which also writes them into `secrets-infisical/infisical-credentials` for the operator |
 | `BACKUP_AGE_IDENTITY` | `/host` | `make backup MODE=verify` and `make restore-test`, on the Mac alone; the node holds only the public half |
 | `CI_DEPLOY_SSH_PRIVATE` | a GitHub secret of this repository | Deploy, to reach the node as root over the tailnet |
 
@@ -152,7 +152,7 @@ account, in a template the admission policy holds byte for byte.
 | --- | --- |
 | `jterrazz/studio-infrastructure` | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `CI_DEPLOY_SSH_PRIVATE`, whose public half is `node_access_ci_deploy_pubkey` |
 | every application repository | none: its deploy authenticates with the job's OIDC token |
-| `.env` on the Mac, ignored by git | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` |
+| `~/.config/studio-infrastructure/.env` (0600) on the Mac under `~/.config/studio-infrastructure` (0700) | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` |
 
 A job on `main` or a `v*` tag of any `jterrazz` repository reads `studio-ci`
 as the machine identity of that name, a Viewer of that project and of nothing
@@ -163,5 +163,5 @@ cluster's CA from the API server and its identity from GitHub.
 
 - The only documented home for `BACKUP_AGE_IDENTITY` is Infisical. Losing the account loses the key to every backup. The nightly
   export of the secrets waits on the offsite step (`TODO.md`).
-- One Infisical identity serves the deploy and the operator, and the operator
+- `studio-host` serves the deploy and the operator, and the operator
   can read the push account. Narrowing both is open work (`TODO.md`).

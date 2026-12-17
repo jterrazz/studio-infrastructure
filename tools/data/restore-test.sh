@@ -19,7 +19,7 @@ source "$SCRIPT_DIR/../lib/backup-identity.sh"
 source "$SCRIPT_DIR/../../src/ansible/roles/node_backup/files/export-counts.sh"
 
 MACHINE="${ORB_MACHINE:-studio-infrastructure}"
-EXPORTS_DIR="${EXPORTS_DIR:-$HOME/studio/exports}"
+EXPORTS_DIR="${EXPORTS_DIR:-$HOME/.local/share/studio-infrastructure/exports}"
 # value: a live source moves between its count and its dump; past ten rows and 2% it is no longer drift.
 DRIFT_ROWS=10
 DRIFT_PERCENT=2

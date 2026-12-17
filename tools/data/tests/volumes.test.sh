@@ -4,7 +4,7 @@ set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$(dirname "$0")/../../../src/kubernetes"
-mkdir -p "$tmp"/{tools/data,src/kubernetes/policy,studio/volumes}
+mkdir -p "$tmp"/{tools/data,src/kubernetes/policy,.local/share/studio-infrastructure/volumes}
 ln -s "$PWD/charts" "$tmp/src/kubernetes/charts"
 cp ../../tools/data/volumes.py "$tmp/tools/data/"
 cp policy/cluster.yaml "$tmp/src/kubernetes/policy/"
@@ -30,7 +30,7 @@ cat >"$tmp/orb" <<'SHIM'
 set -eu
 shift 4
 case "$1" in
-    readlink) echo "/mnt/mac$HOME/studio/volumes" ;;
+    readlink) echo "/mnt/mac$HOME/.local/share/studio-infrastructure/volumes" ;;
     kubectl)
         test "$2" = get
         case "$3" in
@@ -54,7 +54,7 @@ reject() {
         cat "$tmp/error"; exit 1
     }
 }
-root="$HOME/studio/volumes/applications/sample"
+root="$HOME/.local/share/studio-infrastructure/volumes/applications/sample"
 APP=other reject 'Unknown application'
 ENVIRONMENT=other reject 'Unknown environment'
 NS='{"metadata":{"name":"sample-staging"}}' reject 'No such file'

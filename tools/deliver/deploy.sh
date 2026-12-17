@@ -1,6 +1,6 @@
 #!/bin/bash
 # outside: creates the VM with orbctl when absent, then runs Ansible; the play fetches its own
-# secrets with the Infisical identity exported from `.env`.
+# secrets with the studio-host Infisical identity exported from `~/.config/studio-infrastructure/.env`.
 #
 #   ./tools/deliver/deploy.sh             # create the VM if absent + site.yml
 #   ./tools/deliver/deploy.sh --platform  # platform.yml only
@@ -17,23 +17,19 @@ source "$SCRIPT_DIR/../lib/log.sh"
 # hazard: one string, three identities: the OrbStack machine, the inventory host and the
 # Tailscale hostname the private wildcards resolve to.
 VM_NAME="studio-infrastructure"
-VM_DATA_DIR="$HOME/studio/volumes"
+VM_DATA_DIR="$HOME/.local/share/studio-infrastructure/volumes"
 INVENTORY="$PROJECT_DIR/src/ansible/inventories/orbstack.yml"
 
-if [ ! -f "$PROJECT_DIR/.env" ]; then
-    error "Missing $PROJECT_DIR/.env: it must define INFISICAL_CLIENT_ID and INFISICAL_CLIENT_SECRET."
-    exit 1
-fi
-set -a
 # shellcheck disable=SC1091
-source "$PROJECT_DIR/.env"
-set +a
+source "$SCRIPT_DIR/../lib/studio-host.sh"
+load_studio_host
 
 # invariant: the VM's existence is the only provisioning state (ADR-004).
 vm_up() {
     # hazard: before the VM boots: roles/node_base links /srv/studio/volumes here through /mnt/mac,
     # and a dangling link fails every hostPath mount.
-    mkdir -p "$VM_DATA_DIR"
+    mkdir -p "$VM_DATA_DIR" "$HOME/.local/state/studio-infrastructure"
+    chmod 700 "${VM_DATA_DIR%/*}" "$HOME/.local/state/studio-infrastructure"
 
     if orbctl info "$VM_NAME" >/dev/null 2>&1; then
         info "OrbStack VM $VM_NAME exists, skipping create"

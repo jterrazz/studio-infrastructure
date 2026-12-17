@@ -32,8 +32,8 @@ flowchart LR
   G["Grafana in VM"] --> E
   V -->|"03:30 first Sunday<br/>every workload stops"| S["Snapshot<br/>one tar of the tree"]
 
-  E --> ED["~/studio/exports/&lt;stamp&gt;/<br/>seven nights kept"]
-  S --> SD["~/studio/backups/snapshot-*.tar.gz.age<br/>three kept"]
+  E --> ED["~/.local/share/studio-infrastructure/exports/&lt;stamp&gt;/<br/>seven nights kept"]
+  S --> SD["~/.local/share/studio-infrastructure/backups/snapshot-*.tar.gz.age<br/>three kept"]
 
   ED -->|"make restore-test"| P["Export loaded and compared"]
   SD -->|"make backup MODE=verify"| Q["Snapshot listing"]
@@ -45,9 +45,9 @@ flowchart LR
 | export | every night at 02:30 | each volume the way its content asks, one folder per night | nothing | seven nights |
 | snapshot | the first Sunday of the month at 03:30 | a tar of Mac volumes except the registry | every workload, two to four minutes | three |
 
-Both folders sit on the Mac, beside the data, under `~/studio/` (mode 0700).
+Both folders sit on the Mac, beside the data, under `~/.local/share/studio-infrastructure/` (mode 0700).
 The node reaches them through the same share as the volumes:
-`/srv/studio/volumes` is a symlink to `~/studio/volumes`, and the scripts
+`/srv/studio/volumes` is a symlink to `~/.local/share/studio-infrastructure/volumes`, and the scripts
 write next to its target. One lock serves both units, so a snapshot never
 stops k3s under an export in flight.
 
@@ -94,7 +94,7 @@ until the secrets are exported with the offsite step.
 ### A night on disk
 
 ```text
-~/studio/exports/20261215T023000Z/
+~/.local/share/studio-infrastructure/exports/20261215T023000Z/
 ├── index.tsv                                     file · kind · volume · namespace · image · bytes · ok|skipped|failed
 ├── counts.tsv.age                                the row counts read at the source, per export
 ├── plan-postgres.pgdumpall.sql.gz.age            postgres
@@ -131,7 +131,7 @@ archive separately with `pipefail` before depending on it
 ([Repave](repave-the-cluster.md#2-verify-recovery-before-the-outage)).
 
 The scripts read the private key from the environment, else from Infisical
-with the identity in `.env`; it travels on stdin and never in an argument,
+with `studio-host` credentials in `~/.config/studio-infrastructure/.env`; it travels on stdin and never in an argument,
 where `ps` would show it.
 
 ## 2. Prove a night restores
@@ -188,7 +188,7 @@ ClickHouse reads backups, with read access for its user, and restore into a serv
 not hold the databases. Keep the original volume intact.
 
 ```bash
-backups=$HOME/studio/volumes/services/analytics/openpanel/clickhouse/backups
+backups=$HOME/.local/share/studio-infrastructure/volumes/services/analytics/openpanel/clickhouse/backups
 age -d -i "$IDENTITY_FILE" openpanel-clickhouse.clickhouse.tar.age > "$backups/restore.tar"
 test -s "$backups/restore.tar"
 kubectl exec -n analytics-openpanel deploy/openpanel-clickhouse -- \
@@ -204,7 +204,7 @@ remove the old database's `-wal` and `-shm`, which belong to the file being
 replaced:
 
 ```bash
-data="$HOME/studio/volumes/applications/example-api/prod/data"
+data="$HOME/.local/share/studio-infrastructure/volumes/applications/example-api/prod/data"
 dest="$data/database/main.sqlite"
 tmp=$(mktemp "$dest.restore.XXXXXX")
 age -d -i "$IDENTITY_FILE" example-api-prod-data.database_main.sqlite.sqlite.gz.age | gunzip > "$tmp"
@@ -227,7 +227,7 @@ without its live SQLite databases, so restore those from their own export:
 
 ```bash
 age -d -i "$IDENTITY_FILE" paperclip-home.files.tar.gz.age \
-  | tar -xzf - -C "$HOME/studio/volumes/services/ai/paperclip/home"
+  | tar -xzf - -C "$HOME/.local/share/studio-infrastructure/volumes/services/ai/paperclip/home"
 ```
 
 Paperclip is two exports of one night, `paperclip-postgres` and
@@ -244,7 +244,7 @@ separately from its export. Supply the verified archive path as `SNAPSHOT`.
 ```bash
 set -euo pipefail
 umask 077
-target=$(mktemp -d "$HOME/studio/restore.XXXXXX")
+target=$(mktemp -d "$HOME/.local/share/studio-infrastructure/restore.XXXXXX")
 age -d -i "$IDENTITY_FILE" "$SNAPSHOT" | tar -xzf - -C "$target"
 ```
 

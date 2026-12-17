@@ -94,7 +94,7 @@ In order, `prepare`:
    `pgdata-pg<old major>-<stamp>`. That directory is the rollback.
 
 The dump and the counts stay on the Mac, mode 0600, under
-`~/studio/backups/postgres-major/`.
+`~/.local/share/studio-infrastructure/backups/postgres-major/`.
 
 ## 3. Start only the new database
 

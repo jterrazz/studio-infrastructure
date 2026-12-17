@@ -3,9 +3,11 @@
 **Status:** Accepted
 **Date:** 2026-12-14
 
-Revised 2026-12-16: a night is `~/studio/exports/<stamp>/`; a database with no pod fails its export, scaled to zero included; a missing metric reads `NoData`.
+Revised 2026-12-16: a night is `~/.local/share/studio-infrastructure/exports/<stamp>/`; a database with no pod fails its export, scaled to zero included; a missing metric reads `NoData`.
 
 The owner accepted it on 2026-12-15 ("accept them all").
+
+Revised 2026-12-18 for the Mac paths in ADR-045.
 
 ## Context
 
@@ -25,7 +27,7 @@ database, taken before each migration for want of a restorable export.
 - **The node exports every persistent volume each night at 02:30**,
   `roles/node_backup`, `studio-export`: a systemd timer (`Persistent=true`), idle
   I/O priority, nothing stopped. A night is
-  `~/studio/exports/<UTC stamp>/` on the Mac, beside the volumes: one age file per
+  `~/.local/share/studio-infrastructure/exports/<UTC stamp>/` on the Mac, beside the volumes: one age file per
   export, `counts.tsv.age` (the row counts read at the source) and `index.tsv`
   (what was exported, skipped or failed; written last, so a night without one
   was cut short).
