@@ -49,6 +49,12 @@ past baseline Pod Security fails the render. Input dict: workload. */}}
 {{- $_ := set $defaults "runAsNonRoot" true -}}
 {{- end -}}
 {{- $override := .workload.securityContext | default dict -}}
+{{- if .unit.isApp -}}
+{{- if and (hasKey $override "readOnlyRootFilesystem") (not $override.readOnlyRootFilesystem) -}}
+{{- fail "an application cannot opt out of its read-only root" -}}
+{{- end -}}
+{{- $_ := set $defaults "readOnlyRootFilesystem" true -}}
+{{- end -}}
 {{- $extraCaps := without (dig "capabilities" "add" (list) $override) "NET_BIND_SERVICE" -}}
 {{- if or $override.privileged $override.allowPrivilegeEscalation $extraCaps -}}
 {{- fail (printf "runtime.%s.securityContext may not set privileged, allowPrivilegeEscalation or add a capability other than NET_BIND_SERVICE: Pod Security refuses them, and this chart refuses them first, at render time" .workload.name) -}}
@@ -133,6 +139,10 @@ writes itself, a bare KEY the unit's own synced one. Input dict: unit, value. Re
   mountPath: {{ $mount.dir }}
   readOnly: true
 {{- end }}
+{{- if $unit.isApp }}
+- name: runtime-tmp
+  mountPath: /tmp
+{{- end }}
 {{- end -}}
 
 {{/* invariant: `secretFiles` mounts DIRECTORIES: every file of one directory comes from one Secret,
@@ -181,6 +191,10 @@ Input dict: unit, workload. Returns {dirs: [{dir, secret, items: [{key, path}]}]
       - key: {{ .key }}
         path: {{ .path }}
       {{- end }}
+{{- end }}
+{{- if $unit.isApp }}
+- name: runtime-tmp
+  emptyDir: {sizeLimit: 256Mi}
 {{- end }}
 {{- end -}}
 
