@@ -84,7 +84,7 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
     data disk at `/srv/data` with k3s's local-path at `/srv/data/k3s`, and
     the settings with this repository's values (the sysctls of
     `security/defaults`, upstreams 1.1.1.1 and 8.8.8.8, the CI key). Proof:
-    a new host spec beside `specs/specs/host/sshd/` reading it and the
+    a new host spec beside `specs/specs/node/sshd/` reading it and the
     node.
   - I1, the roles cut: `site.yml` loses `resolved` and `tailscale` (keeping
     `tailscale/tasks/facts.yml` where k3s, cluster and cloudflare read it),

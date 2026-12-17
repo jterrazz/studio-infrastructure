@@ -81,7 +81,7 @@ group `deploy-platform` queues, never cancels).
    one is built, scanned, and only then given the name the manifest pulls.
 2. **Deploy platform.** The runner joins the tailnet with its GitHub OIDC
    token, reaches the node over SSH with the deploy key, and runs
-   `platform.yml`. Then the host contract (`specs/specs/host`) runs against
+   `platform.yml`. Then the host contract (`specs/specs/node`) runs against
    the node.
 3. **Publish manifest.** `tools/deliver/chart.sh publish` pushes the chart
    version if the registry lacks it, and refuses one whose digest is not the

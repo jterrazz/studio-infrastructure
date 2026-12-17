@@ -90,7 +90,7 @@ safe_deploy . -e platform_cluster_values=charts/cluster/tests/fixtures/policy/ap
 safe_deploy . --skip-tags cluster,cloudflare,helm,releases --check
 (cd src/ansible && ansible-playbook -i localhost, playbooks/issuer.yml -e "output=$work")
 tools/checks/identity.sh "$name" "$work/authentication.yaml"
-(cd specs && STUDIO_REHEARSAL=k3d npx vitest --run --no-file-parallelism specs/cluster specs/admission)
+(cd specs && STUDIO_REHEARSAL=k3d npx vitest --run --no-file-parallelism specs/policy specs/admission)
 tools/checks/isolation.sh "$name"
 tools/checks/cold-start.sh "$name"
 tools/checks/node.sh

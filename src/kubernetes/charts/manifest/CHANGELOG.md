@@ -2,6 +2,9 @@
 
 ## 4.0.1
 
+The values schema now compiles with Ajv 8 in strict mode.
+The existing deployment fixtures keep their rendered objects.
+
 The catalog moves the exporter and the pod log reader into services-agents.
 The telemetry endpoint and the application contract stay the same.
 

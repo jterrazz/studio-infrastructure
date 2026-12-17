@@ -37,7 +37,7 @@ mcp:
     # passes the token on to a server.
     # hazard: the key is the cluster's: rebuilt without /var/lib/rancher/k3s/server/tls/service.key,
     # the cluster signs with another, and every client gets 401 until this JWKS is the new one
-    # (`kubectl get --raw /openid/v1/jwks`; specs/specs/cluster/agentgateway compares them).
+    # (`kubectl get --raw /openid/v1/jwks`; specs/specs/policy/agentgateway compares them).
     jwtAuth:
       mode: strict
       issuer: https://kubernetes.default.svc.cluster.local

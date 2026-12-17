@@ -487,7 +487,14 @@ def resolve(node, schema):
                     and isinstance(merged.get(key), dict)
                     and isinstance(value, dict)
                 ):
+                    # A required-only branch may restate a property with an empty schema.
+                    properties = {
+                        **value.get("properties", {}),
+                        **merged[key].get("properties", {}),
+                    }
                     merged[key] = {**merged[key], **value}
+                    if properties:
+                        merged[key]["properties"] = properties
                 else:
                     merged.setdefault(key, value)
         return merged
@@ -499,6 +506,8 @@ def kind(node):
         return "constant"
     if "enum" in node:
         return "one of"
+    if "anyOf" in node and all("type" in choice for choice in node["anyOf"]):
+        return " or ".join(kind(choice) for choice in node["anyOf"])
     kinds = node.get("type") or ("choice" if "oneOf" in node else "any")
     return " or ".join(kinds) if isinstance(kinds, list) else kinds
 

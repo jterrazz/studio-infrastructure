@@ -1,6 +1,6 @@
 ---
 # invariant: the resolvers the node, kubelet's resolv.conf and CoreDNS's private zone forward to;
-# specs/host/dns proves each one answers from this network, since CoreDNS hands an upstream's
+# specs/node/dns proves each one answers from this network, since CoreDNS hands an upstream's
 # REFUSED straight to the pod. Quad9 (9.9.9.9) refuses or drops this network's queries since
 # 2026-11-24 and must not come back without that spec passing.
 dns_upstreams: [1.1.1.1, 8.8.8.8]

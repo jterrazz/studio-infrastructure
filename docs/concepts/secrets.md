@@ -126,6 +126,6 @@ service it protects is planned with the offsite backup
   and `secrets.yaml`.
 - The bootstrap list: `src/ansible/inventories/group_vars/all/deploy-secrets.yml`.
 - The operator: [its README](../../src/kubernetes/services/secrets/infisical/README.md).
-- The proof: `specs/specs/health/secrets/synced.test.ts` on the live cluster,
+- The proof: `specs/specs/secrets/folders/synced.test.ts` on the live cluster,
   `specs/specs/admission/app-deployer-ownership/secrets.test.ts` for the
   refusal.

@@ -29,7 +29,7 @@
     mode: "0700"
 
 # invariant: the files at the top of cli-proxy-api's volume, its OAuth logins, are 0600: they are
-# the estate's one Claude login (specs/specs/host/storage). The directory is read off the unit's manifest, so it follows
+# the estate's one Claude login (specs/specs/node/storage). The directory is read off the unit's manifest, so it follows
 # a path that moves.
 # hazard: cli-proxy-api writes a new login with its own mode; this puts it back on the next run.
 - name: Find the model login's files

@@ -11,6 +11,11 @@ describe('private', () => {
             const result = await exchange(api, route);
 
             // Then - a status the contract accepts, and the Location it names
+            expect(
+                /(?:^|;)\s*max-age=[1-9]\d*/iu.test(
+                    result.response.headers['strict-transport-security'] ?? '',
+                ),
+            ).toBe(true);
             expect(result.response).toMatch(contractGolden(route, result.response.status));
         },
     );

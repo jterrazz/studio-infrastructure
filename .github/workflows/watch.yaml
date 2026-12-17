@@ -62,7 +62,7 @@ jobs:
 
       - name: Routes, certificates, cluster invariants, health
         working-directory: specs
-        run: npx vitest --run specs/api/routes specs/api/certificates specs/cluster specs/health
+        run: npx vitest --run specs/api/routes specs/api/certificates specs/policy specs/health specs/secrets specs/delivery
 
   smoke-internet:
     name: Smoke · internet

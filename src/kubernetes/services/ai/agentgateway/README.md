@@ -98,7 +98,7 @@ flowchart LR
 - **A rebuilt cluster signs with another key.** Rebuilt without
   `/var/lib/rancher/k3s/server/tls/service.key`, every client gets 401 until `jwks` in
   `upstream/policy.yaml` is replaced with `kubectl get --raw /openid/v1/jwks`. The spec
-  under `specs/specs/cluster/agentgateway` compares the committed key with the live one.
+  under `specs/specs/policy/agentgateway` compares the committed key with the live one.
 - **Changing the namespace changes the policy match.** Offline validation
   does not check whether a namespace still exists. The clients were minted
   again on 2026-12-16. The founder listed 19 tools and agents 14.

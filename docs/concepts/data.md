@@ -141,4 +141,4 @@ settings do not establish legal obligations.
 - The export, the snapshot and their timers: `src/ansible/roles/node_backup/`.
 - The gestures: `make backup MODE=snapshot`, `make restore-test`, `make test`.
 - The proof on the live cluster: `specs/specs/health/volumes/bound.test.ts`
-  and `specs/specs/host/storage/modes.test.ts`.
+  and `specs/specs/node/storage/modes.test.ts`.

@@ -4,7 +4,7 @@ import { kubectlList } from '../../__setup__/kubectl.ts';
 import type { KubeObject } from '../../__setup__/kubectl.ts';
 
 type InfisicalSecret = KubeObject & {
-    status?: { conditions?: { message?: string; status: string; type: string }[] };
+    status?: { conditions?: { status: string; type: string }[] };
 };
 
 const SYNCED = 'secrets.infisical.com/ReadyToSyncSecrets';
@@ -23,7 +23,7 @@ describe('synced', () => {
             return synced?.status === 'True'
                 ? []
                 : [
-                      `${metadata.namespace ?? ''}/${metadata.name}: ${synced?.message ?? 'never synced'}`,
+                      `${metadata.namespace ?? ''}/${metadata.name}: ${synced?.status ?? 'never synced'}`,
                   ];
         });
 

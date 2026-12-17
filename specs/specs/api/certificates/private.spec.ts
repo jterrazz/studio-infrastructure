@@ -4,7 +4,7 @@ import { certificateOf, privateHosts, SOUND_CERTIFICATE } from '../api.specifica
 
 describe('private', () => {
     test.each(privateHosts)(
-        '%s presents a trusted certificate that covers it, 15 days from expiry or more',
+        '%s presents a trusted certificate that covers it, more than 21 days from expiry',
         async (host) => {
             // Given - the tailnet-only host, asked over TLS from the tailnet
             const certificate = await certificateOf(host);

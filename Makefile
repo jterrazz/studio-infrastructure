@@ -10,11 +10,11 @@ export CLUSTER_KUBECTL HOST_SHELL
 # invariant: the Mac is the internet vantage unless its Tailscale is up, read off tailscale itself,
 # since the boundary spec run from the tailnet fails on every private host (docs/guides/test.md).
 VANTAGE ?= $(shell tailscale status >/dev/null 2>&1 && echo tailnet || echo internet)
-SPECS_internet := specs/api/routes/public specs/api/certificates/public specs/api/boundary specs/cluster specs/health
-SPECS_tailnet := specs/api/routes specs/api/certificates specs/cluster specs/health
+SPECS_internet := specs/api/routes/public specs/api/certificates/public specs/api/boundary specs/policy specs/health specs/secrets specs/delivery
+SPECS_tailnet := specs/api/routes specs/api/certificates specs/policy specs/health specs/secrets specs/delivery
 
 
-SPECS_node := specs/host
+SPECS_node := specs/node
 LAYER ?= site
 REF ?= origin/main
 CHART ?= src/kubernetes/charts/manifest
@@ -139,7 +139,7 @@ check-docs:
 		npx --yes --package="@jterrazz/typescript@$$version" -- typescript check
 
 check-specs: specs/node_modules/.install
-	cd specs && npx typescript check
+	cd specs && npm run schema && npx typescript check
 
 help: ## List operator commands
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ { printf "  \033[33m%-16s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)

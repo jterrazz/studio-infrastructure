@@ -42,32 +42,32 @@ flowchart TB
 | Gate | What it enforces | Enforced in | Decision | Proved by |
 | --- | --- | --- | --- | --- |
 | No public address | nothing on the internet can open a connection to the node | the VM is reachable from the Mac and the tailnet alone | [ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md) | `api/boundary/internet.spec.ts` |
-| No wildcard listener | nothing but sshd listens on every address | k3s `bind-address`, node-exporter's listen setting | ADR-006 | `host/listeners/wildcard.test.ts` |
+| No wildcard listener | nothing but sshd listens on every address | k3s `bind-address`, node-exporter's listen setting | ADR-006 | `node/listeners/wildcard.test.ts` |
 | Tailnet policy | which tagged device may reach the node, on which ports | the Tailscale admin console; the node advertises `tag:cluster` | ADR-006 | founder checks in Tailscale, outside CI |
-| nft guard | the tailnet reaches 22, 80, 443 and 6443 alone; the NodePort range is dropped | `roles/node_access`, `nft-guard.service` | ADR-006 | `host/firewall/guard.test.ts` |
-| sshd | keys alone, root included | `roles/node_access` | ADR-006 | `host/sshd/config.test.ts` |
-| Encryption at rest | every Kubernetes Secret is encrypted in k3s' database | `secrets-encryption` in the k3s config | ADR-006 | `host/k3s/secrets-encryption.test.ts` |
-| Data modes | the data root is 0700 and login files 0600 on the Mac | `roles/node_base` | none | `host/storage/modes.test.ts` |
+| nft guard | the tailnet reaches 22, 80, 443 and 6443 alone; the NodePort range is dropped | `roles/node_access`, `nft-guard.service` | ADR-006 | `node/firewall/guard.test.ts` |
+| sshd | keys alone, root included | `roles/node_access` | ADR-006 | `node/sshd/config.test.ts` |
+| Encryption at rest | every Kubernetes Secret is encrypted in k3s' database | `secrets-encryption` in the k3s config | ADR-006 | `node/k3s/secrets-encryption.test.ts` |
+| Data modes | the data root is 0700 and login files 0600 on the Mac | `roles/node_base` | none | `node/storage/modes.test.ts` |
 
 ### At the edge of the cluster
 
 | Gate | What it enforces | Enforced in | Decision | Proved by |
 | --- | --- | --- | --- | --- |
 | The tunnel | public traffic arrives only by a tunnel dialled from inside | the `cloudflared` unit | [ADR-002](../decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md) | `api/routes/public.spec.ts` |
-| Traefik's source range | the LoadBalancer admits the tailnet range alone | Traefik's bundled config under `upstream/` | [ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md) | `cluster/traefik/service.test.ts` |
-| The entrypoint split | a private route cannot be reached from the tunnel, nor a public one through `websecure` | the manifest chart's routes | [ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md) | `cluster/traefik/entrypoints.test.ts` |
-| The MCP door | the OpenKnowledge web route excludes its MCP path | `except` on the upstream's route, `to: [agentgateway]` | [ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md) | `cluster/agentgateway/jwks.test.ts`, the server's `mcp` check |
+| Traefik's source range | the LoadBalancer admits the tailnet range alone | Traefik's bundled config under `upstream/` | [ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md) | `policy/traefik/service.test.ts` |
+| The entrypoint split | a private route cannot be reached from the tunnel, nor a public one through `websecure` | the manifest chart's routes | [ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md) | `policy/traefik/entrypoints.test.ts` |
+| The MCP door | the OpenKnowledge web route excludes its MCP path | `except` on the upstream's route, `to: [agentgateway]` | [ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md) | `policy/agentgateway/jwks.test.ts`, the server's `mcp` check |
 
 ### Inside the cluster
 
 | Gate | What it enforces | Enforced in | Decision | Proved by |
 | --- | --- | --- | --- | --- |
-| Consented flows | default deny; a flow needs the provider's `to` and the consumer's `consumes` | each manifest, rendered by the chart | [ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md) | `cluster/network-policies/`, the chart's tests |
-| Pod Security restricted | no privileged pod outside the labelled exception | `policy/cluster.yaml`, the k3s admission config | [ADR-018](../decisions/018-pod-security-baseline-is-enforced-by-default.md) | `host/k3s/pod-security.test.ts` |
+| Consented flows | default deny; a flow needs the provider's `to` and the consumer's `consumes` | each manifest, rendered by the chart | [ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md) | `policy/network-policies/`, the chart's tests |
+| Pod Security restricted | no privileged pod outside the labelled exception | `policy/cluster.yaml`, the k3s admission config | [ADR-018](../decisions/018-pod-security-baseline-is-enforced-by-default.md) | `node/k3s/pod-security.test.ts` |
 | `host-access` | host network, host paths and privilege only in `kube-system` or for two named node agents | the `cluster` chart's admission policy | ADR-018 | `admission/host-access/policy.test.ts` |
-| Application ownership | ownership of namespaces and PVs, constraints on routes, secrets and policies | the `cluster` chart: RBAC and `app-deployer-ownership` | [ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md) | `admission/app-deployer-ownership/`, `cluster/rbac/github-actions.test.ts` |
+| Application ownership | ownership of namespaces and PVs, constraints on routes, secrets and policies | the `cluster` chart: RBAC and `app-deployer-ownership` | [ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md) | `admission/app-deployer-ownership/`, `policy/rbac/github-actions.test.ts` |
 | Record identity | a Record describes its own namespace's unit, and its checks dial that namespace | the `record-identity` policy | [ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md) | `admission/app-deployer-ownership/` |
-| Secret readers | only an allow-list of service accounts may list Secrets cluster-wide | the operators' ClusterRoles | [ADR-017](../decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md) | `cluster/rbac/secrets.test.ts` |
+| Secret readers | only an allow-list of service accounts may list Secrets cluster-wide | the operators' ClusterRoles | [ADR-017](../decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md) | `policy/rbac/secrets.test.ts` |
 | Own secrets folder | the unit folder and a separate, fixed registry pull template | the chart, and the ownership policy | [ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md) | `admission/app-deployer-ownership/secrets.test.ts` |
 | Immutable chart versions | a published chart version is never written twice | the registry's config, `tools/deliver/chart.sh` | ADR-033 | the digest check of `make check` |
 
