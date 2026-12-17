@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { onHost } from '../__setup__/shell.ts';
 
-// invariant: /srv/studio/volumes is the link into the Mac's data root (roles/node_base); its parent is
+// invariant: /srv/studio/volumes is the link into the Mac's data root (roles/node_storage); its parent is
 // that root, which holds every volume, the snapshots and the dumps.
 const DATA_ROOT = '/srv/studio/volumes/..';
 // hazard: hand-synced with services/ai/cli-proxy-api/manifest.yaml, storage.data.path.
@@ -10,7 +10,7 @@ const MODEL_LOGIN = '/srv/studio/volumes/services/ai/cli-proxy-api/data';
 
 describe('modes', () => {
     test("the Mac data root is its owner's alone", async () => {
-        // Given - the mode the node reads through the Mac share (roles/node_base keeps it)
+        // Given - the mode the node reads through the Mac share (roles/node_storage keeps it)
         const root = await onHost(['stat', '-L', '-c', '%a', DATA_ROOT]);
 
         // Then - 0700: no other account of the Mac reads a volume, a snapshot or a dump

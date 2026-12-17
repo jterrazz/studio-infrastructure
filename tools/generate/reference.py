@@ -211,6 +211,15 @@ def audience(host, to, grammar):
     return "internet" if to is None or "internet" in to else "tailnet"
 
 
+def application_hosts(policy):
+    return [
+        host
+        for listeners in policy.get("routes", {}).values()
+        for hosts in listeners.values()
+        for host in hosts
+    ]
+
+
 def render_hosts():
     grammar = names()
     rows = []
@@ -234,7 +243,7 @@ def render_hosts():
     for name, policy in sorted(
         read(KUBERNETES / "policy/applications.yaml")["applications"].items()
     ):
-        for host in policy.get("hosts", []):
+        for host in application_hosts(policy):
             rows.append(
                 (
                     code(host),
@@ -259,7 +268,7 @@ def render_applications():
             (
                 code(name),
                 codes([f"{env} ({mode})" for env, mode in policy["instances"].items()]),
-                codes(policy.get("hosts", [])),
+                codes(application_hosts(policy)),
                 codes(policy.get("grants", [])),
                 f"{code(repository)} ({paired})",
             )

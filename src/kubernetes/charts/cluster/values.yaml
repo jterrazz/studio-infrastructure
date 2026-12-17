@@ -2,6 +2,7 @@
 namespaces: {}
 environments: []
 applicationHosts: {}
+applicationRoutes: {}
 repositoryApplications: {}
 grants:
   records: []

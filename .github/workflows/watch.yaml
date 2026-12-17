@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
 
       - name: Join the tailnet
-        uses: jterrazz/studio-actions/actions/connect-infra@7ad5c86a4cbc0b20dae398a2208cc3298c332fcb
+        uses: jterrazz/studio-actions/actions/connect-infra@9325d916e4b788db00aa32a47201b54378f7b160
 
       - run: make -s ci-runtimes >> "$GITHUB_ENV"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -46,7 +46,7 @@ jobs:
 
       # invariant: the identity app deploys use, here reading through platform-reader.
       - name: Connect to the cluster
-        uses: jterrazz/studio-actions/actions/connect-cluster@7ad5c86a4cbc0b20dae398a2208cc3298c332fcb
+        uses: jterrazz/studio-actions/actions/connect-cluster@9325d916e4b788db00aa32a47201b54378f7b160
 
       # invariant: the internet job cannot reach the apiserver, so it probes this snapshot.
       - name: Snapshot the IngressRoutes for the internet job

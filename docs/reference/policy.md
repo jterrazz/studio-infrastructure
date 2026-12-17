@@ -38,7 +38,7 @@ Admission still derives its default namespace rights from its repository.
 | Grants, `checked-units` | dialling the ports that declared checks name | the NetworkPolicies the chart renders |
 | Deployed by | the repository whose GitHub identity may act as the application | `app-deployer-ownership` |
 
-A host granted here is half of a consent: the application still declares the
+Each route grant names an instance and one entrypoint. The application declares the
 route in its own manifest, and neither half produces the other
 ([Connections](../concepts/connections.md)). `make generate` projects the
 grants into `charts/manifest/files/generated/grants.yaml`, which both charts

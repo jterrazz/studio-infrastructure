@@ -11,7 +11,7 @@ sed -e 's|^data=.*|data="$FIXTURE/volumes"|' \
     -e 's|/mnt/mac/Users/\*/studio/volumes|"$FIXTURE/volumes"|' \
     -e 's|/usr/local/bin/k3s-killall.sh|stop|' \
     -e 's|^textfile=.*|textfile="$FIXTURE/textfile"|' \
-    -e 's|{{ backup_snapshot_keep + 1 }}|4|' \
+    -e 's|{{ backup_snapshot_keep }}|3|' \
     "$(dirname "$0")/../templates/studio-snapshot.sh.j2" >"$root/snapshot"
 cat >"$root/bin/stub" <<'STUB'
 #!/bin/bash

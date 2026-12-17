@@ -5,17 +5,17 @@ import { parse } from 'yaml';
 import { REPOSITORY_ROOT } from '../../__setup__/kubectl.ts';
 import { onHost } from '../__setup__/shell.ts';
 
-// outside: the guard's settings, where roles/node_access reads them.
+// outside: the guard's settings, where roles/node_firewall reads them.
 function guardDefaults(): { interface: string; tailnetTcp: number[] } {
     const defaults: unknown = parse(
-        readFileSync(`${REPOSITORY_ROOT}src/ansible/roles/node_access/defaults/main.yml`, 'utf8'),
+        readFileSync(`${REPOSITORY_ROOT}src/ansible/roles/node_firewall/defaults/main.yml`, 'utf8'),
     );
     const read = (key: string): unknown =>
         typeof defaults === 'object' && defaults !== null ? Reflect.get(defaults, key) : undefined;
-    const bridge = read('security_guard_interface');
-    const tailnetTcp = read('security_guard_tailnet_tcp');
+    const bridge = read('node_firewall_guard_interface');
+    const tailnetTcp = read('node_firewall_guard_tailnet_tcp');
     if (typeof bridge !== 'string' || !Array.isArray(tailnetTcp)) {
-        throw new TypeError('roles/node_access/defaults/main.yml lacks the guard settings');
+        throw new TypeError('roles/node_firewall/defaults/main.yml lacks the guard settings');
     }
 
     return { interface: bridge, tailnetTcp: tailnetTcp.map(Number) };
@@ -39,7 +39,7 @@ function rulesOf(table: string, chain: string): string[] {
 
 describe('guard', () => {
     test('the node takes connections from the tailnet on its declared ports alone, and none from the bridge', async () => {
-        // Given - the nftables guard roles/node_access installs, as the kernel holds it, and the node's bridge address
+        // Given - the nftables guard roles/node_firewall installs, as the kernel holds it, and the node's bridge address
         const { interface: bridge, tailnetTcp } = guardDefaults();
         const table = await onHost(['nft', 'list', 'table', 'inet', 'studio_guard']);
         const address = await onHost(['ip', '-4', '-o', 'addr', 'show', 'dev', bridge]);

@@ -69,6 +69,6 @@ deploy() (
 deploy "$work/base" -e grafana_admin_password=ci-dummy --skip-tags cloudflare,publish
 deploy . -e platform_cluster_values=charts/cluster/tests/fixtures/policy/applications.yaml --skip-tags cloudflare
 deploy . --skip-tags cluster,cloudflare,helm,releases --check
-(cd specs && npx vitest --run --no-file-parallelism specs/cluster specs/admission)
+(cd specs && STUDIO_REHEARSAL=k3d npx vitest --run --no-file-parallelism specs/cluster specs/admission)
 tools/checks/isolation.sh "$name"
 tools/checks/cold-start.sh "$name"

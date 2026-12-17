@@ -87,7 +87,7 @@ jobs:
           persist-credentials: false
 
       - name: Connect to infrastructure
-        uses: jterrazz/studio-actions/actions/connect-infra@7ad5c86a4cbc0b20dae398a2208cc3298c332fcb
+        uses: jterrazz/studio-actions/actions/connect-infra@9325d916e4b788db00aa32a47201b54378f7b160
 
       - name: Read whether the tag is published
         id: published
@@ -107,7 +107,7 @@ jobs:
       - name: Build image
         id: build
         if: steps.published.outputs.published == 'false'
-        uses: jterrazz/studio-actions/actions/build-image@7ad5c86a4cbc0b20dae398a2208cc3298c332fcb
+        uses: jterrazz/studio-actions/actions/build-image@9325d916e4b788db00aa32a47201b54378f7b160
         with:
           image-name: ${{ matrix.image.unit }}
           context: ${{ matrix.image.dir }}
@@ -118,7 +118,7 @@ jobs:
       # exceptions are the unit's own, each with a statement and an expiry.
       - name: Scan image
         if: steps.published.outputs.published == 'false'
-        uses: jterrazz/studio-actions/actions/scan-image@7ad5c86a4cbc0b20dae398a2208cc3298c332fcb
+        uses: jterrazz/studio-actions/actions/scan-image@9325d916e4b788db00aa32a47201b54378f7b160
         with:
           image: ${{ steps.build.outputs.image }}
           tag: ${{ steps.build.outputs.tag }}

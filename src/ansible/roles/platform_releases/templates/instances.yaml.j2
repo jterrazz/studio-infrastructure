@@ -1,0 +1,36 @@
+{% set root = playbook_dir ~ '/../../kubernetes/' -%}
+{% set names = lookup('ansible.builtin.file', root ~ 'charts/manifest/files/names.yaml') | from_yaml -%}
+{% set policy = lookup('ansible.builtin.file', root ~ 'policy/applications.yaml') | from_yaml -%}
+{% for app, rule in policy.applications.items() %}
+{% set repository = rule.repository | default(names.github.owner ~ '/' ~ app) %}
+{% for environment in rule.instances %}
+{% set namespace = names.application.namespace | format(app, environment) %}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ namespace }}
+  labels:
+    {{ names.labels }}/tier: application
+    {{ names.labels }}/app: {{ app }}
+    {{ names.labels }}/environment: {{ environment }}
+    {{ names.labels }}/repository: {{ repository.split('/') | last }}
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: app-namespace-admin
+  namespace: {{ namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: app-namespace-admin
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: github:{{ repository }}
+{% endfor %}
+{% endfor %}

@@ -17,7 +17,7 @@ jq -en --argjson names "$names" --argjson catalog "$catalog" '
   ($catalog|map(.metadata.name)|unique|length == ($catalog|length)) and
   all($catalog[];
     . as $r | .metadata.name as $unit | .spec.capability as $cap |
-    .kind == "Record" and .spec.kind == "Service" and .metadata.namespace == .spec.namespace and
+    ((.spec | keys) - ["capability","namespace","selector","volumes","volumePaths","exposes"] == []) and
     .spec.namespace == (if $unit == "traefik" then "kube-system" else $names.service.namespace | sub("%s"; $cap) end) and
     (.spec.volumes|length) == (.spec.volumePaths|length) and
     all(.spec.volumes|to_entries[];

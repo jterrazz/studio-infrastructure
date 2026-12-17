@@ -33,6 +33,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].securityContext
           value:
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL], add: [NET_BIND_SERVICE] }
             runAsNonRoot: true
@@ -85,3 +86,24 @@ tests:
       - equal:
           path: metadata.annotations["secrets.infisical.com/auto-reload"]
           value: "true"
+
+  - it: refuses a writable application root
+    set:
+      runtime.ci-test-app.securityContext: { readOnlyRootFilesystem: false }
+    asserts:
+      - failedTemplate:
+          errorPattern: "cannot opt out of its read-only root"
+
+  - it: gives a read-only application a bounded scratch directory
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: runtime-tmp
+            emptyDir: {sizeLimit: 256Mi}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: runtime-tmp
+            mountPath: /tmp

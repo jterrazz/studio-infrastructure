@@ -221,3 +221,11 @@ What the fixtures under `ci/` reach, and what each suite proves, is
 suite snapshots the catalog fields. Scenarios assert each Record’s identity
 and runtime tests check the replica count independently.
 `tools/checks/render-diff.sh` shows what a change does to what the cluster runs.
+
+## HTTP service dashboard
+
+An application may keep just its description in
+`telemetry/dashboards/service.json` with `"template": "http-service"`.
+The two fields select a reviewed dashboard. Workload names come from the
+unit and the release namespace. A custom dashboard remains a full Grafana
+document. Nothing in a dashboard runs as Helm template code.

@@ -48,9 +48,9 @@ const CASES: Case[] = [
         ROUTE_DENIAL,
     ],
     [
-        'routes a host on the tunnel entrypoint',
+        'refuses a private host on the tunnel entrypoint',
         create(route({ name: A, port: 3000 }, { entryPoints: ['tunnel'] })),
-        'admitted',
+        'denied: an app route needs a grant for this namespace and entrypoint',
     ],
     [
         "routes a host on an entrypoint of the platform's own",

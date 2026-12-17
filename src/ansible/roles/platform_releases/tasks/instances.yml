@@ -1,0 +1,10 @@
+---
+# hazard: namespaces contain live releases. Removing a grant never prunes a namespace.
+- name: Provision application namespaces and bind each deployer
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig }}"
+    state: present
+    definition: "{{ lookup('ansible.builtin.template', 'instances.yaml.j2') | from_yaml_all | list }}"
+    apply: true
+    server_side_apply:
+      field_manager: studio-platform

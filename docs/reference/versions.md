@@ -75,7 +75,7 @@ Two pins carry a warning in the source:
 
 | Chart | Version | Reach |
 | --- | --- | --- |
-| `manifest` | `3.0.2` | published to the registry, pinned by every application |
+| `manifest` | `4.0.0` | published to the registry, pinned by every application |
 | `cluster` | `3.0.0` | installed by this repository alone, never published |
 
 <!-- /GENERATED:charts -->
