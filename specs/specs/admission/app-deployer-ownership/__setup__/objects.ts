@@ -204,18 +204,18 @@ export function isSuite(value: unknown): value is Suite {
 export function chartRegistryTemplate(): string {
     const parsed: unknown = parse(
         readFileSync(
-            `${REPOSITORY_ROOT}src/kubernetes/charts/manifest/tests/registry_pull_secret_test.yaml`,
+            `${REPOSITORY_ROOT}src/kubernetes/charts/manifest/tests/secrets_test.yaml`,
             'utf8',
         ),
     );
     if (!isSuite(parsed)) {
-        throw new TypeError('registry_pull_secret_test.yaml is no helm-unittest suite');
+        throw new TypeError('secrets_test.yaml is no helm-unittest suite');
     }
     const pin = parsed.tests
         .flatMap(({ asserts = [] }) => asserts)
         .find(({ equal }) => equal?.path.endsWith('[".dockerconfigjson"]') ?? false)?.equal?.value;
     if (typeof pin !== 'string') {
-        throw new TypeError('registry_pull_secret_test.yaml pins no .dockerconfigjson template');
+        throw new TypeError('secrets_test.yaml pins no .dockerconfigjson template');
     }
 
     return pin;

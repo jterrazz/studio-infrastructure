@@ -106,6 +106,7 @@ check-ansible: ## Lint roles, exercise the registry and check both playbooks
 check-charts: check-generated check-names chart ## Test both charts, their fixtures, services and the complete helmfile
 	helm lint --strict src/kubernetes/charts/cluster
 	helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
+	@if test -d src/kubernetes/charts/cluster/tests/__snapshot__; then rmdir src/kubernetes/charts/cluster/tests/__snapshot__; fi
 	@set -e; for proof in $$(find src/kubernetes -name '*.test.sh' | sort); do "$$proof"; done
 
 check-workflows: ## Lint GitHub Actions workflows

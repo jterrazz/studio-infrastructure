@@ -109,7 +109,7 @@ spec:
       expression: >-
         variables.repositoryOwnApps.filter(a,
           variables.environments.exists(e, variables.volumeInstance == a + '-' + e))
-    # hazard: hand-synced with charts/manifest/templates/secrets.yaml, which its registry_pull_secret_test pins; the admission spec reads that pin.
+    # hazard: hand-synced with charts/manifest/templates/secrets.yaml, which its secrets_test pins; the admission spec reads that pin.
     - name: registryTemplate
       expression: |-
         {{ `'{{ dict "auths" (dict "registry.internal.jterrazz.com" (dict "username" .REGISTRY_PULL_USERNAME.Value "password" .REGISTRY_PULL_PASSWORD.Value "auth" (list .REGISTRY_PULL_USERNAME.Value .REGISTRY_PULL_PASSWORD.Value | join ":" | b64enc))) | toJson }}'` }}
