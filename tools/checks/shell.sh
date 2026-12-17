@@ -10,7 +10,7 @@ format=()
 while IFS= read -r path; do
     if [[ $path == *.j2 ]]; then
         target="$work/${path##*/}"
-        sed -E -e 's/\{\{ backup_snapshot_keep [+] 1 \}\}/4/g' -e 's/\{\{[^}]*\}\}/fixture/g' "$path" >"$target"
+        sed -E -e 's/\{\{ backup_snapshot_keep \}\}/4/g' -e 's/\{\{[^}]*\}\}/fixture/g' "$path" >"$target"
         path=$target
     fi
     files+=("$path")

@@ -51,7 +51,9 @@ mv "$textfile/studio_snapshot.prom.tmp" "$textfile/studio_snapshot.prom"
 # invariant: snapshot names sort in UTC order.
 shopt -s nullglob
 snapshots=("$out"/snapshot-*.tar.gz.age)
-for ((i = 0; i + {{ backup_snapshot_keep + 1 }} <= ${#snapshots[@]}; i++)); do
+keep={{ backup_snapshot_keep }}
+for i in "${!snapshots[@]}"; do
+    [[ -n ${snapshots[i + keep]+present} ]] || break
     rm -f -- "${snapshots[i]}"
 done
 size=$(du -h "$archive" | cut -f1)

@@ -94,7 +94,9 @@ describe('selectors', () => {
         const labelsOf = new Map(
             namespaces.items.map(({ metadata }) => [metadata.name, metadata.labels ?? {}]),
         );
-        const hasApps = [...labelsOf.values()].some((labels) => labels[TIER] === 'application');
+        const hasApps =
+            process.env.STUDIO_REHEARSAL !== 'k3d' ||
+            pods.some(({ namespace }) => labelsOf.get(namespace)?.[TIER] === 'application');
 
         // When - each selector is resolved against them; an ipBlock names no pod and is not read
         const violations = policies.items.flatMap(({ metadata, spec }) => {
