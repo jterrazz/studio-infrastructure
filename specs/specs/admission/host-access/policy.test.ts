@@ -87,6 +87,28 @@ const CASES: [string, Probe, string][] = [
         { container: { securityContext: { privileged: true } }, serviceAccount: 'node-exporter' },
         DENIED,
     ],
+    [
+        'the exporter cannot share host IPC',
+        { serviceAccount: 'node-exporter', spec: { hostIPC: true } },
+        DENIED,
+    ],
+    [
+        'a privileged init container cannot borrow the exporter exception',
+        {
+            serviceAccount: 'node-exporter',
+            spec: {
+                initContainers: [
+                    { image: 'busybox', name: 'init', securityContext: { privileged: true } },
+                ],
+            },
+        },
+        DENIED,
+    ],
+    [
+        'the log reader cannot join the host PID namespace',
+        { serviceAccount: 'node-logs', spec: { hostPID: true } },
+        DENIED,
+    ],
     ['an ordinary pod is untouched', { serviceAccount: 'default' }, 'admitted'],
 ];
 

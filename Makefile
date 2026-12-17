@@ -103,8 +103,8 @@ check-versions:
 # outside: the round trip needs Docker and runs under make test.
 check-scripts:
 	tools/checks/shell.sh
-	ruff check tools src
-	ruff format --check tools src
+	ruff check tools src specs/specs/node
+	ruff format --check tools src specs/specs/node
 	hadolint $$(git ls-files '*/Dockerfile')
 	@set -e; for proof in $$(find tools src/ansible -name '*.test.sh' ! -name export-roundtrip.test.sh ! -name postgres-major.test.sh | sort); do "$$proof"; done
 

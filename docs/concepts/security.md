@@ -39,6 +39,9 @@ flowchart TB
 
 ### At the node
 
+The [k3s controls](../reference/k3s-controls.md) map the CIS assessment
+to running settings, executable checks and the exceptions on this machine.
+
 | Gate | What it enforces | Enforced in | Decision | Proved by |
 | --- | --- | --- | --- | --- |
 | No public address | nothing on the internet can open a connection to the node | the VM is reachable from the Mac and the tailnet alone | [ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md) | `api/boundary/internet.spec.ts` |
@@ -71,8 +74,8 @@ flowchart TB
 | Own secrets folder | the unit folder and a separate, fixed registry pull template | the chart, and the ownership policy | [ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md) | `admission/app-deployer-ownership/secrets.test.ts` |
 | Immutable chart versions | a published chart version is never written twice | the registry's config, `tools/deliver/chart.sh` | ADR-033 | the digest check of `make check` |
 
-The paths under "Proved by" are in `specs/specs/`. The admission specs run on
-a throwaway cluster only, since they impersonate applications
+The paths under "Proved by" are in `specs/specs/`. The full admission suite needs a
+throwaway cluster for its fixtures. The node repeats paired server dry runs
 ([Test](../guides/test.md)). The API audit log records at metadata level; it
 observes, it does not enforce.
 
@@ -128,7 +131,8 @@ platform's policy, in one file ([The boundary](boundary.md),
   node's address; the RBAC behind it grants `list records` alone.
 - **One registry push account and one Infisical identity serve every
   repository.** The registry stops a chart version being overwritten, not one
-  repository pushing another's image. The operator split in PR 38 waits on the founder.
+  repository pushing another's image. The founder deferred the split between
+  `studio-host` and `studio-cluster` to the Infisical console step in PR 38.
 - **The Mac is trusted.** It reaches the node as root, holds the data and the
   backups, and its `.env` holds the deploy's Infisical identity.
 - **`main` has no ruleset** on the public repositories: it accepts a force

@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Revised 2026-12-17. Registry credentials stay shared. The founder retained the host and cluster split for Infisical.
+
 Revised 2026-12-16: a volume is a `Directory` under `/srv/studio/volumes/applications/`, a namespace is always `<app>-<environment>`, hosts are granted in `policy/applications.yaml`, and the spwn-web clause is gone.
 
 The owner accepted it on 2026-12-15 ("accept them all").
@@ -62,7 +64,5 @@ other:
   (`legacyChartApps`) is gone: its repository holds a `manifest.yaml`.
 - An application's volume directory must exist before its first deploy: the
   kubelet creates none (`Directory`).
-- Deliberately not done: the nftables forward chain, `restricted` Pod Security
-  by default, one registry push account and one Infisical identity per
-  repository, Tailscale ACLs for CI. The read-only door to VictoriaMetrics
+- The Tailscale ACL for CI awaits the console change. The read-only door to VictoriaMetrics
   exists (its `query` port, [ADR-035](035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md)).

@@ -7,6 +7,7 @@ import {
     HOST_DENIAL,
     MIDDLEWARE_DENIAL,
     outcomeOf,
+    PRODUCTION,
     removeFixtures,
     ROUTE_DENIAL,
 } from './__setup__/harness.ts';
@@ -14,6 +15,11 @@ import type { Case } from './__setup__/harness.ts';
 import { A, certificate, HOST, middleware, NS_A, route } from './__setup__/objects.ts';
 
 const CASES: Case[] = [
+    [
+        'uses a staging host from the production namespace',
+        create(route({ name: A, port: 3000 }, { inNamespace: PRODUCTION })),
+        'denied: an app route needs a grant for this namespace and entrypoint',
+    ],
     ['routes a host to its own Service', create(route({ name: A, port: 3000 })), 'admitted'],
     [
         "routes a host to another namespace's Service",

@@ -48,8 +48,10 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   password manager with an offline copy. Upload encrypted nightly exports
   and an encrypted export of every Infisical folder to a private B2 bucket
   with 30 days of Object Lock. Use a write-only key on the uploader and a
-  separate recovery credential. Prove a restore on another machine without
-  Infisical or the original disk. Alert on a missed copy or drill.
+  separate recovery credential. With the station server below, rebuild the
+  full estate off the original Mac without Infisical or the original disk.
+  Replay the verified deployment receipts, restore the data, compare counts
+  and run both verification vantages. Alert on a missed copy or drill.
 - **The restore drill runs by hand.** `make restore-test` needs
   `BACKUP_AGE_IDENTITY`, so nothing alerts when nobody ran it. Unblocked by a
   place that may hold the private key and run docker: the station server, or

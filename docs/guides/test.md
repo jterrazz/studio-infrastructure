@@ -140,11 +140,12 @@ On a disposable Linux arm64 runner, `DISPOSABLE_RUNNER=yes make rehearse`
 creates its own k3d cluster and kubeconfig. Never point it at a workstation
 or a production node. The Ansible inventory uses the runner as localhost.
 
-Four temporary pods prove connectivity before the manifest policies land.
-Two cross-namespace connections then have to fail inside wget while both
-local pairs still work. An API error fails the test. The runner kills and
-restarts its own k3d server, checks the namespace UID and fetches the same
-page again. This proves the probe workloads recover. Real services need
+Six temporary pods first reach each other across three namespaces on
+two ports. The rendered policy then admits a named client on one port
+and allows egress to a different peer. Five forbidden connections must
+fail inside wget. The runner kills its k3d server and verifies the same
+namespace, a new serving container, DNS, Service routing and both packet
+matrices. It repeats the node's admission dry runs. Real services need
 their own credentials and their own data.
 
 After the cold start, a local issuer serves discovery and a public key
@@ -215,6 +216,7 @@ job after the play, over its SSH connection.
 | --- | --- | --- |
 | `api/routes/public.spec.ts` | every public route answers its contract through the tunnel, including HSTS and any redirect location | either vantage |
 | `api/routes/private.spec.ts` | every tailnet-only route answers its contract with HSTS | the tailnet |
+| `api/routes/access.spec.ts` | protected operations refuse missing credentials or redirect to login | the tailnet |
 | `api/certificates/` | each host negotiates TLS 1.2 or newer and presents a trusted certificate that covers it, more than 21 days from expiry | the host's vantage |
 | `api/boundary/internet.spec.ts` | a private host never answers, and a public host refuses a request naming a private one | the internet only |
 | `delivery/images/` | application controllers and startup tasks reference the digest in the Record | the API server |
@@ -269,6 +271,16 @@ Check is green, upgrade test included; after the merge the Main run ends on
 a green Verify from both vantages; and the checks of the units you touched
 are green in os.
 
+### Private access
+
+Every private route, including a health probe opt-out, must match one
+entry in `src/kubernetes/policy/private-routes.yaml`. The internet job
+asks each public edge for the private host and path and requires HTTP 403.
+DNS failure alone cannot satisfy that test. The tailnet job checks each
+additional login gate without a cookie or token. A tailnet entry relies on
+device membership alone. The model gateway challenges management requests
+and keeps model traffic available to its existing callers.
+
 ## What nothing proves
 
 - **That a deploy changes only what it should.** `make diff-live` previews it
@@ -280,9 +292,8 @@ are green in os.
 - **That last night's export restores.** The alert proves a night was
   written; only `make restore-test`, by hand with the private key, proves it
   loads ([Back up and restore](back-up-and-restore.md#2-prove-a-night-restores)).
-- **The admission policies on the live cluster.** Their cases impersonate
-  applications and offer host-touching pods, so they run on k3d against the
-  same manifests.
+- **Every admission case in production.** The node checks each policy with
+  server dry runs. Cases that create fixture namespaces run on k3d alone.
 - **A template branch no fixture reaches.**
 - **A stale vendored InfisicalSecret schema** still validates
   ([External pairs](../reference/external-pairs.md)).

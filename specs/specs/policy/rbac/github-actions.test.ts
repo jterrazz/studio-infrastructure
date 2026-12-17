@@ -11,6 +11,63 @@ const ANY_REPOSITORY = {
     user: 'github:jterrazz/platform-contract-probe',
 };
 
+const privileges = [
+    { resource: 'users', verb: 'impersonate' },
+    { resource: 'nodes', subresource: 'proxy', verb: 'get' },
+    { group: 'rbac.authorization.k8s.io', resource: 'clusterroles', verb: 'bind' },
+    { group: 'rbac.authorization.k8s.io', resource: 'clusterroles', verb: 'escalate' },
+    {
+        group: 'certificates.k8s.io',
+        resource: 'certificatesigningrequests',
+        subresource: 'approval',
+        verb: 'update',
+    },
+    {
+        group: 'admissionregistration.k8s.io',
+        resource: 'mutatingwebhookconfigurations',
+        verb: 'create',
+    },
+    {
+        group: 'admissionregistration.k8s.io',
+        resource: 'validatingwebhookconfigurations',
+        verb: 'create',
+    },
+].map((question): [string, Access] => [
+    `${question.verb} ${question.resource}`,
+    { ...ANY_REPOSITORY, ...question },
+]);
+
+const inNamespace = (name: string): [string, Access][] => [
+    [
+        `list secrets in ${name}`,
+        { ...ANY_REPOSITORY, namespace: name, resource: 'secrets', verb: 'list' },
+    ],
+    [
+        `mint tokens in ${name}`,
+        {
+            ...ANY_REPOSITORY,
+            namespace: name,
+            resource: 'serviceaccounts',
+            subresource: 'token',
+            verb: 'create',
+        },
+    ],
+    [
+        `create pods in ${name}`,
+        { ...ANY_REPOSITORY, namespace: name, resource: 'pods', verb: 'create' },
+    ],
+    [
+        `exec into a pod in ${name}`,
+        {
+            ...ANY_REPOSITORY,
+            namespace: name,
+            resource: 'pods',
+            subresource: 'exec',
+            verb: 'create',
+        },
+    ],
+];
+
 describe('github-actions', () => {
     test('the github-actions group reads namespaces and cannot write access grants, list secrets or exec', async () => {
         // Given - every namespace, and the cluster as a whole
@@ -30,27 +87,13 @@ describe('github-actions', () => {
                     verb,
                 },
             ]),
+            ...privileges,
             ['create namespaces', { ...ANY_REPOSITORY, resource: 'namespaces', verb: 'create' }],
             [
                 'list secrets in every namespace',
                 { ...ANY_REPOSITORY, resource: 'secrets', verb: 'list' },
             ],
-            ...namespaces.items.flatMap(({ metadata: { name } }): [string, Access][] => [
-                [
-                    `list secrets in ${name}`,
-                    { ...ANY_REPOSITORY, namespace: name, resource: 'secrets', verb: 'list' },
-                ],
-                [
-                    `exec into a pod in ${name}`,
-                    {
-                        ...ANY_REPOSITORY,
-                        namespace: name,
-                        resource: 'pods',
-                        subresource: 'exec',
-                        verb: 'create',
-                    },
-                ],
-            ]),
+            ...namespaces.items.flatMap(({ metadata }) => inNamespace(metadata.name)),
         ];
 
         // When - the authorizer answers each question for the group
