@@ -53,7 +53,7 @@ digest() (
 # invariant: verify the immutable OCI artifact before marking its source commit.
 publish() (
     local chart version expected registry repo tag work archive
-    chart="$(cd "$(dirname "${BASH_SOURCE[0]}")/../kubernetes/charts/manifest" && pwd)"
+    chart="$CHART"
     version=$(yq -er '.version' "$chart/Chart.yaml")
     expected=$("$0" check "$chart" "$version")
     registry=$(yq -er '.registry.host' "$chart/files/names.yaml")
@@ -88,6 +88,10 @@ publish() (
     fi
 )
 
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+CHART="$ROOT/src/kubernetes/charts/manifest"
+RECORD="$CHART.digests"
+
 case "${1:-}" in
     publish)
         publish; exit
@@ -114,9 +118,6 @@ if [ "$#" = 3 ]; then
     exit
 fi
 [ "$#" = 1 ] || exit 2
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-CHART="$ROOT/src/kubernetes/charts/manifest"
-RECORD="$ROOT/src/kubernetes/charts/manifest.digests"
 command -v yq >/dev/null || {
     echo "✗ yq is required"; exit 1
 }
