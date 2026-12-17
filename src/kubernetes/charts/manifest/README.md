@@ -94,7 +94,7 @@ storage:
   (`studio.jterrazz.com/backup: none`), which is what the export on the node reads; a
   volume that says nothing is exported.
 - The PersistentVolume names its claim (`claimRef`), so no other claim can bind it.
-- `tests/storage_paths_test.yaml` pins the directory of every volume of every Service, by
+- `tests/storage_test.yaml` pins the directory of every volume of every Service, by
   hand, and an Application's on the synthetic scenarios. A new volume adds a line there; a line there changes
   only with a migration of the data it names.
 
@@ -217,6 +217,7 @@ breaks an application's build.
 
 What the fixtures under `ci/` reach, and what each suite proves, is
 [Test](../../../../docs/guides/test.md#the-fixtures-are-the-validation-contract).
-`helm unittest --strict .` runs the suites; `tests/snapshot_test.yaml` and
-`tests/scenarios_test.yaml` pin full renders, re-recorded with `-u` and read in review.
+`helm unittest --strict .` runs ten suites grouped by promise. The identity
+suite snapshots the catalog fields. Scenarios assert each Record’s identity
+and runtime tests check the replica count independently.
 `src/scripts/render-diff.sh` shows what a change does to what the cluster runs.

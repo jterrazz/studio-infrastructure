@@ -25,7 +25,7 @@ jq -en --argjson names "$names" --argjson catalog "$catalog" '
       ($r.spec.volumePaths[.key] == ((if $unit == "grafana" then ($root|sub("^/srv/";"/var/lib/")) else $root end) + "/" + .value))))' >/dev/null
 diff -u <(find "$tree/services" -mindepth 3 -maxdepth 3 -name manifest.yaml | LC_ALL=C sort) \
     <(jq -r --arg tree "$tree" '.[]|$tree+"/services/"+.spec.capability+"/"+.metadata.name+"/manifest.yaml"' <<< "$catalog" | LC_ALL=C sort)
-# outside: Ansible requires snake_case role names and group_vars. Helm owns the two snapshot directories.
+# outside: Ansible requires snake_case role names and group_vars. Helm owns the catalog snapshot directory.
 diff -u <(printf '%s\n' src/ansible/inventories/group_vars src/ansible/roles/cluster_fixups src/ansible/roles/deploy_secrets \
-    src/kubernetes/charts/cluster/tests/__snapshot__ src/kubernetes/charts/manifest/tests/__snapshot__) <(find src -name .ansible -prune -o -type d -name '*_*' -print | LC_ALL=C sort)
+    src/kubernetes/charts/manifest/tests/__snapshot__) <(find src -name .ansible -prune -o -type d -name '*_*' -print | LC_ALL=C sort)
 echo "Verified $(jq length <<< "$catalog") services."

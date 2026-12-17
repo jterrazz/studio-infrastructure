@@ -166,8 +166,7 @@ A scrape is consent too. `scrape: /metrics` on an entry whose `to` names
 ## Where it lives
 
 - The templates: `src/kubernetes/charts/manifest/templates/_flows.tpl` and
-  `network-policy.yaml`, proved by the chart's `network_test.yaml` and
-  `grants_test.yaml` suites.
+  `network-policy.yaml`, proved by the chart's `connections_test.yaml` suite.
 - The baselines of every platform namespace: `src/kubernetes/charts/cluster/`.
 - The live proof that selectors match real pods:
   `specs/specs/cluster/network-policies/selectors.test.ts`.

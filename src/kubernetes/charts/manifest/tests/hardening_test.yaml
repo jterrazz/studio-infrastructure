@@ -1,12 +1,9 @@
-suite: a workload cannot leave baseline Pod Security
-values:
-  - ../ci/test-values.yaml
-templates:
-  - templates/workloads.yaml
-release:
-  name: ci-test-app-prod
-  namespace: ci-test-app-prod
+suite: hardening
+values: ["../ci/test-values.yaml"]
+release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+templates: ["templates/workloads.yaml"]
 tests:
+  # invariant: a workload cannot leave baseline Pod Security
   - it: refuses privileged
     set:
       runtime.ci-test-app.securityContext: { privileged: true }

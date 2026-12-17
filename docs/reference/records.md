@@ -116,10 +116,9 @@ Every one of the platform's is listed in
 
 ## What can go wrong
 
-- **Uninstalling the `cluster` release deletes every Record.** The resource
-  definition is a template of that release, not a `crds/` file. Records are
-  derived, and each comes back with its unit's next deploy. Moving the
-  definition is open work (`TODO.md`).
+- **Deleting the CRD deletes its Records.** Helm keeps the definition
+  when uninstalling the cluster release. Direct deletion still removes
+  every Record. Reapply the release and its units to recover them.
 - **A change to what a Service exposes reaches an application late.** The
   live Record changes at the next deploy; the catalog an application renders
   against changes only at the chart version it pins.

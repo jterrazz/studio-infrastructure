@@ -1,0 +1,723 @@
+suite: runtime
+tests:
+  # invariant: a workload's shape follows from what it declares
+  - it: derives Recreate from a mounted volume, so two writers never share an RWO volume
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.strategy
+          value: { type: Recreate }
+
+  - it: puts the workload's own ports on its Service, the numbers clients, routes and checks dial
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Service }
+    asserts:
+      - equal:
+          path: spec.ports
+          value:
+            - { name: port-3000, port: 3000, targetPort: 3000 }
+            - { name: port-9000, port: 9000, targetPort: 9000 }
+            # invariant: the listener `admin` checks, which `exposes` does not name.
+            - { name: port-9100, port: 9100, targetPort: 9100 }
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/environment: prod
+
+  - it: tells the workload its port
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: PORT, value: "3000" }
+
+  - it: holds SIGTERM for 5s, while Traefik drops the terminating endpoint
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop
+          value: { sleep: { seconds: 5 } }
+
+  - it: probes startup and liveness on `alive`, readiness on `ready`
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value: { httpGet: { path: /healthz, port: 3000 }, timeoutSeconds: 5, failureThreshold: 30 }
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value: { httpGet: { path: /healthz, port: 3000 }, timeoutSeconds: 5 }
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value: { httpGet: { path: /health, port: 3000 }, timeoutSeconds: 5 }
+
+  - it: probes with exec when the server does not speak HTTP
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      context.environment: staging
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.exec.command
+          value: ["sh", "-c", "pg_isready"]
+      - notExists:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+
+  - it: mounts a tool's own file where the image wants it, read-only, one key of the workload's ConfigMap
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: files, mountPath: /app/ci-test.json, subPath: app_ci-test.json, readOnly: true }
+        documentSelector: { path: kind, value: Deployment }
+      - equal:
+          path: data["app_ci-test.json"]
+          value: |
+            { "fixture": true }
+        documentSelector: { path: kind, value: ConfigMap }
+
+  - it: pulls a digest from our registry once
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      - notExists:
+          path: spec.template.spec.containers[0].imagePullPolicy
+
+  - it: runs a scheduled workload as a CronJob that never overlaps itself, with no Service and no probe
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: CronJob }
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "0 3 * * *"
+      - equal:
+          path: spec.concurrencyPolicy
+          value: Forbid
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.restartPolicy
+          value: OnFailure
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].args
+          value: ["node", "prune.js"]
+      - notExists:
+          path: spec.jobTemplate.spec.template.spec.containers[0].readinessProbe
+      - notExists:
+          path: spec.jobTemplate.spec.template.spec.containers[0].lifecycle
+
+  - it: renders one Service, for the one workload that listens
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    asserts:
+      - containsDocument: { kind: Service, apiVersion: v1, name: ci-test-app, any: true }
+      - containsDocument: { kind: Service, apiVersion: v1, name: ci-test-cron, any: true }
+        not: true
+
+  - it: hard-fails a workload with no image, which an Application's CI sets and a Service pins
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      context.image: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "runtime.ci-test-(app|cron).image is required"
+
+  - it: keeps three old ReplicaSets, not ten
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.revisionHistoryLimit
+          value: 3
+
+  - it: exposes no implicit port for an Application
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Service }
+    asserts:
+      - notContains:
+          path: spec.ports
+          any: true
+          content: { port: 80 }
+
+  - it: writes the names a pod resolves to an address into the pod, sorted by address
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-test-app.hostAliases:
+        "0.0.0.0": [ci-test-app.ci-test-app-prod.svc.cluster.local]
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.hostAliases
+          value:
+            - ip: "0.0.0.0"
+              hostnames: [ci-test-app.ci-test-app-prod.svc.cluster.local]
+
+  # invariant: the memory limit and the Node heap derive from the request
+  - it: passes a Mi request through and doubles it for the limit
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-test-app.resources: { memory: 300Mi, memoryLimit: "" }
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value: { requests: { cpu: 100m, memory: 300Mi }, limits: { memory: 600Mi } }
+
+  - it: converts a Gi request to Mi for the derived limit
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-test-app.resources: { memory: 1Gi, memoryLimit: "" }
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 2048Mi
+
+  - it: uses an explicit memoryLimit verbatim, without unit conversion
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 1Gi
+
+  - it: sets no CPU limit, which would throttle a burst
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+
+  - it: injects no NODE_OPTIONS one MiB under the 512Mi floor
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-test-app.resources.memory: 511Mi
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: { name: NODE_OPTIONS }
+
+  - it: injects a 75% cap exactly AT the floor
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS, value: "--max-old-space-size=384" }
+
+  - it: derives the cap from a Gi request
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-test-app.resources.memory: 2Gi
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS, value: "--max-old-space-size=1536" }
+
+  - it: lets a declared NODE_OPTIONS win and injects nothing extra
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-test-app.env.NODE_OPTIONS: "--max-old-space-size=100"
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS, value: "--max-old-space-size=100" }
+          count: 1
+
+  - it: derives the cap from an environment's own request
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      context.environment: staging
+      environments.staging.runtime.ci-test-app.resources.memory: 1024Mi
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS, value: "--max-old-space-size=768" }
+
+  - it: leaves a request it cannot read as written, and derives nothing from it
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-test-app.resources: { memory: 1G, memoryLimit: "" }
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: 1G
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NODE_OPTIONS }
+          any: true
+
+  # invariant: a startup task runs before the workload, in its image
+  - it: runs the task as the one init container, of the workload's image, before it
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 1
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: migrate
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: registry.internal.jterrazz.com/ci-test-app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+  - it: runs the argv as the container's command, so no shell is needed
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].command
+          value: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+      - notExists:
+          path: spec.template.spec.initContainers[0].args
+
+  - it: reads the workload's env and secrets, so it reaches the workload's database
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom: { secretKeyRef: { name: ci-test-app-secrets, key: DATABASE_URL } }
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content: { name: LOG_LEVEL, value: info }
+
+  - it: mounts the workload's volumes, so a SQLite file on /data is the one it migrates
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[0].volumeMounts
+          content: { name: data, mountPath: /data }
+
+  - it: runs under the workload's hardened securityContext and resources, unprobed
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.initContainers[0].resources.limits.memory
+          value: 1Gi
+      - notExists:
+          path: spec.template.spec.initContainers[0].readinessProbe
+      - notExists:
+          path: spec.template.spec.initContainers[0].ports
+
+  - it: renders no init container when an environment's list replaces the base with []
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      context.environment: staging
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: takes an environment's own task over the base one
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      context.environment: staging
+      environments.staging.runtime.ci-test-app.migrate: ["sh", "seed.sh"]
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].command
+          value: ["sh", "seed.sh"]
+
+  - it: refuses a shell string, which a distroless image cannot run
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-test-app.migrate: "npm run migrate"
+    asserts:
+      - failedTemplate: {}
+
+  - it: refuses an empty argument
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-test-app.migrate: ["node", ""]
+    asserts:
+      - failedTemplate: {}
+
+  # invariant: a unit k3s runs gets its certificates and its one way in
+  - it: issues a zone's wildcard for a `*.` host, and no route
+    values: ["../ci/service-bundled-values.yaml"]
+    release: {"name": "ci-door-manifest", "namespace": "kube-system"}
+    template: templates/routes.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Certificate
+      - equal:
+          path: metadata.name
+          value: wildcard-internal-tls
+      - equal:
+          path: spec
+          value:
+            secretName: wildcard-internal-tls
+            issuerRef: { name: letsencrypt-production, kind: ClusterIssuer }
+            dnsNames: ["*.internal.jterrazz.com"]
+
+  - it: adds ingress alone to k3s' own pods, for the one unit named, on the pod port
+    values: ["../ci/service-bundled-values.yaml"]
+    release: {"name": "ci-door-manifest", "namespace": "kube-system"}
+    # hazard: this rule is the tunnel's way into Traefik: a peer that selects nothing 502s every public route.
+    template: templates/network-policy.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec
+          value:
+            podSelector: { matchLabels: { app.kubernetes.io/name: ci-door } }
+            policyTypes: [Ingress]
+            ingress:
+              - from:
+                  - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-networking } }
+                    podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-tunnel } }
+                ports: [{ port: 8090 }]
+
+  - it: renders no policy when it exposes nothing to a pod
+    values: ["../ci/service-bundled-values.yaml"]
+    release: {"name": "ci-door-manifest", "namespace": "kube-system"}
+    template: templates/network-policy.yaml
+    set:
+      connections.exposes:
+        - { name: internal, kind: http, host: "*.internal.jterrazz.com", to: [tailnet] }
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no workload, no volume, no Secret
+    values: ["../ci/service-bundled-values.yaml"]
+    release: {"name": "ci-door-manifest", "namespace": "kube-system"}
+    templates:
+      - templates/workloads.yaml
+      - templates/storage.yaml
+      - templates/secrets.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # invariant: a Service of several workloads is one release
+  - it: selects a Service's pods on the workload and the unit
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/workloads.yaml
+    documentSelector: { path: 'spec.template.spec.containers[0].name', value: ci-api }
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value: { app.kubernetes.io/name: ci-api, studio.jterrazz.com/unit: ci-unit }
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/capability"]
+          value: workspace
+
+  - it: renders a Service for a workload with a port, on that port, and none for a worker
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/workloads.yaml
+    asserts:
+      - containsDocument: { kind: Service, apiVersion: v1, name: ci-api, any: true }
+      - containsDocument: { kind: Service, apiVersion: v1, name: ci-db, any: true }
+      - containsDocument: { kind: Service, apiVersion: v1, name: ci-worker, any: true }
+        not: true
+      - containsDocument: { kind: Deployment, apiVersion: apps/v1, name: ci-worker, any: true }
+
+  - it: never fakes a probe or a port for a workload that listens nowhere
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/workloads.yaml
+    documentSelector: { path: metadata.name, value: ci-worker }
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].readinessProbe
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+      - notExists:
+          path: spec.template.spec.containers[0].ports
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: { name: PORT }
+
+  - it: gives a Service no application telemetry identity, which its image would not read
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/workloads.yaml
+    documentSelector: { path: metadata.name, value: ci-worker }
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: { name: OTEL_SERVICE_NAME }
+
+  - it: probes a port that speaks no HTTP by connecting to it
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/workloads.yaml
+    documentSelector: { path: 'spec.template.spec.containers[0].name', value: ci-objects }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value: { tcpSocket: { port: 9000 }, timeoutSeconds: 5 }
+
+  - it: reads one synced Secret for the whole unit, each workload its own keys
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/secrets.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.authentication.universalAuth.secretsScope
+          value: { projectSlug: studio-infrastructure, envSlug: prod, secretsPath: /services/workspace/ci-unit }
+      - equal:
+          path: spec.managedKubeSecretReferences[0].secretName
+          value: ci-unit-secrets
+
+  - it: mounts secret files as directories of declared keys, never a subPath the kubelet would not refresh
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/workloads.yaml
+    documentSelector: { path: 'spec.template.spec.containers[0].name', value: ci-objects }
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: secret-files-1
+            secret:
+              secretName: ci-unit-secrets
+              items:
+                - { key: S3_ACCESS_KEY_ID, path: access-key }
+                - { key: S3_SECRET_ACCESS_KEY, path: secret-key }
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: secret-files-1, mountPath: /run/secrets/rustfs, readOnly: true }
+
+  - it: scopes a consumed flow to the workloads that need it, so a datastore dials nothing
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/network-policy.yaml
+    asserts:
+      - equal:
+          path: spec.egress
+          value:
+            - to: [{ namespaceSelector: {} }]
+              ports: [{ port: 53, protocol: UDP }, { port: 53 }]
+            - to: [{ podSelector: { matchLabels: { studio.jterrazz.com/unit: ci-unit } } }]
+            - to: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+              ports: [{ port: 443 }, { port: 6443 }]
+        documentSelector: { path: metadata.name, value: ci-db }
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 198.19.0.0/16, 169.254.0.0/16]
+            ports: [{ port: 443 }]
+        documentSelector: { path: metadata.name, value: ci-worker }
+
+  - it: admits a Service consumer through the capability it is filed under
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/network-policy.yaml
+    documentSelector: { path: metadata.name, value: ci-api }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
+                podSelector: { matchLabels: { app.kubernetes.io/instance: ci-collector } }
+            ports: [{ port: 8428 }]
+
+  - it: admits every application namespace for `applications`, and a unit by its pods
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/network-policy.yaml
+    documentSelector: { path: metadata.name, value: ci-objects }
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: services-telemetry } }
+                podSelector: { matchLabels: { app.kubernetes.io/instance: ci-scraper } }
+              - namespaceSelector: { matchLabels: { studio.jterrazz.com/tier: application } }
+            ports: [{ port: 9000 }]
+
+  - it: renders an address as that one host, /32, on its ports, for the workloads that name it
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/network-policy.yaml
+    documentSelector: { path: metadata.name, value: ci-api }
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ ipBlock: { cidr: 100.101.233.46/32 } }]
+            ports: [{ port: 22 }]
+
+  - it: hard-fails an address that is a range or not an address
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    set:
+      connections.consumes:
+        - { name: ci-host, address: 300.1.1.1, ports: [22] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "is not one IPv4 address"
+
+  - it: gives a Service no port but its pods', since nothing was ever written against another
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/workloads.yaml
+    documentSelector: { path: kind, value: Service, matchMany: true }
+    asserts:
+      - notContains:
+          path: spec.ports
+          any: true
+          content: { name: v1-http }
+
+  - it: renders no namespace baseline, which the cluster chart owns for a platform namespace
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/network-policy.yaml
+    asserts:
+      - notEqual:
+          path: metadata.name
+          value: default-deny
+
+  - it: hard-fails a mount that names no declared volume
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    set:
+      runtime.ci-api.mounts.cache: /cache
+    asserts:
+      - failedTemplate:
+          errorPattern: "runtime.ci-api.mounts.cache: no such volume in `storage`"
+
+  - it: hard-fails an entry that names no workload when the unit has several
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    set:
+      connections.exposes:
+        - { name: api, kind: http, host: x.internal.jterrazz.com, to: [tailnet] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "connections.exposes.api names no `workload`, and ci-unit has 4"
+
+  - it: hard-fails a file the deployer supplied no content for
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    template: templates/workloads.yaml
+    set:
+      runtime.ci-api.files:
+        /app/other.ts: upstream/other.ts
+    asserts:
+      - failedTemplate:
+          errorPattern: "the deployer supplied no content for upstream/other.ts"
+
+  - it: hard-fails a Service whose deployer names no capability
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    set:
+      context.capability: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "context.capability is required"
+
+  - it: honors the selected workload replica count
+    template: templates/workloads.yaml
+    values: [../ci/test-values.yaml]
+    release: { name: ci-test-app-prod, namespace: ci-test-app-prod }
+    set:
+      runtime.ci-test-app.replicas: 3
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal: { path: spec.replicas, value: 3 }

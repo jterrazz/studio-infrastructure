@@ -1,0 +1,160 @@
+suite: identity
+tests:
+  # invariant: labels state identity, and a selector never moves
+  - it: selects an Application's pods on its name and its environment, as its Deployment always has
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    # hazard: a selector is immutable: another one is a delete and recreate of every application.
+    template: templates/workloads.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: ci-test-app
+            studio.jterrazz.com/environment: prod
+
+  - it: labels the pods with the full set, the selector a subset of it
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels
+          value:
+            app.kubernetes.io/name: ci-test-app
+            app.kubernetes.io/instance: ci-test-app-prod
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/part-of: ci-test-app
+            studio.jterrazz.com/unit: ci-test-app
+            studio.jterrazz.com/environment: prod
+
+  - it: labels every object of the release with its unit
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/workloads.yaml", "templates/network-policy.yaml", "templates/storage.yaml", "templates/secrets.yaml", "templates/routes.yaml", "templates/telemetry.yaml", "templates/records.yaml"]
+    asserts:
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/unit"]
+          value: ci-test-app
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: ci-test-app
+
+  # invariant: a release states the repository that deploys it
+  - it: annotates the Deployment and the CronJob with the repository CI passed
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    asserts:
+      - equal:
+          path: metadata.annotations["studio.jterrazz.com/repository"]
+          value: jterrazz/ci-test-app
+        documentSelector: { path: kind, value: Deployment }
+      - equal:
+          path: metadata.annotations["studio.jterrazz.com/repository"]
+          value: jterrazz/ci-test-app
+        documentSelector: { path: kind, value: CronJob }
+
+  - it: leaves the Deployment unannotated when the deployer passed no repository
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/workloads.yaml
+    set:
+      context.repository: ""
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - notExists:
+          path: metadata.annotations["studio.jterrazz.com/repository"]
+
+  - it: labels the PV with the bare repository name
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/storage.yaml
+    documentSelector: { path: kind, value: PersistentVolume }
+    asserts:
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/repository"]
+          value: ci-test-app
+
+  - it: leaves the PV label off when the deployer passes no repository
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    template: templates/storage.yaml
+    set:
+      context.repository: ""
+    documentSelector: { path: kind, value: PersistentVolume }
+    asserts:
+      - notExists:
+          path: metadata.labels["studio.jterrazz.com/repository"]
+
+  # invariant: the catalog is rendered from the manifests, by the chart's own rules
+  - it: publishes the same Record in a deploy
+    template: templates/records.yaml
+    values:
+      - ../ci/service-workloads-values.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: states a workload unit's namespace, its pods, each entry's pod port and consumers, and its volumes' directories
+    template: templates/records.yaml
+    values:
+      - ../ci/service-workloads-values.yaml
+    set:
+      context.emit: catalog
+    release: { namespace: services-workspace }
+    asserts:
+      - isKind: { of: Record }
+      - equal: { path: spec.namespace, value: services-workspace }
+      - matchSnapshot: { path: spec.exposes }
+      - matchSnapshot: { path: spec.volumePaths }
+      - matchSnapshot: { path: spec.selector }
+
+  - it: reads no catalog to render one, so a new unit never needs itself
+    template: templates/records.yaml
+    values:
+      - ../ci/service-workloads-values.yaml
+    set:
+      context.emit: catalog
+      context.catalog: { capabilities: {}, units: {} }
+      connections.consumes: [not-yet-in-the-catalog]
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: states k3s' own namespace and pods for a bundled unit, and skips its wildcard hosts
+    template: templates/records.yaml
+    values:
+      - ../ci/service-bundled-values.yaml
+    set:
+      context.emit: catalog
+    release: { namespace: kube-system }
+    asserts:
+      - equal: { path: spec.namespace, value: kube-system }
+      - matchSnapshot: { path: spec.exposes }
+      - matchSnapshot: { path: spec.selector }
+
+  - it: makes an entry that carries `capability` a name others consume
+    template: templates/records.yaml
+    values:
+      - ../ci/service-chart-values.yaml
+    set:
+      context.emit: catalog
+      connections.exposes:
+        - name: intelligence
+          kind: http
+          port: 8317
+          to: [applications]
+          capability:
+            env:
+              BASE_URL: http://ci-chart.services-workspace:8317
+    asserts:
+      - equal:
+          path: spec.exposes[0].env.BASE_URL
+          value: http://ci-chart.services-workspace:8317

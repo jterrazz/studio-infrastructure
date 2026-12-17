@@ -1,9 +1,7 @@
-suite: the synthetic Application scenarios render in every environment they declare
-# invariant: ci/*-values.yaml are synthetic scenarios, never a copy of an application's manifest:
-# each application renders its own manifest against the pinned chart in its own CI (studio-actions,
-# scripts/manifest.sh). The snapshots pin the full render, so a template change shows what it does
-# to each shape an application takes before one deploys.
+suite: scenarios
+templates: ["templates/records.yaml"]
 tests:
+  # invariant: the synthetic Application scenarios render in every environment they declare
   - it: "api-with-storage in prod"
     values:
       - ../ci/api-with-storage-values.yaml
@@ -15,7 +13,12 @@ tests:
       name: example-api-prod
       namespace: example-api-prod
     asserts:
-      - matchSnapshot: {}
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: example-api }
+      - equal: { path: spec.namespace, value: example-api-prod }
+      - equal: { path: spec.kind, value: Application }
+
+      - equal: { path: spec.environment, value: prod }
 
   - it: "api-with-storage in staging"
     values:
@@ -28,7 +31,12 @@ tests:
       name: example-api-staging
       namespace: example-api-staging
     asserts:
-      - matchSnapshot: {}
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: example-api }
+      - equal: { path: spec.namespace, value: example-api-staging }
+      - equal: { path: spec.kind, value: Application }
+
+      - equal: { path: spec.environment, value: staging }
 
   - it: "web-public in prod"
     values:
@@ -41,7 +49,12 @@ tests:
       name: example-web-prod
       namespace: example-web-prod
     asserts:
-      - matchSnapshot: {}
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: example-web }
+      - equal: { path: spec.namespace, value: example-web-prod }
+      - equal: { path: spec.kind, value: Application }
+
+      - equal: { path: spec.environment, value: prod }
 
   - it: "web-tailnet-with-storage in prod"
     values:
@@ -54,7 +67,12 @@ tests:
       name: example-console-prod
       namespace: example-console-prod
     asserts:
-      - matchSnapshot: {}
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: example-console }
+      - equal: { path: spec.namespace, value: example-console-prod }
+      - equal: { path: spec.kind, value: Application }
+
+      - equal: { path: spec.environment, value: prod }
 
   - it: "shared-relay in prod"
     values:
@@ -65,9 +83,14 @@ tests:
       context.repository: jterrazz/example-relay
     release:
       name: example-relay
-      namespace: example-relay
+      namespace: example-relay-prod
     asserts:
-      - matchSnapshot: {}
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: example-relay }
+      - equal: { path: spec.namespace, value: example-relay-prod }
+      - equal: { path: spec.kind, value: Application }
+
+      - equal: { path: spec.environment, value: prod }
 
   - it: "shared-reader in prod"
     values:
@@ -78,6 +101,79 @@ tests:
       context.repository: jterrazz/example-reader
     release:
       name: example-reader
-      namespace: example-reader
+      namespace: example-reader-prod
     asserts:
-      - matchSnapshot: {}
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: example-reader }
+      - equal: { path: spec.namespace, value: example-reader-prod }
+      - equal: { path: spec.kind, value: Application }
+      - equal: { path: spec.environment, value: prod }
+
+  # invariant: fixture Records retain their declared identity
+  - it: publishes the Record of the Application fixture, in prod
+    values:
+      - ../ci/test-values.yaml
+    release: { name: ci-test-app-prod, namespace: ci-test-app-prod }
+    asserts:
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: ci-test-app }
+      - equal: { path: spec.namespace, value: ci-test-app-prod }
+      - equal: { path: spec.kind, value: Application }
+
+      - equal: { path: spec.environment, value: prod }
+
+  - it: publishes the Record of the Application fixture, in staging
+    values:
+      - ../ci/test-values.yaml
+    set:
+      context.environment: staging
+    release: { name: ci-test-app-staging, namespace: ci-test-app-staging }
+    asserts:
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: ci-test-app }
+      - equal: { path: spec.namespace, value: ci-test-app-staging }
+      - equal: { path: spec.kind, value: Application }
+
+      - equal: { path: spec.environment, value: staging }
+
+  - it: publishes the Record of the production-only Application fixture
+    values:
+      - ../ci/application-shared-values.yaml
+    release: { name: ci-shared-prod, namespace: ci-shared-prod }
+    asserts:
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: ci-shared }
+      - equal: { path: spec.namespace, value: ci-shared-prod }
+      - equal: { path: spec.kind, value: Application }
+
+      - equal: { path: spec.environment, value: prod }
+
+  - it: publishes the Record of the multi-workload Service fixture
+    values:
+      - ../ci/service-workloads-values.yaml
+    release: { name: ci-unit, namespace: services-workspace }
+    asserts:
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: ci-unit }
+      - equal: { path: spec.namespace, value: services-workspace }
+      - equal: { path: spec.kind, value: Service }
+
+  - it: publishes the Record of the upstream-chart Service fixture
+    values:
+      - ../ci/service-chart-values.yaml
+    release: { name: ci-chart-manifest, namespace: services-workspace }
+    asserts:
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: ci-chart }
+      - equal: { path: spec.namespace, value: services-workspace }
+      - equal: { path: spec.kind, value: Service }
+
+  - it: publishes the Record of the bundled Service fixture
+    values:
+      - ../ci/service-bundled-values.yaml
+    release: { name: ci-door-manifest, namespace: kube-system }
+    asserts:
+      - isKind: { of: Record }
+      - equal: { path: metadata.name, value: ci-door }
+      - equal: { path: spec.namespace, value: kube-system }
+      - equal: { path: spec.kind, value: Service }

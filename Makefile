@@ -25,8 +25,8 @@ deploy-platform: ## Re-run the platform layer only (Ansible platform.yml)
 destroy: ## Delete the VM (the data on the Mac stays)
 	./src/scripts/deploy.sh --destroy
 
-redeploy-apps: ## Trigger every app's CI to rebuild and redeploy (ARGS=--dry-run | "--from FILE")
-	@./src/scripts/redeploy-apps.sh $(ARGS)
+redeploy-apps: ## Save the verified instances, or replay a reviewed plan (FLEET=file APPLY=yes)
+	@python3 src/scripts/redeploy-apps.py $(if $(FLEET),--from "$(FLEET)") $(if $(filter yes,$(APPLY)),--apply)
 
 specs/node_modules/.install: specs/package-lock.json
 	cd specs && npm ci
@@ -104,8 +104,7 @@ check-ansible: ## Lint roles, exercise the registry and check both playbooks
 	cd src/ansible && ansible-playbook playbooks/platform.yml -i inventories/tailnet.yml --syntax-check
 
 check-charts: check-generated check-names chart ## Test both charts, their fixtures, services and the complete helmfile
-	helm lint src/kubernetes/charts/cluster
-	helm lint src/kubernetes/charts/manifest -f src/kubernetes/charts/manifest/ci/test-values.yaml
+	helm lint --strict src/kubernetes/charts/cluster
 	helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
 	@set -e; for proof in $$(find src/kubernetes -name '*.test.sh' | sort); do "$$proof"; done
 

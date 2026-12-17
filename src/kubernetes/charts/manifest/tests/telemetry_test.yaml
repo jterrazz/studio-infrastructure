@@ -1,15 +1,11 @@
-suite: dashboards and rules are Grafana's own files, checked at render
-# hazard: Grafana reloads every unit's rules as one set: one file it refuses stops alerting for
-# the whole cluster.
-values:
-  - ../ci/test-values.yaml
-templates:
-  - templates/telemetry.yaml
-release:
-  name: ci-test-app-prod
-  namespace: ci-test-app-prod
+suite: telemetry
+templates: [templates/telemetry.yaml, templates/records.yaml]
 tests:
+  # invariant: dashboards and rules are Grafana's own files, checked at render
   - it: renders a ConfigMap Grafana's sidecar loads into the application's folder, Applications/<app>
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     documentSelector: { path: metadata.name, value: ci-test-app-dashboard-service }
     asserts:
       - equal:
@@ -20,6 +16,9 @@ tests:
           value: Applications/ci-test-app
 
   - it: derives uid, title, tags and links, whatever the file says, and drops its id; the title never repeats the unit, which the folder names
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     documentSelector: { path: metadata.name, value: ci-test-app-dashboard-service }
     asserts:
       - matchRegex:
@@ -36,6 +35,9 @@ tests:
           pattern: /d/host-workload\?var-namespace=ci-test-app-prod"
 
   - it: titles a kebab-case kind word by word
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.dashboards:
         report-pipeline: '{"panels": []}'
@@ -46,6 +48,9 @@ tests:
           pattern: '"title": "Report Pipeline"'
 
   - it: refuses a catch-all kind
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.dashboards:
         overview: '{"panels": []}'
@@ -54,6 +59,9 @@ tests:
           errorPattern: 'telemetry/dashboards/overview.json: "overview" names no audience'
 
   - it: refuses a file name that is not a kebab-case kind
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.dashboards:
         My_Dashboard: '{"panels": []}'
@@ -62,6 +70,9 @@ tests:
           errorPattern: "a dashboard file is named by its kind in kebab-case"
 
   - it: refuses a payload that is not JSON
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.dashboards:
         service: "not json"
@@ -70,6 +81,9 @@ tests:
           errorPattern: "telemetry/dashboards/service.json: not a JSON dashboard"
 
   - it: refuses a payload that is not JSON in staging too, before it reaches prod
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.environment: staging
       context.telemetry.dashboards:
@@ -79,6 +93,9 @@ tests:
           errorPattern: "not a JSON dashboard"
 
   - it: puts every rules file in ONE ConfigMap named <unit>-alerts, each under its own key
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     documentSelector: { path: metadata.name, value: ci-test-app-alerts }
     asserts:
       - equal:
@@ -93,6 +110,9 @@ tests:
           pattern: "interval: 5m"
 
   - it: keys each document `<unit>.<file>.yaml`, since the sidecar writes every unit's into one directory
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     # hazard: keyed by the file alone, two units' runtime.yaml overwrite each other there, and a file
     # named contact-point-slack replaces the contact point's.
     set:
@@ -109,6 +129,9 @@ tests:
           path: data["contact-point-slack.yaml"]
 
   - it: renders nothing when the unit ships no dashboard and no rules
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry: { dashboards: null, alerts: null }
     asserts:
@@ -116,6 +139,9 @@ tests:
           count: 0
 
   - it: renders no rule for `health.checks`, since the prober ships the one generic rule and a unit never doubles it
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     documentSelector: { path: metadata.name, value: ci-test-app-alerts }
     asserts:
       - notExists:
@@ -125,6 +151,9 @@ tests:
           pattern: studio_check
 
   - it: passes a rule whose uid is exactly 40 characters
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -137,6 +166,9 @@ tests:
       - containsDocument: { kind: ConfigMap, apiVersion: v1, name: ci-test-app-alerts, any: true }
 
   - it: fails the render on a rule uid over 40 characters
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -148,6 +180,9 @@ tests:
           errorPattern: "is 41 characters; Grafana caps a uid at 40"
 
   - it: fails the render in staging too, before the rule reaches prod
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.environment: staging
       context.telemetry.alerts:
@@ -160,6 +195,9 @@ tests:
           errorPattern: "Grafana caps a uid at 40"
 
   - it: fails the render on a rule with no uid
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -171,6 +209,9 @@ tests:
           errorPattern: 'rule 0 of group "runtime" has no `uid`'
 
   - it: fails the render on a uid outside [a-zA-Z0-9_-]
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -182,6 +223,9 @@ tests:
           errorPattern: "may hold only letters, digits"
 
   - it: fails the render on one uid used by two files
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -197,6 +241,9 @@ tests:
           errorPattern: 'rule uid "same" is already used by telemetry/alerts/queues.yaml'
 
   - it: fails the render on a payload that is not an apiVersion 1 document
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: "groups: []"
@@ -205,6 +252,9 @@ tests:
           errorPattern: "must be a Grafana provisioning document with `apiVersion: 1`"
 
   - it: fails the render on a rule that hides its own query errors
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -216,7 +266,11 @@ tests:
           errorPattern: "sets `execErrState: OK`, which keeps a broken query green"
 
   # invariant: the folder is derived from the unit's identity; no file and no value chooses it (ADR-041).
+
   - it: files every rule group of an application under Applications/<app>
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     documentSelector: { path: metadata.name, value: ci-test-app-alerts }
     asserts:
       - matchRegex:
@@ -227,6 +281,9 @@ tests:
           pattern: "(?m)^- folder: Applications/ci-test-app$"
 
   - it: refuses a group that writes its unit's old flat folder, which 2.2.0 still replaced
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -238,6 +295,9 @@ tests:
           errorPattern: 'telemetry/alerts/runtime.yaml: writes `folder: ci-test-app`; the folder is derived from the unit, "Applications/ci-test-app", never written'
 
   - it: refuses a group that files itself under another unit's folder
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -249,6 +309,9 @@ tests:
           errorPattern: 'writes `folder: example-api`; the folder is derived from the unit, "Applications/ci-test-app", never written'
 
   - it: refuses a group that writes the derived path itself, since a written folder is never the source
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -260,6 +323,9 @@ tests:
           errorPattern: "never written: remove the key"
 
   - it: refuses a group that writes a folder of the tree from staging too, before it reaches prod
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.environment: staging
       context.telemetry.alerts:
@@ -272,7 +338,11 @@ tests:
           errorPattern: "never written: remove the key"
 
   # invariant: the group is named by its file, never by the unit the folder already names.
+
   - it: names each group by its file
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     documentSelector: { path: metadata.name, value: ci-test-app-alerts }
     asserts:
       - matchRegex:
@@ -283,6 +353,9 @@ tests:
           pattern: "(?m)^  name: queues$"
 
   - it: refuses a group name even when it repeats its file
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -294,6 +367,9 @@ tests:
           errorPattern: 'telemetry/alerts/runtime.yaml: writes `name: runtime`; the group is named by its file, "runtime", never written'
 
   - it: refuses a rules file named after its unit, since the folder already names it
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         ci-test-app: |
@@ -305,6 +381,9 @@ tests:
           errorPattern: 'telemetry/alerts/ci-test-app.yaml: a rules file named after its unit names its group "ci-test-app" a second time under the folder "Applications/ci-test-app"'
 
   - it: refuses a rules file name that is not kebab-case
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         My_Rules: |
@@ -316,6 +395,9 @@ tests:
           errorPattern: "telemetry/alerts/My_Rules.yaml: a rules file is named in kebab-case"
 
   - it: refuses a file of two groups, which one file name cannot name
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -328,6 +410,9 @@ tests:
           errorPattern: "telemetry/alerts/runtime.yaml: holds 2 rule groups; a file is ONE group"
 
   - it: refuses a file of no group
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -338,7 +423,11 @@ tests:
           errorPattern: "holds 0 rule groups"
 
   # invariant: a rule's title says the problem; the folder says the unit.
+
   - it: refuses a rule titled with its unit's name, in any case and before any separator
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -350,6 +439,9 @@ tests:
           errorPattern: 'rule "g1" is titled "CI-Test-App: event-loop lag high"; the folder "Applications/ci-test-app" already names the unit: title the problem alone'
 
   - it: refuses the title the founder read twice, `<unit> event-loop lag high`, from staging too
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.environment: staging
       context.telemetry.alerts:
@@ -362,6 +454,9 @@ tests:
           errorPattern: "already names the unit"
 
   - it: keeps a title that names its unit further in, or a word the unit's name only starts
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -378,6 +473,9 @@ tests:
           pattern: "title: ci-test-apps queue full"
 
   - it: refuses two rules of one title in the unit's folder, across files
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -393,6 +491,9 @@ tests:
           errorPattern: 'telemetry/alerts/runtime.yaml: rule "g1" is titled "Event-loop lag high", as rule g2'
 
   - it: keeps the rules themselves as written when it files the group
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.telemetry.alerts:
         runtime: |
@@ -428,8 +529,550 @@ tests:
           pattern: "title: Event-loop lag high"
 
   - it: refuses a level for an Application, which only a Service of the platform's tree has
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/telemetry.yaml"]
     set:
       context.level: host
     asserts:
       - failedTemplate:
           errorPattern: 'level'
+
+  # invariant: a Service's dashboards and rules sit in Services/<capability>/<service>, derived, never written
+  - it: files the dashboard under the capability the deployer names
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set: {"context.telemetry": {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}}
+    documentSelector: { path: metadata.name, value: ci-unit-dashboard-service }
+    asserts:
+      - equal:
+          path: metadata.annotations.grafana_folder
+          value: Services/workspace/ci-unit
+
+  - it: files the rule group in the same folder as the dashboards
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set: {"context.telemetry": {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}}
+    documentSelector: { path: metadata.name, value: ci-unit-alerts }
+    asserts:
+      - matchRegex:
+          path: data["ci-unit.availability.yaml"]
+          pattern: "(?m)^- folder: Services/workspace/ci-unit$"
+
+  - it: follows the capability, so a service that moves capability moves folder with it
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set:
+      context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
+      context.capability: telemetry
+    documentSelector: { path: metadata.name, value: ci-unit-dashboard-service }
+    asserts:
+      - equal:
+          path: metadata.annotations.grafana_folder
+          value: Services/telemetry/ci-unit
+
+  - it: refuses a Service's group that names a folder
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set:
+      context.telemetry.alerts:
+        availability: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, folder: platform, rules: [{ uid: ci-unit-down }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'writes `folder: platform`; the folder is derived from the unit, "Services/workspace/ci-unit", never written'
+
+  - it: lets nothing the dashboard file says reach the folder
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set:
+      context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
+      context.telemetry.dashboards:
+        service: '{ "panels": [], "folderUid": "elsewhere", "folderTitle": "elsewhere", "meta": { "folderTitle": "elsewhere" } }'
+    documentSelector: { path: metadata.name, value: ci-unit-dashboard-service }
+    asserts:
+      - equal:
+          path: metadata.annotations.grafana_folder
+          value: Services/workspace/ci-unit
+
+  - it: has no value through which a manifest or a deployer could name a folder
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    # invariant: the schema closes both the manifest and the context, so the folder has no input
+    # but kind, capability, level and name.
+    set:
+      context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
+      grafanaFolder: elsewhere
+      context.grafanaFolder: elsewhere
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties 'grafanaFolder' not allowed"
+
+  - it: files the host level's dashboards in the top-level folder Host, as Infisical's /host
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set:
+      context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
+      kind: Host
+      connections.exposes: []
+      health.checks: []
+      identity.name: host
+      runtime: null
+      storage: null
+    documentSelector: { path: metadata.name, value: host-dashboard-service }
+    asserts:
+      - equal:
+          path: metadata.annotations.grafana_folder
+          value: Host
+
+  - it: files the host level's rule groups in Host too, the rules themselves kept
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set:
+      context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
+      kind: Host
+      connections.exposes: []
+      health.checks: []
+      identity.name: host
+      runtime: null
+      storage: null
+    documentSelector: { path: metadata.name, value: host-alerts }
+    asserts:
+      - matchRegex:
+          path: data["host.availability.yaml"]
+          pattern: "(?m)^- folder: Host$"
+      - matchRegex:
+          path: data["host.availability.yaml"]
+          pattern: "(?m)^    uid: ci-unit-down$"
+
+  - it: refuses a host-level group that writes its folder, Host, by hand
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set:
+      kind: Host
+      connections.exposes: []
+      health.checks: []
+      identity.name: host
+      runtime: null
+      storage: null
+      context.telemetry.alerts:
+        availability: |
+          apiVersion: 1
+          groups:
+            - { orgId: 1, folder: Host, rules: [{ uid: ci-unit-down }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'writes `folder: Host`; the folder is derived from the unit, "Host", never written'
+
+  - it: knows no level but host
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set:
+      context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
+      context.level: Services
+    asserts:
+      - failedTemplate:
+          errorPattern: "level"
+
+  - it: titles a host-level dashboard by its kind alone, the folder Host naming where it sits
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set:
+      context.telemetry: {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}
+      kind: Host
+      connections.exposes: []
+      health.checks: []
+      identity.name: host
+      runtime: null
+      storage: null
+    documentSelector: { path: metadata.name, value: host-dashboard-service }
+    asserts:
+      - matchRegex:
+          path: data["host-service.json"]
+          pattern: '"title": "Service"'
+
+  - it: names a Service's group by its file, never by the unit
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "services-workspace"}
+    templates: ["templates/telemetry.yaml"]
+    set: {"context.telemetry": {"dashboards": {"service": "{ \"panels\": [] }"}, "alerts": {"availability": "apiVersion: 1\ngroups:\n  - { orgId: 1, interval: 1m, rules: [{ uid: ci-unit-down, title: Down }] }\n"}}}
+    documentSelector: { path: metadata.name, value: ci-unit-alerts }
+    asserts:
+      - matchRegex:
+          path: data["ci-unit.availability.yaml"]
+          pattern: "(?m)^  name: availability$"
+
+  # invariant: a unit publishes what the estate's readers discover
+  - it: is one Record named after the unit, whose identity is its namespace and its name
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Record
+      - isAPIVersion:
+          of: studio.jterrazz.com/v1
+      - equal:
+          path: metadata.name
+          value: ci-test-app
+      - equal:
+          path: spec.namespace
+          value: ci-test-app-prod
+      - equal:
+          path: metadata.labels["studio.jterrazz.com/unit"]
+          value: ci-test-app
+
+  - it: tells the portal who the unit is and what it connects to
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    asserts:
+      - equal:
+          path: spec.kind
+          value: Application
+      - equal:
+          path: spec.environment
+          value: prod
+      - equal:
+          path: spec.capability
+          value: application
+      - equal:
+          path: spec.repository
+          value: jterrazz/ci-test-app
+      - equal:
+          path: spec.title
+          value: CI test app
+      - equal:
+          path: spec.consumes
+          value: [telemetry, ci-provider, internet, ci-test-other]
+      - contains:
+          path: spec.exposes
+          content:
+            name: api
+            kind: http
+            to: [internet]
+            address: ci-test-app.ci-test-app-prod.svc.cluster.local:3000
+            port: 3000
+            selector: { app.kubernetes.io/name: ci-test-app, studio.jterrazz.com/unit: ci-test-app }
+            internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/
+            host: ci-test-app.jterrazz.com
+            url: https://ci-test-app.jterrazz.com/api
+
+  - it: lists the dashboards the primary release provisions, by their derived identity
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    asserts:
+      - equal:
+          path: spec.dashboards
+          value:
+            - { uid: ci-test-app-service, title: Service }
+
+  - it: lists no dashboard from a release that provisions none (staging)
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      context.environment: staging
+    asserts:
+      - equal:
+          path: spec.dashboards
+          value: []
+
+  - it: states the scraped path of an entry VictoriaMetrics reads
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      connections.exposes:
+        - { name: metrics, kind: http, port: 9100, scrape: /metrics, to: [victoria-metrics] }
+      health.checks: []
+      context.catalog.units.victoria-metrics:
+        namespace: services-telemetry
+        selector: { app.kubernetes.io/instance: victoria-metrics }
+        exposes: []
+    asserts:
+      - contains:
+          path: spec.exposes
+          content:
+            name: metrics
+            kind: http
+            to: [victoria-metrics]
+            address: ci-test-app.ci-test-app-prod.svc.cluster.local:9100
+            port: 9100
+            selector: { app.kubernetes.io/name: ci-test-app, studio.jterrazz.com/unit: ci-test-app }
+            internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:9100/
+            scrape: /metrics
+
+  - it: gives the prober each check's target through the Service, the Host to send, and what it judges by
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    asserts:
+      - contains:
+          path: spec.checks
+          content:
+            name: api
+            type: http
+            level: service
+            severity: critical
+            for: 2m
+            connection: api
+            internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/health
+            host: ci-test-app.jterrazz.com
+            url: https://ci-test-app.jterrazz.com/api
+            expect: 200,204
+            contentType: application/json
+            match: { status: ok, database.ready: true }
+            maxAge: { lastRunAt: 15m }
+      - contains:
+          path: spec.checks
+          content:
+            name: rpc
+            type: tcp
+            level: detail
+            severity: warning
+            for: 5m
+            connection: rpc
+            address: ci-test-app.ci-test-app-prod.svc.cluster.local:9000
+
+  - it: dials a listener `exposes` does not name through its workload's Service, never its pods
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    asserts:
+      - contains:
+          path: spec.checks
+          content:
+            name: admin
+            type: http
+            level: detail
+            severity: warning
+            for: 5m
+            internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:9100/metrics
+            expect: "200"
+      - notMatchRegex:
+          path: spec.checks[2].internal
+          pattern: pods
+
+  - it: takes a listener's port from its workload when the check names none
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks:
+        - { name: self, http: { workload: ci-test-app, path: /healthz } }
+    asserts:
+      - equal:
+          path: spec.checks[0].internal
+          value: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/healthz
+
+  - it: hard-fails a listener check with no port on a workload that declares none
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks:
+        - { name: self, tcp: { workload: ci-test-cron } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "health.checks.self names no `port`, and workload ci-test-cron declares none"
+
+  - it: states a metric check's threshold and what no series means
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    asserts:
+      - contains:
+          path: spec.checks
+          content:
+            { name: backlog, type: metric, level: detail, severity: warning, for: 5m, query: ci_test_backlog, above: 100, absent: ok }
+
+  - it: states the fewest tools an mcp check accepts, and derives no second one
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    asserts:
+      - contains:
+          path: spec.checks
+          content:
+            name: tools
+            type: mcp
+            level: service
+            severity: warning
+            for: 5m
+            connection: mcp
+            internal: http://ci-test-app.ci-test-app-prod.svc.cluster.local:3000/mcp
+            host: ci-test-app.jterrazz.com
+            url: https://ci-test-app.jterrazz.com/mcp
+            minTools: 3
+      - notContains:
+          path: spec.checks
+          any: true
+          content: { name: mcp-mcp }
+
+  - it: "checks every `kind: mcp` entry without being asked, at the warning level"
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks: []
+    asserts:
+      - contains:
+          path: spec.checks
+          any: true
+          content: { name: mcp-mcp, type: mcp, severity: warning }
+
+  # invariant: a server that answers no one without a credential is listed by the gateway, which
+  # holds it, never by the prober, which holds none (ADR-038).
+
+  - it: "derives no check for a `kind: mcp` entry whose smoke is off"
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks: []
+      connections.exposes:
+        - { name: mcp, kind: mcp, path: /mcp, to: [internet], host: ci-test-app.jterrazz.com, smoke: false }
+    asserts:
+      - notContains:
+          path: spec.checks
+          any: true
+          content: { name: mcp-mcp }
+      - contains:
+          path: spec.exposes
+          any: true
+          content: { name: mcp, kind: mcp }
+
+  - it: checks every route by its smoke contract unless the manifest checks it itself, and never a route whose smoke writes
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    asserts:
+      # invariant: the smoke contract's own path and codes, restated for the inside.
+      - contains:
+          path: spec.checks
+          any: true
+          content: { name: probe, connection: probe, expect: "204,200" }
+      # invariant: `ingest`'s smoke is a POST: a check never writes, so it gets none.
+      - notContains:
+          path: spec.checks
+          any: true
+          content: { connection: ingest }
+      # invariant: a redirect is Traefik's answer, asserted from outside.
+      - notContains:
+          path: spec.checks
+          any: true
+          content: { connection: old }
+      - notContains:
+          path: spec.checks
+          any: true
+          content: { connection: legacy }
+
+  - it: hard-fails a check that names no declared connection
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks:
+        - { name: api, http: { connection: nowhere } }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'health.checks.api: no connection "nowhere" in `exposes`'
+
+  - it: hard-fails two checks of one name, which would be one series
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks:
+        - { name: api, http: { connection: api } }
+        - { name: api, tcp: { connection: rpc } }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'two checks are named "api"'
+
+  - it: hard-fails an mcp check on a connection that is not one
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks:
+        - { name: tools, mcp: { connection: api } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "an mcp check names a `kind: mcp` connection"
+
+  - it: hard-fails a check on a listener of a workload the unit does not run
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks:
+        - { name: admin, http: { workload: nowhere, port: 9100 } }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'health.checks.admin: no workload "nowhere" in runtime'
+
+  - it: refuses a check that writes, by the schema
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks:
+        - { name: api, http: { connection: api, method: POST } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "method"
+
+  - it: refuses a match field that is not a dotted path with list indexes, by the schema
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks:
+        - { name: api, http: { connection: api, match: { data.0.object: model } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "data.0.object"
+
+  - it: accepts a list index in brackets
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      health.checks:
+        - { name: api, http: { connection: api, match: { "data[0].object": model } } }
+    asserts:
+      - equal:
+          path: spec.checks[0].match
+          value: { "data[0].object": model }
+
+  - it: still renders the Record of a unit with no check, which the portal shows as unchecked
+    values: ["../ci/test-values.yaml"]
+    release: {"name": "ci-test-app-prod", "namespace": "ci-test-app-prod"}
+    templates: ["templates/records.yaml"]
+    set:
+      context.environment: staging
+      environments.staging.connections.exposes: []
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.checks
+          value: []

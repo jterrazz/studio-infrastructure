@@ -64,7 +64,7 @@ each claim needs.
   node, the kind `@jterrazz/typescript` gives a TypeScript suite of a
   product written in another language, its specs under `specs/specs/`.
   (It held `make redeploy-apps` too until 2026-10-25, when that became
-  `src/scripts/redeploy-apps.sh`.)
+  `src/scripts/redeploy-apps.py`.)
   The root stays `content`: a root `package.json` would make the whole
   repository a code project, whose formatter rewrites every values file and
   page, and the toolchain has no door for a content repository with a suite.

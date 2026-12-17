@@ -5,12 +5,13 @@
 # record-reader), and the API server judges the shape on write, so every reader parses one schema.
 # invariant: the policy `record-identity` binds every identity field to the namespace the Record is
 # in: no namespace can speak for, shadow or green-wash another's unit.
-# hazard: a template of this release, not crds/: Helm upgrades it with the chart. Uninstalling the
-# release deletes every Record; they are derived and come back with each unit's next deploy.
+# invariant: Helm upgrades this schema and retains it on uninstall.
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   name: records.studio.jterrazz.com
+  annotations:
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/managed-by: {{ .Release.Service }}
     app.kubernetes.io/part-of: cluster

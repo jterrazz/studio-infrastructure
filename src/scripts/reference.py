@@ -156,9 +156,9 @@ def render_applications():
     for name, policy in sorted(read(KUBERNETES / "policy/applications.yaml")["applications"].items()):
         repository = policy.get("repository", f'{grammar["github"]["owner"]}/{name}')
         paired = "paired by this line" if "repository" in policy else "its own name"
-        rows.append((code(name), codes(policy.get("hosts", [])), codes(policy.get("grants", [])),
+        rows.append((code(name), codes([f"{env} ({mode})" for env, mode in policy["instances"].items()]), codes(policy.get("hosts", [])), codes(policy.get("grants", [])),
                      f"{code(repository)} ({paired})"))
-    return table(("Application", "Hosts it may route", "Grants", "Deployed by"), rows)
+    return table(("Application", "Instances", "Hosts it may route", "Grants", "Deployed by"), rows)
 
 
 def render_cluster():

@@ -49,13 +49,15 @@ flowchart TB
 
 ## 1. Record the fleet
 
-While the Deployments that name their repositories still exist, write the
-list down. After the repave there is nothing left to discover it from.
+Freeze changes first. Save the Record of each instance with its verified
+GitHub deployment, build digest and source revision while the receipts
+are available. An expired receipt, a moved ref or a missing environment
+blocks the repave. Keep the saved plan outside the VM.
 
 ```bash
-fleet="$HOME/fleet-$(date +%F).txt"
-make -s redeploy-apps ARGS=--dry-run > "$fleet"
-cat "$fleet"
+fleet="$HOME/fleet-$(date +%F).json"
+make -s redeploy-apps > "$fleet"
+make -s redeploy-apps FLEET="$fleet"
 ```
 
 ## 2. Verify recovery before the outage
@@ -108,18 +110,19 @@ the gateway. Old tokens can still pass offline checks against an old key.
 
 ## 5. Rebuild every application
 
-The registry's blobs survive but no release does, so each application's own
-pipeline must run again. The dispatches are staggered by 20 s so the builds
-do not compete for the node's memory. Each application's deploy recreates
-its namespaces and binds its volumes again, labelled with its repository.
+After a rebuild, renew the SSH and API trust pins from the console as in
+[Emergency access](emergency-access.md). Confirm the saved revisions
+still use a trusted pipeline before restoring traffic. A release instance
+uses its recorded version tag. A push instance requires the recorded
+commit to remain the head of main. Rebuilding can change the image digest
+when a base image moves. Check the new scan before accepting that change.
 
 ```bash
-make redeploy-apps ARGS="--from $fleet"
+make redeploy-apps FLEET="$fleet" APPLY=yes
 ```
 
-Review the saved list and dispatch only repositories within the authorised
-scope. Confirm a successful Deploy in each. The script warns and continues
-if a dispatch fails.
+The first failed dispatch stops the sequence. Verify each Deploy and
+compare all data counts before admitting traffic.
 
 ## Prove it
 

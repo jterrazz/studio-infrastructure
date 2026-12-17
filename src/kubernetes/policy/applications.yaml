@@ -1,16 +1,23 @@
 # hazard: each host and capability grants access to the named application.
 applications:
   jterrazz-web:
+    instances: {prod: push}
     hosts: [www.jterrazz.com, jterrazz.com, blog.jterrazz.com]
   signews-api:
+    instances: {prod: release, staging: push}
     hosts: [signews.jterrazz.com, signews-next.jterrazz.com, signews.internal.jterrazz.com, signews.staging.jterrazz.com]
   signews-web:
+    instances: {prod: push}
     hosts: [sig.news]
   spwn-web:
+    instances: {prod: push}
     hosts: [spwn.sh]
-  studio-alerts: {}
+  studio-alerts:
+    instances: {prod: push}
   studio-os:
+    instances: {prod: push}
     hosts: [os.internal.jterrazz.com]
     grants: [records]
   studio-prober:
+    instances: {prod: push}
     grants: [records, checked-units]

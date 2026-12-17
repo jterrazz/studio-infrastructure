@@ -72,7 +72,7 @@ changes, the upgrade test.
 | `make check-alerts` | every metric rule's threshold and pending period on synthetic series, and the generated alert catalogue is current |
 | `make check-scripts` | ShellCheck on every script and shell proof, then the offline script and role tests, the nightly export against a fake cluster included |
 | `make check-ansible` | ansible-lint, the registry accounts on synthetic input, and a syntax check of each playbook with its inventory |
-| `make check-charts` | generated files fresh, names against the grammar, the chart's digest, `helm lint`, strict unit tests and snapshots of both charts, every unit's own shell proof, release ordering |
+| `make check-charts` | generated files fresh, names against the grammar, the chart's digest, `helm lint`, strict unit tests for both charts and catalog snapshots, every unit's own shell proof, release ordering |
 | `make check-workflows` | actionlint on the workflows |
 | `make check-secrets` | gitleaks on the working tree |
 | `make check-docs` | the manual's layout, Markdown, prose gates, comment keywords, names, credentials |
@@ -102,7 +102,7 @@ fixtures reach, under `src/kubernetes/charts/manifest/ci/`:
 
 Every fixture is synthetic and named after the scenario it reaches, never
 after an application. Every Service of the tree is rendered too, by the
-snapshot suite. Nothing can tell that a new template branch went without a
+helmfile render. Nothing can tell that a new template branch went without a
 fixture: adding a branch means adding the values that reach it, in the same
 change.
 
