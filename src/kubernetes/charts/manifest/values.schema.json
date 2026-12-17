@@ -168,8 +168,14 @@
             "required": [
               "size",
               "path"
-            ]
-          }
+            ],
+            "type": "object",
+            "properties": {
+              "size": {},
+              "path": {}
+            }
+          },
+          "type": "object"
         }
       ]
     },
@@ -205,12 +211,18 @@
                 {
                   "required": [
                     "chart"
-                  ]
+                  ],
+                  "properties": {
+                    "chart": {}
+                  }
                 },
                 {
                   "required": [
                     "bundled"
-                  ]
+                  ],
+                  "properties": {
+                    "bundled": {}
+                  }
                 }
               ]
             },
@@ -317,16 +329,20 @@
       "then": {
         "properties": {
           "environments": {
-            "maxProperties": 0
+            "maxProperties": 0,
+            "type": "object"
           },
           "storage": {
             "additionalProperties": {
               "properties": {
                 "path": {
-                  "pattern": "^/(srv|var/lib)/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+                  "pattern": "^/(srv|var/lib)/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+                  "type": "string"
                 }
-              }
-            }
+              },
+              "type": "object"
+            },
+            "type": "object"
           }
         }
       },
@@ -338,12 +354,20 @@
                 {
                   "required": [
                     "chart"
-                  ]
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "chart": {}
+                  }
                 },
                 {
                   "required": [
                     "bundled"
-                  ]
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "bundled": {}
+                  }
                 }
               ]
             }
@@ -352,13 +376,17 @@
             "additionalProperties": {
               "properties": {
                 "path": {
-                  "pattern": "^(\\.|[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)$"
+                  "pattern": "^(\\.|[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)$",
+                  "type": "string"
                 }
-              }
-            }
+              },
+              "type": "object"
+            },
+            "type": "object"
           },
           "environments": {
-            "minProperties": 1
+            "minProperties": 1,
+            "type": "object"
           }
         },
         "required": [
@@ -381,13 +409,16 @@
               "name": {
                 "const": "host"
               }
-            }
+            },
+            "type": "object"
           },
           "runtime": {
-            "maxProperties": 0
+            "maxProperties": 0,
+            "type": "object"
           },
           "storage": {
-            "maxProperties": 0
+            "maxProperties": 0,
+            "type": "object"
           }
         }
       }
@@ -479,10 +510,16 @@
             "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$"
           },
           "additionalProperties": {
-            "type": [
-              "string",
-              "number",
-              "boolean"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
             ]
           }
         },
@@ -622,9 +659,13 @@
                 "description": "http: path prefixes of the host this route does not serve, so what listens there (another entry's listener, an MCP server) is not published with the rest."
               },
               "stripPrefix": {
-                "type": [
-                  "boolean",
-                  "string"
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  }
                 ]
               },
               "redirectTo": {
@@ -741,12 +782,18 @@
                   {
                     "required": [
                       "name"
-                    ]
+                    ],
+                    "properties": {
+                      "name": {}
+                    }
                   },
                   {
                     "required": [
                       "application"
-                    ]
+                    ],
+                    "properties": {
+                      "application": {}
+                    }
                   }
                 ],
                 "dependencies": {
@@ -862,10 +909,16 @@
                     "type": "object",
                     "minProperties": 1,
                     "additionalProperties": {
-                      "type": [
-                        "string",
-                        "number",
-                        "boolean"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        }
                       ]
                     },
                     "description": "JSON field -> the value it must hold. A field is a dotted path with list indexes: `data[0].object`.",
@@ -903,14 +956,23 @@
                         {
                           "required": [
                             "workload"
-                          ]
+                          ],
+                          "properties": {
+                            "workload": {}
+                          }
                         },
                         {
                           "required": [
                             "port"
-                          ]
+                          ],
+                          "properties": {
+                            "port": {}
+                          }
                         }
                       ]
+                    },
+                    "properties": {
+                      "connection": {}
                     }
                   },
                   {
@@ -918,18 +980,27 @@
                       {
                         "required": [
                           "workload"
-                        ]
+                        ],
+                        "properties": {
+                          "workload": {}
+                        }
                       },
                       {
                         "required": [
                           "port"
-                        ]
+                        ],
+                        "properties": {
+                          "port": {}
+                        }
                       }
                     ],
                     "not": {
                       "required": [
                         "connection"
-                      ]
+                      ],
+                      "properties": {
+                        "connection": {}
+                      }
                     }
                   }
                 ]
@@ -964,14 +1035,23 @@
                         {
                           "required": [
                             "workload"
-                          ]
+                          ],
+                          "properties": {
+                            "workload": {}
+                          }
                         },
                         {
                           "required": [
                             "port"
-                          ]
+                          ],
+                          "properties": {
+                            "port": {}
+                          }
                         }
                       ]
+                    },
+                    "properties": {
+                      "connection": {}
                     }
                   },
                   {
@@ -979,18 +1059,27 @@
                       {
                         "required": [
                           "workload"
-                        ]
+                        ],
+                        "properties": {
+                          "workload": {}
+                        }
                       },
                       {
                         "required": [
                           "port"
-                        ]
+                        ],
+                        "properties": {
+                          "port": {}
+                        }
                       }
                     ],
                     "not": {
                       "required": [
                         "connection"
-                      ]
+                      ],
+                      "properties": {
+                        "connection": {}
+                      }
                     }
                   }
                 ]
@@ -1043,12 +1132,18 @@
                   {
                     "required": [
                       "below"
-                    ]
+                    ],
+                    "properties": {
+                      "below": {}
+                    }
                   },
                   {
                     "required": [
                       "above"
-                    ]
+                    ],
+                    "properties": {
+                      "above": {}
+                    }
                   }
                 ]
               },
@@ -1065,22 +1160,34 @@
               {
                 "required": [
                   "http"
-                ]
+                ],
+                "properties": {
+                  "http": {}
+                }
               },
               {
                 "required": [
                   "tcp"
-                ]
+                ],
+                "properties": {
+                  "tcp": {}
+                }
               },
               {
                 "required": [
                   "mcp"
-                ]
+                ],
+                "properties": {
+                  "mcp": {}
+                }
               },
               {
                 "required": [
                   "metric"
-                ]
+                ],
+                "properties": {
+                  "metric": {}
+                }
               }
             ]
           }

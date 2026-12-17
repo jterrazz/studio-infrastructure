@@ -158,13 +158,29 @@
 - metadata:
     name: node-exporter
   spec:
-    capability: telemetry
-    namespace: services-telemetry
+    capability: agents
+    namespace: services-agents
     selector:
       app.kubernetes.io/instance: node-exporter
     volumes: []
     volumePaths: []
     exposes: []
+- metadata:
+    name: node-logs
+  spec:
+    capability: agents
+    namespace: services-agents
+    selector:
+      app.kubernetes.io/instance: node-logs
+    volumes: []
+    volumePaths: []
+    exposes:
+      - name: metrics
+        to:
+          - victoria-metrics
+        port: 8888
+        selector:
+          app.kubernetes.io/instance: node-logs
 - metadata:
     name: openknowledge
   spec:
@@ -347,6 +363,7 @@
       - name: api
         to:
           - grafana
+          - node-logs
           - otel-collector
           - victoria-metrics
         port: 9428

@@ -62,7 +62,7 @@ private routes; down, it probes the public ones and the boundary
 | Fleet-wide `ImagePullBackOff` | the node no longer resolves the registry to a `100.x` address | `getent hosts registry.internal.jterrazz.com ; tailscale status` on the node |
 | One pod of an old environment cannot pull | its digest was collected 24 h after its tag moved | redeploy the application ([garbage collection](#registry-garbage-collection)) |
 | Pods get `EAI_AGAIN`, the node resolves fine | an upstream resolver refuses the cluster | [DNS on the node](#dns-on-the-node) |
-| No pod logs in VictoriaLogs | the collector cannot tail `/var/log/pods` | `kubectl logs -n services-telemetry -l app.kubernetes.io/instance=otel-collector` and grep `permission denied` |
+| No pod logs in VictoriaLogs | the collector cannot tail `/var/log/pods` | `kubectl logs -n services-agents -l app.kubernetes.io/instance=node-logs` and grep `permission denied` |
 | A release is skipped by every deploy | Helm left it `failed`; the next apply diffs against the failed revision | [a failed release stays failed](#a-failed-release-stays-failed) |
 | A release sits in `pending-upgrade` | a local deploy crossed a CI Deploy | wait for CI, then `helmfile sync` that release ([Release](release.md#if-it-goes-wrong)) |
 | Every private hostname breaks after a repave | the VM joined the tailnet as `studio-infrastructure-2` | [the identity collision](#tailscale-identity-collision) |

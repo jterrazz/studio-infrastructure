@@ -22,6 +22,8 @@ jwt:
       audiences:
         - {{ names.cluster.oidcAudience }}
     claimValidationRules:
+      # hazard: the issuer exposes lazy claims. Use field presence, since map membership
+      # can pass on a ConfigMap and fail with no such overload on a real login.
       - expression: "claims.repository_owner == '{{ names.github.owner }}'"
         message: only repositories of the {{ names.github.owner }} account
       # hazard: a name can be given up and taken by someone else; the account's id cannot. Both
@@ -34,10 +36,10 @@ jwt:
       - expression: >-
           claims.repository == '{{ names.github.owner }}/studio-infrastructure'
             ? claims.ref == 'refs/heads/main' && (
-                ('job_workflow_ref' in claims
+                (has(claims.job_workflow_ref)
                   ? claims.job_workflow_ref
                   : claims.workflow_ref) == '{{ names.github.owner }}/studio-infrastructure/.github/workflows/watch.yaml@refs/heads/main')
-            : 'job_workflow_ref' in claims &&
+            : has(claims.job_workflow_ref) &&
               claims.job_workflow_ref.matches('^{{ names.github.owner }}/studio-actions/[.]github/workflows/deploy[.]yaml@[a-f0-9]{40}$') &&
               claims.workflow_ref == claims.repository + '/.github/workflows/deploy.yaml@' + claims.ref
         message: only Watch or the pinned reusable Deploy called by a repository's Deploy

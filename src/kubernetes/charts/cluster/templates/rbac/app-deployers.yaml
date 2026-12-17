@@ -7,19 +7,12 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: [namespaces]
-    verbs: [get, create, update, patch]
+    verbs: [get]
   # invariant: list and watch because Helm 4's --wait watches every kind of the release at its
   # scope, and a PV is cluster-scoped; a PV spec holds a path, never a credential (2026-10-25).
   - apiGroups: [""]
     resources: [persistentvolumes]
     verbs: [get, list, watch, create, update, patch, delete]
-  - apiGroups: [rbac.authorization.k8s.io]
-    resources: [rolebindings]
-    verbs: [get, create, update, patch]
-  - apiGroups: [rbac.authorization.k8s.io]
-    resources: [clusterroles]
-    verbs: [bind]
-    resourceNames: [app-namespace-admin]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -34,7 +27,7 @@ subjects:
     kind: Group
     name: github-actions:jterrazz
 ---
-# invariant: an app binds it to itself in the namespaces it owns; no exec, no RBAC.
+# invariant: the platform binds the repository inside each assigned namespace.
 # invariant: the kinds the charts render for an application and no other: no Certificate, since
 # cert-manager would issue any name of the zone to whoever asks; the private zones' wildcards are
 # Traefik's (services/networking/traefik) and a public host's TLS is the Cloudflare edge's.
@@ -43,6 +36,10 @@ kind: ClusterRole
 metadata:
   name: app-namespace-admin
 rules:
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [rolebindings]
+    resourceNames: [app-namespace-admin]
+    verbs: [get]
   # invariant: a ServiceAccount grants nothing by itself: an app binds no role (its RoleBinding is
   # app-namespace-admin to its own deploy identity), so one is bound only by record-reader.
   - apiGroups: [""]

@@ -146,4 +146,4 @@ written and not served: all its servers wait on one Google credential.
 - The gateway's policy and generated config: `upstream/policy.yaml` and
   `generated/config.yaml` in its folder, held together by
   `src/kubernetes/services/ai/agentgateway/tests/config.test.sh`.
-- The live proof that tokens validate: `specs/specs/cluster/agentgateway/jwks.test.ts`.
+- The live proof that tokens validate: `specs/specs/policy/agentgateway/jwks.test.ts`.

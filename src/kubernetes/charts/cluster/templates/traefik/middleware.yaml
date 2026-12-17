@@ -48,6 +48,8 @@ metadata:
     app.kubernetes.io/name: traefik
 spec:
   headers:
+    # outside: Cloudflare terminates public TLS before the HTTP hop through the tunnel.
+    forceSTSHeader: true
     stsSeconds: 31536000
     stsIncludeSubdomains: true
     stsPreload: true

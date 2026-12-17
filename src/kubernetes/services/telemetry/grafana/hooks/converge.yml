@@ -11,6 +11,7 @@
 - name: Read the alert ConfigMaps the sidecar watches
   ansible.builtin.command:
     cmd: kubectl get configmaps --all-namespaces --selector=grafana_alert=1 -o json
+  check_mode: false
   register: grafana_alert_maps
   changed_when: false
   when: platform_helm_wait | default(true) | bool
@@ -34,4 +35,6 @@
   until: grafana_folders.rc == 0
   # invariant: only a deletion is a change; a twin it leaves is named on every run, and is no change.
   changed_when: grafana_folders.stdout_lines | select('match', '^deleted ') | list | length > 0
-  when: platform_helm_wait | default(true) | bool
+  when:
+    - platform_helm_wait | default(true) | bool
+    - not ansible_check_mode

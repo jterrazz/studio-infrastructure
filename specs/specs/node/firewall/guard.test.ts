@@ -45,6 +45,9 @@ describe('guard', () => {
         const address = await onHost(['ip', '-4', '-o', 'addr', 'show', 'dev', bridge]);
         const nodeIp = /\binet (?<ip>[\d.]+)\//u.exec(address.stdout)?.groups?.ip;
         const input = rulesOf(table.stdout, 'input');
+        expect(
+            input.some((line) => line.startsWith('type filter ') && line.endsWith('policy drop;')),
+        ).toBe(true);
         const on = (prefix: string): string[] => input.filter((rule) => rule.startsWith(prefix));
 
         // Then - the tailnet's ports then a drop, NodePorts dropped, the bridge closed but to the host and DHCP, and the tailnet's API traffic sent to the node address (docs/decisions/006-the-host-has-no-public-inbound-path.md)

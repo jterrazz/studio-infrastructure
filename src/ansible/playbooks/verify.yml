@@ -19,6 +19,15 @@
       register: timer
       failed_when: timer.status.ActiveState != 'active'
       loop: [studio-export.timer, studio-snapshot.timer]
+    - name: Read access to the data root
+      ansible.builtin.stat:
+        path: /srv/studio
+      register: storage_root
+    - name: Require a private data root
+      ansible.builtin.assert:
+        that:
+          - storage_root.stat.mode == '0700'
+          - storage_root.stat.uid == 0
     - name: Read the mount point
       ansible.builtin.stat:
         path: /srv/studio/volumes

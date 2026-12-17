@@ -1,0 +1,11 @@
+---
+argument_specs:
+  main:
+    short_description: Validate node tailnet inputs
+    options:
+      node_tailnet_oauth_client_id:
+        type: str
+        no_log: true
+      node_tailnet_oauth_client_secret:
+        type: str
+        no_log: true

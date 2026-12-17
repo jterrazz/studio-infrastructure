@@ -49,7 +49,7 @@ the application's own CI
 | a chart's test inputs | `charts/manifest/ci/<scenario>-values.yaml` | the Helm `ci/` convention, kubeconform |
 | the contract the chart offers | `charts/manifest/values.schema.json` | the schema, enforced at every render |
 | a unit's own config or rules | `<unit>/tests/` (`*.test.sh`, `*.cases.yaml`) | bash, the alert replayer |
-| a script | `tools/tests/` | bash, synthetic inputs |
+| a script | the owning tool’s `tests/` folder | bash, synthetic inputs |
 | an Ansible role | `src/ansible/roles/<role>/tests/` | ansible-playbook on synthetic inputs, bash |
 | the helmfile's ordering | `src/kubernetes/tests/helmfile-passes.test.sh` | bash |
 | the live platform | `specs/specs/` | vitest on `@jterrazz/test` |
@@ -147,6 +147,13 @@ restarts its own k3d server, checks the namespace UID and fetches the same
 page again. This proves the probe workloads recover. Real services need
 their own credentials and their own data.
 
+After the cold start, a local issuer serves discovery and a public key
+on the private Docker network. The API server loads the rendered claim
+rules with the fixture issuer and CA. Four signed identities must reach
+their own user and group. Nine rejected identities must return HTTP 401,
+including a wrong audience, a different workflow and a topic branch.
+A timeout or a missing API permission fails the test.
+
 The Upgrade test is a job of the Check workflow. It creates a k3d cluster at
 the production k3s version and runs the real `platform.yml` twice: from the
 base tree (the pull request's base, the commit before a push, or a
@@ -156,13 +163,13 @@ dispatched `base`), then from this one
 - It proves every release applies on top of the previous tree: schemas, Pod
   Security, the admission policies, immutable fields, a task that breaks on
   a second run. Each helmfile pass ends on `helm list --failed`.
-- It then runs `specs/specs/cluster` and `specs/specs/admission` against the
+- It then runs `specs/specs/policy` and `specs/specs/admission` against the
   cluster as admin (`make rehearse`), never `specs/specs/health`.
 - It does not prove pods start: with dummy secrets most cannot, nothing
   syncs and no certificate issues, so `platform_helm_wait: false` keeps Helm
   from waiting.
 
-It runs only when the change can move the platform (`versions.yaml`,
+It runs only when the change can move the platform (`Makefile`, `tools/`, `versions.yaml`,
 `src/ansible/`, `src/kubernetes/`, `specs/`, the workflows); a manual run
 always runs it.
 
@@ -206,23 +213,26 @@ job after the play, over its SSH connection.
 
 | Specs | Proves | Runs from |
 | --- | --- | --- |
-| `api/routes/public.spec.ts` | every public route answers its contract through the tunnel, a redirect its `Location` | either vantage |
-| `api/routes/private.spec.ts` | every tailnet-only route answers its contract | the tailnet |
-| `api/certificates/` | every host presents a trusted certificate that covers it, 15 days or more from expiry | the host's vantage |
+| `api/routes/public.spec.ts` | every public route answers its contract through the tunnel, including HSTS and any redirect location | either vantage |
+| `api/routes/private.spec.ts` | every tailnet-only route answers its contract with HSTS | the tailnet |
+| `api/certificates/` | each host negotiates TLS 1.2 or newer and presents a trusted certificate that covers it, more than 21 days from expiry | the host's vantage |
 | `api/boundary/internet.spec.ts` | a private host never answers, and a public host refuses a request naming a private one | the internet only |
-| `cluster/rbac/` | exactly the allow-listed service accounts may list Secrets; the application deployers neither list Secrets nor exec | the API server |
-| `cluster/traefik/` | no Service holds a nodePort, Traefik admits `100.64.0.0/10` alone, every route sits on `tunnel` or `websecure`, no private host on the tunnel | the API server |
-| `cluster/namespaces/ownership.test.ts` | every namespace states its tier; a service lives in `services-<capability>`, an application in `<app>-<env>` with its repository | the API server |
-| `cluster/network-policies/` | every NetworkPolicy selects pods some controller creates, and every peer it names exists | the API server |
-| `cluster/agentgateway/jwks.test.ts` | the gateway's key set is the cluster's signing key | the API server |
-| `health/` | workloads ready, Services with endpoints, Certificates Ready, InfisicalSecrets synced, volumes Bound and `Retain` | the API server |
+| `delivery/images/` | application controllers and startup tasks reference the digest in the Record | the API server |
+| `secrets/folders/` | the operator reports a successful sync for each declared folder | the API server |
+| `policy/schema/` | strict Ajv compilation and an invalid manifest | local and CI |
+| `policy/rbac/` | exactly the allow-listed service accounts may list Secrets; the application deployers neither list Secrets nor exec | the API server |
+| `policy/traefik/` | no Service holds a nodePort, Traefik admits `100.64.0.0/10` alone, every route sits on `tunnel` or `websecure`, no private host on the tunnel | the API server |
+| `policy/namespaces/ownership.test.ts` | every namespace states its tier; a service lives in `services-<capability>`, an application in `<app>-<env>` with its repository | the API server |
+| `policy/network-policies/` | every NetworkPolicy selects pods some controller creates, and every peer it names exists | the API server |
+| `policy/agentgateway/jwks.test.ts` | the gateway's key set is the cluster's signing key | the API server |
+| `health/` | workloads ready, Services with endpoints, Certificates Ready, volumes Bound and `Retain` | the API server |
 | `admission/app-deployer-ownership/` | the ownership policy and `record-identity`, admitted and denied, as an application's identity | k3d, in the upgrade test |
 | `admission/host-access/policy.test.ts` | only kube-system and the two named telemetry agents may touch the host | k3d, in the upgrade test |
-| `host/` | sshd takes keys alone, the nft guard, no wildcard listener but sshd's, unattended upgrades, Secret encryption, the Pod Security default, the resolvers, the data modes, telemetry coverage | the node, as root |
+| `node/` | sshd takes keys alone, the nft guard, no wildcard listener but sshd's, unattended upgrades, Secret encryption, the Pod Security default, the resolvers, the data modes, telemetry coverage, kernel settings, audit activity and Helm release state | the node, as root |
 
 A status outside the annotated set fails (a 502, a 503 and `unreachable`
-never are in it), and so does a certificate within 15 days of expiry:
-cert-manager renews at 30, so 15 means renewal has failed for two weeks.
+never are in it), and so does a certificate within 21 days of expiry:
+cert-manager renews at 30, so 21 leaves nine days for renewal.
 
 ### Running it from the Mac
 
@@ -288,4 +298,4 @@ are green in os.
 | Upgrade test | the failing release in `helm list -A` at the end of the job; an immutable field or an admission denial is the usual cause |
 | Smoke · tailnet right after a deploy | whether a runner glitch: rerun; the routes are probed from the Mac with `make verify` |
 | Smoke · internet on the boundary | a private host exposed `to: [internet]` by mistake |
-| Host contract | the named spec under `specs/specs/host/`, then the role that owns it |
+| Host contract | the named spec under `specs/specs/node/`, then the role that owns it |

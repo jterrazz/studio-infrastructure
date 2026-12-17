@@ -52,9 +52,12 @@ read, and refuses a right other than `records` and `checked-units`.
 | --- | --- | --- |
 | `environments` | `prod`, `staging` | the environments an application may deploy to; any other fails admission |
 | `podSecurity.default` | `restricted` | the Pod Security level every namespace enforces |
-| `podSecurity.exceptions.telemetry` | `privileged` | the level of `services-telemetry` alone |
+| `podSecurity.exceptions.agents` | `privileged` | the level of `services-agents` alone |
 
 <!-- /GENERATED:cluster -->
+
+The rollout order releases the old collector’s file lock before node-logs
+opens the same database. This dependency grants no network flow.
 
 ## Policy that lives elsewhere
 
@@ -66,3 +69,22 @@ A grant sits with the thing it protects when that thing has its own file:
 | A client of the MCP gateway | `src/kubernetes/services/ai/agentgateway/upstream/policy.yaml` and its manifest's `connections.clients` |
 | Where Grafana sends a notification | `src/kubernetes/services/telemetry/grafana/upstream/contact-point-slack.yaml` |
 | Which GitHub workflows the API server accepts | `src/ansible/roles/node_k3s/templates/authentication.yaml.j2`, from the names grammar |
+
+## Console controls
+
+The founder owns both consoles. The files below describe the requested
+controls. Watch probes reachability and host substitution from the internet.
+A green probe says nothing about the exact console settings.
+
+- Merge the [Tailscale fragment](../../src/kubernetes/policy/tailscale.json)
+  into the existing policy without removing other owners, grants or tests.
+  Run the [policy tests](https://tailscale.com/docs/reference/syntax/policy-file)
+  in the console before changing the trust credential. Keep the existing
+  tag until the deployment caller has switched.
+- Review the [Cloudflare settings](../../src/kubernetes/policy/cloudflare.yaml)
+  in each zone. Compare the proposed write limit with observed traffic in
+  log mode before enabling blocking. Check the
+  [rate limit parameters](https://developers.cloudflare.com/waf/rate-limiting-rules/parameters/)
+  against the zone plan. Never publish a private wildcard to test Access.
+  Require identity and MFA before enabling any private edge route.
+  A direct tailnet connection bypasses Cloudflare.

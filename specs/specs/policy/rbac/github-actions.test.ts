@@ -12,10 +12,24 @@ const ANY_REPOSITORY = {
 };
 
 describe('github-actions', () => {
-    test('the github-actions group can create namespaces, and can neither list secrets nor exec into a pod anywhere', async () => {
+    test('the github-actions group reads namespaces and cannot write access grants, list secrets or exec', async () => {
         // Given - every namespace, and the cluster as a whole
         const namespaces = await kubectlList(['namespaces']);
         const questions: [string, Access][] = [
+            ['get namespaces', { ...ANY_REPOSITORY, resource: 'namespaces', verb: 'get' }],
+            ...['update', 'patch'].map((verb): [string, Access] => [
+                verb,
+                { ...ANY_REPOSITORY, resource: 'namespaces', verb },
+            ]),
+            ...['create', 'patch', 'update', 'delete'].map((verb): [string, Access] => [
+                `${verb} rolebindings`,
+                {
+                    ...ANY_REPOSITORY,
+                    group: 'rbac.authorization.k8s.io',
+                    resource: 'rolebindings',
+                    verb,
+                },
+            ]),
             ['create namespaces', { ...ANY_REPOSITORY, resource: 'namespaces', verb: 'create' }],
             [
                 'list secrets in every namespace',
@@ -42,9 +56,9 @@ describe('github-actions', () => {
         // When - the authorizer answers each question for the group
         const allowed = await review(questions.map(([, access]) => access));
 
-        // Then - only the namespace creation app-deployer grants, which proves the reviewer answers at all
+        // Then - only the namespace read app-deployer grants, which proves the reviewer answers at all
         expect(
             questions.filter((_, index) => allowed[index] === true).map(([label]) => label),
-        ).toStrictEqual(['create namespaces']);
+        ).toStrictEqual(['get namespaces']);
     });
 });

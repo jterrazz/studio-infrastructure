@@ -109,6 +109,19 @@ ships what is specific to it and borrows the rest.
 
 ## Alerts
 
+### host-admission-denied
+
+Why: an admission refusal can indicate either a broken release or an
+attempt to bypass a platform control.
+
+Respond: search VictoriaLogs for `"studio-audit admission-denied"` and
+correlate its timestamp with Deploy. The node filters the Kubernetes
+audit file every minute. Only the decision, time, status and hashes
+of actor, target and audit ID leave the source. The Mac holds 30 days
+under `~/studio/audit`. This copy shares the Mac and its trust boundary.
+A missing cursor after rotation stops forwarding. Investigate the gap
+before resuming. Verify with `systemctl status studio-audit.service`.
+
 Every rule links here. Compare the VM and the Mac separately, read the named culprit
 before acting, and confirm recovery on fresh samples, not on a cleared message. The
 generated index is [Alerts](../../../docs/reference/alerts.md); how to respond in general is

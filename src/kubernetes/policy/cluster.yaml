@@ -3,4 +3,7 @@ environments: [prod, staging]
 podSecurity:
   default: restricted
   exceptions:
-    telemetry: privileged
+    agents: privileged
+# hazard: release the file offsets before the new reader starts.
+rolloutAfter:
+  node-logs: otel-collector

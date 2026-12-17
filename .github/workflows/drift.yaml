@@ -69,6 +69,8 @@ jobs:
             -e "ansible_ssh_private_key_file=$CI_DEPLOY_KEY_FILE" >"$log" 2>&1 || rc=$?
           awk '/^TASK / {task=$0} /^changed: / {print task} /^studio-infrastructure +:/ {print} END {if (task) print task}' "$log" >> "$GITHUB_STEP_SUMMARY"
           if ((rc)); then
+            # invariant: show a static task name only. Module output can contain credentials.
+            awk '/^TASK \[[a-zA-Z0-9_ :.,-]+\]/ {task=$0} END {print task}' "$log"
             echo "::error::Site check failed. Reproduce with make deploy LAYER=check"
             exit "$rc"
           fi

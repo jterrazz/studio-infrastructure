@@ -27,9 +27,6 @@
 {{- $_ := set $routes (printf "%s-%s/%s" $name $env $entry) $names }}
 {{- end }}
 {{- end }}
-{{- if not (deepEqual (sortAlpha (dig "hosts" list $policy)) (sortAlpha (dig $name list $hosts))) }}
-{{- fail (printf "legacy hosts differ from the route grants for %s" $name) }}
-{{- end }}
 {{- with dig "repository" "" $policy }}
 {{- $repo := trimPrefix (printf "%s/" $names.github.owner) . }}
 {{- $_ := set $applicationRepos $repo (append (dig $repo list $applicationRepos) $name) }}
@@ -149,6 +146,10 @@ releases:
 {{- $external := or $unit.chart $unit.bundled }}
 {{- /* invariant: a unit starts after what it consumes; a cycle fails `helmfile template`. */}}
 {{- $needs := list }}
+{{- with dig "rolloutAfter" $unit.name "" $cluster }}
+{{- $prior := index $byName . | required (printf "unknown rollout predecessor %s" .) }}
+{{- $needs = append $needs (printf "%s/%s" $prior.namespace $prior.main) }}
+{{- end }}
 {{- range $consumed := dig "connections" "consumes" list $unit.manifest }}
 {{- $name := $consumed }}
 {{- if kindIs "map" $consumed }}{{ $name = dig "name" "" $consumed }}{{ end }}

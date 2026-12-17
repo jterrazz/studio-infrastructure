@@ -142,10 +142,11 @@ no second writer, so each deploy is a few seconds of 503 (measured at 15 to
 
 ## 5. The first deploy
 
-The application's pipeline renders, builds, scans and deploys. The first
-deploy creates the namespace `<app>-<env>`, labels it with its repository,
-application and environment, binds the application's identity inside it,
-and installs the release. Its Record appears in its namespace.
+Deploy the platform first. It creates each namespace from the instance
+list, sets the repository, application and environment labels, enforces
+restricted Pod Security and binds the repository there. The application
+pipeline reads its namespace and binding, verifies the signed release
+and installs it. Its Record appears in that namespace.
 
 ## Prove it
 

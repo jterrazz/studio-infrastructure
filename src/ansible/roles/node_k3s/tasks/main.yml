@@ -206,3 +206,6 @@
     enabled: true
     state: started
     daemon_reload: "{{ node_k3s_image_prune_units.changed }}"
+
+- name: Forward audit decisions
+  ansible.builtin.import_tasks: audit.yml

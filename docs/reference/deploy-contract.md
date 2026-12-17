@@ -71,7 +71,7 @@ identity itself determines its default namespace rights. The founder also create
 ## How a deploy authenticates
 
 With nothing stored. The deploy job's GitHub OIDC token, audience
-`studio-infrastructure`, is accepted by the API server for a workflow of a
+`studio-infrastructure`, is accepted by the API server for the SHA-pinned shared Deploy called by the Deploy workflow of a
 `jterrazz` repository running on `main` or on a `v*` tag, as the user
 `github:jterrazz/<repo>`
 ([the issuer rules](../../src/ansible/roles/node_k3s/templates/authentication.yaml.j2),

@@ -1,0 +1,17 @@
+---
+argument_specs:
+  main:
+    short_description: Validate platform dns inputs
+    options:
+      dns_zone:
+        type: str
+        required: true
+      dns_upstreams:
+        type: list
+        elements: str
+        required: true
+      platform_dns_coredns_private_zones_regexp:
+        type: str
+      kubeconfig:
+        type: path
+        required: true

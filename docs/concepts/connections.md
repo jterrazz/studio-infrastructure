@@ -169,4 +169,4 @@ A scrape is consent too. `scrape: /metrics` on an entry whose `to` names
   `network-policy.yaml`, proved by the chart's `connections_test.yaml` suite.
 - The baselines of every platform namespace: `src/kubernetes/charts/cluster/`.
 - The live proof that selectors match real pods:
-  `specs/specs/cluster/network-policies/selectors.test.ts`.
+  `specs/specs/policy/network-policies/selectors.test.ts`.

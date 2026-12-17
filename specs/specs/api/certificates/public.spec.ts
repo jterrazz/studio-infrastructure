@@ -4,7 +4,7 @@ import { certificateOf, publicHosts, SOUND_CERTIFICATE } from '../api.specificat
 
 describe('public', () => {
     test.each(publicHosts)(
-        '%s presents a trusted certificate that covers it, 15 days from expiry or more',
+        '%s presents a trusted certificate that covers it, more than 21 days from expiry',
         async (host) => {
             // Given - the host, asked over TLS from where the internet stands
             const certificate = await certificateOf(host);

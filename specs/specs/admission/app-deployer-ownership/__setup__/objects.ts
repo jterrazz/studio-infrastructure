@@ -20,23 +20,11 @@ export const appLabels = (app: string, environment: string): Record<string, stri
     'studio.jterrazz.com/environment': environment,
     'studio.jterrazz.com/tier': 'application',
 });
-export const OBSOLETE_LABELS = {
-    'studio.jterrazz.com/app': A,
-    'studio.jterrazz.com/scope': 'shared',
-    'studio.jterrazz.com/tier': 'application',
-};
 export const identity = (repository: string): string[] => [
     `--as=github:jterrazz/${repository}`,
     '--as-group=github-actions:jterrazz',
     '--as-group=system:authenticated',
 ];
-// invariant: a repository the upgrade test pairs with an app named apart from it
-// (charts/cluster/tests/fixtures/policy/applications.yaml, repositoryApplications); neither exists anywhere else.
-export const PAIRED = {
-    app: 'contract-probe-console',
-    repository: 'contract-probe-monorepo',
-};
-
 export const namespace = (name: string, labels: Record<string, string>): object => ({
     apiVersion: 'v1',
     kind: 'Namespace',

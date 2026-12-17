@@ -2,9 +2,9 @@
 # invariant: what may touch the node, named workload by workload. A pod asking for the host
 # network, PID or IPC namespace, a hostPath volume or a privileged container is
 # admitted in kube-system (k3s' own) and, elsewhere, only under the ServiceAccounts
-# below. Pod Security can only say this per namespace: services-telemetry has to be
+# below. Pod Security can only say this per namespace: services-agents has to be
 # `privileged` for node-exporter and the log collector, and without this policy
-# Grafana or VictoriaMetrics could take the node too (ADR-018).
+# any other account there could take the node too (ADR-018).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -16,7 +16,7 @@ spec:
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: [CREATE, UPDATE]
-        resources: [pods]
+        resources: [pods, pods/ephemeralcontainers]
         # value: the server's default, written so a re-apply finds nothing to change.
         scope: "*"
   variables:
@@ -28,14 +28,27 @@ spec:
         object.spec.?hostIPC.orValue(false) ||
         object.spec.?volumes.orValue([]).exists(v, has(v.hostPath)) ||
         variables.containers.exists(c, c.?securityContext.?privileged.orValue(false))
+    - name: exporter
+      expression: "object.spec.?serviceAccountName.orValue('') == 'node-exporter'"
+    - name: reader
+      expression: "object.spec.?serviceAccountName.orValue('') == 'node-logs'"
     - name: allowed
       expression: >-
         namespaceObject.metadata.name == 'kube-system' ||
-        (namespaceObject.metadata.name == 'services-telemetry' &&
-         object.spec.?serviceAccountName.orValue('default') in ['node-exporter', 'otel-collector'])
+        (namespaceObject.metadata.name == 'services-agents' &&
+         !object.spec.?hostIPC.orValue(false) &&
+         !variables.containers.exists(c, c.?securityContext.?privileged.orValue(false)) &&
+         (variables.exporter ||
+          (variables.reader && !object.spec.?hostNetwork.orValue(false) && !object.spec.?hostPID.orValue(false))) &&
+         object.spec.?volumes.orValue([]).all(v, !has(v.hostPath) ||
+           ((variables.exporter ? v.hostPath.path in ['/proc', '/sys', '/', '/var/lib/node-exporter/textfile']
+                                 : v.hostPath.path in ['/var/log', '/var/lib/studio/otelcol']) &&
+            (v.hostPath.path == '/var/lib/studio/otelcol' ||
+             variables.containers.all(c, c.?volumeMounts.orValue([]).all(m,
+               m.name != v.name || m.?readOnly.orValue(false)))))))
   validations:
     - expression: "!variables.touchesHost || variables.allowed"
-      messageExpression: "'pod ' + object.metadata.?name.orValue(object.metadata.?generateName.orValue('')) + ' asks for host access, which only node-exporter and otel-collector in services-telemetry may have'"
+      messageExpression: "'pod ' + object.metadata.?name.orValue(object.metadata.?generateName.orValue('')) + ' asks for host access, which only node-exporter and node-logs in services-agents may have'"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

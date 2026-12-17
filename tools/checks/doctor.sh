@@ -14,7 +14,8 @@ for tool in helm helmfile helm-diff helm-unittest k3d kubeconform shellcheck git
     case "$tool" in
         helm-diff | helm-unittest) cmd=(helm plugin list) ;;
         helm | helmfile | k3d) cmd=("$tool" version) ;;
-        actionlint | kubeconform) cmd=("$tool" -version) ;;
+        actionlint) cmd=("$tool" -version) ;;
+        kubeconform) cmd=("$tool" -v) ;;
         ansible-core) cmd=(ansible --version) ;;
         python) cmd=(python3 --version) ;;
         *) cmd=("$tool" --version) ;;

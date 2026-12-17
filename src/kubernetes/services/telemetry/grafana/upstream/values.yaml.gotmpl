@@ -1,3 +1,7 @@
+# invariant: the platform prepares the volume for uid 472 before the first start.
+initChownData:
+  enabled: false
+
 # invariant: only the operator writes the credentials. No Helm release stores them.
 admin:
   existingSecret: grafana-secrets

@@ -20,26 +20,26 @@
     - role: controller_secrets
       vars:
         controller_secrets_scope: site
-      tags: [always]
+      tags: [always, controller_secrets]
     - role: node_base
-      tags: [base]
+      tags: [base, node_base]
     - role: machine_orbstack
-      tags: [machine]
+      tags: [machine, machine_orbstack]
     - role: node_storage
-      tags: [storage]
+      tags: [storage, node_storage]
     - role: node_access
-      tags: [security]
+      tags: [security, node_access]
     - role: node_firewall
-      tags: [security, firewall]
+      tags: [security, firewall, node_firewall]
     - role: node_updates
-      tags: [security, updates]
+      tags: [security, updates, node_updates]
     - role: node_resolved
-      tags: [resolved]
+      tags: [resolved, node_resolved]
     - role: node_tailnet
-      tags: [tailscale]
+      tags: [tailscale, node_tailnet]
     - role: node_k3s
       vars:
         node_k3s_version: "{{ tools.k3s.version }}"
-      tags: [k3s]
+      tags: [k3s, node_k3s]
     - role: node_backup
-      tags: [backup]
+      tags: [backup, node_backup]

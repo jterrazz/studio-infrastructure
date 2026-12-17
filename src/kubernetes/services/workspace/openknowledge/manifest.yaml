@@ -62,14 +62,14 @@ runtime:
       # invariant: git asks gh for the GitHub credential, gh reads GH_TOKEN; the same helper serves
       # the startup task's clone and the server's sync.
       GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: "credential.https://github.com.helper"
+      GIT_CONFIG_KEY_0: "credential.https://github.com/jterrazz/studio-knowledge.git.helper"
       GIT_CONFIG_VALUE_0: "!gh auth git-credential"
       GIT_AUTHOR_NAME: "openknowledge"
       GIT_AUTHOR_EMAIL: "openknowledge@users.noreply.github.com"
       GIT_COMMITTER_NAME: "openknowledge"
       GIT_COMMITTER_EMAIL: "openknowledge@users.noreply.github.com"
-    # hazard: the token pushes to jterrazz/studio-knowledge; it is the founder's gh token, full
-    # scope, by his decision of 2026-12-13.
+    # hazard: the token pushes to jterrazz/studio-knowledge; replace the current full
+    # scope with repository contents read and write alone.
     secrets: [GH_TOKEN]
     hostAliases:
       "0.0.0.0": [openknowledge-server.services-workspace.svc.cluster.local]

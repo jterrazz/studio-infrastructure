@@ -43,7 +43,7 @@ first host rollout. The Kubernetes issuer assigns Watch to its own
 group. Deployment jobs need the repository's Deploy workflow and the
 shared Deploy pinned to a full commit. Rotate caller pins before
 activating this issuer. Pod Security defaults to restricted. The
-telemetry exception stays explicit in `policy/cluster.yaml`, with host
+agent exception stays explicit in `policy/cluster.yaml`, with host
 access limited to the two agent accounts. System load-balancer pods in
 `kube-system` require a separate exemption.
 
@@ -145,7 +145,7 @@ then, a line that mentions `orbctl`, `/mnt/mac` or `eth0` is correct.
 | Symptom | Likely cause | Where to look |
 | --- | --- | --- |
 | Every site answers 530 | the Mac or the VM is down | the external monitor, then the Mac |
-| Pods cannot resolve public names | an upstream resolver refuses | `specs/specs/host/dns/resolvers.test.ts`, [Operate](../guides/operate.md) |
+| Pods cannot resolve public names | an upstream resolver refuses | `specs/specs/node/dns/resolvers.test.ts`, [Operate](../guides/operate.md) |
 | A deploy from the Mac fights a CI deploy | two helmfile runs at once | never deploy locally while a CI deploy runs ([Release](../guides/release.md)) |
 | A stateful pod will not start after a rebuild | its volume directory is missing | [Repave the cluster](../guides/repave-the-cluster.md) |
 
@@ -154,5 +154,5 @@ then, a line that mentions `orbctl`, `/mnt/mac` or `eth0` is correct.
 - The playbooks and roles: `src/ansible/`.
 - The pinned versions of k3s and every tool: `versions.yaml`
   ([Versions](../reference/versions.md)).
-- What proves the node: the host contract in `specs/specs/host/`, run by
+- What proves the node: the host contract in `specs/specs/node/`, run by
   `make verify VANTAGE=node` and by every deploy.

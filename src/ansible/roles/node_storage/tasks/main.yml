@@ -3,7 +3,8 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    mode: "0755"
+    # hazard: the data link under /srv/studio must remain root-only on the VM.
+    mode: "{{ '0700' if item == '/srv/studio' else '0755' }}"
   loop:
     - /srv/studio
     - /var/lib/studio
@@ -29,7 +30,7 @@
     mode: "0700"
 
 # invariant: the files at the top of cli-proxy-api's volume, its OAuth logins, are 0600: they are
-# the estate's one Claude login (specs/specs/host/storage). The directory is read off the unit's manifest, so it follows
+# the estate's one Claude login (specs/specs/node/storage). The directory is read off the unit's manifest, so it follows
 # a path that moves.
 # hazard: cli-proxy-api writes a new login with its own mode; this puts it back on the next run.
 - name: Find the model login's files

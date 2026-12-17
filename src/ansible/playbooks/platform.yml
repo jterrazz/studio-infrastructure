@@ -20,9 +20,9 @@
       ansible.builtin.include_role:
         name: controller_secrets
         apply:
-          tags: [always]
+          tags: [always, controller_secrets]
       when: cloudflare_records_token is not defined
-      tags: [always]
+      tags: [always, controller_secrets]
 
     # invariant: the helmfile reads every file by a path relative to itself, all under
     # src/kubernetes, so that directory alone is staged; one directory per run, since a run from
@@ -35,27 +35,27 @@
     - name: Prepare the manifest tree
       ansible.builtin.import_role:
         name: platform_staging
-      tags: [always]
+      tags: [always, platform_staging]
     - name: Configure the bundled ingress controller
       ansible.builtin.import_tasks: "{{ playbook_dir }}/../../kubernetes/services/networking/traefik/hooks/converge.yml"
       tags: [cluster]
   roles:
     - role: platform_dns
-      tags: [cluster]
+      tags: [cluster, platform_dns]
     - role: controller_dns
-      tags: [cloudflare]
+      tags: [cloudflare, controller_dns]
     - role: platform_tools
       vars:
         platform_tools_helm_version: "{{ tools.helm.version }}"
         platform_tools_helm_diff_version: "{{ tools['helm-diff'].version }}"
         platform_tools_helmfile_version: "{{ tools.helmfile.version }}"
-      tags: [helm]
+      tags: [helm, platform_tools]
     - role: platform_releases
-      tags: [releases]
+      tags: [releases, platform_releases]
 
   post_tasks:
     - name: Remove this run's staging files
       ansible.builtin.import_role:
         name: platform_staging
         tasks_from: cleanup
-      tags: [always]
+      tags: [always, platform_staging]

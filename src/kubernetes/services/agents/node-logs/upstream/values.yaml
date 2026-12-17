@@ -1,0 +1,196 @@
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+# hazard: one node, one Deployment; a second node needs `mode: daemonset` (ADR-005).
+mode: deployment
+
+# value: 3, not 10 (ADR-013).
+revisionHistoryLimit: 3
+
+# hazard: one process holds file_storage's bolt DB, so a surged pod dies on the lock (ADR-005).
+rollout:
+  strategy: Recreate
+
+# invariant: the chart sets GOMEMLIMIT to 80% of limits.memory.
+resources:
+  requests:
+    cpu: 25m
+    memory: 192Mi
+  limits:
+    memory: 320Mi
+
+# hazard: the image's uid cannot read /var/log/pods, and fails by shipping nothing (ADR-005).
+securityContext:
+  runAsUser: 0
+  runAsGroup: 0
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+  seccompProfile:
+    type: RuntimeDefault
+extraVolumes:
+  - name: varlog
+    hostPath:
+      path: /var/log
+      type: Directory
+  # invariant: read offsets survive a pod replacement, off virtiofs (ADR-008).
+  - name: filestorage
+    hostPath:
+      path: /var/lib/studio/otelcol
+      type: Directory
+extraVolumeMounts:
+  - name: varlog
+    mountPath: /var/log
+    readOnly: true
+  - name: filestorage
+    mountPath: /var/lib/otelcol-file-storage
+
+# invariant: the preset's rules without the preset, which would put k8s_attributes in every pipeline.
+clusterRole:
+  create: true
+  rules:
+    - apiGroups: [""]
+      resources: ["pods", "namespaces"]
+      verbs: ["get", "watch", "list"]
+    - apiGroups: ["apps"]
+      resources: ["replicasets"]
+      verbs: ["get", "list", "watch"]
+
+fullnameOverride: node-logs
+ports:
+  otlp:
+    enabled: false
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+  # invariant: the collector's own counters (sent, failed, dropped per exporter), scraped by
+  # annotation like every pod (ADR-005).
+  metrics:
+    enabled: true
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "8888"
+
+alternateConfig:
+  extensions:
+    health_check:
+      endpoint: ${env:MY_POD_IP}:13133
+    file_storage:
+      directory: /var/lib/otelcol-file-storage
+      timeout: 10s
+
+  receivers:
+    file_log/audit:
+      include: [/var/log/studio-audit/*.log]
+      start_at: beginning
+      storage: file_storage
+      retry_on_failure:
+        enabled: true
+    # hazard: never /var/log/containers: the container operator parses this path layout only.
+    file_log:
+      include: [/var/log/pods/*/*/*.log]
+      exclude:
+        - /var/log/pods/services-agents_node-logs-*_*/opentelemetry-collector/*.log
+      # hazard: `beginning` is safe only with `storage:`; `end` drops what arrived while down.
+      start_at: beginning
+      storage: file_storage
+      retry_on_failure:
+        enabled: true
+      include_file_path: true
+      include_file_name: false
+      operators:
+        - type: container
+          id: container-parser
+          max_log_size: 102400
+
+  processors:
+    # value: the chart's guard, which these pipelines replaced: a file_log replay after downtime
+    # is when the collector's memory spikes.
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+
+    batch:
+      timeout: 5s
+      send_batch_size: 1024
+
+    # invariant: the underscore spellings fail config load below Collector 0.149.
+    k8s_attributes:
+      passthrough: false
+      # hazard: the default `from: connection` labels every tailed log as the collector's own.
+      pod_association:
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+      extract:
+        metadata:
+          - k8s.namespace.name
+          - k8s.pod.name
+          - k8s.container.name
+          - k8s.node.name
+          - k8s.deployment.name
+        # invariant: the `app` stream field is the workload's standard name; the manifest chart sets no bare
+        # `app` label (ADR-029).
+        labels:
+          - tag_name: app
+            key: app.kubernetes.io/name
+            from: pod
+
+    # hazard: openpanel-dashboard prints its whole environment, secrets included, on every server render
+    # (OpenPanel 2.3.0); none of the dump's lines reaches the store.
+    filter/drop-env-dumps:
+      error_mode: ignore
+      logs:
+        log_record:
+          - 'resource.attributes["k8s.container.name"] == "openpanel-dashboard" and IsMatch(body, "^(ENVS \\{|\\}|\\s+[A-Za-z0-9_]+: .*)$")'
+
+    # invariant: Traefik's access lines become fields (RequestHost, RequestPath, DownstreamStatus,
+    # Duration, KubernetesIngressRouteNamespace...), so a dashboard filters on them instead of
+    # unpacking every line it scans (ADR-027).
+    transform/traefik-access:
+      error_mode: ignore
+      log_statements:
+        - context: log
+          conditions:
+            - 'resource.attributes["k8s.container.name"] == "traefik" and IsMatch(body, "^\\{.*\"RequestPath\"")'
+          statements:
+            - 'merge_maps(attributes, ParseJSON(body), "upsert")'
+
+  exporters:
+    otlp_http/victoria-logs-pods:
+      # invariant: same store, its own stream fields: the one reason for a second exporter.
+      logs_endpoint: http://victoria-logs.services-telemetry.svc:9428/insert/opentelemetry/v1/logs
+      tls:
+        insecure: true
+      headers:
+        # hazard: unpinned, every attribute becomes a stream field.
+        VL-Stream-Fields: "k8s.namespace.name,k8s.pod.name,k8s.container.name,app"
+  service:
+    telemetry:
+      metrics:
+        readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: ${env:MY_POD_IP}
+                  port: 8888
+    extensions: [health_check, file_storage]
+    pipelines:
+      logs/audit:
+        receivers: [file_log/audit]
+        processors: [memory_limiter, batch]
+        exporters: [otlp_http/victoria-logs-pods]
+      logs/pods:
+        receivers: [file_log]
+        processors: [memory_limiter, k8s_attributes, filter/drop-env-dumps, transform/traefik-access, batch]
+        exporters: [otlp_http/victoria-logs-pods]

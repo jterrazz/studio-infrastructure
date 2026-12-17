@@ -87,8 +87,12 @@ flowchart LR
 
 ## Not in code
 
-- `GH_TOKEN` is the founder's own gh token, full scope, by his decision of 2026-12-13;
-  it pushes to `jterrazz/studio-knowledge`. In `/services/workspace/openknowledge`.
+- The Git helper matches the exact clone URL of `jterrazz/studio-knowledge`.
+  The founder still needs to replace the broad `GH_TOKEN` in
+  `/services/workspace/openknowledge` with a fine-grained token granting
+  contents read and write to that repository alone. The helper limits
+  where Git offers the credential. Only replacement reduces the rights
+  of the token held by the process.
 - `WEB_HTPASSWD` is the editor's htpasswd line (`htpasswd -nB founder`, bcrypt), in the
   same folder; the password stays with the founder.
 - The image tag is `<npm version>-<revision>`. A change to the Dockerfile ships as a

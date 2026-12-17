@@ -33,11 +33,6 @@ export const POLICY_DENIAL =
     'denied: an app NetworkPolicy dials named peers or the public internet, never a private address range (an app granted `records` also dials port 6443)';
 // invariant: the API server's own refusal of a Record its schema judges (crds/record.yaml), before admission.
 export const RECORD_INVALID = `refused: The Record "${A}" is invalid: `;
-export const RESERVED_DENIAL =
-    'denied: an app namespace is never default, kube-*, host or services-*';
-export const NAMING_DENIAL =
-    'denied: an app namespace is <app>-<environment>, as its studio.jterrazz.com/ labels state';
-
 // invariant: a request is the kubectl arguments after the verb's own, and the manifest it sends, if any.
 export type Request = { args: string[]; as?: string; manifest?: object };
 // invariant: what an app repository does, the request it sends, and what admission answers.
@@ -48,7 +43,7 @@ export const create = (manifest: object): Request => ({
     manifest,
 });
 
-// invariant: the RoleBinding a's deploy grants itself, under its own name: its namespaced writes
+// invariant: the RoleBinding the platform grants a, under its own name: its namespaced writes
 // reach admission only through it.
 const DEPLOY_BINDING = {
     ...binding(NS_A, 'app-namespace-admin', `github:jterrazz/${A}`),

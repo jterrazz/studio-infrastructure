@@ -97,7 +97,7 @@ jobs:
           set -euo pipefail
           node=$(awk '/ansible_host:/ {print $2; exit}' ../src/ansible/inventories/tailnet.yml)
           export HOST_SHELL="ssh -i $CI_DEPLOY_KEY_FILE -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$GITHUB_WORKSPACE/src/ansible/inventories/known_hosts -o IdentitiesOnly=yes -o LogLevel=ERROR -o ControlMaster=auto -o ControlPath=$RUNNER_TEMP/ssh-%C -o ControlPersist=120 root@$node"
-          npx vitest --run --no-file-parallelism specs/host
+          npx vitest --run --no-file-parallelism specs/node
 
       - name: Remove the SSH deploy key
         if: always()
