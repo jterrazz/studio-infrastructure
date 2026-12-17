@@ -1,5 +1,5 @@
 ---
-- name: Render the issuer for synthetic admission tests
+- name: Render the issuer for local OpenID Connect discovery
   hosts: localhost
   connection: local
   gather_facts: false

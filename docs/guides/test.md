@@ -49,7 +49,7 @@ the application's own CI
 | a chart's test inputs | `charts/manifest/ci/<scenario>-values.yaml` | the Helm `ci/` convention, kubeconform |
 | the contract the chart offers | `charts/manifest/values.schema.json` | the schema, enforced at every render |
 | a unit's own config or rules | `<unit>/tests/` (`*.test.sh`, `*.cases.yaml`) | bash, the alert replayer |
-| a script | `tools/tests/` | bash, synthetic inputs |
+| a script | the owning tool’s `tests/` folder | bash, synthetic inputs |
 | an Ansible role | `src/ansible/roles/<role>/tests/` | ansible-playbook on synthetic inputs, bash |
 | the helmfile's ordering | `src/kubernetes/tests/helmfile-passes.test.sh` | bash |
 | the live platform | `specs/specs/` | vitest on `@jterrazz/test` |
@@ -147,6 +147,13 @@ restarts its own k3d server, checks the namespace UID and fetches the same
 page again. This proves the probe workloads recover. Real services need
 their own credentials and their own data.
 
+After the cold start, a local issuer serves discovery and a public key
+on the private Docker network. The API server loads the rendered claim
+rules with the fixture issuer and CA. Four signed identities must reach
+their own user and group. Nine rejected identities must return HTTP 401,
+including a wrong audience, a different workflow and a topic branch.
+A timeout or a missing API permission fails the test.
+
 The Upgrade test is a job of the Check workflow. It creates a k3d cluster at
 the production k3s version and runs the real `platform.yml` twice: from the
 base tree (the pull request's base, the commit before a push, or a
@@ -162,7 +169,7 @@ dispatched `base`), then from this one
   syncs and no certificate issues, so `platform_helm_wait: false` keeps Helm
   from waiting.
 
-It runs only when the change can move the platform (`versions.yaml`,
+It runs only when the change can move the platform (`Makefile`, `tools/`, `versions.yaml`,
 `src/ansible/`, `src/kubernetes/`, `specs/`, the workflows); a manual run
 always runs it.
 

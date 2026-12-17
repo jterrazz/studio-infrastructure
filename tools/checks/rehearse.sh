@@ -89,8 +89,8 @@ safe_deploy "$work/base" -e grafana_admin_password=ci-dummy --skip-tags cloudfla
 safe_deploy . -e platform_cluster_values=charts/cluster/tests/fixtures/policy/applications.yaml --skip-tags cloudflare
 safe_deploy . --skip-tags cluster,cloudflare,helm,releases --check
 (cd src/ansible && ansible-playbook -i localhost, playbooks/issuer.yml -e "output=$work")
-tools/checks/identity.sh "$name" "$work/authentication.yaml"
 (cd specs && STUDIO_REHEARSAL=k3d npx vitest --run --no-file-parallelism specs/policy specs/admission)
 tools/checks/isolation.sh "$name"
 tools/checks/cold-start.sh "$name"
+tools/checks/identity.sh "$name" "$work/authentication.yaml"
 tools/checks/node.sh

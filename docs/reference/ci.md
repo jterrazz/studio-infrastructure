@@ -54,7 +54,7 @@ alert engine and, for platform changes, a disposable cluster.
 | Docs | `make check-docs` | the manual's layout, prose, comments, names, no credential |
 | Specs | `make check-specs` | the platform contract's own project |
 | Ansible | `make check-ansible` | the roles and both playbooks |
-| Kubernetes | `make check-charts check-alerts check-reference test-alert-engine` | both charts, the catalog, the names, every alert rule on synthetic series, the generated reference pages, the alert engine in containers |
+| Kubernetes | `make check-charts check-alerts check-reference test` | both charts, the catalog, the names, every alert rule on synthetic series, the generated reference pages, the alert engine and recovery tests in containers |
 | Secrets | `make check-secrets` | no credential in the tree |
 | Upgrade test | `platform.yml` on a throwaway k3d cluster: the base tree, then this one | the releases apply over the previous tree, and the cluster and admission contracts hold ([ADR-021](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md)) |
 
@@ -62,14 +62,15 @@ Scripts and Kubernetes use an isolated Docker configuration to pull
 public test images. A registry login on the runner can fail before
 PostgreSQL or Grafana even starts.
 
-The plan says the platform changed when the diff touches `versions.yaml`,
+The plan says the platform changed when the diff touches `Makefile`, `tools/`, `versions.yaml`,
 `src/ansible/`, `src/kubernetes/`, `specs/` or one of Main, Check, Deploy, Images and Watch. A
 manual run always says so. A change confined to `docs/` and `warn.yaml` runs the tree checks alone. A README
 under `src/kubernetes/` counts as a platform change too.
 
-The upgrade test proves that releases apply, never that pods start. It runs
-at the production k3s version, with dummy secrets, and nothing leaves the
-runner.
+The upgrade test runs at the production k3s version with synthetic
+credentials. It checks release installation, network isolation, cold
+start of the probes and signed identities against a local issuer.
+The full services need live data and credentials.
 
 ## Reading Main
 
