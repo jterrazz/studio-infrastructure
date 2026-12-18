@@ -13,6 +13,8 @@ Revised 2026-12-16 to retire old hostnames at client cutover.
 
 Revised 2026-12-17 for one namespace per service (ADR-045).
 
+Revised 2026-12-18 to follow XDG on the cluster Mac.
+
 ## Context
 
 ADR-023 had been revised five times, each revision one more name. Three
@@ -38,7 +40,11 @@ downtime for it.
   `/host`, `/services/<capability>/<service>` and `/applications/<app>`;
   Grafana folders `Host`, `Services/<capability>/<service>` and
   `Applications/<app>`.
-- **Persistent data lives under `/srv/studio`**, in
+- **The Mac separates data, configuration and state.** The account keeps
+  volumes, exports and snapshots in `~/.local/share/studio-infrastructure`,
+  credentials in `~/.config/studio-infrastructure/.env` (0600) and audit
+  logs in `~/.local/state/studio-infrastructure`. Each directory is 0700.
+- **The VM links `/srv/studio/volumes` to the Mac volumes**, in
   `volumes/services/<capability>/<service>/<volume>` and
   `volumes/applications/<app>/<environment>/<volume>`, with the snapshots
   (`backups/`) and the nightly exports (`exports/`) beside them on the same

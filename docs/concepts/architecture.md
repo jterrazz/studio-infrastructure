@@ -32,7 +32,7 @@ flowchart TB
         traefik --> applications["Applications"]
       end
     end
-    disk[("~/studio: volumes, backups")]
+    disk[("~/.local/share/studio-infrastructure: volumes, backups")]
   end
 
   edge -- "tunnel dialled from inside" --- tunnel

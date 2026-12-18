@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-18 to keep `studio-host` outside the checkout.
+
 Revised 2026-12-16: the list is `group_vars/all/deploy-secrets.yml`, read by the `controller_secrets` role, and the registry has a push pair and a pull pair.
 
 Written 2026-10-24 from the comments in `group_vars`, `src/ansible/roles/secrets`,
@@ -30,7 +32,7 @@ release Secrets and `helm get values`.
   before any role runs, failing on a missing key before anything deploys.
   Each folder is fetched explicitly, never recursively, so short key names
   can repeat; `scope: site` entries (the Tailscale pair) are fetched only by
-  `site.yml`. The universal-auth identity comes from the environment (`.env`
+  `site.yml`. The `studio-host` universal-auth identity comes from the environment (`~/.config/studio-infrastructure/.env`
   or GitHub secrets) and is kept as a fact, because the in-cluster operator
   needs it and it cannot come from Infisical itself.
 - **The fetch is an `include_role`**, not a `roles:` entry with `when:`: a

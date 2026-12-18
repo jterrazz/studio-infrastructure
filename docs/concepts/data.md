@@ -24,7 +24,7 @@ that says who owns it, and survives the deletion of everything above it
 
 ```mermaid
 flowchart TB
-  subgraph mac["The Mac's disk: ~/studio (0700)"]
+  subgraph mac["The Mac's disk: ~/.local/share/studio-infrastructure (0700)"]
     volumes["volumes/<br/>services/<capability>/<service>/<volume><br/>applications/<app>/<environment>/<volume>"]
     backups["backups/ monthly snapshots<br/>exports/ one folder per night"]
   end

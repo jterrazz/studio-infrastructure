@@ -9,6 +9,11 @@
     that:
       - node_k3s_volumes.stat.islnk
       - node_k3s_volumes.stat.lnk_source.startswith('/mnt/mac/Users/')
+      - node_k3s_volumes.stat.lnk_source.endswith('/.local/share/studio-infrastructure/volumes')
+
+- name: Locate the Mac state directory
+  ansible.builtin.set_fact:
+    node_k3s_state: "{{ node_k3s_volumes.stat.lnk_source | dirname | dirname | dirname }}/state/studio-infrastructure"
 
 - name: Reserve the audit directories
   ansible.builtin.file:
@@ -17,7 +22,8 @@
     mode: "0700"
   loop:
     - /var/log/studio-audit
-    - "{{ node_k3s_volumes.stat.lnk_source | dirname }}/audit"
+    - "{{ node_k3s_state }}"
+    - "{{ node_k3s_state }}/audit"
 
 - name: Install the audit metadata filter
   ansible.builtin.copy:
@@ -35,11 +41,12 @@
       After=k3s.service
       [Service]
       Type=oneshot
+      Environment="STUDIO_AUDIT_ARCHIVE={{ node_k3s_state }}/audit"
       ExecStart=/usr/bin/python3 -I /usr/local/lib/studio-audit.py
       UMask=0077
       NoNewPrivileges=yes
       ProtectSystem=strict
-      ReadWritePaths=/var/log/studio-audit {{ node_k3s_volumes.stat.lnk_source | dirname }}/audit
+      ReadWritePaths=/var/log/studio-audit {{ node_k3s_state }}/audit
       PrivateTmp=yes
       ProtectHome=yes
       ProtectKernelModules=yes

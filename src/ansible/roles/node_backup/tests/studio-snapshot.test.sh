@@ -8,7 +8,7 @@ mkdir -p "$root"/{volumes/{applications,services},bin,textfile}
 # invariant: the generated script resolves FIXTURE at runtime.
 # shellcheck disable=SC2016
 sed -e 's|^data=.*|data="$FIXTURE/volumes"|' \
-    -e 's|/mnt/mac/Users/\*/studio/volumes|"$FIXTURE/volumes"|' \
+    -e 's|/mnt/mac/Users/\*/.local/share/studio-infrastructure/volumes|"$FIXTURE/volumes"|' \
     -e 's|/usr/local/bin/k3s-killall.sh|stop|' \
     -e 's|^textfile=.*|textfile="$FIXTURE/textfile"|' \
     -e 's|{{ backup_snapshot_keep }}|3|' \

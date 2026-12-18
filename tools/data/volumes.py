@@ -84,7 +84,7 @@ def main():
     orb = ["orb", "-m", names["cluster"]["node"], "-u", "root"]
     # invariant: roles/node_base links the VM to this Mac user's volume tree. The user owns the bytes.
     mount = Path("/srv/studio/volumes")
-    share = Path.home() / "studio/volumes"
+    share = Path.home() / ".local/share/studio-infrastructure/volumes"
     target = subprocess.check_output([*orb, "readlink", mount], text=True).strip()
     if target != "/mnt/mac" + str(share):
         raise ValueError("Wrong Mac share")

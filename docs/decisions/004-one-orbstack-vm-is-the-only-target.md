@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-05-11
 
-Revised 2026-12-16: the tailnet inventory is `tailnet.yml`, and the data root is `/srv/studio/volumes`, linked to `~/studio/volumes` on the Mac.
+Revised 2026-12-16: the tailnet inventory is `tailnet.yml`, and the data root is `/srv/studio/volumes`, linked to `~/.local/share/studio-infrastructure/volumes` on the Mac.
 
 Revised 2026-12-15: the upstreams are `dns_upstreams` (1.1.1.1, 8.8.8.8); Quad9 refuses this network ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)).
 
@@ -11,6 +11,8 @@ Written 2026-10-24 from the comments in `src/ansible/` (inventories, `site.yml`,
 roles base, resolved and tailscale) that this record replaces. The Hetzner
 target was destroyed on 2026-05-11 (a23066f, b29f250); Pulumi, which had
 created the VM since, was deleted on 2026-08-30 (ab4917d).
+
+Revised 2026-12-18 for the Mac paths in ADR-045.
 
 ## Context
 
@@ -65,7 +67,7 @@ no provisioning state and no `target` branch anywhere.
   concept), so group_vars and selectors stay portable.
 - **Data lives on the Mac.** `/srv/studio/volumes`, the root of every
   persistent PV, is a symlink into OrbStack's share of the Mac home
-  (`~/studio/volumes`), created by `deploy.sh` before the VM, so the data
+  (`~/.local/share/studio-infrastructure/volumes`), created by `deploy.sh` before the VM, so the data
   survives `make destroy CONFIRM=studio-infrastructure`.
 - **The records Pulumi made are converged by the platform deploy**
   (`dns_records`, see [the private-hostnames record](012-private-hostnames-are-wildcard-zones.md)).

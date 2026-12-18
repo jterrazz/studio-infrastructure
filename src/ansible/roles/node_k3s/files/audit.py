@@ -84,5 +84,5 @@ if __name__ == "__main__":
     collect(
         Path("/var/lib/rancher/k3s/server/logs"),
         Path("/var/log/studio-audit"),
-        volumes.parent / "audit",
+        Path(os.environ["STUDIO_AUDIT_ARCHIVE"]),
     )

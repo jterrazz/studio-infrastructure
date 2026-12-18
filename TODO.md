@@ -43,6 +43,13 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 
 ## Standing work
 
+- **Separate the operator from `studio-host`.** The founder accepted the
+  [shared identity](docs/concepts/security.md#what-the-gates-do-not-cover)
+  on 2026-12-18. Revisit [PR 38](https://github.com/jterrazz/studio-infrastructure/pull/38)
+  with Infisical Pro path roles or a second infrastructure project. Prove
+  workload sync and registry pulls still work while the operator cannot
+  read `/host` or the registry push account. Moving the age key out of
+  Infisical in the offsite work below removes most of the risk.
 - **Keep the age recovery key and an immutable copy offsite.** Deferred by
   the founder on 2026-12-17. Keep the key outside Infisical in the owner’s
   password manager with an offline copy. Upload encrypted nightly exports

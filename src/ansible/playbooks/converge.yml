@@ -12,7 +12,7 @@
           - ansible_connection == 'community.docker.docker'
     - name: Supply a disposable mount point
       ansible.builtin.file:
-        path: "/mnt/mac/Users/{{ lookup('env', 'USER') }}/studio/volumes"
+        path: "/mnt/mac/Users/{{ lookup('env', 'USER') }}/.local/share/studio-infrastructure/volumes"
         state: directory
         mode: "0700"
   roles:

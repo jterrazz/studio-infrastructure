@@ -72,8 +72,7 @@ flowchart LR
 
 | Identity | Held by | Can read |
 | --- | --- | --- |
-| the deploy's machine identity | `.env` on the Mac, this repository's GitHub secrets | the whole `studio-infrastructure` project |
-| the operator's credentials | a Secret in `secrets-infisical`, written by the deploy | what each `InfisicalSecret` asks, checked by admission for applications |
+| `studio-host` | `~/.config/studio-infrastructure/.env` on the Mac, this repository's GitHub secrets and the operator's Secret in `secrets-infisical` | all of `studio-infrastructure` and the registry accounts in `studio-ci` |
 | `studio-ci` | nobody: federated from GitHub for `main` and version tags | the registry accounts and CI warning webhook |
 
 The founder never hands a secret's value to an agent. During the migration
@@ -85,12 +84,12 @@ value.
 Every backup is encrypted to a public key committed in this repository. The
 private half, `BACKUP_AGE_IDENTITY`, lives in Infisical `/host` and nowhere
 on the node ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)).
-The public key alone cannot decrypt a backup. Protect the operator
-identity too, since its scope determines what a compromised node could fetch. The cost: today Infisical
-is the only copy of that key. Losing the Infisical account would lose the
-key to every backup. Exporting the secrets and escrowing that key outside any
-service it protects is planned with the offsite backup
-([TODO.md](../../TODO.md)).
+A compromised operator could use `studio-host` to read that key directly.
+Admission limits the folders applications can request, but the free plan
+offers no path-scoped roles and both project slots are in use. The founder
+[accepts that risk](security.md#what-the-gates-do-not-cover) for now.
+Moving the key out of Infisical as part of [offsite recovery](../../TODO.md)
+would protect past backups even if the operator credentials leaked.
 
 ## What was rejected
 
@@ -116,8 +115,7 @@ service it protects is planned with the offsite backup
 - **A managed Secret is deleted by hand.** The operator does not recreate it
   until its `InfisicalSecret` changes; the gesture is in
   [Rotate a credential](../guides/rotate-a-credential.md).
-- **The operator can read more than it needs.** One identity serves every
-  unit, and it can read the push account beside the pull account. Narrowing
+- **The operator can read more than it needs.** `studio-host` can read the push account beside the pull account. Narrowing
   it is open work ([TODO.md](../../TODO.md)).
 
 ## Where it lives

@@ -24,8 +24,8 @@ cold deploy plus every application's rebuild.
 ```mermaid
 flowchart TB
   subgraph MAC["The Mac (survives)"]
-    D[("~/studio/volumes<br/>volumes on the share")]
-    B[("~/studio/backups, ~/studio/exports")]
+    D[("~/.local/share/studio-infrastructure/volumes<br/>volumes on the share")]
+    B[("~/.local/share/studio-infrastructure/backups, ~/.local/share/studio-infrastructure/exports")]
     R["zot's blobs<br/>(a volume like the others)"]
   end
 
@@ -38,7 +38,7 @@ flowchart TB
   D -. "symlink /srv/studio/volumes" .-> VM
 ```
 
-- **Survives:** every volume under `~/studio/volumes`, the backups and the
+- **Survives:** every volume under `~/.local/share/studio-infrastructure/volumes`, the backups and the
   registry's blobs, all on the Mac.
 - **Lost and rebuilt by the deploy:** k3s and every platform release.
 - **Lost and rebuilt by each application's CI:** every application release.

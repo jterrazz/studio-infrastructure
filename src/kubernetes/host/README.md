@@ -118,7 +118,7 @@ Respond: search VictoriaLogs for `"studio-audit admission-denied"` and
 correlate its timestamp with Deploy. The node filters the Kubernetes
 audit file every minute. Only the decision, time, status and hashes
 of actor, target and audit ID leave the source. The Mac holds 30 days
-under `~/studio/audit`. This copy shares the Mac and its trust boundary.
+under `~/.local/state/studio-infrastructure/audit`. This copy shares the Mac and its trust boundary.
 A missing cursor after rotation stops forwarding. Investigate the gap
 before resuming. Verify with `systemctl status studio-audit.service`.
 
@@ -139,7 +139,7 @@ is back above 10% and stays there.
 
 Why: the Mac's disk holds every volume and every backup, so under 10% free threatens the data and its only copies at once. This rule sent 2,299 notifications in October 2026: the risk is real, not theoretical.
 
-Respond: on the Mac, compare `~/studio/volumes` with `~/studio/backups`. Check
+Respond: on the Mac, compare `~/.local/share/studio-infrastructure/volumes` with `~/.local/share/studio-infrastructure/backups`. Check
 signews-api's `main.sqlite.bak-*` files for growth. Never delete a volume
 directory to make room.
 

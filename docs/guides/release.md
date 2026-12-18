@@ -59,7 +59,7 @@ runner's own session: a change under a host role ships with `make deploy`.
 
 What CI needs to deploy: it joins the tailnet as a tagged device, runs
 Ansible over SSH with `CI_DEPLOY_SSH_PRIVATE`, and hands the play the
-Infisical identity that fetches every other secret
+`studio-host` identity that fetches every other secret
 ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
 
 ## 2. Publish the chart

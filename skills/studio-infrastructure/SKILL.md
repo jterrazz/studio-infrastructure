@@ -72,8 +72,8 @@ orb -m studio-infrastructure -u root kubectl get pod -A   # cluster access from 
   volume, data directory and Infisical folder (ADR-045).
 - **Never spell a namespace, a secrets folder or a volume root by hand**: they
   derive from `src/kubernetes/charts/manifest/files/names.yaml`.
-- **Never commit a secret**: Infisical holds them; `.env` holds only the
-  identity that reads it.
+- **Never commit a secret**: Infisical holds them; `~/.config/studio-infrastructure/.env` holds only the
+  `studio-host` credentials.
 - **Never change a unit's name, capability, volume name or `storage.<v>.path`
   without moving its data**: they address live data, and `path` is always
   written, never derived.

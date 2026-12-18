@@ -120,7 +120,7 @@ make help      # every other gesture
 ```
 
 Start with `make check`. Run the [local deploy](docs/guides/release.md)
-on the cluster Mac with its Infisical identity in `.env` and the volume
+on the cluster Mac with `studio-host` credentials in `~/.config/studio-infrastructure/.env` and the volume
 directories prepared. The VM can be created before secrets are validated.
 
 ## Where to go next

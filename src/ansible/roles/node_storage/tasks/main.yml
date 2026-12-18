@@ -14,7 +14,7 @@
 # tools/deliver/deploy.sh creates, so the data survives `make destroy`.
 - name: Link /srv/studio/volumes to the Mac data directory
   ansible.builtin.file:
-    src: "/mnt/mac/Users/{{ node_storage_owner | default(lookup('env', 'USER')) }}/studio/volumes"
+    src: "/mnt/mac/Users/{{ node_storage_owner | default(lookup('env', 'USER')) }}/.local/share/studio-infrastructure/volumes"
     dest: /srv/studio/volumes
     state: link
     force: true
@@ -25,7 +25,7 @@
 # write beneath it (proven 2026-12-15, uids 0, 472, 999, 65532, before it was applied).
 - name: Keep the Mac data root to its owner
   ansible.builtin.file:
-    path: "/mnt/mac/Users/{{ node_storage_owner | default(lookup('env', 'USER')) }}/studio"
+    path: "/mnt/mac/Users/{{ node_storage_owner | default(lookup('env', 'USER')) }}/.local/share/studio-infrastructure"
     state: directory
     mode: "0700"
 

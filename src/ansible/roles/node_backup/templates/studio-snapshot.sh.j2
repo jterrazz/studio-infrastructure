@@ -7,7 +7,7 @@ set -euo pipefail
 umask 077
 
 data=$(readlink -e /srv/studio/volumes)
-[[ "$data" == /mnt/mac/Users/*/studio/volumes && -d "$data/services" && -d "$data/applications" ]]
+[[ "$data" == /mnt/mac/Users/*/.local/share/studio-infrastructure/volumes && -d "$data/services" && -d "$data/applications" ]] || exit 1
 mountpoint -q /mnt/mac
 out="$(dirname "$data")/backups"
 archive="$out/snapshot-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"

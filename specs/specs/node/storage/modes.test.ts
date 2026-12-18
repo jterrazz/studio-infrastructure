@@ -9,6 +9,17 @@ const DATA_ROOT = '/srv/studio/volumes/..';
 const MODEL_LOGIN = '/srv/studio/volumes/services/ai/cli-proxy-api/data';
 
 describe('modes', () => {
+    test('the volume link points into the Mac data directory', async () => {
+        // Given - the path the node resolves through the Mac share
+        const link = await onHost(['readlink', '-e', '/srv/studio/volumes']);
+
+        // Then - only the account name varies between Macs
+        expect(link.code).toBe(0);
+        expect(link.stdout.trim()).toMatch(
+            /^\/mnt\/mac\/Users\/[^/]+\/\.local\/share\/studio-infrastructure\/volumes$/u,
+        );
+    });
+
     test("the Mac data root is its owner's alone", async () => {
         // Given - the mode the node reads through the Mac share (roles/node_storage keeps it)
         const root = await onHost(['stat', '-L', '-c', '%a', DATA_ROOT]);
