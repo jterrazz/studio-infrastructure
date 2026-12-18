@@ -214,6 +214,44 @@ both by hand in the Cloudflare zone:
 Delete the TXT too: left alone, it keeps claiming the name, and a later route
 on the same host is published over a record external-dns believes it owns.
 
+## CI runners
+
+On the agents' Mac, sign in as the account that owns the LaunchAgent.
+It starts at login after a reboot. In the affected repository, open
+Actions and check which jobs are queued and which have started.
+
+1. For hosted recovery, set the Actions repository variable
+   `STUDIO_RUNNER` to `ubuntu-latest`. It applies to new runs. Cancel
+   only an unstarted check and start a fresh run. Let an active release
+   finish on its current runners before maintenance.
+2. Check the service and its event log. If jobs need the old labels,
+   restore service first. Wait until no VM is busy before a restart.
+
+```bash
+cd ~/.config/studio-ci-runner
+service="gui/$(id -u)/com.jterrazz.studio-ci-runner"
+launchctl print "$service" | grep 'state ='
+tail events.log
+launchctl kickstart -k "$service"
+```
+
+3. To rebuild the guest from the retained image and seed, unload the
+   idle service. Check the credential file has mode 600 without reading
+   it. Keep the network filter and the seed beside the disk.
+
+```bash
+cd ~/.config/studio-ci-runner
+test "$(stat -f %Lp hosts.yml)" = 600
+launchctl bootout "gui/$(id -u)/com.jterrazz.studio-ci-runner"
+(cd vm && ./rebuild && python3 probe.py)
+launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.jterrazz.studio-ci-runner.plist
+```
+
+4. Expect `PROVISIONED`, then `READY` and `TESTED`. Restore
+   `STUDIO_RUNNER` to `studio-vm` only for a registered private app.
+   Check the next pull request and release in Actions. Each job must
+   show its own runner name and a matching disk removal in the log.
+
 ## Prove it
 
 The cluster is back when the three readings of step 2 are quiet and the

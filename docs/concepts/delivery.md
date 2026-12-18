@@ -20,6 +20,25 @@ ship ten times a day without a commit here. The published chart is the hinge:
 the platform versions a contract, each application pins the version it has
 proved itself against, and neither waits for the other.
 
+## CI runners
+
+Public repositories use GitHub-hosted runners. A public pull request can
+change the workflow that runs it. No public repository gets a runner on
+the agents' Mac. Private applications use a temporary Linux VM there to
+save the account's included minutes. Privileged Docker builds and k3d
+rehearsals belong off the production node. A future iOS build needs a
+macOS VM on a Mac.
+
+The Mac asks GitHub for a just-in-time runner for one private repository
+after a job queues. Each job boots its own disposable disk over a clean
+image. No host directory is mounted. A user-mode network blocks access
+to the Mac and private networks. A deployment joins the tailnet inside
+the guest with the job's identity. The registration credential stays on
+the Mac. The guest and its writable disk go away after one job.
+
+An offline runner leaves a job queued. [Recover a runner](../guides/operate.md#ci-runners)
+before retrying a release.
+
 ## Road one: the platform
 
 ```mermaid
