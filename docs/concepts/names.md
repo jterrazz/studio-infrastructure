@@ -51,6 +51,10 @@ Traefik runs in `kube-system`. Grafana's data uses `/var/lib/studio/volumes`
 in the VM. For applications the final component is the manifest path, which
 can span several directories.
 
+Each service has a namespace of its own, so its quota, its pod security
+level and its Secrets stop at its edge. A service and an application may
+share a prefix; rendering and admission refuse only an exact collision.
+
 The patterns are data, in
 `src/kubernetes/charts/manifest/files/names.yaml`. The manifest chart, helmfile, Ansible and scripts read it. Admission
 also constrains paths and namespace shapes. `make check` compares the tree and the generated catalog with it.
@@ -111,7 +115,36 @@ here so that nobody "fixes" one.
 | Traefik in `kube-system` | the bundled controller and its shared middlewares | k3s bundles and runs it there; the unit declares its connections all the same |
 | Infisical project `studio-ci` | a second project beside the mirrored tree | a separate project is the cleanest boundary for an identity federated from GitHub |
 
-The two Macs also carry names that predate the rule. Their new names are
+## Two machines, two path conventions
+
+The same data is named twice, once by each operating system's own rule.
+
+| Where | Convention | Paths |
+| --- | --- | --- |
+| The Mac | XDG, under the account's home | data in `~/.local/share/studio-infrastructure`, credentials in `~/.config/studio-infrastructure/.env`, audit logs in `~/.local/state/studio-infrastructure` |
+| The VM | the Linux hierarchy | persistent data under `/srv/studio`, node-local data under `/var/lib/studio` |
+
+On the Mac the three directories separate what is backed up, what is secret
+and what is disposable, and nothing sits in a checkout. In the VM `/srv`
+says the data is served by this machine and outlives it, `/var/lib` that a
+rebuild erases it ([Data](data.md)).
+
+## Names outside the tree
+
+Objects in a console follow the same idea: the name says the job
+([Outside the repository](outside.md)).
+
+| Object | Pattern | Examples |
+| --- | --- | --- |
+| A vendor API token | `studio-<job>` | `studio-dns`, `studio-certificates` |
+| A tailnet trust credential | `studio-ci-<subject>` | `studio-ci-main`, `studio-ci-deploy` |
+| A tailnet tag | `tag:<role>` | `tag:cluster`, `tag:ci-deploy` |
+| An Infisical identity | `studio-<reader>` | `studio-host`, `studio-ci` |
+| A heartbeat | what it proves alive | **Alerting**, **Infrastructure** |
+| A Slack channel | `alerts-<severity>` | `alerts-critical`, `alerts-warning` |
+
+The two Macs carry names that predate the rule. The tailnet policy already
+calls them by role (`cluster-host`, `agent-mac`). Their device names are
 decided (`studio-nucleus` for the cluster Mac, `studio-vm-linux` for the
 agents' Mac) and the rename is deferred work in [TODO.md](../../TODO.md).
 

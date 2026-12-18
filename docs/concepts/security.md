@@ -49,7 +49,7 @@ to running settings, executable checks and the exceptions on this machine.
 | --- | --- | --- | --- | --- |
 | No public address | nothing on the internet can open a connection to the node | the VM is reachable from the Mac and the tailnet alone | [ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md) | `api/boundary/internet.spec.ts` |
 | No wildcard listener | nothing but sshd listens on every address | k3s `bind-address`, node-exporter's listen setting | ADR-006 | `node/listeners/wildcard.test.ts` |
-| Tailnet policy | which tagged device may reach the node, on which ports | the Tailscale admin console; the node advertises `tag:cluster` | ADR-006 | founder checks in Tailscale, outside CI |
+| Tailnet policy | which tagged device may reach the node, on which ports | the Tailscale admin console; the node advertises `tag:cluster` | ADR-006, [ADR-048](../decisions/048-the-tailnet-policy-grants-people-by-group-and-machines-by-tag.md) | the policy's own tests in the console, outside CI |
 | nft guard | the tailnet reaches 22, 80, 443 and 6443 alone; the NodePort range is dropped | `roles/node_access`, `nft-guard.service` | ADR-006 | `node/firewall/guard.test.ts` |
 | sshd | keys alone, root included | `roles/node_access` | ADR-006 | `node/sshd/config.test.ts` |
 | Encryption at rest | every Kubernetes Secret is encrypted in k3s' database | `secrets-encryption` in the k3s config | ADR-006 | `node/k3s/secrets-encryption.test.ts` |
@@ -136,7 +136,7 @@ platform's policy, in one file ([The boundary](boundary.md),
   another's image, though the registry refuses to overwrite a chart version.
 - **The deploy and operator share `studio-host`.** The founder accepts
   [access to the backup key](secrets.md#the-one-secret-that-cannot-be-regenerated)
-  for now. The operator runs alone in `secrets-infisical`, Pod Security
+  for now ([ADR-049](../decisions/049-one-infisical-identity-reads-the-whole-tree.md)). The operator runs alone in `secrets-infisical`, Pod Security
   Admission enforces Restricted there, and only the operator's service
   account in that namespace can read `infisical-credentials`. Cluster-wide
   readers such as Traefik and cert-manager also have access.
@@ -144,6 +144,9 @@ platform's policy, in one file ([The boundary](boundary.md),
   backups, and keeps `studio-host` credentials in `~/.config/studio-infrastructure/.env`.
 - **`main` has no ruleset** on the public repositories: it accepts a force
   push. Deferred by the founder with the GitHub plan change.
+- **The consoles are trusted.** Who holds which token, tag and identity is
+  configuration no check here reads
+  ([Outside the repository](outside.md)).
 
 ## What can go wrong
 

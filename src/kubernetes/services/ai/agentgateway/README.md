@@ -123,7 +123,7 @@ cluster's admin, straight into `~/.config/studio-mcp/keys.env` (0600, sourced by
 
 ```sh
 # value: one line per client; a failed mint writes nothing.
-mint() { T=$(ssh jterrazz.agent@100.122.88.89 "export PATH=\$HOME/.orbstack/bin:\$PATH; \
+mint() { T=$(ssh "${CLUSTER_SSH:?set the cluster Mac SSH destination}" "export PATH=\$HOME/.orbstack/bin:\$PATH; \
   orb -m studio-infrastructure sudo k3s kubectl -n ai-agentgateway create token $1 \
   --audience gateway-mcp --duration 8760h </dev/null") && [ -n "$T" ] \
   && sed -i '' "/^$2=/d" ~/.config/studio-mcp/keys.env \
@@ -199,8 +199,8 @@ before creating the key.
 
 ### The UI
 
-`https://gateway-mcp.internal.jterrazz.com/ui`, user `admin@jterrazz.com`. Its htpasswd
-line is `UI_HTPASSWD` in Infisical `/services/ai/agentgateway`, mounted as a file; the
+`https://gateway-mcp.internal.jterrazz.com/ui`. The htpasswd entry for the admin
+login is `UI_HTPASSWD` in Infisical `/services/ai/agentgateway`, mounted as a file; the
 clear password is `UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on the
 agent workstation (0600). Only the htpasswd line belongs in Infisical. The UI shows the groups,
 their servers and policies, the raw config and a tool playground.

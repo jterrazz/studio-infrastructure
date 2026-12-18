@@ -113,8 +113,9 @@ Record times and outcomes only.
 Grafana's contact points and every route must use the relay on port 8080.
 Test one critical and one warning notification, each with a distinct name.
 Check the two channels for a single Studio bot post each. Under **Studio**
-in Slack, **Incoming Webhooks** should retain the CI entry for
-`#alerts-warning`. Revoke the old Grafana entry for `#alerts-critical`.
+in Slack, **Incoming Webhooks** holds one entry, CI's for
+`#alerts-warning`. The former Grafana entry for `#alerts-critical` is
+revoked: an entry reappearing there is a second road nobody watches.
 
 ## If it goes wrong
 

@@ -58,9 +58,9 @@ other path of the host answers 404, every other method 405.
 
 ## What was rejected
 
-- **`status.jterrazz.com`.** That name is already a CNAME to the founder's Better Stack
-  status page, created by hand, and external-dns never overwrites a record it does not
-  own. The verdict took `health.jterrazz.com`, and the status page can display it.
+- **`status.jterrazz.com`.** The old status page name is
+  [outside the platform](../../../../../docs/concepts/outside.md#what-the-founder-owns).
+  Use `health.jterrazz.com/healthz` for the public verdict.
 - **A public route on the prober itself.** It would put an application that lists every
   Record behind a public hostname. A relay with no rights costs 16Mi.
 - **A push heartbeat alone.** A pull from outside already is the dead man's switch for

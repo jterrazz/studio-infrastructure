@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-07-26
 
+Revised 2026-12-18 to use the host alias from the redacted policy.
+
 Revised 2026-12-16: the rotation procedure has its own guide.
 
 Written 2026-10-24 from the comments in `src/ansible/roles/{security,tailscale}`
@@ -18,7 +20,7 @@ listens on a wildcard address but sshd, since OrbStack published the API
 server, the kubelet and node-exporter on every interface of the Mac.
 
 Revised 2026-12-13: the node initiates one tailnet connection, ssh to
-`agent-mac` (100.101.233.46), where Paperclip's SSH environment runs the
+`agent-mac`, where Paperclip's SSH environment runs the
 agents. The tailnet policy grants `tag:cluster` that host on tcp:22 alone, with
 tests, and the Paperclip pod's egress names the same address and port
 (`ip:` peer); every other pod keeps `internet`, which excludes the tailnet.

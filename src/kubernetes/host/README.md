@@ -102,6 +102,8 @@ ships what is specific to it and borrows the rest.
   the station server).
 - The backup metrics are written as textfiles by the node's own timers
   (`studio-export`, `studio-snapshot`), not by a pod: read their journal on the node.
+- The Mac has no battery behind it. A power cut stops the VM with its databases open
+  (2026-12-15, an undervoltage reset); a UPS with a clean shutdown is in TODO.md.
 - Local success says nothing about offsite recovery. The exports sit on the same disk as
   the data until the offsite project lands (TODO.md).
 - The request budget is [the objectives](../../../docs/reference/slo.md): 99.5% of requests

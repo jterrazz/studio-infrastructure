@@ -76,11 +76,14 @@ A grant sits with the thing it protects when that thing has its own file:
 The founder owns the Tailscale policy and Cloudflare Access. Watch probes reachability and host substitution from the internet.
 A green probe says nothing about the exact console settings.
 
-- Merge the [Tailscale fragment](../../src/kubernetes/policy/tailscale.json)
-  into the existing policy without removing other owners, grants or tests.
-  Run the [policy tests](https://tailscale.com/docs/reference/syntax/policy-file)
-  in the console before changing the trust credential. Keep the existing
-  tag until the deployment caller has switched.
+- The [tailnet mirror](../../src/kubernetes/policy/tailscale.json) records
+  the policy applied on 2026-12-18. **Never paste it as published.** In a
+  private copy, replace both admin login placeholders and the three host
+  addresses from the console. Compare against the current policy and run
+  the [policy tests](https://tailscale.com/docs/reference/syntax/policy-file)
+  there before saving. Keep private bindings out of Git.
+- The [trust credentials](../concepts/outside.md#how-a-machine-joins)
+  are separate. A test of one tag cannot prove which tags a job receives.
 - The founder configures identity and MFA before any private edge route.
   The wildcards stay unpublished.
 

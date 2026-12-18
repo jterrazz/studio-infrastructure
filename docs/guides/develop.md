@@ -150,12 +150,13 @@ twice is the point, not a duplication.
   it. After an edit, `make generate` refreshes the pip and Galaxy inputs and
   `make check-versions` refuses stale ones. Unit images and upstream charts
   stay in their manifests.
-- **A role is one responsibility against one system.** The host play is
-  `base`, `security`, `resolved`, `tailscale`, `k3s`, `backup`; the
-  platform play is `platform_dns` (CoreDNS and the objects of no
-  release), `cloudflare` (the records nothing else creates), `tools` (the
-  node's helm and helmfile) and `releases` (every helmfile pass, with
-  `bootstrap` for the Secrets Infisical cannot provide).
+- **A role is one responsibility against one system.** The [host play](../../src/ansible/playbooks/host.yml)
+  builds the VM and configures the node. In the
+  [platform play](../../src/ansible/playbooks/platform.yml), `platform_dns`
+  owns CoreDNS, `controller_dns` the Cloudflare records, tunnel configuration
+  and edge rules, `platform_tools` the node's Helm and Helmfile, and
+  `platform_releases` every Helmfile pass. `platform_bootstrap` writes
+  Secrets needed before the operator runs.
 - **A volume's directory is written, never derived**:
   `storage.<volume>.path`, absolute for a Service, relative to
   `/srv/studio/volumes/applications/<app>/<environment>` for an
@@ -215,16 +216,16 @@ The whole picture is [Node](../concepts/node.md).
   annotation external-dns reads; it writes a proxied CNAME to
   `tunnel.jterrazz.com` within seconds of the deploy
   ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
-- **The platform deploy**: `dns_records` in group_vars, the three records
-  nothing else creates, converged on every platform deploy (tag
-  `cloudflare`). It never grows into a per-service list
+- **The platform deploy** runs `controller_dns` (tag `cloudflare`).
+  It reads the two private wildcards from `dns_records` in group_vars
+  and manages the tunnel alias separately in `tasks/tunnel.yml`
   ([ADR-012](../decisions/012-private-hostnames-are-wildcard-zones.md)).
 
 | Name | Type | Content | Proxied |
 | --- | --- | --- | --- |
 | `*.internal` | CNAME | the node's tailnet name (`node_tailnet_dns_hostname`) | no |
 | `*.staging` | CNAME | the node's tailnet name | no |
-| `tunnel` | CNAME | `<tunnel id>.cfargotunnel.com`, the tunnel token's `t` field | yes |
+| `tunnel` | CNAME | `<tunnel id>.cfargotunnel.com`, from `CLOUDFLARE_TUNNEL_ID` | yes |
 
 The wildcards only make a name resolve to a `100.x` address; the route's
 entrypoint is the enforcement ([Security](../concepts/security.md)). A
@@ -235,9 +236,9 @@ platform contract fails on it. A wildcard matches one label:
 
 Removing an entry from `dns_records` does not delete its record, and
 external-dns never deletes one either
-([Operate](operate.md#remove-a-public-route)). For a new public zone, set its SSL
-mode to Full (Strict). The DNS token already covers all zones. Nothing here issues it a certificate: its TLS ends at
-the Cloudflare edge.
+([Operate](operate.md#remove-a-public-route)). For a new public zone,
+set Full (Strict) and add it to the [edge policy](../concepts/edge-security.md).
+The DNS tokens cover all zones. Public TLS ends at Cloudflare.
 
 ```bash
 dig +short grafana.internal.jterrazz.com    # the tailnet name
