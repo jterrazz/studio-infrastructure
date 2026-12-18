@@ -6,6 +6,8 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 
 ## Open
 
+- Permanent CI machine managed by spwn (Linux VM now, macOS VM later for iOS builds); replace the temporary VM on the agents' Mac
+
 - **Investigate VictoriaLogs memory spikes.** The kernel killed the store
   at its 512 MiB limit on 18 December at 01:43 UTC. Compare query load,
   ingestion and compaction at the next spike before changing the budget.
