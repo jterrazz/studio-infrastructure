@@ -11,7 +11,8 @@ cluster for the applications that consume it.
 One login, many callers. The founder pays one Claude subscription; without a gateway
 each application would need its own provider key, its own billing and its own rotation.
 With it an application writes `consumes: [cli-proxy-api]` and receives
-`CLI_PROXY_API_BASE_URL`, never a credential. It runs upstream's own image
+`OPENAI_BASE_URL` and `OPENAI_API_KEY`. The key is a public SDK placeholder.
+The gateway keeps the provider login. It runs upstream's own image
 ([CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), so it is a Service:
 nothing of its code is the founder's
 ([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
@@ -21,7 +22,7 @@ The concept is [Gateways](../../../../../docs/concepts/gateways.md#the-model-gat
 
 ```mermaid
 flowchart LR
-  APP["signews-api<br/>consumes: cli-proxy-api"] -->|"CLI_PROXY_API_BASE_URL, in cluster"| GW["cli-proxy-api<br/>OpenAI-compatible /v1"]
+  APP["signews-api<br/>consumes: cli-proxy-api"] -->|"OPENAI_BASE_URL and OPENAI_API_KEY"| GW["cli-proxy-api<br/>OpenAI-compatible /v1"]
   FD["Founder, tailnet"] -->|"cli-proxy-api.internal"| GW
   GW -->|"access token"| CL["Claude"]
 
@@ -60,8 +61,8 @@ public edge and the model listing without attempting a management login.
 
 - **A provider key per application**: more secrets, more bills, and no single place to
   see or cut usage.
-- **`OPENAI_BASE_URL`** would let any OpenAI SDK read the setting unasked.
-  Only clients configured for `CLI_PROXY_API_BASE_URL` should use this login.
+- **Tool-specific variables** require every client to translate the same connection.
+  The SDK can read the pair directly ([Names](../../../../../docs/concepts/names.md)).
 - **A redirect from the old host**: callers POST with a body and do not follow one. The
   old host and variable were served beside the new ones until nothing called them.
 

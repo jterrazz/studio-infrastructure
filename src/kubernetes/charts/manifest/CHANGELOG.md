@@ -1,9 +1,13 @@
 # Manifest chart
 
+## 7.0.0
+
+Consumers of `cli-proxy-api` must read `OPENAI_BASE_URL` (including `/v1`) and
+`OPENAI_API_KEY`. The latter is a public placeholder for SDK clients.
+
 ## 6.0.0
 
-The model contract follows the tool. Consumers must request `cli-proxy-api`
-and read `CLI_PROXY_API_BASE_URL`. The in-cluster endpoint stays the same.
+The model contract follows the tool. Consumers must request `cli-proxy-api`.
 
 ## 5.0.0
 

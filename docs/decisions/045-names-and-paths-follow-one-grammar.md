@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 
+Revised 2026-12-18. [ADR-050](050-gateway-variables-follow-the-client.md) defines gateway environment variables.
+
 Written 2026-12-16 from the founder's decisions of 2026-12-15 and 2026-12-16
 and from the tree that implements them (manifest chart 3.0.x). It supersedes
 [ADR-023](023-names-follow-the-owner-and-one-name-runs-through-everything.md)
@@ -62,7 +64,7 @@ downtime for it.
   by its unit.
 - **An internal hostname names the tool or product.** The model gateway
   uses `cli-proxy-api` for its host label and its contract. It injects
-  `CLI_PROXY_API_BASE_URL`. Each MCP group has a path on `agentgateway`.
+  `OPENAI_BASE_URL` and `OPENAI_API_KEY`. Each MCP group has a path on `agentgateway`.
   Both gateways switch with their clients and keep no alias.
 - **A hostname in a staged migration is served beside its successor** until clients
   switch, then removed. No redirect for an endpoint clients

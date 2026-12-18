@@ -37,8 +37,9 @@ flowchart LR
 
 `cli-proxy-api` is an OpenAI-compatible API in front of the estate's one model
 subscription. An application writes `consumes: [cli-proxy-api]`, receives
-`CLI_PROXY_API_BASE_URL`, and never sees a provider key. The founder reaches
-the same service at `cli-proxy-api.internal.jterrazz.com` to manage the login.
+`OPENAI_BASE_URL` with the full cluster base through `/v1` and
+`OPENAI_API_KEY` with a public placeholder. The login stays on the gateway.
+The [local configuration](outside.md#model-clients) uses the tailnet route.
 
 - **Its boundary is the network.** The gateway takes no client key on
   purpose. The applications its manifest names and the tailnet route are its
@@ -116,8 +117,6 @@ written and not served: all its servers wait on one Google credential.
   authorization header and do not follow redirects; the old names were
   served beside the new until no request arrived
   ([Rename a host](../guides/rename-a-host.md)).
-- **`OPENAI_BASE_URL` as the injected variable.** Any SDK would pick it up
-  unasked, and the name would put a vendor back in every client.
 - **claude.ai's web connectors.** They call from the internet; every client
   of the door is on the tailnet.
 

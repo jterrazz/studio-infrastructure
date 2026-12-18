@@ -54,7 +54,9 @@ connections:
       to: [signews-api]
       capability:
         env:
-          CLI_PROXY_API_BASE_URL: http://cli-proxy-api.ai-cli-proxy-api.svc.cluster.local:8317/v1
+          # outside: the SDK requires a bearer even though the gateway admits callers by network.
+          OPENAI_API_KEY: gateway-noauth
+          OPENAI_BASE_URL: http://cli-proxy-api.ai-cli-proxy-api.svc.cluster.local:8317/v1
     - name: web
       kind: http
       host: cli-proxy-api.internal.jterrazz.com

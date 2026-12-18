@@ -138,6 +138,19 @@ restored deployment but still grants the wider access. Keep the current
 credential intact while testing a second credential with only
 `tag:ci-deploy`. Retire the old credential after the proof and rollout.
 
+## Model clients
+
+On the tailnet, including local development, set these in the client process.
+
+```sh
+export OPENAI_BASE_URL=https://cli-proxy-api.internal.jterrazz.com/v1
+export OPENAI_API_KEY=gateway-noauth
+```
+
+The placeholder satisfies clients that require a key. The private route
+controls access. In the cluster the [connection](gateways.md#the-model-gateway)
+supplies both settings. A provider credential must never enter the catalog.
+
 ## Infisical
 
 Infisical's cloud, on the Free plan. The founder is the only writer of
