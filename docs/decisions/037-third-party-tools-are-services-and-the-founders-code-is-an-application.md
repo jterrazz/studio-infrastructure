@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-16: namespaces are `services-<capability>` and `<app>-<env>`, no application is shared, studio-os replaced the console and the portal, and a build context is `image/`.
+Revised 2026-12-18. Namespaces are `<capability>-<service>` and `<app>-<env>`, no application is shared, studio-os replaced the console and the portal, and a build context is `image/`.
 
 The owner accepted it on 2026-12-15 ("accept them all").
 
@@ -27,7 +27,7 @@ Where a thing lives follows who wrote its code:
 | The founder's code                      | its own repository, `kind: Application` under `.infrastructure/` | built by that repository's CI                            | signews-api, signews-web, jterrazz-web, spwn-web, studio-os, studio-alerts, studio-prober |
 
 - **A Service has no environments**: it is deployed by this repository, from
-  `main`, in `services-<capability>`. An Application declares its environments
+  `main`, in `<capability>-<service>`. An Application declares its environments
   (`deploy: push` or `release`) and deploys itself as its GitHub OIDC
   identity, into `<app>-<env>`.
 - **studio-os and the prober are Applications.** They are the founder's code,
