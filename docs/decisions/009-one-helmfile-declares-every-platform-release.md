@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-08-30
-Revised 2026-12-16: the tool pins now live in `versions.yaml`; a service's namespace is `services-<capability>`, the host unit is derived beside the services, the namespaces come from the tree and `policy/cluster.yaml`, and the helmfile reads no secret from the environment.
+Revised 2026-12-18. The tool pins live in `versions.yaml`; a service's namespace is `<capability>-<service>`, the host unit is derived beside the services, the namespaces come from the tree and `policy/cluster.yaml`, and the helmfile reads no secret from the environment.
 Revised 2026-12-17. A human or agent now updates chart pins directly in each manifest.
 
 Written 2026-10-24 from the comments in `src/kubernetes/helmfile.yaml.gotmpl`,
@@ -30,7 +30,7 @@ nothing rendered the whole set before a deploy touched the cluster.
 `src/kubernetes/helmfile.yaml.gotmpl` is the only place every platform release
 is assembled, and it lists none: it reads each
 `services/<capability>/<service>/manifest.yaml` and derives the release name
-(the folder), the namespace (`services-<capability>`), the chart (`charts/manifest`,
+(the folder), the namespace (`<capability>-<service>`), the chart (`charts/manifest`,
 plus the upstream chart a manifest's `runtime.chart` pins) and the chart
 repositories. The host level is one more unit, `host/manifest.yaml`, of kind
 `Host`, released as `host` in the namespace `host`. Ansible holds no chart

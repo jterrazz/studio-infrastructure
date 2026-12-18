@@ -6,6 +6,11 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 
 ## Open
 
+- **Investigate VictoriaLogs memory spikes.** The kernel killed the store
+  at its 512 MiB limit on 18 December at 01:43 UTC. Compare query load,
+  ingestion and compaction at the next spike before changing the budget.
+  Check the restart count and recent log ingestion after any change.
+
 - **Give Claude and other agents access to GitGuardian.** Today a finding
   waits on the founder, the only one who can open it. Allow agents to read
   and resolve incidents through the API or an MCP server behind the gateway.
@@ -42,8 +47,8 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
     and `studio-certificates` replaced.
   - GitHub: delete OpenKnowledge's former token, which read every
     repository.
-  - Pulumi: delete the stacks and the project, or the account. Nothing
-    here has used it since 2026-05-11.
+  - Pulumi: delete the stacks and the project, or the account. The VM
+    stopped using it on 2026-08-30 ([ADR-004](docs/decisions/004-one-orbstack-vm-is-the-only-target.md)).
 - **Decide whether to compare the [redacted tailnet policy](src/kubernetes/policy/tailscale.json)
   with the console automatically.** The founder applies changes by hand.
 - **Checks that wait on code elsewhere**, not written as checks until then:

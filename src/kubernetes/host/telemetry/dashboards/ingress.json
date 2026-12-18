@@ -1087,7 +1087,7 @@
     {
       "type": "table",
       "title": "Requests on each retired host, last 7 days",
-      "description": "A host being renamed stays served by a route `<unit>-retired-<label>` until it counts no request for 7 days in a row; then its entry goes (TODO.md, Retired names). Always the last 7 days, whatever the range. No row: no retired host was called.",
+      "description": "The route includes its namespace so staging and production count separately. Keep the old host until it has received no requests for seven consecutive days. This panel always shows the last seven days.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -1098,7 +1098,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (route) (label_replace(increase(traefik_router_requests_total{router=~\".+-retired-.+\"}[7d]), \"route\", \"$1\", \"router\", \"^(?:.+?-(?:prod|staging)|platform-[a-z]+|services-[a-z]+|studio-[a-z]+)-(.+-retired-[a-z0-9-]+)-[0-9a-f]{20}@kubernetescrd$\"))",
+          "expr": "sum by (route) (label_replace(increase(traefik_router_requests_total{router=~\".+-retired-.+\"}[7d]), \"route\", \"$1\", \"router\", \"^(.+-retired-[a-z0-9-]+)-[0-9a-f]{20}@kubernetescrd$\"))",
           "format": "table",
           "instant": true,
           "refId": "A"

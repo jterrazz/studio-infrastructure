@@ -51,7 +51,7 @@ spec:
                 kind: { type: string, enum: [Host, Service, Application] }
                 # invariant: a Service's capability; `application` for an Application.
                 capability: { type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$', maxLength: 63 }
-                # invariant: an Application's environment, or `shared`; `prod` for a Service.
+                # invariant: an Application records its own environment and a Service records `prod`.
                 environment: { type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$', maxLength: 63 }
                 title: { type: string, maxLength: 256 }
                 description: { type: string, maxLength: 1024 }

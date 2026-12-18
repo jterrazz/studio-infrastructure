@@ -73,8 +73,6 @@ spec:
         namespaceObject == null || !has(namespaceObject.metadata.labels) ||
         !('studio.jterrazz.com/app' in namespaceObject.metadata.labels) ? '' :
         namespaceObject.metadata.labels['studio.jterrazz.com/app']
-    # invariant: the Infisical env the namespace may read: its own environment, or prod for a shared
-    # app, which serves prod too (ADR-029).
     # invariant: the app the deploying repository may act as: its own name, or an app the
     # allowlist pairs with it, so no repository claims another's app, and with it its folder.
     - name: appIsTheRepository
