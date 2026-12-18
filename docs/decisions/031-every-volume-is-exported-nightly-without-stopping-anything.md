@@ -9,6 +9,8 @@ The owner accepted it on 2026-12-15 ("accept them all").
 
 Revised 2026-12-18 for the Mac paths in ADR-045.
 
+Revised 2026-12-18 after verifying that the old SQLite copies are gone.
+
 ## Context
 
 The one backup was the weekly snapshot of
@@ -98,8 +100,8 @@ database, taken before each migration for want of a restorable export.
   loudly, and the alert follows.
 - A database scaled to zero fails its export: with no pod nothing reads its
   engine, and its directory is never copied as files.
-- What sits beside a SQLite database rides in the nightly tar: signews-api's
-  `.bak` copies cost about 2.6 GB a night until they are deleted.
+- Files beside a SQLite database travel in its nightly archive. Keep
+  temporary database copies outside the volume.
 - The exports sit on the Mac's disk, beside the data, as the snapshots do: the
   offsite copy stays the open half, and these files are what it ships.
 - The drill is run by hand, since it needs the private key; nothing alerts on

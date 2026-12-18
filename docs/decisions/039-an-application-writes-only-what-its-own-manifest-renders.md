@@ -3,7 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-17. Registry credentials stay shared. The founder retained the host and cluster split for Infisical.
+Revised 2026-12-18. Registry credentials stay shared. The operator uses
+`studio-host` under the exception recorded in [Security](../concepts/security.md#what-the-gates-do-not-cover).
 
 Revised 2026-12-16: a volume is a `Directory` under `/srv/studio/volumes/applications/`, a namespace is always `<app>-<environment>`, hosts are granted in `policy/applications.yaml`, and the spwn-web clause is gone.
 
@@ -46,7 +47,7 @@ other:
 - **A NetworkPolicy** names peers, or the public internet with the private
   ranges left out; an Application granted `records` also dials port 6443.
 - **A namespace** is `<app>-<environment>`, never `default`, `kube-*`,
-  `host` or `services-*`. No Certificate: `app-namespace-admin` grants
+  `host` or a service namespace. No Certificate: `app-namespace-admin` grants
   nothing on `cert-manager.io`.
 - **A Record** of any writer, the platform's included, passes
   `record-identity` ([ADR-035](035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md)).

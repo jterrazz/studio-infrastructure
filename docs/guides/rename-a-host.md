@@ -116,7 +116,9 @@ while, never swapped:
 ## 5. Switch and verify the clients
 
 Update every client of step 1 and exercise it. Use **Host > Ingress**,
-row **Retired hosts**, to check the last request against the cutover time.
+row **Retired hosts**. The counter keeps the namespace in the route name
+so a staging request cannot count against production. Compare the last
+request time with the cutover time.
 Trace any unexpected call back to its client.
 
 ## 6. Remove the twin

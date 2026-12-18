@@ -11,10 +11,10 @@ a handful of stream fields instead of a label set per line ([ADR-005](../../../.
 
 ## How it works
 
-The collector is its only writer, over OTLP, in two shapes: applications' own log
-records, and the lines tailed from the node with their stream fields pinned to
-namespace, pod, container and `app`. Grafana reads it through the VictoriaLogs
-datasource plugin. VictoriaMetrics scrapes its counters.
+Two collectors write over OTLP. `otel-collector` forwards application logs.
+`node-logs` reads audit files and pod logs. It pins the stream fields of pod
+logs to namespace, pod, container and `app`. Grafana reads the store through
+the VictoriaLogs datasource plugin. VictoriaMetrics scrapes its counters.
 
 Traefik's access lines arrive already parsed into fields (`RequestHost`,
 `DownstreamStatus`, `Duration`), so a dashboard filters on a field instead of
@@ -24,7 +24,6 @@ unpacking every line it scans.
 
 The store has no Kubernetes API token.
 
-- Written by the collector alone, read by Grafana, scraped by VictoriaMetrics.
 - It is not an audit trail. Nothing legal or contractual may depend on it.
 - It has no hostname and no authentication: the NetworkPolicy is its boundary.
 
@@ -32,9 +31,9 @@ The store has no Kubernetes API token.
 
 - **Loki**, and LogQL with it. A datasource uid named `loki` would invite the wrong
   query language, so the uid is the store's own name.
-- **Backing logs up.** Telemetry is disposable (`backup: none`). It also keeps client
-  addresses from leaving the machine with an offsite copy.
-- **Using the telemetry store as an audit log. Its retention and backups
+- **Nightly log exports.** The monthly snapshot includes the store. Nightly
+  exports omit it because losing telemetry history is acceptable.
+- **Using the telemetry store as an audit log.** Its retention and backups
   serve operations. Review any audit requirement separately before
   collecting identifying data.
 
@@ -56,7 +55,6 @@ The store has no Kubernetes API token.
   The monthly snapshot is its only copy.
 - In-memory data is flushed every 60 seconds rather than 5, to spend fewer fsyncs on
   the share. A crash loses up to a minute of lines.
-- Its pod mounts a ServiceAccount token it does not need.
 
 ## Alerts
 
