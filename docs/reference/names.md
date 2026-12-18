@@ -79,8 +79,8 @@ What the patterns do not cover is derived by the chart from the same parts:
 | Name | Form | Example |
 | --- | --- | --- |
 | Release, Record, unit | the unit's `identity.name` | `grafana`, `signews-api` |
-| Synced Secret | `<unit>-secrets` | `plan-secrets` |
-| PersistentVolume | `<service>-<volume>`, or `<app>-<environment>-<volume>` | `plan-postgres`, `signews-api-prod-data` |
+| Synced Secret | `<unit>-secrets` | `kaneo-secrets` |
+| PersistentVolume | `<service>-<volume>`, or `<app>-<environment>-<volume>` | `kaneo-postgres`, `signews-api-prod-data` |
 | Claim | `<unit>-<volume>` | `signews-api-data` |
 | Dashboard uid | `<unit>-<kind>`, the file's name | `host-node`, `signews-api-business` |
 | Rule group | the rules file's name | `backups` |

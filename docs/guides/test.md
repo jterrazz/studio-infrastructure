@@ -140,6 +140,12 @@ On a disposable Linux arm64 runner, `DISPOSABLE_RUNNER=yes make rehearse`
 creates its own k3d cluster and kubeconfig. Never point it at a workstation
 or a production node. The Ansible inventory uses the runner as localhost.
 
+After the upgrade the runner verifies every original volume binding. For a
+service removed from both the tree and catalog, it then uninstalls the old
+release and deletes its dedicated namespace in k3d. Every original data
+directory must still hold its marker. Production retirement is manual and
+requires a verified export before the uninstall.
+
 Six temporary pods first reach each other across three namespaces on
 two ports. The rendered policy then admits a named client on one port
 and allows egress to a different peer. Five forbidden connections must

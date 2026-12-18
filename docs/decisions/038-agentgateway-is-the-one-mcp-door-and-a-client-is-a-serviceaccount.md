@@ -39,6 +39,8 @@ The evidence, gathered on 2026-12-14 against throwaway k3s v1.37.1 clusters:
 
 ## Decision
 
+Revised 2026-12-18.
+
 - **agentgateway is the only MCP door**, the unit `services/ai/agentgateway`,
   answering at `agentgateway.internal.jterrazz.com`.
   ToolHive is not installed.
@@ -82,6 +84,6 @@ The evidence, gathered on 2026-12-14 against throwaway k3s v1.37.1 clusters:
   tree, the config and that file together.
 - A group with no server answers 500, so `home` is not served until one of its
   servers is active.
-- A server that answers no one without a credential (Plan) has no `mcp` check
+- A server that answers no one without a credential has no `mcp` check
   of its own (`smoke: false`): the prober holds no credential, and listing it
   through the gateway waits on a projected token the chart cannot mount yet.

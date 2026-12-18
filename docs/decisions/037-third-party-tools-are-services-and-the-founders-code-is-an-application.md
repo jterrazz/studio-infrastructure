@@ -18,11 +18,13 @@ app chart under the rules meant for code the founder writes.
 
 ## Decision
 
+Revised 2026-12-18.
+
 Where a thing lives follows who wrote its code:
 
 | Case                                    | Where it lives                                         | Its image                                                | Today                                   |
 | --------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------- | --------------------------------------- |
-| A third-party tool that publishes an image | a `kind: Service` folder in `services/`, config only | the upstream's, pinned                                   | Plan, Paperclip, Grafana, OpenPanel, cli-proxy-api |
+| A third-party tool that publishes an image | a `kind: Service` folder in `services/`, config only | the upstream's, pinned                                   | Kaneo, Paperclip, Grafana, OpenPanel, cli-proxy-api |
 | A third-party tool with no usable image | a Service folder, with `image/Dockerfile`             | built and scanned here (`.github/workflows/images.yaml`), never rebuilt under a published tag | OpenKnowledge                           |
 | The founder's code                      | its own repository, `kind: Application` under `.infrastructure/` | built by that repository's CI                            | signews-api, signews-web, jterrazz-web, spwn-web, studio-os, studio-alerts, studio-prober |
 

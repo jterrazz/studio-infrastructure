@@ -82,7 +82,6 @@ it is empty and should stay so.
 | VictoriaMetrics, VictoriaLogs, VictoriaTraces | telemetry is disposable: losing history is accepted, and logs carry addresses that should not travel. The monthly snapshot is their only copy |
 | The registry (`zot`) | every image is rebuilt from its repository; it is in neither copy |
 | Queues and caches (OpenPanel's Redis) | rebuilt by their writers |
-| Plan’s pre-migration dumps | the database has its own export |
 | Staging volumes | staging data is reproducible |
 
 Two limits are known and deferred in `TODO.md`. Both copies sit on the same
@@ -97,7 +96,7 @@ until the secrets are exported with the offsite step.
 ~/.local/share/studio-infrastructure/exports/20261215T023000Z/
 ├── index.tsv                                     file · kind · volume · namespace · image · bytes · ok|skipped|failed
 ├── counts.tsv.age                                the row counts read at the source, per export
-├── plan-postgres.pgdumpall.sql.gz.age            postgres
+├── kaneo-postgres.pgdumpall.sql.gz.age            postgres
 ├── openpanel-clickhouse.clickhouse.tar.age       clickhouse
 ├── example-api-prod-data.database_main.sqlite.sqlite.gz.age    sqlite, one per database
 └── example-api-prod-data.files.tar.gz.age        files: the volume without its live databases
@@ -171,8 +170,8 @@ databases, so it loads into an empty server: stop the pod, move the volume's
 restores into the same or a newer major.
 
 ```bash
-age -d -i "$IDENTITY_FILE" plan-postgres.pgdumpall.sql.gz.age | gunzip \
-  | kubectl exec -i -n workspace-plan deploy/plan-postgres -- \
+age -d -i "$IDENTITY_FILE" kaneo-postgres.pgdumpall.sql.gz.age | gunzip \
+  | kubectl exec -i -n workspace-kaneo deploy/kaneo-postgres -- \
       sh -c 'psql -X -U "$POSTGRES_USER" -d postgres'
 ```
 
@@ -221,7 +220,7 @@ repave resets it and the export is its only way back.
 
 ### Files
 
-The file is `<volume>.files.tar.gz.age`: Plan's object store, Paperclip's
+The file is `<volume>.files.tar.gz.age`: Paperclip's
 home, and what sits beside a SQLite database. It holds the volume's directory
 without its live SQLite databases, so restore those from their own export:
 
@@ -255,7 +254,7 @@ volumes/
 │   ├── analytics/  openpanel/{postgres,clickhouse,redis}
 │   ├── registry/   zot/data            (not in the snapshot)
 │   ├── telemetry/  victoria-{logs,metrics,traces}/data
-│   └── workspace/  openknowledge/data, plan/{postgres,objects,backups}
+│   └── workspace/  openknowledge/data, kaneo/postgres
 └── applications/<app>/<environment>/<volume>/
 ```
 

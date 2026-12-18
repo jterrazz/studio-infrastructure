@@ -1,0 +1,100 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Service
+
+identity:
+  name: kaneo
+  title: Kaneo
+  description: Private project boards and tasks for the founder.
+  links:
+    - name: Kaneo
+      url: https://kaneo.internal.jterrazz.com
+    - name: Upstream
+      url: https://kaneo.app
+
+runtime:
+  kaneo:
+    image: ghcr.io/usekaneo/kaneo:2.53.0@sha256:eb007eff4e3f699556adf9763782bda876f912844e3defa8e65a1dda1ce5622e
+    port: 5173
+    # invariant: one process migrates the database on startup before nginx accepts requests.
+    strategy: Recreate
+    # outside: the bundled nginx writes its runtime configuration under /var/lib/kaneo as appuser.
+    securityContext:
+      runAsUser: 1001
+    env:
+      KANEO_CLIENT_URL: https://kaneo.internal.jterrazz.com
+      POSTGRES_HOST: kaneo-postgres
+      # hazard: the first administrator can still register. Keep that path off the route below.
+      DISABLE_REGISTRATION: "true"
+      DISABLE_PASSWORD_REGISTRATION: "true"
+      DISABLE_GUEST_ACCESS: "true"
+    secrets: [POSTGRES_PASSWORD, AUTH_SECRET]
+    resources:
+      cpu: 50m
+      memory: 256Mi
+      memoryLimit: 1Gi
+
+  # hazard: a major is a dump and restore (docs/guides/upgrade-a-datastore.md), never an image swap.
+  kaneo-postgres:
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    port: 5432
+    # outside: the alpine image's `postgres` user.
+    securityContext:
+      runAsUser: 70
+      runAsGroup: 70
+    env:
+      POSTGRES_USER: kaneo
+      POSTGRES_DB: kaneo
+      # invariant: a subdirectory, so initdb's empty-directory check never sees the mount root.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    secrets: [POSTGRES_PASSWORD]
+    mounts:
+      postgres: /var/lib/postgresql/data
+    resources:
+      cpu: 25m
+      memory: 64Mi
+      memoryLimit: 384Mi
+
+storage:
+  postgres:
+    size: 2Gi
+    path: /srv/studio/volumes/services/workspace/kaneo/postgres
+
+connections:
+  exposes:
+    - name: web
+      kind: http
+      workload: kaneo
+      host: kaneo.internal.jterrazz.com
+      to: [tailnet]
+      # invariant: local bootstrap only. No MCP client has a grant for this tracker.
+      except: [/api/auth/sign-up, /api/mcp, /.well-known/oauth-protected-resource/api/mcp]
+      smoke: {path: /, expect: "200"}
+
+health:
+  probes:
+    kaneo:
+      ready: /api/health
+    kaneo-postgres:
+      exec: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+  checks:
+    - name: web-answers
+      level: service
+      severity: warning
+      http:
+        connection: web
+        path: /
+        contentType: text/html
+    - name: api-answers
+      level: service
+      severity: warning
+      http:
+        connection: web
+        path: /api/health
+        match:
+          status: ok
+    - name: postgres
+      level: detail
+      severity: warning
+      metric:
+        query: min(kube_deployment_status_replicas_available{namespace="workspace-kaneo",deployment="kaneo-postgres"})
+        below: 1

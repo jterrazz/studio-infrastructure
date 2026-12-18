@@ -23,8 +23,6 @@ purpose and must never go through this guide
 - `signews.jterrazz.com` and `signews-next.jterrazz.com`: compiled into
   mobile builds that live in the App Store; keep the second until the current
   App Store build is replaced.
-- `plan-api.internal.jterrazz.com`: Plan's authentication reads a path of
-  its API URL as a base, so the API cannot live under the product's host.
 
 ## Why a twin and not a redirect
 

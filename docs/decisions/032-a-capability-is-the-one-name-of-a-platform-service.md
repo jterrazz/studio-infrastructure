@@ -24,6 +24,8 @@ wiki. Everything depends on everything; what differs is what a thing brings.
 
 ## Decision
 
+Revised 2026-12-18.
+
 A **capability** is what the cluster offers, and its word is the one name of
 every service that provides it. There are seven: `networking`, `secrets`,
 `registry`, `telemetry`, `analytics`, `workspace` and `ai`.
@@ -52,7 +54,7 @@ every service that provides it. There are seven: `networking`, `secrets`,
 
 ## Consequences
 
-- Plan and OpenKnowledge live in `services-workspace`; Paperclip, the MCP
+- Kaneo and OpenKnowledge have separate workspace namespaces; Paperclip, the MCP
   gateway (agentgateway) and cli-proxy-api in `services-ai`. A volume's
   directory follows the same words,
   `/srv/studio/volumes/services/<capability>/<service>/<volume>`, and is

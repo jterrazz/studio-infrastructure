@@ -115,7 +115,7 @@ const CASES: Case[] = [
         'creates a volume of its own name for a claim of a platform namespace',
         create(
             volume(`${A}-staging-data`, `/srv/studio/volumes/applications/${A}/staging/data`, A, {
-                claimedIn: 'workspace-plan',
+                claimedIn: 'workspace-kaneo',
             }),
         ),
         VOLUME_DENIAL,
@@ -123,9 +123,14 @@ const CASES: Case[] = [
     [
         "creates a volume at a platform service's directory, for a claim of its own namespace",
         create(
-            volume(`${A}-staging-data`, '/srv/studio/volumes/services/workspace/plan/postgres', A, {
-                claimedIn: NS_A,
-            }),
+            volume(
+                `${A}-staging-data`,
+                '/srv/studio/volumes/services/workspace/kaneo/postgres',
+                A,
+                {
+                    claimedIn: NS_A,
+                },
+            ),
         ),
         VOLUME_DENIAL,
     ],

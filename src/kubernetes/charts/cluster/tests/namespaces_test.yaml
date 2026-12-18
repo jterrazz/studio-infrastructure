@@ -9,7 +9,7 @@ set:
     secrets-infisical: { podSecurity: baseline }
     networking-cert-manager: { podSecurity: baseline }
     registry-zot: { podSecurity: baseline }
-    workspace-plan: { podSecurity: baseline }
+    workspace-kaneo: { podSecurity: baseline }
     analytics-openpanel: { podSecurity: baseline }
     telemetry-victoria-metrics: { podSecurity: privileged }
 tests:
@@ -47,7 +47,7 @@ tests:
       - containsDocument:
           kind: Namespace
           apiVersion: v1
-          name: workspace-plan
+          name: workspace-kaneo
           any: true
       - containsDocument:
           kind: Namespace

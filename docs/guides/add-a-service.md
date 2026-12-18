@@ -68,7 +68,7 @@ generated from it and fails without one.
 - **It ships an image**: one `runtime.<workload>` per process, the image
   pinned by tag and digest (`name:tag@sha256:...`, the multi-arch index
   digest, updated with the tag in one pull request), its config files mounted
-  with `files:` from `upstream/`. `plan` is the multi-workload example,
+  with `files:` from `upstream/`. `kaneo` is the multi-workload example,
   `zot` the single one.
 - **It ships a Helm chart**: `runtime.chart` (`repository`, `name`,
   `version`, `values: upstream/values.yaml`). The helmfile installs it as
@@ -129,7 +129,7 @@ storage:
   declare it ([Connections](../concepts/connections.md)).
 - **A host**: a private route is `host: <name>.internal.jterrazz.com`,
   `to: [tailnet]`. Name the host after the tool or product
-  (`grafana`, `plan`, `cli-proxy-api`)
+  (`grafana`, `kaneo`, `cli-proxy-api`)
   ([Names](../concepts/names.md)). A new public zone is
   [two steps](develop.md#dns-has-exactly-three-owners).
 - **Health**: `probes` for the kubelet, `checks` for the prober

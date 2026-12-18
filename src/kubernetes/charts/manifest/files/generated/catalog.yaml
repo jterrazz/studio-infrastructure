@@ -141,6 +141,25 @@
     volumePaths: []
     exposes: []
 - metadata:
+    name: kaneo
+  spec:
+    capability: workspace
+    namespace: workspace-kaneo
+    selector:
+      studio.jterrazz.com/unit: kaneo
+    volumes:
+      - postgres
+    volumePaths:
+      - /srv/studio/volumes/services/workspace/kaneo/postgres
+    exposes:
+      - name: web
+        to:
+          - tailnet
+        port: 5173
+        selector:
+          app.kubernetes.io/name: kaneo
+          studio.jterrazz.com/unit: kaneo
+- metadata:
     name: kube-state-metrics
   spec:
     capability: telemetry
@@ -296,43 +315,6 @@
         selector:
           app.kubernetes.io/name: paperclip
           studio.jterrazz.com/unit: paperclip
-- metadata:
-    name: plan
-  spec:
-    capability: workspace
-    namespace: workspace-plan
-    selector:
-      studio.jterrazz.com/unit: plan
-    volumes:
-      - backups
-      - objects
-      - postgres
-    volumePaths:
-      - /srv/studio/volumes/services/workspace/plan/backups
-      - /srv/studio/volumes/services/workspace/plan/objects
-      - /srv/studio/volumes/services/workspace/plan/postgres
-    exposes:
-      - name: api
-        to:
-          - tailnet
-        port: 3000
-        selector:
-          app.kubernetes.io/name: plan-api
-          studio.jterrazz.com/unit: plan
-      - name: mcp
-        to:
-          - agentgateway
-        port: 3000
-        selector:
-          app.kubernetes.io/name: plan-api
-          studio.jterrazz.com/unit: plan
-      - name: web
-        to:
-          - tailnet
-        port: 3001
-        selector:
-          app.kubernetes.io/name: plan-web
-          studio.jterrazz.com/unit: plan
 - metadata:
     name: traefik
   spec:

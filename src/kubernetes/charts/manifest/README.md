@@ -66,7 +66,7 @@ PersistentVolume with `Retain` and a claim. The helmfile supplies
 storage:
   postgres:
     size: 10Gi
-    path: /srv/studio/volumes/services/workspace/plan/postgres # a Service: absolute, always written
+    path: /srv/studio/volumes/services/workspace/kaneo/postgres # a Service: absolute, always written
 ```
 
 - `path` is **required**; there is no silent default. A Service writes the absolute

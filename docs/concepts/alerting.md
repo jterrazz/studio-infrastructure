@@ -47,7 +47,7 @@ There is no `info` level: what calls for no gesture is not an alert
 ([ADR-028](../decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
 Two consequences follow, and the catalogue applies both.
 
-- **A tool only the founder and his agents use is never critical**: Plan,
+- **A tool only the founder and his agents use is never critical**: Kaneo,
   Paperclip, OpenKnowledge, Studio OS, Grafana, the MCP gateway, the registry.
   He finds out by using it. The alert saves him the diagnosis, not the
   discovery.
@@ -229,8 +229,8 @@ for the difference between configured deadlines and active senders.
 ## What was rejected
 
 - **A critical level for internal tools.** It made 51 sources of
-  interruption; the rework aimed at 16. The founder notices a broken Plan by
-  opening Plan.
+  interruption; the rework aimed at 16. The founder notices a broken Kaneo by
+  opening Kaneo.
 - **Quiet hours and presence handling.** Proposed so that nothing wakes the
   founder at night; he chose notifications at every hour, with nothing to
   maintain.

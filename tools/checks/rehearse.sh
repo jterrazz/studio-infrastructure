@@ -109,6 +109,26 @@ while IFS=$'\t' read -r pv uid path; do
       .metadata.uid==$uid and .spec.hostPath.path==$path and .status.phase=="Bound" and
       .spec.persistentVolumeReclaimPolicy=="Retain" and .spec.hostPath.type=="Directory" and
       .spec.claimRef.namespace==.metadata.annotations["meta.helm.sh/release-namespace"]' >/dev/null
+done <"$inventory"
+# invariant: Helm keeps namespaces. Rehearse the operator's retirement only after proving
+# every old binding, and still check the files below. This never runs in the platform play.
+# hazard: Ansible owns the registry login as root. The runner needs no login to uninstall.
+export HELM_REGISTRY_CONFIG="$work/registry.json"
+catalog=src/kubernetes/charts/manifest/files/generated/catalog.yaml
+yq -o=json '.' "$work/base/$catalog" >"$work/previous.json"
+yq -o=json '.' "$catalog" | jq -r --slurpfile previous "$work/previous.json" '
+    map(.spec.namespace) as $current | $previous[0][] |
+    select(.spec.namespace as $ns | ($current | index($ns)) == null) |
+    [.spec.namespace, .spec.capability, .metadata.name] | @tsv' >"$work/retired"
+while IFS=$'\t' read -r namespace capability unit; do
+    context=$(kubectl config current-context)
+    [[ $context == "k3d-$name" && $namespace == "$capability-$unit" ]]
+    test -f "$work/base/src/kubernetes/services/$capability/$unit/manifest.yaml"
+    test ! -e "src/kubernetes/services/$capability/$unit/manifest.yaml"
+    helm uninstall "$unit" -n "$namespace" --wait --timeout 2m
+    kubectl delete namespace "$namespace" --timeout=2m
+done <"$work/retired"
+while IFS=$'\t' read -r _ uid path; do
     marker=$(docker exec "k3d-$name-server-0" cat "$path/.rehearsal")
     test "$marker" = "$uid"
 done <"$inventory"

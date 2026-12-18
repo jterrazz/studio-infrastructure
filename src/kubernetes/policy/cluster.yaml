@@ -21,7 +21,7 @@ quota:
   overrides:
     analytics-openpanel: {requests.memory: 4Gi, limits.memory: 9Gi, requests.cpu: "1", pods: "16"}
     ai-paperclip: {requests.memory: 2Gi, limits.memory: 6Gi}
-    workspace-plan: {requests.memory: 1536Mi, limits.memory: 5Gi}
+    workspace-kaneo: {requests.memory: 1Gi, limits.memory: 3Gi}
     workspace-openknowledge: {requests.memory: 1Gi, limits.memory: 2560Mi}
     telemetry-grafana: {requests.memory: 1Gi, limits.memory: 2560Mi}
     telemetry-victoria-metrics: {requests.memory: 1Gi, limits.memory: 2Gi}

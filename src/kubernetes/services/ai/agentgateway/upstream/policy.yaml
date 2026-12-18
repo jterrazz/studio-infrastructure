@@ -28,7 +28,7 @@ mcp:
   # invariant: a dead server leaves its group instead of failing it.
   # hazard: nothing sees it gone yet: the gateway's Record has no `mcp` check (only gateway-answers
   # and config-synchronized) until the prober lists through the gateway with its token (TODO.md).
-  # OpenKnowledge keeps its own direct check; a `smoke: false` server (Plan) has none, so none is
+  # OpenKnowledge keeps its own direct check; a `smoke: false` server has none, so none is
   # activated before that check exists.
   failureMode: failOpen
   # value: no session at the door: a `tools/list` is one request, and a restart of the gateway cuts

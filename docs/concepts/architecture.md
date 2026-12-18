@@ -80,7 +80,7 @@ Each service gets its own namespace. Traefik and its middlewares live in `kube-s
 | `telemetry` | metrics, logs, traces, dashboards, alerts, the public verdict | victoria-metrics, victoria-logs, victoria-traces, otel-collector, kube-state-metrics, grafana, health |
 | `agents` | one privileged namespace per node agent | node-exporter, node-logs |
 | `analytics` | product analytics for the public sites | openpanel |
-| `workspace` | where the founder and agents plan and write | plan, openknowledge |
+| `workspace` | where the founder and agents plan and write | kaneo, openknowledge |
 | `ai` | the model gateway, the MCP door, the agent control plane | cli-proxy-api, agentgateway, paperclip |
 
 There is no layer of "foundations" under "products". Everything depends on

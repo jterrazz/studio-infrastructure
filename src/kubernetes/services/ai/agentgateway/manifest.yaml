@@ -46,8 +46,8 @@ connections:
   # one way into a group; config.yaml names each in its rules, the test holds both lists equal.
   clients: [mcp-client-founder, mcp-client-agents]
   # invariant: the servers the gateway dials, each consenting by its own `exposes ... to:
-  # [agentgateway]`; plan's is declared, its target waits on its key (upstream/inactive.yaml).
-  consumes: [openknowledge, plan]
+  # [agentgateway]`.
+  consumes: [openknowledge]
 
 health:
   probes:

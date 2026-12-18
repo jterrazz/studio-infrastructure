@@ -118,14 +118,10 @@ Infisical fails the pod loudly instead of arriving empty.
 | [external-dns](../../src/kubernetes/services/networking/external-dns/README.md) | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN` | the upstream chart's values, by name |
 | [grafana](../../src/kubernetes/services/telemetry/grafana/README.md) | `/services/telemetry/grafana` | `ADMIN_PASSWORD` | the file `admin-password`, rendered by the operator |
 | [otel-collector](../../src/kubernetes/services/telemetry/otel-collector/README.md) | `/services/telemetry/otel-collector` | `LANGFUSE_BASIC_AUTH` | the upstream chart's values, by name |
+| [kaneo](../../src/kubernetes/services/workspace/kaneo/README.md) | `/services/workspace/kaneo` | `AUTH_SECRET` | env of `kaneo` |
+| [kaneo](../../src/kubernetes/services/workspace/kaneo/README.md) | `/services/workspace/kaneo` | `POSTGRES_PASSWORD` | env of `kaneo`<br/>env of `kaneo-postgres` |
 | [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | `/services/workspace/openknowledge` | `GH_TOKEN` | env of `openknowledge-server` |
 | [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | `/services/workspace/openknowledge` | `WEB_HTPASSWD` | file `/secrets/WEB_HTPASSWD` in `openknowledge` |
-| [plan](../../src/kubernetes/services/workspace/plan/README.md) | `/services/workspace/plan` | `APP_ENCRYPTION_KEY` | env of `plan-api`<br/>env of `plan-worker` |
-| [plan](../../src/kubernetes/services/workspace/plan/README.md) | `/services/workspace/plan` | `BETTER_AUTH_SECRET` | env of `plan-api` |
-| [plan](../../src/kubernetes/services/workspace/plan/README.md) | `/services/workspace/plan` | `DATABASE_URL` | env of `plan-api`<br/>env of `plan-worker` |
-| [plan](../../src/kubernetes/services/workspace/plan/README.md) | `/services/workspace/plan` | `POSTGRES_PASSWORD` | env of `plan-postgres` |
-| [plan](../../src/kubernetes/services/workspace/plan/README.md) | `/services/workspace/plan` | `S3_ACCESS_KEY_ID` | env of `plan-api`<br/>env of `plan-worker`<br/>file `/run/secrets/rustfs/access-key` in `plan-objects` |
-| [plan](../../src/kubernetes/services/workspace/plan/README.md) | `/services/workspace/plan` | `S3_SECRET_ACCESS_KEY` | env of `plan-api`<br/>env of `plan-worker`<br/>file `/run/secrets/rustfs/secret-key` in `plan-objects` |
 
 <!-- /GENERATED:synced -->
 

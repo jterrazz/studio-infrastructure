@@ -48,13 +48,12 @@ Three zones decide who can reach a host:
 | `cli-proxy-api.internal.jterrazz.com` | tailnet | [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md) | AI gateway: connection `web` |
 | `grafana.internal.jterrazz.com` | tailnet | [grafana](../../src/kubernetes/services/telemetry/grafana/README.md) | Grafana: connection `web` |
 | `*.internal.jterrazz.com` | tailnet | [traefik](../../src/kubernetes/services/networking/traefik/README.md) | the zone's wildcard certificate, connection `internal` |
+| `kaneo.internal.jterrazz.com` | tailnet | [kaneo](../../src/kubernetes/services/workspace/kaneo/README.md) | Kaneo: connection `web` |
 | `openknowledge.internal.jterrazz.com` | tailnet | [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | OpenKnowledge: connection `web` |
 | `openpanel.internal.jterrazz.com` | tailnet | [openpanel](../../src/kubernetes/services/analytics/openpanel/README.md) | OpenPanel: connection `api`, path `/api` |
 | `openpanel.internal.jterrazz.com` | tailnet | [openpanel](../../src/kubernetes/services/analytics/openpanel/README.md) | OpenPanel: connection `dashboard` |
 | `os.internal.jterrazz.com` | tailnet | [studio-os](https://github.com/jterrazz/studio-os) | granted to the application, whose own manifest routes it |
 | `paperclip.internal.jterrazz.com` | tailnet | [paperclip](../../src/kubernetes/services/ai/paperclip/README.md) | Paperclip: connection `web` |
-| `plan-api.internal.jterrazz.com` | tailnet | [plan](../../src/kubernetes/services/workspace/plan/README.md) | It's a Plan: connection `api` |
-| `plan.internal.jterrazz.com` | tailnet | [plan](../../src/kubernetes/services/workspace/plan/README.md) | It's a Plan: connection `web` |
 | `registry.internal.jterrazz.com` | tailnet | [zot](../../src/kubernetes/services/registry/zot/README.md) | Registry: connection `registry` |
 | `signews.internal.jterrazz.com` | tailnet | [signews-api](https://github.com/jterrazz/signews-api) | granted to the application, whose own manifest routes it |
 
@@ -75,9 +74,6 @@ Each of these breaks the rule above on purpose.
   The App Store build 4.0.0 still calls it. Keep the host until that build is replaced.
 - **`signews.internal.jterrazz.com`** keeps the product's label rather than
   `signews-api`: a product carries one label in every zone.
-- **`plan.internal.jterrazz.com` and `plan-api.internal.jterrazz.com`** are
-  two hosts for one product. Its authentication library reads a path in the
-  API URL as a base path, so the API cannot live under `/api` of the first.
 - **`registry.internal.jterrazz.com`** stays fixed. Every in-house image
   and the published manifest chart use that hostname.
 
