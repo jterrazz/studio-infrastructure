@@ -35,8 +35,7 @@ sequenceDiagram
 ```
 
 - **One catch-all rule.** The tunnel's remote config is a single rule to Traefik's
-  `tunnel` entrypoint, managed by the founder until the dedicated tunnel credential is present. The
-  tunnel knows no hostname.
+  `tunnel` entrypoint, converged by the platform deploy. The tunnel knows no hostname.
 - **Hostnames live on the routes.** Each public host is a proxied CNAME to the one alias
   `tunnel.jterrazz.com`, written by [external-dns](../external-dns/README.md) off its
   IngressRoute
@@ -72,6 +71,10 @@ sequenceDiagram
   public journey at once, while every private host keeps working.
 - **A machine outage looks the same from outside**: Cloudflare answers 530. On
   2026-12-15 an undervoltage reset of the Mac did exactly that for 22 minutes.
+- **Keep a connector available during migrations.** On 2026-12-17 three
+  sites returned 530 for five to six minutes. Kubernetes recorded two
+  sandbox recreations after the first error
+  ([Run a migration window](../../../../../docs/guides/run-a-migration-window.md)).
 - **A rotated token is read once at start**: restart the Deployment after a rotation
   ([Rotate a credential](../../../../../docs/guides/rotate-a-credential.md)).
 - **A second connector with the same token serves at once.** A tunnel load-balances up
@@ -86,13 +89,15 @@ Setting up a tunnel is done once, by the founder:
    `studio-infrastructure` and copy its token.
 2. Store it as `CLOUDFLARE_TUNNEL_TOKEN` in Infisical, project `studio-infrastructure`,
    environment `prod`, folder `/services/networking/cloudflared`.
-3. Maintain the alias and catch-all in the console until the three
-   tunnel fields in [the manual](../../../../../docs/reference/secrets.md)
-   exist. After that, controller_dns owns both and overwrites extra rules.
-   The connector token only starts the connector.
+3. Store the account id, the tunnel id and the account token `studio-tunnel` in
+   `/host` as `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID` and
+   `CLOUDFLARE_TUNNEL_ADMIN_TOKEN`. The deploy uses the records token for
+   the alias and the administration token for the catch-all.
 
-Find the tunnel id in the dashboard when checking the DNS record. Verify
-a connection:
+The connector token only starts the connector: it can change no configuration. The
+admin token is never mounted in the pod
+([ADR-047](../../../../../docs/decisions/047-a-cloudflare-token-belongs-to-the-account-and-does-one-job.md)).
+Verify a connection:
 
 ```bash
 kubectl logs -n networking-cloudflared deploy/cloudflared --tail=30 | grep -E 'Registered|edge'

@@ -32,15 +32,16 @@ public.
   entry's `to:` (`internet` or `tailnet`).
 - **The tunnel has one rule.** Its remote config is a single catch-all to
   `http://traefik-tunnel.kube-system.svc.cluster.local:80`, converged by the
-  `cloudflare` role. The hop is plain HTTP: the edge terminates TLS (ADR-001),
+  `controller_dns` role. The hop is plain HTTP: the edge terminates TLS (ADR-001),
   and the `noTLSVerify` HTTPS it replaced authenticated nothing. Traefik trusts
   cloudflared's forwarded headers, so apps still see `X-Forwarded-Proto: https`.
 - **external-dns writes each public record.** It watches IngressRoutes carrying
   `external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com`, which
   the manifest chart stamps on public routes alone, and writes a proxied
   CNAME from every host to `tunnel.jterrazz.com`, in whichever of our zones
-  holds it. `tunnel.jterrazz.com` is the tunnel's one alias, a `dns_records`
-  entry derived from the connector token; Cloudflare follows a proxied CNAME
+  holds it. `tunnel.jterrazz.com` is the alias that
+  `controller_dns` writes from `CLOUDFLARE_TUNNEL_ID` with the records
+  token. Cloudflare follows a proxied CNAME
   to it across zones of the account, so no app chart knows the tunnel id.
 - **upsert-only, with the legacy annotation prefix.** From 0.22 external-dns
   reads only the `external-dns.kubernetes.io/` prefix, so it generated no

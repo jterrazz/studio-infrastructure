@@ -6,7 +6,8 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 
 ## Open
 
-- **Give Claude and other agents access to GitGuardian.** Allow them to read
+- **Give Claude and other agents access to GitGuardian.** Today a finding
+  waits on the founder, the only one who can open it. Allow agents to read
   and resolve incidents through the API or an MCP server behind the gateway.
   Verify the credential rotation for [PR #20](https://github.com/jterrazz/studio-infrastructure/pull/20)
   and resolve its incident as revoked without exposing the finding.
@@ -29,20 +30,35 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   covers `REGISTRY_PUSH_*` alongside the `REGISTRY_PULL_*` pair it needs.
   Separate their read permissions when the operator can be limited to the
   pull pair.
-- **The founder configures** the Tailscale ACL and GitHub environments.
+- **Finish the console clean-up.** Each step is the founder's and closes a
+  credential that was superseded on 2026-12-18, not a new control
+  ([Outside the repository](docs/concepts/outside.md)):
+  - Tailscale: check tag delegation after the [failed registration](https://github.com/jterrazz/studio-prober/actions/runs/50201894922).
+    Remove `tag:ci` from the trust credential `studio-ci-deploy`
+    once every application pins the workflow that asks for `tag:ci-deploy`
+    alone and the production proof confirms API access and refusals on
+    SSH and HTTPS. Let runs using the old workflow finish first.
+  - Cloudflare: delete the two user tokens the account tokens `studio-dns`
+    and `studio-certificates` replaced.
+  - GitHub: delete OpenKnowledge's former token, which read every
+    repository.
+  - Pulumi: delete the stacks and the project, or the account. Nothing
+    here has used it since 2026-05-11.
+- **Decide whether to compare the [redacted tailnet policy](src/kubernetes/policy/tailscale.json)
+  with the console automatically.** The founder applies changes by hand.
 - **Checks that wait on code elsewhere**, not written as checks until then:
   cloudflared, external-dns, Infisical and agentgateway (their `/metrics`
   scraped), OpenPanel's queue depth (openpanel-worker metrics) and
   disk used per hostPath volume (nothing offers it).
 - **Each machine carries its role's name.** The founder deferred the rename
-  until further notice. The cluster Mac `jterrazz-mac-mini` (100.122.88.89)
+  until further notice. The cluster Mac `jterrazz-mac-mini` (`cluster-host`)
   becomes `studio-nucleus`. The agents Mac `jterrazz-mac-mini-new`
-  (100.101.233.46) becomes `studio-vm-linux`, a role a VM will take over.
+  (`agent-mac`) becomes `studio-vm-linux`, a role a VM will take over.
   Infrastructure uses the same IPs throughout. Leave `jterrazz-relay` alone.
   In the Tailscale admin console, uncheck the auto-generated name and rename
   each Mac. On each Mac, use `scutil --set` for `ComputerName`, `LocalHostName`
   and `HostName`. Replace `agent-mac` with `studio-vm-linux` in the tailnet
-  policy (four uses, three in tests), then rename the Paperclip environment
+  policy and its tests, then rename the Paperclip environment
   from `agent-mac` to `studio-vm-linux`. Update this repository and the agent memory files with the actual names.
 - **Protect main and release tags.** The founder deferred rulesets and
   GitHub Pro on 2026-12-17. Require green checks and block deletion and

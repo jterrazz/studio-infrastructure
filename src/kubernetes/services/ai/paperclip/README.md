@@ -34,7 +34,7 @@ flowchart LR
 | `paperclip-postgres` | PostgreSQL 18, reached by `paperclip` alone                          |
 
 The agents do not run in the pod. They run on **the agent workstation**, the second Mac
-(`jterrazz-mac-mini-new`, user `jterrazz.ops`, `100.101.233.46`), through a Paperclip SSH
+(`agent-mac` in the tailnet policy), through a Paperclip SSH
 environment set in the UI. The server opens ssh across the tailnet, bundles the workspace
 over, runs the agent's CLI there, and relays the agent's API calls back through its
 callback bridge.
@@ -129,7 +129,7 @@ Set up on 2026-12-13. None of it is in this repository:
 
 | What                  | Where, and why                                                                                                   |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Paperclip environment | driver ssh, `jterrazz.ops@100.101.233.46:22`, strict host key, network `direct`                                    |
+| Paperclip environment | driver ssh, the agent account on `agent-mac` port 22, strict host key, network `direct`                                    |
 | Key                   | ed25519 `paperclip-environment`, stored in the environment; its public half in the account's `authorized_keys`     |
 | Workspaces            | `/Users/jterrazz.ops/paperclip-workspaces`; each run gets its own workspace under `.paperclip-runtime`             |
 | Claude                | the CLI in `~/.local/bin`; no login on the host: Paperclip injects the subscription's `CLAUDE_CODE_OAUTH_TOKEN`    |

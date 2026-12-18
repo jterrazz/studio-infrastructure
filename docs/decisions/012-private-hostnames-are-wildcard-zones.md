@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-08-30
 
+Revised 2026-12-18 to separate the tunnel alias from the wildcards.
+
 Revised 2026-12-16: a private route is an `exposes` entry `to: [tailnet]`, no longer `public: false`.
 
 Written 2026-10-24 from the comments in `group_vars` and
@@ -34,8 +36,8 @@ registry.
   address; the route's entrypoint, `websecure`, is the enforcement, and
   being unproxied is what lets a two-label name carry cert-manager's
   certificate.
-- **`dns_records` holds only what no other owner creates**: the two wildcards
-  and `tunnel`, the tunnel's alias (see [ADR-026](026-a-public-route-is-published-by-its-ingressroute.md)).
+- **`dns_records` holds the two private wildcards.** The controller
+  manages the tunnel alias separately (see [ADR-026](026-a-public-route-is-published-by-its-ingressroute.md)).
   Every public host's record is external-dns's and every ACME record
   cert-manager's. The platform deploy converges them on every run with
   `CLOUDFLARE_RECORDS_TOKEN`; `solo: true` makes a changed

@@ -87,7 +87,8 @@ on the node ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-e
 A compromised operator could use `studio-host` to read that key directly.
 Admission limits the folders applications can request, but the free plan
 offers no path-scoped roles and both project slots are in use. The founder
-[accepts that risk](security.md#what-the-gates-do-not-cover) for now.
+[accepts that risk](security.md#what-the-gates-do-not-cover) for now
+([ADR-049](../decisions/049-one-infisical-identity-reads-the-whole-tree.md)).
 Moving the key out of Infisical as part of [offsite recovery](../../TODO.md)
 would protect past backups even if the operator credentials leaked.
 
@@ -124,6 +125,8 @@ would protect past backups even if the operator credentials leaked.
   and `secrets.yaml`.
 - The bootstrap list: `src/ansible/inventories/group_vars/all/deploy-secrets.yml`.
 - The operator: [its README](../../src/kubernetes/services/secrets/infisical/README.md).
+- The vendor credentials, their scopes and their names:
+  [Outside the repository](outside.md).
 - The proof: `specs/specs/secrets/folders/synced.test.ts` on the live cluster,
   `specs/specs/admission/app-deployer-ownership/secrets.test.ts` for the
   refusal.

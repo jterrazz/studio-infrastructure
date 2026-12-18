@@ -67,13 +67,12 @@ entries `internal` and `staging` do. Renewal starts 30 days before expiry.
 
 ## Not in code
 
-- The DNS-01 token (`CLOUDFLARE_DNS01_TOKEN`, Zone DNS Edit on `jterrazz.com`) is read by
+- The DNS-01 token (`CLOUDFLARE_DNS01_TOKEN`, the account token `studio-certificates`) is read by
   the deploy from `/host` and written as the Secret `cloudflare-api-token` by the
-  `bootstrap` role. Rotating it is
+  `platform_bootstrap` role. Rotating it is
   [Rotate a credential](../../../../../docs/guides/rotate-a-credential.md).
 - `upstream/issuers.yaml` (the ClusterIssuer `letsencrypt-production`) is applied by the
-  `releases` role once the webhook answers, not by Helm.
-- The ACME account is registered to `admin@jterrazz.com`.
+  `platform_releases` role once the webhook answers, not by Helm.
 
 ## Alerts
 

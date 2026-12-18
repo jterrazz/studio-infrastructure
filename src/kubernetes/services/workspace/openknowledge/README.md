@@ -87,12 +87,11 @@ flowchart LR
 
 ## Not in code
 
-- The Git helper matches the exact clone URL of `jterrazz/studio-knowledge`.
-  The founder still needs to replace the broad `GH_TOKEN` in
-  `/services/workspace/openknowledge` with a fine-grained token granting
-  contents read and write to that repository alone. The helper limits
-  where Git offers the credential. Only replacement reduces the rights
-  of the token held by the process.
+- `GH_TOKEN` in `/services/workspace/openknowledge` is a fine-grained personal
+  access token: contents read and write on `jterrazz/studio-knowledge` alone
+  (since 2026-12-18; another private repository answers 404). The Git helper
+  also matches that exact clone URL. The helper limits where Git offers the
+  credential; the token's own scope limits what a leak is worth.
 - `WEB_HTPASSWD` is the editor's htpasswd line (`htpasswd -nB founder`, bcrypt), in the
   same folder; the password stays with the founder.
 - The image tag is `<npm version>-<revision>`. A change to the Dockerfile ships as a

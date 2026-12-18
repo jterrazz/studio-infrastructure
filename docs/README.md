@@ -50,7 +50,7 @@ The same pages, grouped by the part of the system they describe.
 | The whole | [Principles](concepts/principles.md), [Architecture](concepts/architecture.md) | [Tour](start/tour.md), [First change](start/first-change.md) | [Glossary](reference/glossary.md) |
 | Units and the contract | [Units](concepts/units.md), [The boundary](concepts/boundary.md), [Sharing](concepts/sharing.md) | [Add a service](guides/add-a-service.md), [Add an application](guides/add-an-application.md) | [Manifest](reference/manifest.md), [Records](reference/records.md), [Deploy contract](reference/deploy-contract.md), [Dockerfile](reference/dockerfile.md), [Policy](reference/policy.md), [Services](reference/services.md) |
 | Names | [Names](concepts/names.md) | [Rename a host](guides/rename-a-host.md) | [Names](reference/names.md), [Hosts](reference/hosts.md) |
-| The machine | [The node](concepts/node.md) | [Operate](guides/operate.md), [Repave the cluster](guides/repave-the-cluster.md), [Emergency access](guides/emergency-access.md) | [Versions](reference/versions.md) |
+| The machine | [The node](concepts/node.md) | [Operate](guides/operate.md), [Repave the cluster](guides/repave-the-cluster.md), [Run a migration window](guides/run-a-migration-window.md), [Emergency access](guides/emergency-access.md) | [Versions](reference/versions.md) |
 | Traffic and protection | [Networking](concepts/networking.md), [Connections](concepts/connections.md), [Security](concepts/security.md) | [Rename a host](guides/rename-a-host.md) | [Hosts](reference/hosts.md), [Policy](reference/policy.md) |
 | Secrets | [Secrets](concepts/secrets.md) | [Rotate a credential](guides/rotate-a-credential.md) | [Secrets](reference/secrets.md) |
 | Data | [Data](concepts/data.md) | [Back up and restore](guides/back-up-and-restore.md), [Upgrade a datastore](guides/upgrade-a-datastore.md) | [Services](reference/services.md) |
@@ -58,6 +58,7 @@ The same pages, grouped by the part of the system they describe.
 | Telemetry and health | [Telemetry](concepts/telemetry.md), [Health](concepts/health.md) | [Add a check](guides/add-a-check.md) | [Records](reference/records.md), [Objectives](reference/slo.md) |
 | Alerts | [Alerting](concepts/alerting.md) | [Add an alert](guides/add-an-alert.md), [Respond to an alert](guides/respond-to-an-alert.md), [Connect alert monitors](guides/connect-alert-monitors.md) | [Alert catalogue](reference/alerts.md), [Objectives](reference/slo.md) |
 | AI doors | [Gateways](concepts/gateways.md) | [Expose an MCP](guides/expose-an-mcp.md) | [Hosts](reference/hosts.md) |
+| Consoles and accounts | [Outside the repository](concepts/outside.md) | [Rotate a credential](guides/rotate-a-credential.md), [Connect alert monitors](guides/connect-alert-monitors.md) | [External pairs](reference/external-pairs.md), [Secrets](reference/secrets.md) |
 
 ## Start
 
@@ -88,6 +89,7 @@ The same pages, grouped by the part of the system they describe.
 | [Health](concepts/health.md) | Probes and checks, Records, the prober, the public verdict |
 | [Alerting](concepts/alerting.md) | The philosophy, the four layers, severity, routing, who watches the watcher |
 | [Gateways](concepts/gateways.md) | The model gateway and the MCP door, and why nothing goes around them |
+| [Outside the repository](concepts/outside.md) | Each console: what is configured there, under which name, and why |
 
 ## Guides
 
@@ -111,6 +113,7 @@ The same pages, grouped by the part of the system they describe.
 | [Rotate a credential](guides/rotate-a-credential.md) | Replace a secret, a token or the registry password |
 | [Repave the cluster](guides/repave-the-cluster.md) | Destroy the VM and rebuild it around the data |
 | [Emergency access](guides/emergency-access.md) | Recover access during a network, GitHub or Infisical outage |
+| [Run a migration window](guides/run-a-migration-window.md) | Move what every unit names at once, with the way in kept up |
 
 ## Reference
 

@@ -186,10 +186,9 @@ These hold by construction, not by convention.
   list.
 - **A public route on the prober.** See above: the relay costs one small
   proxy and keeps the prober private.
-- **`status.jterrazz.com` for the verdict.** That name already belongs to the
-  Better Stack status page, and external-dns never replaces a record it does
-  not own. The verdict is on `health.jterrazz.com`, and the status page can
-  display the monitor that reads it.
+- **`status.jterrazz.com` for the verdict.** That name was reserved for
+  [external monitoring](outside.md#what-the-founder-owns). The verdict is
+  on `health.jterrazz.com`.
 - **Watching or getting Records one by one.** `list` alone keeps the two
   readers' right as small as their need.
 - **A liveness probe that checks a dependency.** OpenPanel's did, and
