@@ -83,7 +83,8 @@ A green probe says nothing about the exact console settings.
   the [policy tests](https://tailscale.com/docs/reference/syntax/policy-file)
   there before saving. Keep private bindings out of Git.
 - The [trust credentials](../concepts/outside.md#how-a-machine-joins)
-  are separate. A test of one tag cannot prove which tags a job receives.
+  are separate. The mirror tests the grant for `tag:ci-deploy`. Check
+  in the console that `studio-ci-deploy` issues only that tag.
 - The founder configures identity and MFA before any private edge route.
   The wildcards stay unpublished.
 

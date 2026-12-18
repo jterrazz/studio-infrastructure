@@ -25,7 +25,7 @@ the least constrained job.
   of a group. A machine is granted by its tag and owns nothing.
 - **Three tags.** The node (`tag:cluster`) can reach only TCP 22 on
   `agent-mac`. Main and release jobs (`tag:ci`) can reach only TCP 22,
-  443 and 6443 on the node. The target for environment jobs is `tag:ci-deploy`
+  443 and 6443 on the node. Environment jobs receive `tag:ci-deploy`
   alone for TCP 6443 on the node.
 - **One trust credential per subject pattern**: `studio-ci-main`,
   `studio-ci-release` and `studio-ci-deploy`. Only the last issues
@@ -43,9 +43,9 @@ the least constrained job.
   ([ADR-017](017-app-repositories-deploy-as-their-github-oidc-identity.md)).
 - Such a job can only check itself through public URLs or the
   API server.
-- Keep both tags on `studio-ci-deploy` during the transition. Test the
-  replacement in parallel. The founder retires the original credential
-  after the last caller switches and the earlier jobs finish
-  ([TODO.md](../../TODO.md)).
+- The original credential required both tags at registration. Removing
+  one from the request failed before a node joined. After all seven applications switched,
+  the founder deleted the original credential and renamed its replacement
+  to `studio-ci-deploy`. The client ID and audience stayed the same.
 - Restoring the policy needs the private login and device addresses
   omitted from the public record.

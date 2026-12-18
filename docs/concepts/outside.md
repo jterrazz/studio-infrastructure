@@ -120,23 +120,15 @@ the access tests. The founder applies changes in the console.
 | --- | --- | --- | --- |
 | `studio-ci-main` | trust credential | `repo:jterrazz/*:ref:refs/heads/main` | `tag:ci` |
 | `studio-ci-release` | trust credential | `repo:jterrazz/*:ref:refs/tags/v*` | `tag:ci` |
-| `studio-ci-deploy` | trust credential | `repo:jterrazz/*:environment:*` | `tag:ci-deploy`, temporarily also permits `tag:ci` |
+| `studio-ci-deploy` | trust credential | `repo:jterrazz@18480834/*:environment:*` | `tag:ci-deploy` |
 | the node's OAuth client | `TAILSCALE_OAUTH_CLIENT_ID` and its secret in `/host` | the host play | `tag:cluster` |
 
-A GitHub environment replaces the ref in the OIDC subject. The policy grants
-only API access to a node carrying just `tag:ci-deploy`. Before removing
-`tag:ci` from the environment credential, prove that a production job
-can deploy while TCP 22 and 443 are refused, check all callers have
-switched and let earlier runs finish
+A GitHub environment replaces the ref in the OIDC subject. The founder
+grants **Auth Keys Write** to `studio-ci-deploy` for `tag:ci-deploy` alone.
+The [production check](https://github.com/jterrazz/studio-prober/actions/runs/50356000550)
+tested the same node before deployment. TCP 6443 was reachable before
+and after blocked connections to TCP 22 and 443
 ([ADR-048](../decisions/048-the-tailnet-policy-grants-people-by-group-and-machines-by-tag.md)).
-
-On 2026-12-18 the [production proof](https://github.com/jterrazz/studio-prober/actions/runs/50201894922)
-failed at registration. Tailscale returned HTTP 400 before the port checks.
-Registration with [the other tag alone](https://github.com/jterrazz/studio-prober/actions/runs/50203550903)
-also failed. [The pair](https://github.com/jterrazz/studio-prober/actions/runs/50206943777)
-restored deployment but still grants the wider access. Keep the current
-credential intact while testing a second credential with only
-`tag:ci-deploy`. Retire the old credential after the proof and rollout.
 
 ## Model clients
 
