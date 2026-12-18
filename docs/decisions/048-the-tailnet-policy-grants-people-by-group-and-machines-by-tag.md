@@ -5,6 +5,8 @@
 
 Accepted by the owner on 2026-12-18.
 
+Revised 2026-12-18 for the transition to a narrower environment credential.
+
 Written 2026-12-18 from the tailnet policy the founder saved on 2026-12-18
 and from the trust credentials CI joins with.
 
@@ -41,8 +43,9 @@ the least constrained job.
   ([ADR-017](017-app-repositories-deploy-as-their-github-oidc-identity.md)).
 - Such a job can only check itself through public URLs or the
   API server.
-- `studio-ci-deploy` keeps `tag:ci` until every caller pins the new
-  workflow and a production job has proved the refusals. Removing it is the
-  founder's last step ([TODO.md](../../TODO.md)).
+- Keep both tags on `studio-ci-deploy` during the transition. Test the
+  replacement in parallel. The founder retires the original credential
+  after the last caller switches and the earlier jobs finish
+  ([TODO.md](../../TODO.md)).
 - Restoring the policy needs the private login and device addresses
   omitted from the public record.

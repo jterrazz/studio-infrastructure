@@ -1,9 +1,10 @@
-# ADR-005: Telemetry runs on the VictoriaMetrics family, logs folded into the collector
+# ADR-005: Telemetry runs on the VictoriaMetrics family, with a separate pod log reader
 
 **Status:** Accepted
 **Date:** 2026-07-26
 
-Revised 2026-12-16: the namespace is `services-telemetry`, the offsets sit under `/var/lib/studio`, the datasource uids name the Victoria stores, and rules ship as `telemetry/alerts` files.
+Revised 2026-12-18 for the split between the host log reader in
+`agents-node-logs` and the OTLP receiver in `telemetry-otel-collector`.
 
 Revised 2026-12-15: each store's volume is its unit's `storage`, rendered by `<name>-manifest` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 
@@ -23,19 +24,17 @@ its own query language and its own storage engine to tune.
 
 ## Decision
 
-One OpenTelemetry collector ships everything, into VictoriaMetrics (metrics),
-VictoriaLogs (logs) and VictoriaTraces (traces), each single-node; Grafana
-reads all three through core or signed datasources.
+Two OpenTelemetry deployments feed the single-node stores. The OTLP receiver
+sends application signals to VictoriaMetrics, VictoriaLogs and VictoriaTraces.
+Only `node-logs` reads pod and audit files from the host and forwards them
+to VictoriaLogs. Grafana reads all three stores.
 
-### The collector
+### The log reader
 
-- **A Deployment, not a DaemonSet**, though it tails the node's container
-  logs off a hostPath: one node means one collector sees every pod's log
-  file, and the OTLP Service stays backed by exactly one endpoint. The day a
-  second node exists it must become `mode: daemonset` (a Deployment would
-  silently collect one node's logs), add
-  `filter.node_from_env_var: K8S_NODE_NAME` to `k8s_attributes`, and rethink
-  where the OTLP receiver lives.
+- **One Deployment reads every pod log on the single node.** Before adding
+  a second node, switch the reader to `mode: daemonset` and add
+  `filter.node_from_env_var: K8S_NODE_NAME` to `k8s_attributes`. Otherwise
+  one node's logs would silently disappear.
 - **`Recreate`, not RollingUpdate.** The filelog read offsets live in the
   `file_storage` extension, one bbolt file on a hostPath that one process can
   hold open. A surged pod dies on startup (exit 2, right after "Starting
@@ -46,7 +45,7 @@ reads all three through core or signed datasources.
   under `/var/log/pods` root-owned with group-restricted modes; the image's
   10001 cannot open them, and a collector that starts fine and ships nothing
   is the worst failure shape here. Tightened, verify by content:
-  `kubectl logs -n services-telemetry deploy/otel-collector | grep -i 'permission denied'`.
+  `kubectl logs -n agents-node-logs deploy/node-logs | grep -i 'permission denied'`.
 - **Offsets on a node-local hostPath** (`/var/lib/studio/otelcol`), not an
   emptyDir (deleted with the pod, which is exactly the `helm upgrade` case)
   and not `/srv/studio/volumes` (bbolt over virtiofs, for data worthless after a repave; losing it costs one
@@ -59,13 +58,16 @@ reads all three through core or signed datasources.
   `k8s.pod.uid` alone (the preset's trailing `from: connection` would label
   every file-tailed log as the collector's own) and runs only on the
   `logs/pods` pipeline; the chart's preset is not used because it injects the
-  processor into every pipeline, `traces/langfuse` included.
+  processor into the audit pipeline too.
+- **Lists replace, maps merge**. Keep `health_check` beside `file_storage`
+  in `service.extensions` so probes keep working.
+
+### The OTLP receiver
+
 - **Orphan client spans are dropped**: undici's instrumentation opens a root
   span for every fetch outside a request context, so a polling loop was 99%
   of everything reaching VictoriaTraces, one unreadable single-span trace per
   call. Structural, not a denylist; client spans under a parent are kept.
-- **Lists replace, maps merge**: `service.extensions` must name
-  `health_check` beside `file_storage`, or the probes fail forever.
 - Component names use the underscore spellings (`k8s_attributes`,
   `otlp_http`, `prometheus_remote_write`, `file_log`), canonical since
   Collector 0.149; the old names still load as deprecated aliases.
@@ -153,9 +155,8 @@ record: about 411k a month projected. A filter processor on
 
 ## Consequences
 
-- Three stores of one family, one shipper, one config surface; `kubectl logs`
-  is never the only copy of a pod's output.
-- The single-node assumption is written into the collector's mode: a second
+- The log reader can restart without interrupting OTLP ingestion.
+- The single-node assumption is written into the log reader's mode: a second
   node is a migration, not a scale-out.
 - Flush intervals and other fsync trade-offs on these stores are
   [the storage record](008-storage-on-orbstack-spends-fsyncs-not-bytes.md)'s.

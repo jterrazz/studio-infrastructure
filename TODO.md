@@ -33,11 +33,11 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 - **Finish the console clean-up.** Each step is the founder's and closes a
   credential that was superseded on 2026-12-18, not a new control
   ([Outside the repository](docs/concepts/outside.md)):
-  - Tailscale: check tag delegation after the [failed registration](https://github.com/jterrazz/studio-prober/actions/runs/50201894922).
-    Remove `tag:ci` from the trust credential `studio-ci-deploy`
-    once every application pins the workflow that asks for `tag:ci-deploy`
-    alone and the production proof confirms API access and refusals on
-    SSH and HTTPS. Let runs using the old workflow finish first.
+  - Tailscale still requires both tags on `studio-ci-deploy`. Keep it
+    intact and create `studio-ci-deploy-v2` with `tag:ci-deploy` alone.
+    Prove API access and SSH and HTTPS refusals in a production job,
+    switch all seven callers, then let earlier runs finish before
+    retiring the old credential.
   - Cloudflare: delete the two user tokens the account tokens `studio-dns`
     and `studio-certificates` replaced.
   - GitHub: delete OpenKnowledge's former token, which read every

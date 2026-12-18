@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-16: the unit is `agentgateway` in `services-ai`, the audience and the host are `gateway-mcp`, the `studio` group's servers are generated from the catalog, and a spec compares the committed JWKS with the live one.
+Revised 2026-12-18. The unit is `agentgateway` in `ai-agentgateway`, the audience and the host are `gateway-mcp`, the `studio` group's servers are generated from the catalog, and a spec compares the committed JWKS with the live one.
 
 The owner accepted it on 2026-12-15 ("accept them all").
 
@@ -43,7 +43,7 @@ The evidence, gathered on 2026-12-14 against throwaway k3s v1.37.1 clusters:
   answering at `gateway-mcp.internal.jterrazz.com`.
   ToolHive is not installed.
 - **A client is a Kubernetes ServiceAccount**: `mcp-client-founder` and
-  `mcp-client-agents` in `services-ai`, and the prober's own (`studio-prober`
+  `mcp-client-agents` in `ai-agentgateway`, and the prober's own (`studio-prober`
   in `studio-prober-prod`) for `tools/list` alone, each presenting a
   token of audience `gateway-mcp`; the gateway validates it against the
   cluster's JWKS, committed in its config (a public key). A pod gets a

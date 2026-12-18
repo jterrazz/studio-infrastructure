@@ -132,7 +132,11 @@ switched and let earlier runs finish
 
 On 2026-12-18 the [production proof](https://github.com/jterrazz/studio-prober/actions/runs/50201894922)
 failed at registration. Tailscale returned HTTP 400 before the port checks.
-Keep `tag:ci` on the credential until the proof and rollout succeed.
+Registration with [the other tag alone](https://github.com/jterrazz/studio-prober/actions/runs/50203550903)
+also failed. [The pair](https://github.com/jterrazz/studio-prober/actions/runs/50206943777)
+restored deployment but still grants the wider access. Keep the current
+credential intact while testing a second credential with only
+`tag:ci-deploy`. Retire the old credential after the proof and rollout.
 
 ## Infisical
 
