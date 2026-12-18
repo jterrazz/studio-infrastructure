@@ -15,6 +15,8 @@ Revised 2026-12-17 for one namespace per service (ADR-045).
 
 Revised 2026-12-18 to follow XDG on the cluster Mac.
 
+Revised 2026-12-18 to name both gateways after their tools for consistency with every other internal host.
+
 ## Context
 
 ADR-023 had been revised five times, each revision one more name. Three
@@ -58,13 +60,11 @@ downtime for it.
 - **A service is named after its software, an application after its
   repository.** The capability already says the role. A workload is prefixed
   by its unit.
-- **A hostname names the contract its client configures**: the protocol's
-  role when the client is a machine (`gateway-ai`, `gateway-mcp`, `registry`,
-  `health`), the product when a person opens it (`grafana`, `plan`, `os`).
-  The contract's word is also the `consumes` key and the injected variable
-  (`GATEWAY_AI_BASE_URL`). An MCP server has no hostname: it is a path of
-  `gateway-mcp`.
-- **A renamed hostname is served beside its successor** until clients
+- **An internal hostname names the tool or product.** The model gateway
+  uses `cli-proxy-api` for its host label and its contract. It injects
+  `CLI_PROXY_API_BASE_URL`. Each MCP group has a path on `agentgateway`.
+  Both gateways switch with their clients and keep no alias.
+- **A hostname in a staged migration is served beside its successor** until clients
   switch, then removed. No redirect for an endpoint clients
   POST to.
 - **The exceptions are kept and written**: `signews.jterrazz.com` (the mobile
@@ -84,8 +84,7 @@ downtime for it.
 
 - One word finds a unit's code, pods, secrets, dashboards and data, and a
   path says who owns what it holds.
-- Replacing the software behind a contract changes a folder and its data, and
-  no client.
+- Replacing a gateway also means updating the clients that hold its URL.
 - The move cost one rehearsed window: 350 seconds of outage in production on
   2026-12-16, with every volume's files compared before and after.
 - A token bound to a namespace dies with the namespace's name: the MCP

@@ -128,9 +128,8 @@ storage:
   `consumes` for what it reaches. A flow exists only when both sides
   declare it ([Connections](../concepts/connections.md)).
 - **A host**: a private route is `host: <name>.internal.jterrazz.com`,
-  `to: [tailnet]`. Name the host after the product a person opens
-  (`grafana`, `plan`) or the contract a client configures (`registry`,
-  `gateway-ai`), never after the software behind a contract
+  `to: [tailnet]`. Name the host after the tool or product
+  (`grafana`, `plan`, `cli-proxy-api`)
   ([Names](../concepts/names.md)). A new public zone is
   [two steps](develop.md#dns-has-exactly-three-owners).
 - **Health**: `probes` for the kubelet, `checks` for the prober

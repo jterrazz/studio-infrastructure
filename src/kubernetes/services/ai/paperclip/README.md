@@ -25,7 +25,7 @@ flowchart LR
 
   P -->|"ssh, port 22, one address"| W["Agent workstation<br/>agent CLIs"]
   W -.->|"API calls relayed through the ssh bridge"| P
-  W -->|"MCP, token of mcp-client-agents"| G["gateway-mcp"]
+  W -->|"MCP, token of mcp-client-agents"| G["agentgateway"]
 ```
 
 | Workload             | Role                                                                 |

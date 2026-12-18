@@ -109,7 +109,7 @@ confused.
 | platform | host plus services: this repository | the applications |
 | estate | platform plus applications | |
 | capability | the folder above a service | what a consumer asks for |
-| contract | what a consumer asks for (`telemetry`, `gateway-ai`) | a folder |
+| contract | what a consumer asks for (`telemetry`, `cli-proxy-api`) | a folder |
 
 ## Naming a new file
 

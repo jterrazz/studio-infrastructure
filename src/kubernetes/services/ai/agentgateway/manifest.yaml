@@ -7,7 +7,7 @@ identity:
   description: The one door to every MCP server the founder and his agents use; a client is a ServiceAccount and sees the groups and tools its rules open.
   links:
     - name: Gateway
-      url: https://gateway-mcp.internal.jterrazz.com/ui
+      url: https://agentgateway.internal.jterrazz.com/ui
     - name: Upstream
       url: https://agentgateway.dev
 
@@ -32,11 +32,9 @@ runtime:
 
 connections:
   exposes:
-    # invariant: the host names the contract a client configures (gateway-mcp), never the
-    # software: every client's configuration holds this URL.
     - name: web
       kind: http
-      host: gateway-mcp.internal.jterrazz.com
+      host: agentgateway.internal.jterrazz.com
       to: [tailnet]
     # value: per group, server, tool and client: requests, refusals and their reason.
     - name: metrics

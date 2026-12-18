@@ -21,8 +21,8 @@ Each unit declares its flows (`connections`, consent from both sides) and its
 health (`health.checks`); the chart publishes both in a Record, which the
 prober and studio-os only list. Dashboards and rules are Grafana's files in
 `telemetry/`, a tool's own config in `upstream/`. Models are reached through
-`gateway-ai` (unit `cli-proxy-api`), MCP servers through `gateway-mcp` (unit
-`agentgateway`) alone. `specs/` is the platform contract, a TypeScript suite
+`cli-proxy-api`, MCP servers through `agentgateway` alone.
+`specs/` is the platform contract, a TypeScript suite
 run against the live cluster.
 
 Three properties explain most of the tree. There is no provisioning state:

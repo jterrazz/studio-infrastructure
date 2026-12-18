@@ -10,12 +10,9 @@ receives, and remove it as soon as the clients have switched.
 
 ## When to use this
 
-A route's host changes: a product is renamed, or a host that named its
-software should name its contract instead. In December 2026 the model
-gateway moved from `intelligence.internal.jterrazz.com` to
-`gateway-ai.internal.jterrazz.com` and the MCP gateway from
-`agentgateway.internal.jterrazz.com` to `gateway-mcp.internal.jterrazz.com`
-by this procedure; it is the worked example below.
+Use this procedure when clients need a transition period. The gateway
+cutover on 18 December 2026 was coordinated with the clients and kept no
+alias. The client inventory below applies to both approaches.
 
 First ask whether the rename should happen at all. Some hosts are kept on
 purpose and must never go through this guide
@@ -107,8 +104,8 @@ while, never swapped:
   new one with a fallback, then the new one alone. This costs a chart
   version, since the catalog is packaged in the chart
   ([Release](release.md#2-publish-the-chart)).
-- **A token audience.** The MCP gateway accepted the audiences `mcp-gateway`
-  and `gateway-mcp` together until every client token was minted again.
+- **A token audience.** Update the audience policy and renew each client token
+  together if the token names the host.
 - **A consumer and its provider** switch in the same window. This is the
   lesson of the three hours of `ENOTFOUND`: a rehearsal with stand-in
   applications did not see it, the real consumer did.

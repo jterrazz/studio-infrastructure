@@ -41,7 +41,7 @@ mcp:
     jwtAuth:
       mode: strict
       issuer: https://kubernetes.default.svc.cluster.local
-      # invariant: a token is minted for the audience gateway-mcp, the host's word.
+      # invariant: the audience identifies the verifier independently of its DNS name.
       audiences: [gateway-mcp]
       # value: production's, read on 2026-12-15 (`kubectl get --raw /openid/v1/jwks`).
       jwks: |-

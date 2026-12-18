@@ -15,14 +15,9 @@ Sources: the `connections.exposes` of every service manifest under
 
 ## The rule
 
-A host names the contract its client configures, or the product a person
-opens. It never names the software behind it, so replacing that software
-breaks no client.
-
-| A host is named for | When | Examples |
-| --- | --- | --- |
-| a contract | the client is a machine with the URL in its configuration | `gateway-ai`, `gateway-mcp`, `registry`, `health`, `analytics` |
-| a product | a person opens it, bookmarks it, signs in to it | `grafana`, `plan`, `paperclip`, `openpanel`, `os` |
+Internal hosts follow their tools or products. For example, the model
+gateway is `cli-proxy-api` and the MCP gateway is `agentgateway`.
+[Names](../concepts/names.md) lists the exceptions.
 
 Three zones decide who can reach a host:
 
@@ -49,8 +44,8 @@ Three zones decide who can reach a host:
 | `www.jterrazz.com` | internet | [jterrazz-web](https://github.com/jterrazz/jterrazz-web) | granted to the application, whose own manifest routes it |
 | `signews.staging.jterrazz.com` | staging (tailnet) | [signews-api](https://github.com/jterrazz/signews-api) | granted to the application, whose own manifest routes it |
 | `*.staging.jterrazz.com` | staging (tailnet) | [traefik](../../src/kubernetes/services/networking/traefik/README.md) | the zone's wildcard certificate, connection `staging` |
-| `gateway-ai.internal.jterrazz.com` | tailnet | [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md) | AI gateway: connection `web` |
-| `gateway-mcp.internal.jterrazz.com` | tailnet | [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | MCP gateway: connection `web` |
+| `agentgateway.internal.jterrazz.com` | tailnet | [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | MCP gateway: connection `web` |
+| `cli-proxy-api.internal.jterrazz.com` | tailnet | [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md) | AI gateway: connection `web` |
 | `grafana.internal.jterrazz.com` | tailnet | [grafana](../../src/kubernetes/services/telemetry/grafana/README.md) | Grafana: connection `web` |
 | `*.internal.jterrazz.com` | tailnet | [traefik](../../src/kubernetes/services/networking/traefik/README.md) | the zone's wildcard certificate, connection `internal` |
 | `openknowledge.internal.jterrazz.com` | tailnet | [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | OpenKnowledge: connection `web` |
@@ -87,7 +82,7 @@ Each of these breaks the rule above on purpose.
   and the published manifest chart use that hostname.
 
 For a Model Context Protocol client of the studio gateway, use a path of
-`gateway-mcp.internal.jterrazz.com`
+`agentgateway.internal.jterrazz.com`
 ([Gateways](../concepts/gateways.md#the-mcp-door)).
 
 Renaming a host without breaking a client is

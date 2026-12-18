@@ -113,7 +113,7 @@ entrypoint. A tailnet grant cannot publish through the tunnel.
 
 - **An assigned namespace.** Deploy the platform after adding an instance
   and before its first release.
-- **Flows by name.** `consumes: [telemetry]` and `[gateway-ai]` inject the
+- **Flows by name.** `consumes: [telemetry]` and `[cli-proxy-api]` inject the
   endpoint and open the egress; a Service it names must name it back
   ([Connections](../concepts/connections.md)).
 - **Health by declaration.** Its routes are probed from their smoke

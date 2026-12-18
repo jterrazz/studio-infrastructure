@@ -1,7 +1,7 @@
 # agentgateway
 
 The MCP gateway: the one door to every MCP server the founder and his agents use,
-private on the tailnet at `https://gateway-mcp.internal.jterrazz.com`. It is for whoever
+private on the tailnet at `https://agentgateway.internal.jterrazz.com`. It is for whoever
 asks "what can this agent reach, and who decided". A client is a Kubernetes
 ServiceAccount, admitted to the groups its rules open and the tools they allow, nothing
 else. The software is agentgateway ([agentgateway.dev](https://agentgateway.dev),
@@ -17,11 +17,8 @@ upstream credentials that a client never sees. The decision is
 [ADR-038](../../../../../docs/decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md);
 the concept is [Gateways](../../../../../docs/concepts/gateways.md#the-mcp-door).
 
-**The host names the contract, the unit names the software.** A client configures
-`gateway-mcp`, a word that survives a change of gateway software. The unit is named
-after its software, as every Service is
-([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)):
-it was `mcp-gateway` until 16 December 2026, a role name that read as an anagram of its host.
+The host follows the tool. A DNS change leaves the token audience intact
+([Names](../../../../../docs/concepts/names.md)).
 
 ## How it works
 
@@ -31,7 +28,7 @@ flowchart LR
   A["Paperclip's agents, CLIs<br/>token of mcp-client-agents"] --> G
   P["studio-prober<br/>tools/list only"] -.->|"pending"| G
 
-  G["agentgateway<br/>gateway-mcp.internal /studio/mcp"] --> OK["openknowledge"]
+  G["agentgateway<br/>agentgateway.internal /studio/mcp"] --> OK["openknowledge"]
   G -.->|"inactive"| PL["plan, github, grafana"]
   H["/home/mcp<br/>not served yet"] -.->|"inactive"| GO["gmail, calendar, drive"]
 ```
@@ -43,7 +40,7 @@ flowchart LR
 3. **`make generate` joins the two** into `generated/config.yaml`, the file the pod
    mounts read-only: the targets of the `studio` group are the servers the catalog of
    Records lists, minus those waiting in `upstream/inactive.yaml`.
-4. **A client presents a ServiceAccount token** of audience `gateway-mcp`. The gateway
+4. **A client presents a ServiceAccount token** for the configured audience. The gateway
    checks it offline against the cluster's public key, written in the config. It never
    calls the API server and never passes the token on to a server.
 
@@ -70,7 +67,7 @@ flowchart LR
   `to: [agentgateway]` and left off every route (`except`). OpenKnowledge's `/mcp`
   answers 404 on the tailnet. Plan's server stays on its `api` route, behind Plan's own
   key, until the gateway holds that key.
-- **An MCP server never has a host of its own**: it is a path of `gateway-mcp`.
+- **An MCP server never has a host of its own**: it is a path of `agentgateway`.
 - It hosts no stdio server and brokers no OAuth to SaaS servers. Paperclip's agents use
   Paperclip's API natively.
 - claude.ai's web connectors stay outside: every client runs on the tailnet.
@@ -87,10 +84,6 @@ flowchart LR
   against one static file.
 - **Hashed API keys in the config** (the state before 2026-12-15): nothing expired, and
   a hash sat in git. ServiceAccount tokens expire and store nothing here.
-- **The host `mcp` or `agentgateway`**: the founder chose `gateway-mcp` so the two doors
-  of the `ai` capability, `gateway-ai` and `gateway-mcp`, read as a pair. The former
-  host `agentgateway.internal.jterrazz.com` was served beside the new one, without a
-  redirect because clients POST, until nothing called it.
 - **`failClosed` groups**: one dead upstream would take every tool of its group down.
 
 ## What can go wrong
@@ -106,7 +99,7 @@ flowchart LR
   expired token is a plain 401, with nothing to warn before.
 - **`failOpen` hides a dead upstream.** A dead server leaves its group without an error,
   and nothing sees it gone through the gateway yet: the prober cannot mount a projected
-  token of audience `gateway-mcp` (TODO.md). OpenKnowledge keeps its own direct check.
+  token for the configured audience (TODO.md). OpenKnowledge keeps its own direct check.
 - **One Unix user reads both tokens.** Every client runs on the agent workstation as
   `jterrazz.ops`, so the split names who called what; it is not isolation (TODO.md, the
   agents' own account).
@@ -122,10 +115,12 @@ cluster's admin, straight into `~/.config/studio-mcp/keys.env` (0600, sourced by
 `~/.zprofile`), never printed.
 
 ```sh
+# invariant: run from this service directory. The policy owns the audience.
+AUDIENCE=$(yq -er '.mcp.policies.jwtAuth.audiences[0]' upstream/policy.yaml)
 # value: one line per client; a failed mint writes nothing.
 mint() { T=$(ssh "${CLUSTER_SSH:?set the cluster Mac SSH destination}" "export PATH=\$HOME/.orbstack/bin:\$PATH; \
   orb -m studio-infrastructure sudo k3s kubectl -n ai-agentgateway create token $1 \
-  --audience gateway-mcp --duration 8760h </dev/null") && [ -n "$T" ] \
+  --audience ${AUDIENCE:?missing policy audience} --duration 8760h </dev/null") && [ -n "$T" ] \
   && sed -i '' "/^$2=/d" ~/.config/studio-mcp/keys.env \
   && printf '%s=%s\n' "$2" "$T" >> ~/.config/studio-mcp/keys.env; unset T; }
 mint mcp-client-founder MCP_TOKEN_FOUNDER
@@ -136,7 +131,7 @@ mint mcp-client-agents MCP_TOKEN_AGENTS
 
 ```sh
 claude mcp remove --scope user studio
-claude mcp add --scope user --transport http studio https://gateway-mcp.internal.jterrazz.com/studio/mcp \
+claude mcp add --scope user --transport http studio https://agentgateway.internal.jterrazz.com/studio/mcp \
   --header 'Authorization: Bearer ${MCP_TOKEN_FOUNDER}'
 ```
 
@@ -144,7 +139,7 @@ claude mcp add --scope user --transport http studio https://gateway-mcp.internal
 time, so a generated CLI holds none.
 
 ```sh
-npx mcporter config add studio https://gateway-mcp.internal.jterrazz.com/studio/mcp \
+npx mcporter config add studio https://agentgateway.internal.jterrazz.com/studio/mcp \
   --header 'Authorization=Bearer ${MCP_TOKEN_FOUNDER}' --scope home
 npx mcporter list studio --status --json --exit-code   # counts.ok, and an exit code
 npx mcporter call studio.openknowledge_search query="…"
@@ -156,7 +151,7 @@ of its own, which drops the user scope: the file is what survives it.
 
 ```sh
 cat > ~/.config/studio-mcp/agents.mcp.json <<'EOF'
-{"mcpServers":{"studio":{"type":"http","url":"https://gateway-mcp.internal.jterrazz.com/studio/mcp","headers":{"Authorization":"Bearer ${MCP_TOKEN_AGENTS}"}}}}
+{"mcpServers":{"studio":{"type":"http","url":"https://agentgateway.internal.jterrazz.com/studio/mcp","headers":{"Authorization":"Bearer ${MCP_TOKEN_AGENTS}"}}}}
 EOF
 chmod 600 ~/.config/studio-mcp/agents.mcp.json
 ```
@@ -199,7 +194,7 @@ before creating the key.
 
 ### The UI
 
-`https://gateway-mcp.internal.jterrazz.com/ui`. The htpasswd entry for the admin
+`https://agentgateway.internal.jterrazz.com/ui`. The htpasswd entry for the admin
 login is `UI_HTPASSWD` in Infisical `/services/ai/agentgateway`, mounted as a file; the
 clear password is `UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on the
 agent workstation (0600). Only the htpasswd line belongs in Infisical. The UI shows the groups,
