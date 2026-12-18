@@ -1109,6 +1109,74 @@
           "range": true
         }
       ]
+    },
+    {
+      "id": 33,
+      "title": "CI runner availability",
+      "description": "One when the Mac can accept private jobs or a guest is busy. A lost heartbeat or GitHub read counts as unavailable.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min by (repository) (clamp_min(studio_ci_runner_online, 0)) * scalar((time() - max(studio_ci_timestamp_seconds)) < bool 180) or on() absent(studio_ci_timestamp_seconds) * 0",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "{{repository}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "title": "GitHub Actions allowance",
+      "description": "Share of monthly compute used at the standard Linux rate. A missing credential leaves a gap.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 67,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * max(studio_ci_linux_minutes) / max(studio_ci_included_minutes) and on() (max(studio_ci_billing_available) == 1) and on() (time() - max(studio_ci_timestamp_seconds) < 180)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "legendFormat": "Included compute used",
+          "range": true
+        }
+      ]
     }
   ],
   "refresh": "1m",

@@ -86,6 +86,7 @@ The same pages, grouped by the part of the system they describe.
 | [Data](concepts/data.md) | Where the bytes are, how they outlive the cluster, what is disposable |
 | [Delivery](concepts/delivery.md) | The two roads to production and what a chart version means |
 | [Telemetry](concepts/telemetry.md) | The path of a signal, dashboards as files, one audience per dashboard |
+| [CI runners](concepts/ci-runners.md) | Private job capacity, Actions allowance and the CI snapshot |
 | [Health](concepts/health.md) | Probes and checks, Records, the prober, the public verdict |
 | [Alerting](concepts/alerting.md) | The philosophy, the four layers, severity, routing, who watches the watcher |
 | [Gateways](concepts/gateways.md) | The model gateway and the MCP door, and why nothing goes around them |
