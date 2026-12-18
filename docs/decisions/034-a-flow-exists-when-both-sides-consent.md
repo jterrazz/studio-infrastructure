@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-16: the contract is `gateway-ai`, the catalog and grants are under `files/generated/`, the grants' source is `policy/applications.yaml`, and an Application's Service no longer answers on 80.
+Revised 2026-12-16: the contract is `cli-proxy-api`, the catalog and grants are under `files/generated/`, the grants' source is `policy/applications.yaml`, and an Application's Service no longer answers on 80.
 
 The owner accepted it on 2026-12-15 ("accept them all").
 
@@ -27,7 +27,7 @@ One block, `connections`, the same for a Service and an Application:
   `http` or `mcp` entry with a `host` is a Traefik route; `internet` puts it on
   the tunnel and publishes its DNS record.
 - **`consumes`** lists what the unit uses: a unit, a capability (`telemetry`,
-  `gateway-ai`), `{ application: <name> }`, `internet`, and for a Service
+  `cli-proxy-api`), `{ application: <name> }`, `internet`, and for a Service
   alone `apiserver`, `anywhere` or an address.
 - **A flow exists only when both sides declare it**: the provider's `to` names
   the consumer and the consumer's `consumes` names the provider. The chart

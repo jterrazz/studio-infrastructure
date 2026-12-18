@@ -33,8 +33,8 @@ Namespace `ai-<service>`, secrets under `/services/ai/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
-| [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | MCP gateway | The one door to every MCP server the founder and his agents use; a client is a ServiceAccount and sees the groups and tools its rules open. | `agentgateway`: `agentgateway:v1.8.1` | nothing | `gateway-mcp.internal.jterrazz.com` |
-| [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md) | AI gateway | The model gateway every application calls; it holds the estate's one Claude login. | `cli-proxy-api`: `cli-proxy-api:v8.1.29` | `data` 100Mi | `gateway-ai.internal.jterrazz.com` |
+| [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | MCP gateway | The one door to every MCP server the founder and his agents use; a client is a ServiceAccount and sees the groups and tools its rules open. | `agentgateway`: `agentgateway:v1.8.1` | nothing | `agentgateway.internal.jterrazz.com` |
+| [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md) | AI gateway | The model gateway every application calls; it holds the estate's one Claude login. | `cli-proxy-api`: `cli-proxy-api:v8.1.29` | `data` 100Mi | `cli-proxy-api.internal.jterrazz.com` |
 | [paperclip](../../src/kubernetes/services/ai/paperclip/README.md) | Paperclip | The control plane the founder runs his AI agents from. | `paperclip`: `paperclip:2026.1214.0`<br/>`paperclip-postgres`: `postgres:18-alpine` | `postgres` 2Gi<br/>`home` 20Gi | `paperclip.internal.jterrazz.com` |
 
 ## analytics

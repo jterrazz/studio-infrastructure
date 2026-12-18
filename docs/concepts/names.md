@@ -16,8 +16,7 @@ were kept on purpose.
 Names had drifted five times. Application namespaces were `<env>-<app>` while
 their volumes were `<app>-<env>`. The data root was named after a technology
 (`k8s-data`) and mixed four layouts. Service namespaces said `platform-`,
-which described the repository, not the thing. A model gateway was reachable
-under the name of the software that happened to provide it.
+which described the repository, not the thing. Gateway hosts used a second name for the same tool.
 
 Each drift cost the same thing: a reader could not go from one place to the
 next without a lookup table, and a rename had to touch thirty files because
@@ -74,28 +73,21 @@ also constrains paths and namespace shapes. `make check` compares the tree and t
 
 ## What a hostname is called
 
-**A hostname names the contract its client configures, never the software
-behind it.** Which contract depends on who the client is.
-
-| The client is | The host names | Examples |
-| --- | --- | --- |
-| a machine speaking a protocol | the contract | `gateway-ai`, `gateway-mcp`, `registry`, `health` |
-| a person opening a product | the product | `grafana`, `plan`, `paperclip`, `openpanel`, `os` |
-| the public | the brand's own domain | `sig.news`, `jterrazz.com`, `spwn.sh` |
+**An internal host names the tool or product.** The two gateways follow the
+same rule as Grafana and Paperclip. A separate role name forced readers to
+translate between the URL and the service in the catalog. The founder chose
+consistency across internal hosts on 18 December 2026.
 
 Private hosts live under `internal.jterrazz.com`, staging ones under
 `staging.jterrazz.com`, both reachable from the tailnet alone
 ([Networking](networking.md)). A product keeps the same first label in both
 zones.
 
-The reason is what survives a change of vendor. If the model gateway is
-replaced, `gateway-ai.internal.jterrazz.com` and the variable
-`GATEWAY_AI_BASE_URL` stay, so no client configuration changes; only a folder
-and its data do. The same word names the contract everywhere: the hostname,
-the `consumes` key in a manifest, and the injected variable.
+The model endpoint is `cli-proxy-api.internal.jterrazz.com`. An application
+asks for `cli-proxy-api` and receives `CLI_PROXY_API_BASE_URL`.
 
 An MCP server never has a hostname of its own. It is a path behind the one
-door, `gateway-mcp.internal.jterrazz.com/<group>/mcp`
+door, `agentgateway.internal.jterrazz.com/<group>/mcp`
 ([Gateways](gateways.md)).
 
 ## The exceptions
@@ -150,9 +142,8 @@ agents' Mac) and the rename is deferred work in [TODO.md](../../TODO.md).
 
 ## Renaming without breaking a client
 
-A name that clients hold cannot change in one step. The old hostname is
-served beside the new one, requests to it are counted, and it is removed when
-all clients have switched. A redirect is not used for an API or an MCP
+The two gateways switched with their clients, without aliases. For a staged
+rename, serve both hosts until the last client switches. A redirect is not used for an API or an MCP
 endpoint: clients that POST with an authorization header do not follow one.
 The procedure is [Rename a host](../guides/rename-a-host.md).
 
@@ -166,8 +157,6 @@ The procedure is [Rename a host](../guides/rename-a-host.md).
 - **One root for everything under `/var/lib`.** By convention that is state a
   rebuild erases. Two roots say which data survives: `/srv/studio` persists,
   `/var/lib/studio` is local to the node and disposable ([Data](data.md)).
-- **`<unit>.internal` for every host.** It would have engraved a vendor's name
-  (`cli-proxy-api`) in every client's configuration.
 - **`OPENAI_BASE_URL` for the model gateway.** A standard name any SDK would
   read without being asked, for a gateway that holds a Claude login.
 - **Short names for applications** (`os`, `alerts`). The repository rule gives

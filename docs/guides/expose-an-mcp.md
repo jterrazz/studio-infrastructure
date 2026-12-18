@@ -66,7 +66,7 @@ server in the unit's Record, and gives it an `mcp` check (connect, then
 - **Keep it off every route.** If a route of the unit serves the same host,
   leave the path off it with `except: [/mcp]`, so the tailnet cannot reach
   the server around the gateway. A server never gets a host of its own: it
-  is a path of `gateway-mcp.internal.jterrazz.com/<group>/mcp`.
+  is a path of `agentgateway.internal.jterrazz.com/<group>/mcp`.
 - **A server that answers no one without a credential** (Plan) takes
   `smoke: false`: the prober holds no credential, so a direct check would
   only ever say 401.
@@ -129,7 +129,7 @@ After the deploy:
 
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
-| A client gets 401 | no token, an expired one, a wrong audience (it must be `gateway-mcp`), or a rebuilt cluster's new signing key | mint a token as the gateway's README says; compare the key set with `kubectl get --raw /openid/v1/jwks` |
+| A client gets 401 | no token, an expired one, a wrong audience (check `jwtAuth.audiences`), or a rebuilt cluster's new signing key | mint a token as the gateway's README says; compare the key set with `kubectl get --raw /openid/v1/jwks` |
 | A client gets 403 | its ServiceAccount is not in the group's `authorization` rules | add the rule, by namespace and name |
 | A tool is missing from the list | no `mcpAuthorization` rule allows it | add its exact name to the allow-list |
 | The server's tools vanish without an error | its upstream is dead and the group is `failOpen` | read the unit's own `mcp` check |

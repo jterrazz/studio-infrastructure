@@ -71,8 +71,7 @@ flow, and neither signature can be generated from the other.
 One word finds a service's folder, namespace, secrets, dashboards and data.
 The same tree, `services/<capability>/<service>` and `applications/<app>`,
 runs through the repository, Kubernetes, Infisical, Grafana and the disk. A
-hostname names the contract a client configures, never the software behind
-it. The grammar and its few exceptions are in [Names](names.md).
+private hostname names the tool or product. The grammar and its few exceptions are in [Names](names.md).
 
 ### 5. Whoever owns a format owns its file
 

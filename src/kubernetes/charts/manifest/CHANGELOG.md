@@ -1,5 +1,10 @@
 # Manifest chart
 
+## 6.0.0
+
+The model contract follows the tool. Consumers must request `cli-proxy-api`
+and read `CLI_PROXY_API_BASE_URL`. The in-cluster endpoint stays the same.
+
 ## 5.0.0
 
 A service runs in <capability>-<service>. Connections name individual services.
@@ -83,10 +88,7 @@ with this version, so an application on 2.3.0 links a uid that is gone until it 
 
 ### 2.6.0
 
-2.6.0 adds the capability `gateway-ai` (cli-proxy-api), which injects GATEWAY_AI_BASE_URL; during the
-transition `gateway-ai` and `intelligence`, its former name, each inject both GATEWAY_AI_BASE_URL and
-STUDIO_INTELLIGENCE_BASE_URL, so an application moves to the new names on its own schedule. An
-application on 2.4.0 renders as before.
+2.6.0 introduced the model gateway contract alongside its predecessor.
 
 2.6.0 grants studio-os the Records (files/generated/grants.yaml) and admits it on victoria-metrics'
 query path (the catalog): os, the one app that replaces studio-console and studio-portal. An
@@ -106,4 +108,4 @@ consumes OpenPanel: an application on 2.6.0 renders as before and needs no redep
 ### 2.9.0
 
 2.9.0 selects only service and application. Every namespace must already have its
-new tier. Clients use gateway-ai, gateway-mcp and os before the transition grants go.
+new tier. Clients use cli-proxy-api, agentgateway and os before the transition grants go.

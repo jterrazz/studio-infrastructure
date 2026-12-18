@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-18. The unit is `agentgateway` in `ai-agentgateway`, the audience and the host are `gateway-mcp`, the `studio` group's servers are generated from the catalog, and a spec compares the committed JWKS with the live one.
+Revised 2026-12-18. The unit is `agentgateway` in `ai-agentgateway`, the host is `agentgateway` and the audience stays independent of DNS, the `studio` group's servers are generated from the catalog, and a spec compares the committed JWKS with the live one.
 
 The owner accepted it on 2026-12-15 ("accept them all").
 
@@ -40,12 +40,12 @@ The evidence, gathered on 2026-12-14 against throwaway k3s v1.37.1 clusters:
 ## Decision
 
 - **agentgateway is the only MCP door**, the unit `services/ai/agentgateway`,
-  answering at `gateway-mcp.internal.jterrazz.com`.
+  answering at `agentgateway.internal.jterrazz.com`.
   ToolHive is not installed.
 - **A client is a Kubernetes ServiceAccount**: `mcp-client-founder` and
   `mcp-client-agents` in `ai-agentgateway`, and the prober's own (`studio-prober`
   in `studio-prober-prod`) for `tools/list` alone, each presenting a
-  token of audience `gateway-mcp`; the gateway validates it against the
+  token for the configured audience. The gateway validates it against the
   cluster's JWKS, committed in its config (a public key). A pod gets a
   projected token renewed by the kubelet; a CLI on the Mac holds a one-year
   token issued by `kubectl create token`.

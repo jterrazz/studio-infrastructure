@@ -112,7 +112,7 @@ check "the gateway consumes every unit whose server it dials" equals "$lacking" 
 
 check "no client is a key: no apiKey policy is left" equals "$(grep -c 'apiKey' "$CONFIG" || true)" "0"
 observed=$(yq -r '.mcp.policies.jwtAuth | [.mode, (.audiences | join(",")), .issuer] | join(" ")' "$CONFIG")
-check "a client is a ServiceAccount token, judged strictly, for its audience gateway-mcp and the cluster's issuer" equals \
+check "a client is a ServiceAccount token, judged strictly, for its single audience and the cluster's issuer" equals \
     "${observed}" \
     "strict gateway-mcp https://kubernetes.default.svc.cluster.local"
 check "the JWKS is written in the config, one RSA key at least" test \

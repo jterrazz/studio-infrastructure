@@ -80,7 +80,7 @@ What a consumer may write in `consumes`:
 | Word | Means | Who may write it |
 | --- | --- | --- |
 | a service's name | that service, resolved through the catalog | anyone |
-| a contract, such as `telemetry` or `gateway-ai` | its provider, plus the variables it injects | anyone |
+| a contract, such as `telemetry` or `cli-proxy-api` | its provider, plus the variables it injects | anyone |
 | `{ application: <name> }` | an application, which no catalog lists | anyone |
 | `internet` | the public internet, private ranges excluded | anyone |
 | `records`, `checked-units` | a grant of the platform ([The boundary](boundary.md)) | the applications the policy names |
@@ -91,9 +91,9 @@ What a consumer may write in `consumes`:
 An `exposes` entry that carries a `capability` block becomes a named contract
 others consume. Writing `consumes: [telemetry]` gives a workload
 `OTEL_EXPORTER_OTLP_ENDPOINT` and egress to the collector. Writing
-`consumes: [gateway-ai]` gives `GATEWAY_AI_BASE_URL` and egress to the model
-gateway. An application writes a word, never an address, and the word names
-the contract, not the software that provides it ([Names](names.md)).
+`consumes: [cli-proxy-api]` gives `CLI_PROXY_API_BASE_URL` and egress to the model
+gateway. The chart resolves the contract named by the application
+([Names](names.md)).
 
 ## The catalog
 

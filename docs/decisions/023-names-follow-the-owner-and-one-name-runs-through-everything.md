@@ -3,7 +3,7 @@
 **Status:** Superseded by [ADR-045](045-names-and-paths-follow-one-grammar.md)
 **Date:** 2026-10-25
 
-Revised 2026-12-16: namespaces are `services-<capability>`, `host` and `<app>-<env>` for every application; labels are `studio.jterrazz.com/tier: service | application`; paths and folders follow `files/names.yaml`; a private host names a product or a contract (`os`, `gateway-ai`, `gateway-mcp`).
+Revised 2026-12-16: namespaces are `services-<capability>`, `host` and `<app>-<env>` for every application; labels are `studio.jterrazz.com/tier: service | application`; paths and folders follow `files/names.yaml`; private host rules are now in ADR-045.
 
 Revised 2026-10-25: the gateway variable is `STUDIO_INTELLIGENCE_BASE_URL`.
 Revised 2026-10-26: the substrate brand is `studio` (studio-os ADR-012), so
@@ -48,10 +48,7 @@ name has to say who owns it.
   image `<app>`, a volume `<app>-<env>-<volume>`, its directory
   `/srv/studio/volumes/applications/<app>/<env>/<volume>`, the Infisical
   folder `/applications/<app>`, the Grafana folder `Applications/<app>`.
-- **A private hostname is the product, without the brand, or the contract a
-  client configures, never the software**: `<word>.internal.jterrazz.com`,
-  `<word>.staging.jterrazz.com` (`grafana`, `plan`, `openpanel`, `signews`,
-  `os`; `registry`, `gateway-ai`, `gateway-mcp`).
+- **Private hosts** follow the tool or product as revised in ADR-045.
 - **Service namespaces are grouped by domain, never by privilege.** A
   namespace named after its Pod Security level was considered for the node
   agents and rejected: it would split the telemetry stack and name a property
@@ -66,7 +63,5 @@ name has to say who owns it.
   was uninstalled (its PV object goes, its data directory stays), the
   directory moved where the app was renamed, and the next deploy created the
   new namespace and bound the same data.
-- The gateway's variable followed each rename, and is `GATEWAY_AI_BASE_URL`
-  since 2026-12-16, injected by the `gateway-ai` contract: the chart injected
-  both names for one version while its one reader, signews-api, moved.
+- The model contract now injects `CLI_PROXY_API_BASE_URL` for signews-api.
 - A new app needs no entry here: the rules above decide all its names.

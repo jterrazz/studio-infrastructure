@@ -3,7 +3,7 @@
 **Status:** Superseded by [ADR-045](045-names-and-paths-follow-one-grammar.md)
 **Date:** 2026-12-15
 
-Revised 2026-12-16: the namespace is `services-<capability>` (it was `platform-<capability>`), no application is shared, the host level is a unit, volumes follow the same words, and the consumed contract is `gateway-ai`.
+Revised 2026-12-16: the namespace is `services-<capability>` (it was `platform-<capability>`), no application is shared, the host level is a unit, volumes follow the same words.
 
 The owner accepted it on 2026-12-15 ("accept them all").
 
@@ -62,7 +62,7 @@ every service that provides it. There are seven: `networking`, `secrets`,
   folder per service, no pod reads another's Secret, and every namespace is
   default-deny inside (a flow is declared by both sides, [ADR-034](034-a-flow-exists-when-both-sides-consent.md)).
 - The word an application consumes is the name of an `exposes` entry that
-  carries a `capability:` block (`telemetry`, `gateway-ai`), not always the
-  folder's capability: `gateway-ai` is provided by `ai/cli-proxy-api`. The
+  carries a `capability:` block (`telemetry`, `cli-proxy-api`), not always the
+  folder's capability: `cli-proxy-api` is provided by `ai/cli-proxy-api`. The
   folder's word is the capability; the consumed word is a contract, named
   like the host its clients configure.

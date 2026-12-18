@@ -25,20 +25,20 @@ configure.
 
 ```mermaid
 flowchart LR
-  apps["Applications<br/>consumes: gateway-ai"] --> ai["gateway-ai<br/>(cli-proxy-api)"]
+  apps["Applications<br/>consumes: cli-proxy-api"] --> ai["cli-proxy-api"]
   ai --> providers["Model providers"]
 
-  clients["Agents and the founder<br/>two client identities"] --> mcp["gateway-mcp<br/>(agentgateway)"]
+  clients["Agents and the founder<br/>two client identities"] --> mcp["agentgateway"]
   mcp --> ok["OpenKnowledge"]
   mcp -. "waiting on a credential" .-> more["Plan, GitHub, Grafana, Google"]
 ```
 
 ## The model gateway
 
-`gateway-ai` is an OpenAI-compatible API in front of the estate's one model
-subscription. An application writes `consumes: [gateway-ai]`, receives
-`GATEWAY_AI_BASE_URL`, and never sees a provider key. The founder reaches
-the same service at `gateway-ai.internal.jterrazz.com` to manage the login.
+`cli-proxy-api` is an OpenAI-compatible API in front of the estate's one model
+subscription. An application writes `consumes: [cli-proxy-api]`, receives
+`CLI_PROXY_API_BASE_URL`, and never sees a provider key. The founder reaches
+the same service at `cli-proxy-api.internal.jterrazz.com` to manage the login.
 
 - **Its boundary is the network.** The gateway takes no client key on
   purpose. The applications its manifest names and the tailnet route are its
@@ -47,10 +47,6 @@ the same service at `gateway-ai.internal.jterrazz.com` to manage the login.
   and is renewed by the gateway itself. When the provider refuses the
   renewal, callers keep working for about four hours on the token already
   issued; a log-based rule uses that margin to warn first.
-- **The name outlives the vendor.** The unit is `cli-proxy-api`, the
-  software. The contract is `gateway-ai`. It was called `intelligence` until
-  December 2026; the hostname, the `consumes` key and the variable all moved
-  to the contract's word together.
 
 The gateway's checks and log rules are warnings. Signews owns the
 production pipeline alert that measures the impact on readers
@@ -58,7 +54,7 @@ production pipeline alert that measures the impact on readers
 
 ## The MCP door
 
-`gateway-mcp.internal.jterrazz.com/<group>/mcp` is the address agents use for
+`agentgateway.internal.jterrazz.com/<group>/mcp` is the address agents use for
 studio tools ([ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)).
 Three parties each declare one thing, and none can declare for another.
 
@@ -68,7 +64,7 @@ sequenceDiagram
   participant G as agentgateway
   participant S as MCP server (a unit)
 
-  A->>G: request with a ServiceAccount token, audience gateway-mcp
+  A->>G: request with a ServiceAccount token for the configured audience
   Note over G: validates the token offline against the cluster's public keys
   Note over G: looks up the client's groups and allowed tools
   G->>S: forwards inside the cluster

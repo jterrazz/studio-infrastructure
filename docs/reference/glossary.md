@@ -20,7 +20,7 @@ loosely before the 2026-12 restructure and are now held to one sense each.
 | **service** | a unit that runs a third-party tool, in this repository | a Kubernetes Service; write Service of Kubernetes when that is meant |
 | **application** | a unit that runs the founder's code, in its own repository | "app" in a key, a file name or a policy |
 | **capability** | the folder above a service, which names its namespace and secrets folder: `networking`, `secrets`, `registry`, `telemetry`, `analytics`, `workspace`, `ai` | the name a consumer asks for; that is a contract |
-| **contract** | what a consumer asks for by name and a provider answers: `gateway-ai`, `telemetry`; also any shape two parties must read alike ([Sharing](../concepts/sharing.md)) | the software that provides it |
+| **contract** | what a consumer asks for by name and a provider answers: `cli-proxy-api`, `telemetry`; also any shape two parties must read alike ([Sharing](../concepts/sharing.md)) | the software that provides it |
 | **instance** | an application in one environment: `signews-api-prod` | |
 | **environment** | `prod` or `staging`, a closed list ([Policy](policy.md)) | |
 | **hostname** | a DNS name a route answers at ([Hosts](hosts.md)) | |
@@ -52,7 +52,7 @@ loosely before the 2026-12 restructure and are now held to one sense each.
 | **tailnet** | the founder's Tailscale network: the only way to a private host, the node and the API server ([Networking](../concepts/networking.md)) |
 | **tunnel** | the outbound Cloudflare connection public traffic arrives through |
 | **twin, retired host** | a second `exposes` entry that keeps a former hostname served while its clients move, named `retired-<label>`, removed once it counts no request ([Rename a host](../guides/rename-a-host.md)) |
-| **gateway** | one of the two doors of the `ai` capability: `gateway-ai` for models, `gateway-mcp` for MCP servers ([Gateways](../concepts/gateways.md)) |
+| **gateway** | one of the two doors of the `ai` capability: `cli-proxy-api` for models, `agentgateway` for MCP servers ([Gateways](../concepts/gateways.md)) |
 
 ## Files and families
 

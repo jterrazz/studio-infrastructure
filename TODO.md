@@ -28,7 +28,7 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   server from its own repository.
 - **The prober lists MCP servers through the gateway.** The gateway admits its
   ServiceAccount for `tools/list` alone; the chart cannot mount a projected
-  token of audience `gateway-mcp` yet, and the prober does not send one. Then a
+  token for the configured audience yet, and the prober does not send one. Then a
   server behind a credential (Plan, `smoke: false`) is checked, and each
   server's check counts its prefixed tools in its group.
 - **The operator can read the push account.** Its access to `studio-ci`

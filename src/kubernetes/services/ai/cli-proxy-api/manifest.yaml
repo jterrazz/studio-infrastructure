@@ -7,7 +7,7 @@ identity:
   description: The model gateway every application calls; it holds the estate's one Claude login.
   links:
     - name: Management
-      url: https://gateway-ai.internal.jterrazz.com/management.html
+      url: https://cli-proxy-api.internal.jterrazz.com/management.html
     - name: Upstream
       url: https://github.com/router-for-me/CLIProxyAPI
 
@@ -48,18 +48,16 @@ storage:
 
 connections:
   exposes:
-    # invariant: the `gateway-ai` capability: a consumer gets the endpoint its client reads.
-    - name: gateway-ai
+    # invariant: the `cli-proxy-api` capability: a consumer gets the endpoint its client reads.
+    - name: cli-proxy-api
       kind: http
       to: [signews-api]
       capability:
         env:
-          GATEWAY_AI_BASE_URL: http://cli-proxy-api.ai-cli-proxy-api.svc.cluster.local:8317/v1
-    # invariant: the host names the contract a client configures, never the unit: a new gateway
-    # software keeps it.
+          CLI_PROXY_API_BASE_URL: http://cli-proxy-api.ai-cli-proxy-api.svc.cluster.local:8317/v1
     - name: web
       kind: http
-      host: gateway-ai.internal.jterrazz.com
+      host: cli-proxy-api.internal.jterrazz.com
       to: [tailnet]
   # outside: the model providers.
   consumes: [internet]
@@ -76,7 +74,7 @@ health:
       level: service
       severity: warning
       http:
-        connection: gateway-ai
+        connection: cli-proxy-api
         path: /v1/models
         match:
           data[0].object: model

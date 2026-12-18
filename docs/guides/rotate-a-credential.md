@@ -46,7 +46,7 @@ flowchart LR
 | `CLOUDFLARE_RECORDS_TOKEN` | Resync the Secret, run `kubectl rollout restart deploy/external-dns -n networking-external-dns` and check a full sync for errors. Verify the next platform deploy reconciles the wildcards and alias. |
 | The registry accounts | Two accounts overlapping, never a swap: [step 2](#2-rotate-the-registry-accounts). |
 | The CI deploy SSH key | `ssh-keygen -t ed25519`, the public half into `node_access_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy` (a host role, so never from CI). |
-| The MCP client tokens | Mint a new ServiceAccount token with the audience `gateway-mcp`, as the agentgateway README describes; the old one remains valid until expiry. For a leak, change the allowed client identity as well. |
+| The MCP client tokens | Mint a new ServiceAccount token with the audience in `upstream/policy.yaml`, as the agentgateway README describes; the old one remains valid until expiry. For a leak, change the allowed client identity as well. |
 
 ### Cloudflare account tokens
 

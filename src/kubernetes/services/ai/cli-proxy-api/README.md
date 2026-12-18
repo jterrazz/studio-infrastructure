@@ -1,17 +1,17 @@
 # cli-proxy-api
 
-The model gateway, the `gateway-ai` contract: the one endpoint every application calls
+The model gateway, the `cli-proxy-api` contract: the one endpoint every application calls
 for a language model, holding the estate's single Claude subscription login. It is for
 whoever writes an application that needs a model, or is told "the pipeline gets 503".
-Private at `https://gateway-ai.internal.jterrazz.com` for the founder, and inside the
+Private at `https://cli-proxy-api.internal.jterrazz.com` for the founder, and inside the
 cluster for the applications that consume it.
 
 ## Why it is here
 
 One login, many callers. The founder pays one Claude subscription; without a gateway
 each application would need its own provider key, its own billing and its own rotation.
-With it an application writes `consumes: [gateway-ai]` and receives
-`GATEWAY_AI_BASE_URL`, never a credential. It runs upstream's own image
+With it an application writes `consumes: [cli-proxy-api]` and receives
+`CLI_PROXY_API_BASE_URL`, never a credential. It runs upstream's own image
 ([CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), so it is a Service:
 nothing of its code is the founder's
 ([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
@@ -21,8 +21,8 @@ The concept is [Gateways](../../../../../docs/concepts/gateways.md#the-model-gat
 
 ```mermaid
 flowchart LR
-  APP["signews-api<br/>consumes: gateway-ai"] -->|"GATEWAY_AI_BASE_URL, in cluster"| GW["cli-proxy-api<br/>OpenAI-compatible /v1"]
-  FD["Founder, tailnet"] -->|"gateway-ai.internal"| GW
+  APP["signews-api<br/>consumes: cli-proxy-api"] -->|"CLI_PROXY_API_BASE_URL, in cluster"| GW["cli-proxy-api<br/>OpenAI-compatible /v1"]
+  FD["Founder, tailnet"] -->|"cli-proxy-api.internal"| GW
   GW -->|"access token"| CL["Claude"]
 
   VOL[("volume data<br/>the login, auth-dir")] --- GW
@@ -60,12 +60,8 @@ public edge and the model listing without attempting a management login.
 
 - **A provider key per application**: more secrets, more bills, and no single place to
   see or cut usage.
-- **The names `intelligence`, `models` and `OPENAI_BASE_URL`.** The unit was the
-  founder's own `studio-intelligence` application until December 2026; the host was
-  `intelligence.internal` and the variable `STUDIO_INTELLIGENCE_BASE_URL`. A host and a
-  contract name what the client configures, never the software, so both became
-  `gateway-ai`. `OPENAI_BASE_URL` was refused: the gateway carries a Claude login, the
-  name puts a vendor back in every client, and any OpenAI SDK would read it unasked.
+- **`OPENAI_BASE_URL`** would let any OpenAI SDK read the setting unasked.
+  Only clients configured for `CLI_PROXY_API_BASE_URL` should use this login.
 - **A redirect from the old host**: callers POST with a body and do not follow one. The
   old host and variable were served beside the new ones until nothing called them.
 
@@ -103,7 +99,7 @@ volume, or a refresh token Claude no longer accepts. Two ways land the same toke
 `/data`; the running proxy picks the file up by itself, with no restart.
 
 1. **The management panel**, from a browser on the tailnet: open
-   `https://gateway-ai.internal.jterrazz.com/management.html`, sign in with
+   `https://cli-proxy-api.internal.jterrazz.com/management.html`, sign in with
    `MANAGEMENT_PASSWORD`, start the Claude login on the OAuth page and approve it. Claude
    then redirects to `http://localhost:54545/callback?code=...&state=...`, which fails to
    load: that listener is in the pod. Paste the whole failed URL into the panel's
