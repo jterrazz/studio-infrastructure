@@ -72,12 +72,12 @@ Name the namespace, the PostgreSQL deployment, then every deployment that
 writes to it.
 
 ```bash
-./tools/data/postgres-major.sh prepare workspace-plan plan-postgres plan-api plan-worker plan-web
+./tools/data/postgres-major.sh prepare workspace-kaneo kaneo-postgres kaneo
 ```
 
 | Unit | PostgreSQL deployment | Writers |
 | --- | --- | --- |
-| plan | `workspace-plan/plan-postgres` | `plan-api plan-worker plan-web` |
+| kaneo | `workspace-kaneo/kaneo-postgres` | `kaneo` |
 | paperclip | `ai-paperclip/paperclip-postgres` | `paperclip` |
 | openpanel | `analytics-openpanel/openpanel-postgres` | `openpanel-api openpanel-worker openpanel-dashboard` |
 
@@ -111,7 +111,7 @@ real write then risks being discarded.
 ## 4. Restore
 
 ```bash
-./tools/data/postgres-major.sh restore workspace-plan plan-postgres plan-api plan-worker plan-web
+./tools/data/postgres-major.sh restore workspace-kaneo kaneo-postgres kaneo
 ```
 
 `restore` stops the listed writers again and drops databases named in the
@@ -137,7 +137,6 @@ The run of 2026-12-16, one unit at a time:
 
 | Unit | Tables | Result |
 | --- | --- | --- |
-| plan | 125 | every count identical, PostgreSQL 18.7, API and login answer 200 |
 | paperclip | 355 | every count identical |
 | openpanel | 36 | every count identical |
 

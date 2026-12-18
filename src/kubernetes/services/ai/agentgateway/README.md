@@ -29,7 +29,7 @@ flowchart LR
   P["studio-prober<br/>tools/list only"] -.->|"pending"| G
 
   G["agentgateway<br/>agentgateway.internal /studio/mcp"] --> OK["openknowledge"]
-  G -.->|"inactive"| PL["plan, github, grafana"]
+  G -.->|"inactive"| PL["github, grafana"]
   H["/home/mcp<br/>not served yet"] -.->|"inactive"| GO["gmail, calendar, drive"]
 ```
 
@@ -65,8 +65,7 @@ flowchart LR
 
 - **It is the only way to an MCP server.** Each upstream's MCP entry is
   `to: [agentgateway]` and left off every route (`except`). OpenKnowledge's `/mcp`
-  answers 404 on the tailnet. Plan's server stays on its `api` route, behind Plan's own
-  key, until the gateway holds that key.
+  answers 404 on the tailnet.
 - **An MCP server never has a host of its own**: it is a path of `agentgateway`.
 - It hosts no stdio server and brokers no OAuth to SaaS servers. Paperclip's agents use
   Paperclip's API natively.
@@ -171,7 +170,6 @@ works. Nothing mounts the file. What the founder creates:
 
 | Server                 | Key                             | Infisical folder                  | Scope                                                              |
 | ---------------------- | ------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
-| plan                   | `PLAN_API_KEY`                  | `/services/ai/agentgateway`       | a personal key of a dedicated user, member of the agents' teams alone |
 | github                 | `GITHUB_MCP_TOKEN`              | `/services/ai/agentgateway`       | fine-grained token, chosen repositories; read, plus issues and pull requests write |
 | grafana                | `GRAFANA_SERVICE_ACCOUNT_TOKEN` | `/services/telemetry/grafana-mcp` | a service account `mcp-grafana`, role Viewer; the server runs `--disable-write` |
 | gmail, calendar, drive | `GOOGLE_ADC_JSON`               | `/services/ai/agentgateway`       | an `authorized_user` file with read-only scopes                    |
@@ -182,8 +180,7 @@ Activating one is a single pull request, after the key exists in Infisical:
    `mcpAuthorization` in `upstream/policy.yaml` (for `home`, the group itself first);
 2. its key joins `secretFiles` in `manifest.yaml` (`/secrets/<KEY>: <KEY>`), unless the
    server holds it;
-3. what its `manifest:` line says: a `consumes`, the new unit for Grafana's server,
-   Plan's `except: [/mcp]`;
+3. what its `manifest:` line says: a `consumes`, the new unit for Grafana's server;
 4. `make generate`, then `make check`, which holds the three files to the tree.
 
 The generator writes a target's address alone today. A server that needs a credential at

@@ -30,7 +30,7 @@ flowchart LR
 
   clients["Agents and the founder<br/>two client identities"] --> mcp["agentgateway"]
   mcp --> ok["OpenKnowledge"]
-  mcp -. "waiting on a credential" .-> more["Plan, GitHub, Grafana, Google"]
+  mcp -. "waiting on a credential" .-> more["GitHub, Grafana, Google"]
 ```
 
 ## The model gateway
@@ -90,8 +90,7 @@ sequenceDiagram
 
 OpenKnowledge's route excludes `/mcp`. Its tools can write and delete.
 The gateway filters agent calls, while the prober lists tools directly.
-NetworkPolicy restricts ports, not paths on a shared listener. Plan keeps
-its key-protected API path until activation. Signews also publishes its
+NetworkPolicy restricts ports, not paths on a shared listener. Signews publishes its
 own product MCP endpoint, outside the agents' tool catalogue.
 
 ### Servers that wait

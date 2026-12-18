@@ -26,6 +26,8 @@ database, taken before each migration for want of a restorable export.
 
 ## Decision
 
+Revised 2026-12-18.
+
 - **The node exports every persistent volume each night at 02:30**,
   `roles/node_backup`, `studio-export`: a systemd timer (`Persistent=true`), idle
   I/O priority, nothing stopped. A night is
@@ -60,7 +62,7 @@ database, taken before each migration for want of a restorable export.
   manifest chart writes on the PersistentVolume as
   `studio.jterrazz.com/backup: none`, or when it is labelled
   `studio.jterrazz.com/environment: staging`: the telemetry stores, the
-  registry, OpenPanel's Redis and Plan's pre-migration dumps. A volume nobody
+  registry and OpenPanel's Redis. A volume nobody
   thought about is exported, never forgotten. `backup_export_skip_volumes`
   repeated those decisions for the pre-restructure volumes until the
   restructure was applied; it is empty.

@@ -80,7 +80,7 @@ pod() { # namespace name claim image [phase]
                                { name: "main", image: $image, volumeMounts: [{ name: "data", mountPath: "/data" }] }] } }'
 }
 {
-    pv plan-postgres workspace-plan plan-postgres "$data/pg"
+    pv kaneo-postgres workspace-kaneo kaneo-postgres "$data/pg"
     pv openpanel-clickhouse analytics-openpanel openpanel-clickhouse "$data/ch"
     pv app-prod-data app-prod app-data "$data/app-prod" prod
     pv app-staging-data app-staging app-data "$data/app-staging" staging
@@ -96,7 +96,7 @@ pod() { # namespace name claim image [phase]
     pv dead-clickhouse platform-x dead-clickhouse "$data/dead-ch"
 } | jq -s --slurpfile base "$root/pv.json" '{ items: ($base[0].items + .) }' >"$root/pv-dead.json"
 {
-    pod workspace-plan plan-postgres-0 plan-postgres postgres:17-alpine
+    pod workspace-kaneo kaneo-postgres-0 kaneo-postgres postgres:17-alpine
     pod analytics-openpanel openpanel-clickhouse-0 openpanel-clickhouse clickhouse/clickhouse-server:26.3.60.2
     pod app-prod app-0 app-data registry.internal.example/app@sha256:abc
     pod app-staging app-0 app-data registry.internal.example/app@sha256:abc
@@ -138,10 +138,10 @@ shift
 [ "$pod" != "${STUB_LATE:-}" ] || [ "$(cat "$STUB_ROOT/pod-calls")" -ge "${STUB_LATE_UNTIL:-999}" ] \
     || { echo "error: unable to upgrade connection: container not found" >&2; exit 1; }
 case "$pod:$*" in
-    plan-postgres-0:*"select datname"*) printf 'itsaplan\npostgres\n' ;;
-    plan-postgres-0:*"count(*)"*) [ "$5" = itsaplan ] && printf 'itsaplan/public.task\t42\n' || true ;;
-    plan-postgres-0:*pg_dumpall*)
-        echo "CREATE ROLE itsaplan;"
+    kaneo-postgres-0:*"select datname"*) printf 'kaneo\npostgres\n' ;;
+    kaneo-postgres-0:*"count(*)"*) [ "$5" = kaneo ] && printf 'kaneo/public.task\t42\n' || true ;;
+    kaneo-postgres-0:*pg_dumpall*)
+        echo "CREATE ROLE kaneo;"
         [ -n "${STUB_CUT_DUMP:-}" ] || printf '%s\n' "--" "-- PostgreSQL database cluster dump complete" "--"
         ;;
     openpanel-clickhouse-0:*"FROM system.databases"*) printf 'default\nopenpanel\n' ;;
@@ -184,9 +184,9 @@ check "the run succeeds" run
 night=$(newest)
 open "$night/counts.tsv.age" >"$root/counts.tsv"
 
-observed=$(open "$night/plan-postgres.pgdumpall.sql.gz.age" | gunzip | head -1)
-check "postgres: pg_dumpall, sealed" equals "${observed}" "CREATE ROLE itsaplan;"
-check "postgres: row counts recorded per database" contains "$root/counts.tsv" "plan-postgres.pgdumpall.sql.gz.age	itsaplan/public.task	42"
+observed=$(open "$night/kaneo-postgres.pgdumpall.sql.gz.age" | gunzip | head -1)
+check "postgres: pg_dumpall, sealed" equals "${observed}" "CREATE ROLE kaneo;"
+check "postgres: row counts recorded per database" contains "$root/counts.tsv" "kaneo-postgres.pgdumpall.sql.gz.age	kaneo/public.task	42"
 observed=$(open "$night/openpanel-clickhouse.clickhouse.tar.age")
 check "clickhouse: BACKUP picked up from the volume" equals "${observed}" "clickhouse backup"
 observed=$(find "$data/ch/backups" -type f | wc -l | tr -d ' ')
@@ -228,7 +228,7 @@ observed=$(find "$night" -type f ! -perm 600 | wc -l | tr -d ' ')
 check "every export is readable by root alone" equals "${observed}" 0
 check "metric: the last success" contains "$root/textfile/studio_export.prom" "studio_export_last_success_timestamp_seconds "
 check "metric: nothing failed" contains "$root/textfile/studio_export.prom" "studio_export_last_run_failed 0"
-check "metric: one series per volume and kind" contains "$root/textfile/studio_export.prom" 'studio_export_volume_last_success_timestamp_seconds{volume="plan-postgres",kind="postgres"} '
+check "metric: one series per volume and kind" contains "$root/textfile/studio_export.prom" 'studio_export_volume_last_success_timestamp_seconds{volume="kaneo-postgres",kind="postgres"} '
 check "metric: no series for a skipped volume" absent "$root/textfile/studio_export.prom" "victoria-metrics-data"
 observed=$(find "$root/exports" -mindepth 1 -maxdepth 1 -type d | sort | xargs -n1 basename | tr '\n' ' ')
 check "retention: the EXPORT_KEEP newest good nights stay, and an older failed night goes" equals \
@@ -237,7 +237,7 @@ check "retention: the EXPORT_KEEP newest good nights stay, and an older failed n
 
 echo "▶ A failed export is loud and costs nothing already saved"
 success_before=$(grep '^studio_export_last_success_timestamp_seconds ' "$root/textfile/studio_export.prom")
-volume_before=$(grep '^studio_export_volume_last_success_timestamp_seconds{volume="plan-postgres"' "$root/textfile/studio_export.prom")
+volume_before=$(grep '^studio_export_volume_last_success_timestamp_seconds{volume="kaneo-postgres"' "$root/textfile/studio_export.prom")
 # invariant: stamps are to the second, so the failing run is given a later one.
 cat >"$root/bin/date" <<'STUB'
 #!/bin/bash
@@ -250,8 +250,8 @@ good=$night
 failing() { ! PATH="$root/bin:$PATH" STUB_CUT_DUMP=1 run; }
 check "a dump cut short fails the run" failing
 night=$(newest)
-check "the failure names the volume" contains "$root/stderr" "FAILED plan-postgres (postgres)"
-observed=$(status_of plan-postgres postgres)
+check "the failure names the volume" contains "$root/stderr" "FAILED kaneo-postgres (postgres)"
+observed=$(status_of kaneo-postgres postgres)
 check "the index records it" equals "${observed}" failed
 observed=$(find "$night" -name '*.partial' | wc -l | tr -d ' ')
 check "no half-written export is left" equals "${observed}" 0
@@ -286,7 +286,7 @@ check "clickhouse: a failed pod's volume is failed, as the database it holds" eq
 check "it says why" contains "$root/stderr" "dead-postgres holds a postgres data directory and no running postgres mounts it"
 observed=$(find "$night" -name 'dead-*' | wc -l | tr -d ' ')
 check "neither directory is archived" equals "${observed}" 0
-observed=$(status_of plan-postgres postgres)
+observed=$(status_of kaneo-postgres postgres)
 check "the healthy volumes are still exported" equals "${observed}" ok
 
 echo "▶ An export that cannot be sealed is no export"
@@ -318,23 +318,23 @@ echo slept >> "$STUB_ROOT/sleeps"
 STUB
 chmod +x "$root/bin/sleep"
 rm -f "$root/pod-calls" "$root/sleeps"
-waited() { PATH="$root/bin:$PATH" STUB_STAMP=29990102T000000Z STUB_LATE=plan-postgres-0 STUB_LATE_UNTIL=3 run; }
+waited() { PATH="$root/bin:$PATH" STUB_STAMP=29990102T000000Z STUB_LATE=kaneo-postgres-0 STUB_LATE_UNTIL=3 run; }
 check "the run succeeds once the pod is ready" waited
 night=$(newest)
 observed=$(wc -l <"$root/sleeps" | tr -d ' ')
 check "it waited for it" equals "${observed}" 2
-observed=$(status_of plan-postgres postgres)
+observed=$(status_of kaneo-postgres postgres)
 check "and exported it through its engine" equals "${observed}" ok
 rm -f "$root/pod-calls"
 # invariant: this fixture asserts a refusal via the exit status.
 # shellcheck disable=SC2310
-never() { ! PATH="$root/bin:$PATH" STUB_STAMP=29990103T000000Z STUB_LATE=plan-postgres-0 EXPORT_SETTLE=0 run; }
+never() { ! PATH="$root/bin:$PATH" STUB_STAMP=29990103T000000Z STUB_LATE=kaneo-postgres-0 EXPORT_SETTLE=0 run; }
 check "a pod that never comes up fails the run" never
 night=$(newest)
-check "the wait names it" contains "$root/stderr" "not ready after 0s: workspace-plan/plan-postgres-0"
-observed=$(status_of plan-postgres postgres)
+check "the wait names it" contains "$root/stderr" "not ready after 0s: workspace-kaneo/kaneo-postgres-0"
+observed=$(status_of kaneo-postgres postgres)
 check "the volume is failed as a database" equals "${observed}" failed
-observed=$(find "$night" -name 'plan-postgres.*' | wc -l | tr -d ' ')
+observed=$(find "$night" -name 'kaneo-postgres.*' | wc -l | tr -d ' ')
 check "its directory is not archived in its place" equals "${observed}" 0
 
 echo "▶ An empty cluster is not a success"

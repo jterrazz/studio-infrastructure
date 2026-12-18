@@ -103,7 +103,7 @@ const CASES: Case[] = [
         "names another unit's Service as its own, by ExternalName",
         create(
             service({
-                externalName: 'plan-postgres.workspace-plan.svc.cluster.local',
+                externalName: 'kaneo-postgres.workspace-kaneo.svc.cluster.local',
                 type: 'ExternalName',
             }),
         ),

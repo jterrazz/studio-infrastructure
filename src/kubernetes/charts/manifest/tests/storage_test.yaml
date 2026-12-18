@@ -364,41 +364,25 @@ tests:
           value: Directory
         documentSelector: { path: kind, value: PersistentVolume, matchMany: true }
 
-  - it: "plan: postgres, objects, backups"
+  - it: "kaneo: postgres"
     values:
-      - ../../../services/workspace/plan/manifest.yaml
+      - ../../../services/workspace/kaneo/manifest.yaml
     set:
       context.capability: workspace
     release:
-      name: plan
-      namespace: workspace-plan
+      name: kaneo
+      namespace: workspace-kaneo
     asserts:
       - hasDocuments:
-          count: 6
+          count: 2
       - equal:
           path: metadata.name
-          value: plan-postgres
-        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/workspace/plan/postgres }
+          value: kaneo-postgres
+        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/workspace/kaneo/postgres }
       - equal:
           path: spec.resources.requests.storage
           value: 2Gi
-        documentSelector: { path: spec.volumeName, value: plan-postgres }
-      - equal:
-          path: metadata.name
-          value: plan-objects
-        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/workspace/plan/objects }
-      - equal:
-          path: spec.resources.requests.storage
-          value: 5Gi
-        documentSelector: { path: spec.volumeName, value: plan-objects }
-      - equal:
-          path: metadata.name
-          value: plan-backups
-        documentSelector: { path: spec.hostPath.path, value: /srv/studio/volumes/services/workspace/plan/backups }
-      - equal:
-          path: spec.resources.requests.storage
-          value: 1Gi
-        documentSelector: { path: spec.volumeName, value: plan-backups }
+        documentSelector: { path: spec.volumeName, value: kaneo-postgres }
       - equal:
           path: spec.persistentVolumeReclaimPolicy
           value: Retain

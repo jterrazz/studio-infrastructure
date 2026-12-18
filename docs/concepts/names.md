@@ -67,7 +67,7 @@ also constrains paths and namespace shapes. `make check` compares the tree and t
 - **An application carries its repository's name**, `<brand>-<role>`:
   `signews-api`, `studio-os`. That one name is its release, image, volume
   prefix and secrets folder.
-- **A workload inside a unit is prefixed by the unit**: `plan-api`,
+- **A workload inside a unit is prefixed by the unit**: `kaneo-postgres`,
   `openpanel-postgres`. The prefix keeps the workload recognizable in
   cluster-wide reports.
 
@@ -103,7 +103,6 @@ here so that nobody "fixes" one.
 | `signews.jterrazz.com` | a product's public API under the founder's domain, not `sig.news` | the mobile application calls it; on the founder's own domain it survives any change to the site |
 | `signews-next.jterrazz.com` | a second public host for one API | the App Store release 4.0.0 still calls it; keep it until that build is replaced |
 | `signews.internal.jterrazz.com` | names the product, while the unit is `signews-api` | a product keeps one label across zones; `signews-api.internal` would break the symmetry with `signews.staging` |
-| `plan` and `plan-api` | two hosts for one product | Plan's authentication library reads `API_URL` as a base and cannot live under a path of the web host |
 | `registry.internal.jterrazz.com` | never to be renamed | every image reference in every repository and every running pod contains it |
 | `analytics.jterrazz.com` | names a function, served by OpenPanel | the ingest address is embedded in the public sites' pages; it is a contract, not a product |
 | OpenKnowledge | a service some plans retired | kept: it is the knowledge base the agents read through the MCP door |

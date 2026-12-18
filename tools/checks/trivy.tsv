@@ -4,6 +4,8 @@ KSV-0014	Deployment.default.agentgateway
 KSV-0014	Deployment.default.cli-proxy-api
 KSV-0014	Deployment.default.cloudflared
 KSV-0014	Deployment.default.health
+KSV-0014	Deployment.default.kaneo
+KSV-0014	Deployment.default.kaneo-postgres
 KSV-0014	Deployment.default.openknowledge
 KSV-0014	Deployment.default.openknowledge-server
 KSV-0014	Deployment.default.openknowledge-server
@@ -15,12 +17,6 @@ KSV-0014	Deployment.default.openpanel-redis
 KSV-0014	Deployment.default.openpanel-worker
 KSV-0014	Deployment.default.paperclip
 KSV-0014	Deployment.default.paperclip-postgres
-KSV-0014	Deployment.default.plan-api
-KSV-0014	Deployment.default.plan-api
-KSV-0014	Deployment.default.plan-objects
-KSV-0014	Deployment.default.plan-postgres
-KSV-0014	Deployment.default.plan-web
-KSV-0014	Deployment.default.plan-worker
 KSV-0014	Deployment.default.zot
 KSV-0014	StatefulSet.telemetry-victoria-metrics.victoria-metrics
 KSV-0041	ClusterRole.default.app-namespace-admin

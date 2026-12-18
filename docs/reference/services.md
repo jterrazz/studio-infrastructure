@@ -92,8 +92,8 @@ Namespace `workspace-<service>`, secrets under `/services/workspace/<service>`.
 
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
+| [kaneo](../../src/kubernetes/services/workspace/kaneo/README.md) | Kaneo | Private project boards and tasks for the founder. | `kaneo`: `kaneo:2.53.0`<br/>`kaneo-postgres`: `postgres:18-alpine` | `postgres` 2Gi | `kaneo.internal.jterrazz.com` |
 | [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | OpenKnowledge | The estate's knowledge base, a live clone of jterrazz/studio-knowledge with an editor and an MCP server. | `openknowledge`: `agentgateway:v1.8.1`<br/>`openknowledge-server`: `openknowledge:0.89.23-1` | `data` 2Gi | `openknowledge.internal.jterrazz.com` |
-| [plan](../../src/kubernetes/services/workspace/plan/README.md) | It's a Plan | The project tracker the founder and his agents plan in. | `plan-api`: `itsaplan-api:1.15.0`<br/>`plan-worker`: `itsaplan-worker:1.15.0`<br/>`plan-web`: `itsaplan-web:1.15.0`<br/>`plan-postgres`: `postgres:18-alpine`<br/>`plan-objects`: `rustfs:1.0.7` | `postgres` 2Gi<br/>`objects` 5Gi<br/>`backups` 1Gi, not exported | `plan-api.internal.jterrazz.com`<br/>`plan.internal.jterrazz.com` |
 
 <!-- /GENERATED:services -->
 

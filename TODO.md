@@ -23,7 +23,7 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   to the Mac over USB, then configure macOS to shut down cleanly when the
   battery runs low and document the settings. The 15 December power cut
   put the Postgres and SQLite databases at risk.
-- **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
+- **The MCP gateway's inactive servers** (ADR-038): GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
   creates (`services/ai/agentgateway/upstream/inactive.yaml` says which, where
   and with what scope); each is then one pull request. signews-api declares its
@@ -31,7 +31,7 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 - **The prober lists MCP servers through the gateway.** The gateway admits its
   ServiceAccount for `tools/list` alone; the chart cannot mount a projected
   token for the configured audience yet, and the prober does not send one. Then a
-  server behind a credential (Plan, `smoke: false`) is checked, and each
+  server behind a credential (`smoke: false`) is checked, and each
   server's check counts its prefixed tools in its group.
 - **The operator can read the push account.** Its access to `studio-ci`
   covers `REGISTRY_PUSH_*` alongside the `REGISTRY_PULL_*` pair it needs.

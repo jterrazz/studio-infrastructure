@@ -114,7 +114,7 @@ $EDITOR src/kubernetes/services/workspace/openknowledge/manifest.yaml \
 In the first, find the `exposes` entry of kind `mcp` and its `to`. In the
 second, find `consumes`. Each names the other: a flow needs both
 signatures. Replace the MCP entry's `to: [agentgateway]`
-in OpenKnowledge with `to: [plan]`. Run `make check-generated`. The generator
+in OpenKnowledge with `to: [kaneo]`. Run `make check-generated`. The generator
 stops at `empty or duplicate gateway target`. The MCP gateway has no
 remaining target for that endpoint. Restore the line and rerun the check.
 Removing a consumer alone would only narrow egress. It need not make a

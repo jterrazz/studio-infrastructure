@@ -1,5 +1,9 @@
 # Manifest chart
 
+## 7.1.0
+
+The workspace tracker is Kaneo. Its private web route serves the API on the same host.
+
 ## 7.0.0
 
 Consumers of `cli-proxy-api` must read `OPENAI_BASE_URL` (including `/v1`) and
@@ -55,7 +59,7 @@ still moved, and never published; a pin of it names content that never existed.
 ### 2.1.0
 
 2.1.0 adds `connections.clients` and `smoke: false` on an mcp entry (ADR-038), and the
-catalog's plan `mcp` and mcp-gateway `metrics`; an application on 2.0.0 renders as before.
+catalog's tracker `mcp` and mcp-gateway `metrics`; an application on 2.0.0 renders as before.
 
 ### 2.2.0
 

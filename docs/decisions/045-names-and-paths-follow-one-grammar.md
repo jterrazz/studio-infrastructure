@@ -38,6 +38,8 @@ downtime for it.
 
 ## Decision
 
+Revised 2026-12-18.
+
 - **One tree, mirrored by every system.** The host level, then
   `services/<capability>/<service>`, then `applications/<app>`. Namespaces are
   `host`, `<capability>-<service>` and `<app>-<environment>`; Infisical folders
@@ -72,8 +74,7 @@ downtime for it.
 - **The exceptions are kept and written**: `signews.jterrazz.com` (the mobile
   application's API on the founder's domain), `signews-next.jterrazz.com`
   (served until the App Store replaces build 4.0.0), `signews.internal` (a product keeps one label
-  across zones), `plan` with `plan-api` (its authentication library needs a
-  host, not a path), `registry` (never renamed: every image reference holds
+  across zones), `registry` (never renamed: every image reference holds
   it), `analytics.jterrazz.com` (embedded in the sites), Traefik in
   `kube-system` (including its shared middlewares, TLS store and wildcard certificates), the Infisical project `studio-ci` (a
   federated identity's own boundary), and OpenKnowledge, which stays.

@@ -94,7 +94,7 @@ public key, so the node holds nothing that can read its own backups
 | Metrics, logs, traces | not exported; in the monthly snapshot only | history is useful, not owed to anyone; losing it is accepted, being blind without knowing is not |
 | Grafana's database | on the VM's disk, lost at a rebuild | dashboards and rules are files in git; the nightly export also captures the database |
 | The registry | never backed up | every image is rebuilt from its repository by `make redeploy-apps` |
-| OpenPanel's Redis, Plan's pre-migration dumps | not exported | a queue and a copy of what the export already takes |
+| OpenPanel's Redis | not exported | a queue rebuilt by its writers |
 | Staging volumes | not exported | staging holds nothing a user owns |
 
 Logs are kept 90 days and traces 30. A product that needs a durable audit

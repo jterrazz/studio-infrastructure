@@ -31,30 +31,6 @@ groups:
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
 
 servers:
-  # value: It's a Plan, the tracker; its unit already declares the server (services/workspace/plan).
-  - name: plan
-    group: studio
-    unit: workspace/plan
-    credential:
-      key: PLAN_API_KEY
-      folder: /services/ai/agentgateway
-      create: https://plan.internal.jterrazz.com/account/api-keys, signed in as a user made for the gateway
-      # hazard: a personal key has every right of its user, and Plan has no narrower key: the
-      # scope is the user. A user `agentgateway`, member of the teams the agents plan in and no other.
-      scope: a dedicated user `agentgateway`, member of the agents' teams alone
-    # invariant: the short catalogue (`?tools=catalog`), so a group listing stays small; the
-    # {host, port, path} form keeps the query string, which the URL form drops.
-    target:
-      name: plan
-      mcp: {host: plan-api.workspace-plan.svc.cluster.local, port: 3000, path: "/mcp?tools=catalog"}
-      policies:
-        backendAuth: {key: {file: /secrets/PLAN_API_KEY}}
-    rules:
-      - 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "plan"'
-    manifest: >-
-      consumes already names plan; after the switch, plan's `api` route takes `except: [/mcp]`
-      so the tailnet reaches Plan's server through the gateway alone.
-
   # value: GitHub's own remote server; nothing to host.
   - name: github
     group: studio

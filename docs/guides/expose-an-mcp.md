@@ -44,7 +44,7 @@ Records using host, port and path. It excludes inactive servers. Application
 Records exist only on the cluster. Adding a consumer or deleting an
 inactive entry cannot supply an application address, external URL, query
 string or `backendAuth`. Extend and test the generator before enabling
-such a target, including Plan. Keep credentials out of generated files.
+such a target. Keep credentials out of generated files.
 
 ## 1. The unit declares it
 
@@ -67,7 +67,7 @@ server in the unit's Record, and gives it an `mcp` check (connect, then
   leave the path off it with `except: [/mcp]`, so the tailnet cannot reach
   the server around the gateway. A server never gets a host of its own: it
   is a path of `agentgateway.internal.jterrazz.com/<group>/mcp`.
-- **A server that answers no one without a credential** (Plan) takes
+- **A server that answers no one without a credential** takes
   `smoke: false`: the prober holds no credential, so a direct check would
   only ever say 401.
 - **A server that checks its `Host` header** must accept its own fully
