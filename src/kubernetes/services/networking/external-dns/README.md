@@ -72,9 +72,9 @@ DNS has three owners, and this is one of them:
 
 ## Not in code
 
-- Its token, `CLOUDFLARE_RECORDS_TOKEN` in `/services/networking/external-dns`, edits DNS
-  on every public zone and the tunnel's configuration. The deploy reads the same token
-  for the records of the `cloudflare` role.
+- external-dns and Ansible's controller_dns role use `CLOUDFLARE_RECORDS_TOKEN`
+  for DNS records. Only `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` edits the tunnel
+  configuration. See [Cloudflare account tokens](../../../../../docs/guides/rotate-a-credential.md#cloudflare-account-tokens).
 - The zones (`jterrazz.com`, `sig.news`, `spwn.sh`) are created in Cloudflare by the
   founder.
 

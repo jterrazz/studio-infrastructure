@@ -40,16 +40,29 @@ flowchart LR
 | --- | --- |
 | Any Infisical-held secret of a unit | Change it in Infisical. The chart sets `syncConfig.resyncInterval: 5m`. Verify reconciliation before restarting anything. Then restart the workloads that read it. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | A new connector token in Zero Trust, stored in `/services/networking/cloudflared`, a resync, then `kubectl rollout restart deploy/cloudflared -n networking-cloudflared`. |
-| `CLOUDFLARE_DNS01_TOKEN` | A new token (Zone, DNS, Edit on `jterrazz.com`) in `/host`, then `make deploy LAYER=platform`, which rewrites `cloudflare-api-token`; revoke the old one. |
+| `CLOUDFLARE_DNS01_TOKEN` | Run `make deploy LAYER=platform` to rewrite `cloudflare-api-token`, restart cert-manager and confirm a fresh DNS-01 issuance reaches Ready. |
 | `CLOUDFLARE_SECURITY_TOKEN` | Replace the account token in `/host`, [check the edge](check-the-edge.md) after the platform deploy and revoke the previous token. |
-| `CLOUDFLARE_RECORDS_TOKEN` | A new token (Zone, DNS, Edit on the served zones only) in `/services/networking/external-dns`, a resync, then `kubectl rollout restart deploy/external-dns -n networking-external-dns`; revoke the old one. |
+| `CLOUDFLARE_RECORDS_TOKEN` | Resync the Secret, run `kubectl rollout restart deploy/external-dns -n networking-external-dns` and check a full sync for errors. |
 | The registry accounts | Two accounts overlapping, never a swap: [step 2](#2-rotate-the-registry-accounts). |
 | The CI deploy SSH key | `ssh-keygen -t ed25519`, the public half into `node_access_ci_deploy_pubkey`, `gh secret set CI_DEPLOY_SSH_PRIVATE -R jterrazz/studio-infrastructure`, then `make deploy` (a host role, so never from CI). |
 | The MCP client tokens | Mint a new ServiceAccount token with the audience `gateway-mcp`, as the agentgateway README describes; the old one remains valid until expiry. For a leak, change the allowed client identity as well. |
 
-Cloudflare DNS uses two tokens. The DNS01 one is cert-manager's alone and edits
-one zone; the records one belongs to external-dns and the deploy. A leak of
-either is contained to its job.
+### Cloudflare account tokens
+
+All four API tokens belong to the Cloudflare account. Store them in the
+`studio-infrastructure` project in Infisical, environment `prod`.
+
+| Account token | Folder | Key | Use |
+| --- | --- | --- | --- |
+| `studio-tunnel` | `/host` | `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | Ansible edits the tunnel configuration |
+| `studio-security` | `/host` | `CLOUDFLARE_SECURITY_TOKEN` | Edge security rules |
+| `studio-dns` | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN` | external-dns and Ansible maintain DNS records |
+| `studio-certificates` | `/host` | `CLOUDFLARE_DNS01_TOKEN` | cert-manager solves DNS-01 challenges |
+
+Both DNS tokens grant DNS Edit and Zone Read on all zones. They rotate
+independently. The cloudflared connector has its own credential.
+Before revoking a previous token, check that the replacement returns
+`active` from `GET /accounts/{id}/tokens/verify` and prove its consumer works.
 
 ## 2. Rotate the registry accounts
 

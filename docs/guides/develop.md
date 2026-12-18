@@ -235,9 +235,8 @@ platform contract fails on it. A wildcard matches one label:
 
 Removing an entry from `dns_records` does not delete its record, and
 external-dns never deletes one either
-([Operate](operate.md#remove-a-public-route)). A new public zone is two
-steps: add it to the zones of `CLOUDFLARE_RECORDS_TOKEN`, and set its SSL
-mode to Full (Strict). Nothing here issues it a certificate: its TLS ends at
+([Operate](operate.md#remove-a-public-route)). For a new public zone, set its SSL
+mode to Full (Strict). The DNS token already covers all zones. Nothing here issues it a certificate: its TLS ends at
 the Cloudflare edge.
 
 ```bash
