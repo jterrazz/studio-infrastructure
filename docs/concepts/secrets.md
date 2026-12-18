@@ -24,12 +24,18 @@ the cluster refuses a unit that asks for any other
 
 ```text
 Infisical project studio-infrastructure
-  /host                                the node's own: tailnet, DNS-01 token, the backup key
+  /host                                the node's own: tailnet, edge policy, the backup key
   /services/<capability>/<service>     one service's
   /applications/<app>                  one application's, per environment
 Infisical project studio-ci
   /                                    the registry accounts and CI warning webhook
 ```
+
+Reserve `/host` for the node and deployment machinery when no single unit
+owns the key. A key for one Service belongs in `/services/<capability>/<service>`,
+and one for an Application in `/applications/<app>`, even when the deploy or a
+person uses it. Tunnel administration follows cloudflared. The edge policy
+covers all public zones and stays in `/host`.
 
 A unit lists the **keys** it reads (`runtime.<workload>.secrets`), never the
 folder. Moving a unit in the repository moves its folder. A second project,
@@ -60,8 +66,7 @@ flowchart LR
 2. **Synced by the operator.** A unit that needs keys gets an
    `InfisicalSecret` for its folder. A Service syncs only declared keys and rendered
    entries to `<unit>-secrets`. An Application syncs its whole folder by default.
-   Private
-   images also get a separate registry pull template.
+   Private images also get a separate registry pull template.
 
 3. **Read by CI.** An application's pipeline pushes its image with the
    registry's push account, read from `studio-ci` with the job's own OIDC

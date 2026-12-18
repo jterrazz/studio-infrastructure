@@ -46,6 +46,12 @@ flowchart LR
 | Volumes | none | `/srv/studio/volumes/services/<capability>/<service>/<volume>` | `/srv/studio/volumes/applications/<app>/<environment>/<volume>` |
 | Label `studio.jterrazz.com/tier` | `service` | `service` | `application` |
 
+Reserve `/host` for the node and deployment machinery when no single unit
+owns the key. A key for one Service belongs in `/services/<capability>/<service>`,
+and one for an Application in `/applications/<app>`, even when the deploy or a
+person uses it. Tunnel administration follows cloudflared. The edge policy
+covers all public zones and stays in `/host`.
+
 Traefik runs in `kube-system`. Grafana's data uses `/var/lib/studio/volumes`
 in the VM. For applications the final component is the manifest path, which
 can span several directories.

@@ -75,12 +75,12 @@ A user token sits elsewhere, under the profile, and none is used.
 
 | Token | Permissions | Infisical key | Read by |
 | --- | --- | --- | --- |
-| `studio-tunnel` | Cloudflare One Connector: cloudflared, Edit | `/host`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | the deploy |
+| `studio-tunnel` | Cloudflare One Connector: cloudflared, Edit | `/services/networking/cloudflared`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | the deploy |
 | `studio-security` | Zone WAF Edit, Firewall Services Edit, Zone Read on all zones; Account Firewall Access Rules Edit | `/host`, `CLOUDFLARE_SECURITY_TOKEN` | the deploy |
 | `studio-dns` | DNS Edit, Zone Read on all zones | `/services/networking/external-dns`, `CLOUDFLARE_RECORDS_TOKEN` | external-dns, the deploy |
-| `studio-certificates` | DNS Edit, Zone Read on all zones | `/host`, `CLOUDFLARE_DNS01_TOKEN` | the deploy, for cert-manager |
+| `studio-certificates` | DNS Edit, Zone Read on all zones | `/services/networking/cert-manager`, `CLOUDFLARE_DNS01_TOKEN` | the deploy, for cert-manager |
 
-`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_TUNNEL_ID` are in `/host`.
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_TUNNEL_ID` are in `/services/networking/cloudflared`.
 The controller uses the tunnel ID and `studio-dns` for the alias and
 `studio-tunnel` for the catch-all. The connector token stays in
 `/services/networking/cloudflared`.
@@ -152,6 +152,12 @@ values.
 | --- | --- | --- | --- |
 | `studio-infrastructure` | `prod`, `staging` | `/host`, `/services/<capability>/<service>`, `/applications/<app>` | the identity `studio-host` |
 | `studio-ci` | `prod` | the registry accounts, the CI warning webhook | the identity `studio-ci`, and `studio-host` for the registry accounts |
+
+For the first Kaneo login, connect to the tailnet, open
+[Kaneo](https://kaneo.internal.jterrazz.com) and choose email and password.
+Use `KANEO_FOUNDER_EMAIL` and `KANEO_FOUNDER_PASSWORD` in
+`studio-infrastructure`, `prod`, `/services/workspace/kaneo`.
+Only the founder needs these keys. The workload reads neither.
 
 - **`studio-host`** authenticates with a client id and secret. Three places
   hold them: the Mac's `~/.config/studio-infrastructure/.env`, this

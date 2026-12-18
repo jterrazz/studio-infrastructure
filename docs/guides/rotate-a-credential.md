@@ -55,10 +55,10 @@ All four API tokens belong to the Cloudflare account. Store them in the
 
 | Account token | Folder | Key | Use |
 | --- | --- | --- | --- |
-| `studio-tunnel` | `/host` | `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | Ansible edits the tunnel configuration |
+| `studio-tunnel` | `/services/networking/cloudflared` | `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | Ansible edits the tunnel configuration |
 | `studio-security` | `/host` | `CLOUDFLARE_SECURITY_TOKEN` | Edge security rules |
 | `studio-dns` | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN` | external-dns and Ansible maintain DNS records |
-| `studio-certificates` | `/host` | `CLOUDFLARE_DNS01_TOKEN` | cert-manager solves DNS-01 challenges |
+| `studio-certificates` | `/services/networking/cert-manager` | `CLOUDFLARE_DNS01_TOKEN` | cert-manager solves DNS-01 challenges |
 
 Both DNS tokens grant DNS Edit and Zone Read on all zones. They rotate
 independently. The cloudflared connector has its own credential.
@@ -69,7 +69,7 @@ Before revoking a previous token, check that the replacement returns
 
 Keep the connector token in cloudflared's folder. The controller reads
 `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID` and
-`CLOUDFLARE_TUNNEL_ADMIN_TOKEN` from `/host`. It writes the alias with
+`CLOUDFLARE_TUNNEL_ADMIN_TOKEN` from `/services/networking/cloudflared`. It writes the alias with
 `studio-dns` and reconciles the catch-all with `studio-tunnel`.
 Check public and private routes after rotating either token.
 

@@ -5,6 +5,8 @@
 
 Accepted by the owner on 2026-12-18.
 
+Revised 2026-12-19: the tunnel and certificate keys follow the service each configures.
+
 Written 2026-12-18 from the founder's console changes of 2026-12-17 and
 2026-12-18.
 
@@ -23,14 +25,14 @@ Four account-owned tokens, each named `studio-<job>` and scoped to that job.
 
 | Token | Job | Stored as |
 | --- | --- | --- |
-| `studio-tunnel` | the deploy edits the tunnel's configuration | `/host`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` |
+| `studio-tunnel` | the deploy edits the tunnel's configuration | `/services/networking/cloudflared`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` |
 | `studio-security` | the deploy applies the edge filters | `/host`, `CLOUDFLARE_SECURITY_TOKEN` |
 | `studio-dns` | external-dns and the deploy write records | `/services/networking/external-dns`, `CLOUDFLARE_RECORDS_TOKEN` |
-| `studio-certificates` | cert-manager answers DNS-01 | `/host`, `CLOUDFLARE_DNS01_TOKEN` |
+| `studio-certificates` | cert-manager answers DNS-01 | `/services/networking/cert-manager`, `CLOUDFLARE_DNS01_TOKEN` |
 
 - **Account tokens only.** Cloudflare API clients use account tokens.
-- **A token lives in the folder of its reader.** Three are the deploy's and
-  sit in `/host`, which no service syncs. One is a service's.
+- **A token follows the unit it configures.** Only the account-wide edge
+  policy stays in `/host`. The connector receives only its runtime token.
 - **The two DNS tokens stay two**, with identical permissions, so each is
   revoked alone.
 - **The connector's credential is not one of them**: it starts cloudflared
