@@ -10,6 +10,11 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   and resolve incidents through the API or an MCP server behind the gateway.
   Verify the credential rotation for [PR #20](https://github.com/jterrazz/studio-infrastructure/pull/20)
   and resolve its incident as revoked without exposing the finding.
+- **Protect the cluster from power cuts.** Plug the cluster Mac mini and
+  the internet router into a UPS rated at about 700 VA. Connect the UPS
+  to the Mac over USB, then configure macOS to shut down cleanly when the
+  battery runs low and document the settings. The 15 December power cut
+  put the Postgres and SQLite databases at risk.
 - **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
   creates (`services/ai/agentgateway/upstream/inactive.yaml` says which, where
