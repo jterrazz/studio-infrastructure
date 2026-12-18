@@ -6,6 +6,10 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 
 ## Open
 
+- **Give Claude and other agents access to GitGuardian.** Allow them to read
+  and resolve incidents through the API or an MCP server behind the gateway.
+  Verify the credential rotation for [PR #20](https://github.com/jterrazz/studio-infrastructure/pull/20)
+  and resolve its incident as revoked without exposing the finding.
 - **The MCP gateway's inactive servers** (ADR-038): Plan, GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
   creates (`services/ai/agentgateway/upstream/inactive.yaml` says which, where
