@@ -73,8 +73,7 @@ A grant sits with the thing it protects when that thing has its own file:
 
 ## Console controls
 
-The founder owns both consoles. The files below describe the requested
-controls. Watch probes reachability and host substitution from the internet.
+The founder owns the Tailscale policy and Cloudflare Access. Watch probes reachability and host substitution from the internet.
 A green probe says nothing about the exact console settings.
 
 - Merge the [Tailscale fragment](../../src/kubernetes/policy/tailscale.json)
@@ -82,10 +81,13 @@ A green probe says nothing about the exact console settings.
   Run the [policy tests](https://tailscale.com/docs/reference/syntax/policy-file)
   in the console before changing the trust credential. Keep the existing
   tag until the deployment caller has switched.
-- Review the [Cloudflare settings](../../src/kubernetes/policy/cloudflare.yaml)
-  in each zone. Compare the proposed write limit with observed traffic in
-  log mode before enabling blocking. Check the
-  [rate limit parameters](https://developers.cloudflare.com/waf/rate-limiting-rules/parameters/)
-  against the zone plan. Never publish a private wildcard to test Access.
-  Require identity and MFA before enabling any private edge route.
-  A direct tailnet connection bypasses Cloudflare.
+- The founder configures identity and MFA before any private edge route.
+  The wildcards stay unpublished.
+
+## Cloudflare edge
+
+The [edge policy](../../src/kubernetes/policy/cloudflare.yaml) owns both
+zone entry points and the account IP allow list. Every platform deploy
+applies it. [Edge security](../concepts/edge-security.md) explains the
+scope and [Check the edge](../guides/check-the-edge.md) shows the preview
+and the live tests.

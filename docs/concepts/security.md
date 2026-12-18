@@ -37,6 +37,9 @@ flowchart TB
   g5 --> g6["6. Secrets: each unit reads its own folder"]
 ```
 
+[Edge security](edge-security.md) covers the filters before the tunnel and
+the account exemptions that can bypass them.
+
 ### At the node
 
 The [k3s controls](../reference/k3s-controls.md) map the CIS assessment

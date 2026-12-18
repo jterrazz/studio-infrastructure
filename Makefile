@@ -115,6 +115,7 @@ check-yaml:
 check-ansible:
 	ansible-lint --strict -c src/ansible/.ansible-lint src/ansible/
 	cd src/ansible && ansible-playbook -i localhost, roles/controller_secrets/tests/registry.yml
+	cd src/ansible && python3 roles/controller_dns/tests/check.py
 	cd src/ansible && ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
 	cd src/ansible && ansible-playbook playbooks/platform.yml -i inventories/tailnet.yml --syntax-check
 

@@ -71,7 +71,7 @@ changes, the upgrade test.
 | `make check-reference` | generated reference pages match their sources |
 | `make check-alerts` | every metric rule's threshold and pending period on synthetic series, and the generated alert catalogue is current |
 | `make check-scripts` | ShellCheck on every script and shell proof, then the offline script and role tests, the nightly export against a fake cluster included |
-| `make check-ansible` | ansible-lint, the registry accounts on synthetic input, and a syntax check of each playbook with its inventory |
+| `make check-ansible` | ansible-lint, registry accounts and edge convergence on synthetic input, and a syntax check of each playbook with its inventory |
 | `make check-charts` | generated files fresh, names against the grammar, the chart's digest, `helm lint`, strict unit tests for both charts and catalog snapshots, every unit's own shell proof, release ordering |
 | `make check-workflows` | actionlint on the workflows |
 | `make check-secrets` | gitleaks on the working tree |

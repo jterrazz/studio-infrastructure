@@ -79,6 +79,7 @@ The same pages, grouped by the part of the system they describe.
 | [The node](concepts/node.md) | The machine: a VM on a Mac, how it is configured, what that costs |
 | [Networking](concepts/networking.md) | The two ways in, the zones, who owns each DNS record and certificate |
 | [Connections](concepts/connections.md) | Flows by two-sided consent, contracts, the catalog, routes |
+| [Edge security](concepts/edge-security.md) | Which requests Cloudflare can block before the tunnel |
 | [Security](concepts/security.md) | Each gate, where it is enforced, what proves it, what it does not cover |
 | [Secrets](concepts/secrets.md) | The Infisical tree, the three ways a secret travels, the one irreplaceable key |
 | [Data](concepts/data.md) | Where the bytes are, how they outlive the cluster, what is disposable |
@@ -95,6 +96,7 @@ The same pages, grouped by the part of the system they describe.
 | [Develop](guides/develop.md) | Make a change: the loop, what it owes, the conventions, the docs gates |
 | [Test](guides/test.md) | Prove a change: tree-side checks, the upgrade test, the platform contract |
 | [Release](guides/release.md) | Get a change to the cluster: the pipeline, the chart, images |
+| [Check the edge](guides/check-the-edge.md) | Preview a Cloudflare policy change and prove it live |
 | [Operate](guides/operate.md) | Reach the cluster and find the cause of a symptom |
 | [Add a service](guides/add-a-service.md) | Bring a third-party tool onto the platform |
 | [Add an application](guides/add-an-application.md) | Bring the founder's code onto the cluster |
