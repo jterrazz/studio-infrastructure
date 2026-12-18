@@ -55,7 +55,7 @@ groups:
           severity: warning
         annotations:
           summary: Hosted builds may stop before the next allowance resets.
-          value: '{{ humanize $values.B.Value }}% of included compute (limit 80%)'
+          value: '{{ with $values.B }}{{ humanize .Value }}% of included compute (limit 80%){{ else }}Billing unavailable{{ end }}'
           __dashboardUid__: host-node
           __panelId__: "34"
           action: Review paid runner SKUs and the remaining allowance in GitHub Billing.
