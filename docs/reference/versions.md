@@ -14,6 +14,10 @@ upstream chart is pinned in its own manifest and listed in
 
 ## Tools
 
+The GitHub App stays installed across repositories. This repository
+[disables Renovate](https://docs.renovatebot.com/configuration-options/#enabled)
+in `renovate.json` so updates stay manual.
+
 `tools/checks/toolchain.sh` checks the archives marked `pinned by digest` on
 Linux arm64. A human or an agent updates tool versions manually in
 `versions.yaml`, verifies the new archive digests against upstream and
