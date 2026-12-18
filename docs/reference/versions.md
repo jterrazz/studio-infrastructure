@@ -80,7 +80,7 @@ Two pins carry a warning in the source:
 
 | Chart | Version | Reach |
 | --- | --- | --- |
-| `manifest` | `7.1.0` | published to the registry, pinned by every application |
+| `manifest` | `7.2.0` | published to the registry, pinned by every application |
 | `cluster` | `3.0.0` | installed by this repository alone, never published |
 
 <!-- /GENERATED:charts -->

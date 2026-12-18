@@ -280,6 +280,19 @@ tests:
             to: [{ namespaceSelector: { matchLabels: { studio.jterrazz.com/app: ci-relay } } }]
             ports: [{ port: 8080 }]
 
+  - it: limits a Service Secret to declared environment and file keys
+    values: ["../ci/service-workloads-values.yaml"]
+    release: {"name": "ci-unit", "namespace": "workspace-ci-unit"}
+    template: templates/secrets.yaml
+    asserts:
+      - equal:
+          path: spec.managedKubeSecretReferences[0].template.data
+          value:
+            DATABASE_URL: "{{ .DATABASE_URL.Value }}"
+            POSTGRES_PASSWORD: "{{ .POSTGRES_PASSWORD.Value }}"
+            S3_ACCESS_KEY_ID: "{{ .S3_ACCESS_KEY_ID.Value }}"
+            S3_SECRET_ACCESS_KEY: "{{ .S3_SECRET_ACCESS_KEY.Value }}"
+
   - it: syncs the keys the upstream values read, into <unit>-secrets
     values: ["../ci/service-chart-values.yaml"]
     release: {"name": "ci-chart-manifest", "namespace": "workspace-ci-chart"}
