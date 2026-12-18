@@ -68,7 +68,7 @@ agents.
 | `registry` | images and the published chart | zot |
 | `telemetry` | metrics, logs, traces, dashboards, alerts | the VictoriaMetrics family, OpenTelemetry Collector, Grafana |
 | `analytics` | product analytics | OpenPanel |
-| `workspace` | planning and knowledge | Kaneo, OpenKnowledge |
+| `workspace` | planning and knowledge | Kaneo, OpenKnowledge 1.0.1 |
 | `ai` | the model gateway, the MCP door, the agents' control plane | cli-proxy-api, agentgateway, Paperclip |
 
 Applications live in their own repositories and join by shipping one file:

@@ -61,9 +61,9 @@ health:
       severity: warning
       for: 15m
       http:
-        connection: web
+        workload: openknowledge-server
         path: /api/sync/status
-        match: { syncEnabled: true, conflictCount: 0 }
+        match: { synced: true }
         maxAge: { lastPullOkUtc: 15m }
 ```
 

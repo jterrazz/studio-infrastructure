@@ -37,27 +37,18 @@ runtime:
   openknowledge-server:
     # invariant: built here from image/Dockerfile (.github/workflows/images.yaml), which publishes
     # the tag this names: the npm package's version, then the image's own revision.
-    image: registry.internal.jterrazz.com/openknowledge:0.89.23-1
+    image: registry.internal.jterrazz.com/openknowledge:1.0.1-1
     port: 8080
     # invariant: upstream/startup.sh, once per pod start, before the server.
     migrate: ["/bin/sh", "/opt/openknowledge/startup.sh"]
     files:
       /opt/openknowledge/startup.sh: upstream/startup.sh
+      /opt/openknowledge/profile.sh: upstream/profile.sh
+      /opt/openknowledge/server.mjs: upstream/server.mjs
+      /opt/openknowledge/sync.sh: upstream/sync.sh
     env:
-      # invariant: the origin the server checks every request's Host against, and consents to be
-      # reached at; without both it refuses Traefik's forwarded requests with 403.
-      OK_EXTERNAL_URL: "https://openknowledge.internal.jterrazz.com"
-      OK_ALLOW_EXTERNAL: "1"
-      # hazard: a listen list used as a host list. The server answers a Host only if it is loopback,
-      # the external URL's, or an entry of OK_BIND, and it has no other setting for that. So its
-      # one bind entry is its own Service name, exact and fully qualified (the short name and a
-      # trailing dot are refused), which `hostAliases` below resolves to every interface: the
-      # front door (its `/mcp` rewrites the Host to it) and the prober's checks then reach it by
-      # that name, with no address. A second entry would be a second listener on the same port,
-      # which fails. Overrides the image's 0.0.0.0.
-      OK_BIND: "openknowledge-server.workspace-openknowledge.svc.cluster.local"
-      # value: remote MCP sessions are invisible to the idle timer; off, they are never cut.
-      OK_IDLE_SHUTDOWN: "off"
+      # invariant: the only browser origin the adapter accepts for collaboration.
+      EDITOR_ORIGIN: "https://openknowledge.internal.jterrazz.com"
       TZ: "Europe/Paris"
       # invariant: git asks gh for the GitHub credential, gh reads GH_TOKEN; the same helper serves
       # the startup task's clone and the server's sync.
@@ -68,11 +59,8 @@ runtime:
       GIT_AUTHOR_EMAIL: "openknowledge@users.noreply.github.com"
       GIT_COMMITTER_NAME: "openknowledge"
       GIT_COMMITTER_EMAIL: "openknowledge@users.noreply.github.com"
-    # hazard: the token pushes to jterrazz/studio-knowledge; replace the current full
-    # scope with repository contents read and write alone.
+    # invariant: the sync helper alone needs the repository-scoped token at runtime.
     secrets: [GH_TOKEN]
-    hostAliases:
-      "0.0.0.0": [openknowledge-server.workspace-openknowledge.svc.cluster.local]
     # invariant: one writer per volume, which the mount's Recreate strategy guarantees.
     mounts:
       data: /data
@@ -129,9 +117,7 @@ health:
         path: /readyz
         match:
           ready: true
-    # hazard: /readyz says ready while the sync with GitHub fails, and the sync is what keeps the
-    # knowledge base from living in one pod. It is a check and not the readiness probe: a failed
-    # pull must not take the editor off its route.
+    # hazard: GitHub can be unreachable while the local editor works.
     - name: github-sync
       level: service
       severity: warning
@@ -140,8 +126,7 @@ health:
         workload: openknowledge-server
         path: /api/sync/status
         match:
-          syncEnabled: true
-          conflictCount: 0
+          synced: true
         maxAge:
           lastPullOkUtc: 15m
     - name: mcp

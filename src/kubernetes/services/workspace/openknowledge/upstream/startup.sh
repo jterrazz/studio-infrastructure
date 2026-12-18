@@ -1,10 +1,19 @@
 #!/bin/sh
-# invariant: idempotent, once per pod start, before the server: clone the content repository into
-# an empty volume, initialize OpenKnowledge on a clone that has no .ok/, and set this machine's
-# sync to pull and push. git asks gh for the credential, gh reads GH_TOKEN (manifest.yaml).
+# invariant: runs once in the init container. Keep v0 settings and its shadow
+# repository for recovery, outside the tree the new brain imports.
 set -eu
 [ -d /data/.git ] || git clone https://github.com/jterrazz/studio-knowledge.git /data
 cd /data
-[ -d .ok ] || node /usr/local/lib/node_modules/@inkeep/open-knowledge/dist/cli.mjs init --no-mcp --no-skills </dev/null
-mkdir -p .ok/local
-[ -f .ok/local/config.yml ] || printf 'autoSync:\n  mode: full\n' >.ok/local/config.yml
+for item in .ok .okignore; do
+    if [ -e "$item" ]; then
+        [ ! -e ".git/v0-$item" ]
+        mv "$item" ".git/v0-$item"
+    fi
+done
+grep -qxF '/.openknowledge/' .git/info/exclude || echo '/.openknowledge/' >>.git/info/exclude
+# shellcheck source=profile.sh
+. /opt/openknowledge/profile.sh
+unset GH_TOKEN
+# value: create_local starts a temporary server. The init container's exit
+# closes it before the main container takes the folder on a fixed port.
+openknowledge brains create_local --op.source existing --op.folder /data >/dev/null

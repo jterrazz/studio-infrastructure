@@ -58,7 +58,7 @@ flowchart LR
 | Client               | `studio`                                                                      | `home`     |
 | -------------------- | ----------------------------------------------------------------------------- | ---------- |
 | `mcp-client-founder` | every tool                                                                    | every tool |
-| `mcp-client-agents`  | OpenKnowledge, the tools its allow-list names one by one (no `delete`, `move`, `restore_version`, `import`, `install`, nor any tool a new version adds) | none (403) |
+| `mcp-client-agents`  | OpenKnowledge 1.0.1, only `exec`, `properties`, `search`, `read_asset` and `links`. The virtual shell can move and remove files. | none (403) |
 | `studio-prober`      | `tools/list` alone                                                            | `tools/list` alone |
 
 ## Boundaries

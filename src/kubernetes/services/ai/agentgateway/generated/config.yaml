@@ -63,11 +63,11 @@ mcp:
           rules:
             # invariant: the founder, everything of the group.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder"'
-            # value: the agents read and write the knowledge base; they do not delete, move, restore
-            # an old version, or bring in content from outside it (import, install).
+            # value: exec includes file writes, moves and removals. Keep trash,
+            # version restores, settings, uploads and skill installation with the founder.
             # invariant: an allow-list, by exact name: a tool a new OpenKnowledge adds, or a variant of a
             # name (openknowledge_Delete), is neither listed nor callable until it is written here.
-            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openknowledge" && mcp.tool.name in ["exec", "search", "links", "lint", "audit", "write", "edit", "history", "skills", "checkpoint", "palette", "config", "preview_url", "share_link"]'
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openknowledge" && mcp.tool.name in ["exec", "properties", "search", "read_asset", "links"]'
             # invariant: the prober lists and calls nothing.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
   # invariant: the home group (/home/mcp) is not served while every server of it is inactive: a

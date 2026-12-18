@@ -10,7 +10,7 @@ is built here, and a front door that holds the editor's password.
 The founder's and the agents' shared memory, as Markdown in git. People edit it in the
 browser, agents through MCP, and both land in the same repository, synced both ways:
 GitHub holds the truth, the volume holds a working clone. Upstream
-(`@inkeep/open-knowledge`) ships an npm package and no image, so `image/Dockerfile`
+(`@inkeep/openknowledge@1.0.1`) ships an npm package and no image, so `image/Dockerfile`
 builds one ([Release](../../../../../docs/guides/release.md#4-ship-an-image-built-here)).
 
 The founder decided on 2026-12-15 to keep it: it is the only server behind the
@@ -24,14 +24,27 @@ flowchart LR
   A["agents"] --> GW["agentgateway<br/>holds client identities"]
   GW -->|"/mcp"| FD
 
-  FD["openknowledge (front door)<br/>basic auth on the editor"] -->|"Host rewritten for /mcp"| S["openknowledge-server"]
+  FD["openknowledge (front door)<br/>basic auth on the editor"] -->|"/mcp to /brain-mcp"| S["openknowledge-server"]
   S <-->|"pull and push"| GH["github.com<br/>jterrazz/studio-knowledge"]
   S --- V[("data volume: the clone")]
 ```
 
-- **The server** serves the editor, its HTTP API and `/mcp`, and syncs with GitHub in
-  both directions. At each pod start, `upstream/startup.sh` clones the repository into
-  an empty volume and sets the sync to full.
+- **The server** runs one local brain. [Version 1](https://openknowledge.com/docs/reference/local-host-upgrade)
+  removed remote binding and Git sync. The CLI listens on loopback. Our
+  `upstream/server.mjs` forwards HTTP and WebSocket traffic, checks the browser
+  origin, returns the editor's secure collaboration URL and maps the gateway's
+  `/mcp` to `/brain-mcp`. The CLI runs without the GitHub token.
+- **The volume** holds the same clone. On first start, `startup.sh` preserves
+  the old `.ok` and `.okignore` under `.git/v0-*`. The old shadow history stays
+  in `.git/ok`. The [migration guide](https://openknowledge.com/docs/migrate/v0-to-v1)
+  describes the new timeline and why old comments stay in the backup.
+  The private profile, including SQLite, lives under `.git/openknowledge`,
+  outside both the index and the brain. Keep the whole volume when restoring.
+  To roll back, restore the pre-upgrade backup separately with the v0 image
+  and reconcile newer edits before switching writers.
+- **Git** runs every 30 seconds after the previous pass. It fetches main,
+  commits local changes, fast-forwards and pushes. Divergence stops the sync
+  with both commits intact. The editor remains available.
 - **The front door** is an agentgateway process used as a small reverse proxy
   (`upstream/front-door.yaml`). It keeps the unit's name and Service, so every route
   and the gateway dial it. `/health` it answers itself; `/mcp` it forwards; everything
@@ -63,19 +76,16 @@ flowchart LR
   editor traffic before forwarding to the server.
 - **`/mcp` on a hostname.** An MCP server never has a host of its own: it is a path of
   the gateway.
-- **A distroless image.** OpenKnowledge shells out to `git` for history and sync and to
+- **A distroless image.** The sync helper uses `git` and
   `gh` for its credential. A slim Debian image is the honest runtime.
 - **Removing the unit.** Proposed during the cleanup and refused by the founder: it is
   destructive (volume, repository, the gateway's only target) and nothing replaces it.
 
 ## What can go wrong
 
-- **The Host check.** The server answers a Host only if it is loopback, the external
-  URL's, or an entry of `OK_BIND`, and it has no other setting for that. Its one bind
-  entry is therefore its own Service's fully qualified name, which a `hostAliases` entry
-  resolves to every interface. The short name and a trailing dot are refused; a second
-  entry would be a second listener on the same port, which fails. This is a `hazard:` in
-  the manifest: change it only with the MCP check in view.
+- **A wrong editor origin** breaks collaboration. Keep `EDITOR_ORIGIN` identical
+  to the editor URL, without a trailing slash. Check the browser connects to
+  `/collab` on that host over WSS.
 - **A missing password closes the route.** Without `WEB_HTPASSWD` the front door does
   not start and the editor answers 503. It fails closed, never open.
 - **Ready does not mean synced.** `/readyz` says ready while the sync with GitHub
@@ -106,7 +116,7 @@ This unit owns no rule file. Its four service checks are warnings: an internal t
 
 ### editor-ready
 
-Why: `/readyz` is the server's own readiness, read past the front door, which would
+Why: `/readyz` lists one file through the local API, past the front door, which would
 answer 401 to the prober. Without it neither the editor nor the agents' tools work.
 
 Respond: read openknowledge-server's logs; a failed clone at startup holds the pod in
@@ -114,12 +124,13 @@ Respond: read openknowledge-server's logs; a failed clone at startup holds the p
 
 ### github-sync
 
-Why: the sync is what keeps the knowledge base from living in one pod. A pull older
-than 15 minutes or a conflict means edits stay in the volume and agents read a stale
+Why: the sync is what keeps the knowledge base from living in one pod. A sync older
+than 15 minutes or a failed push means edits stay in the volume and agents read a stale
 copy.
 
-Respond: read `/api/sync/status` for conflicts before retrying; check `GH_TOKEN` still
-works. Recovery is a fresh `lastPullOkUtc` and zero conflicts.
+Respond: check `git status` and compare HEAD with origin/main before reconciling
+divergent edits. Check the token still works. Recovery is `synced: true` and a
+fresh `lastPullOkUtc` at `/api/sync/status`.
 
 ### mcp
 
@@ -127,7 +138,7 @@ Why: the gateway's `studio` group fails open, so a dead upstream drops out of th
 agents' tool list without an error. This check, which lists the server's tools, is what
 notices.
 
-Respond: check the front door forwards `/mcp` and the server answers its own Host.
+Respond: check the front door forwards `/mcp` and the adapter reaches `/brain-mcp`.
 Recovery is a tool list with at least one tool, here and through the gateway.
 
 ### web
