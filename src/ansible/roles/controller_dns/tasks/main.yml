@@ -40,3 +40,7 @@
 - name: Maintain the tunnel only with its dedicated administration credential
   ansible.builtin.include_tasks: tunnel.yml
   when: controller_secrets_tunnel | default({}) | length > 0
+
+- name: Apply the edge policy
+  ansible.builtin.import_tasks: edge.yml
+  tags: [controller_edge]

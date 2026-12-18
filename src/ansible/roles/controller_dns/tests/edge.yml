@@ -1,0 +1,14 @@
+---
+- name: Exercise the controller against the local Cloudflare fixture
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    dns_zone: example.test
+    dns_records: []
+    controller_edge_token: synthetic-credential
+  module_defaults:
+    cloudflare_edge:
+      api: "{{ fixture }}"
+  roles:
+    - role: controller_dns

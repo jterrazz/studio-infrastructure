@@ -1,0 +1,7 @@
+---
+- name: Converge zone entry points and account IP exemptions
+  cloudflare_edge:
+    token: "{{ controller_edge_token }}"
+    policy: "{{ lookup('ansible.builtin.file', role_path ~ '/../../../kubernetes/policy/cloudflare.yaml') | from_yaml }}"
+  delegate_to: localhost
+  become: false

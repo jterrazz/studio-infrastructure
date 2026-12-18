@@ -62,6 +62,7 @@ It fetches only what the cluster's own operator cannot provide.
 | Project | Folder | Key | Fetched by |
 | --- | --- | --- | --- |
 | `studio-infrastructure` | `/host` | `CLOUDFLARE_DNS01_TOKEN` | both playbooks |
+| `studio-infrastructure` | `/host` | `CLOUDFLARE_SECURITY_TOKEN` | both playbooks |
 | `studio-infrastructure` | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN` | both playbooks |
 | `studio-ci` | `/` | `REGISTRY_PUSH_USERNAME` | both playbooks |
 | `studio-ci` | `/` | `REGISTRY_PUSH_PASSWORD` | both playbooks |
@@ -75,6 +76,7 @@ It fetches only what the cluster's own operator cannot provide.
 | Key | What it is for |
 | --- | --- |
 | `CLOUDFLARE_DNS01_TOKEN` | cert-manager's DNS-01 challenge. The deploy writes it into the Secret `cloudflare-api-token`, since cert-manager is installed before the operator |
+| `CLOUDFLARE_SECURITY_TOKEN` | [Edge security](../concepts/edge-security.md) on the controller alone |
 | `CLOUDFLARE_RECORDS_TOKEN` | DNS only, shared by controller_dns and external-dns |
 | `CLOUDFLARE_TUNNEL_TOKEN` | cloudflared alone, through its operator-managed Secret |
 | `REGISTRY_PUSH_USERNAME`, `REGISTRY_PUSH_PASSWORD` | the registry's write account, hashed into the Secret `registry-auth` that zot mounts; CI logs in with it to push images and the chart |
