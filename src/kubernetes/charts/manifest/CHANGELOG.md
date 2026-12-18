@@ -1,5 +1,10 @@
 # Manifest chart
 
+## 7.2.0
+
+A Service syncs only its declared keys and rendered entries. Operator and founder
+credentials can share its Infisical folder without reaching the workload Secret.
+
 ## 7.1.0
 
 The workspace tracker is Kaneo. Its private web route serves the API on the same host.

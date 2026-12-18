@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Revised 2026-12-19: a Service selects its workload keys so deploy and founder credentials stay out of Kubernetes.
+
 Revised 2026-12-16: the override table and its readers are gone, the deploy's list is `deploy-secrets.yml`, and the operator syncs a unit's whole folder.
 
 The owner accepted it on 2026-12-15 ("accept them all").
@@ -31,9 +33,8 @@ reader lives in this repository:
 ```
 
 - **Nobody writes a path.** A workload lists the keys it reads
-  (`secrets: [KEY]`, `secretFiles`), and the operator syncs the unit's
-  derived folder into `<unit>-secrets`: a declared key that is missing fails
-  the pod loudly.
+  (`secrets: [KEY]`, `secretFiles`), and the operator syncs from the unit's
+  derived folder into `<unit>-secrets`. Services select their declared keys.
 - **A unit reads its own folder and no other.** For an Application the
   ownership policy enforces it, in the namespace's own environment (`prod` for
   a shared one); for a Service the chart derives it and nothing else names

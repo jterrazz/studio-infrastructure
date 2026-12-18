@@ -103,10 +103,9 @@ A workload mounts a volume with `mounts: { <volume>: <path> }`.
 ## Secrets
 
 A workload lists the keys it reads (`secrets: [KEY]`, as env; `secretFiles: { <path>:
-KEY }`, as files). By default the operator syncs the whole folder
-into `<unit>-secrets`. The workload references the keys it uses. With
-`runtime.chart.secretTemplates` the Secret holds the declared keys and
-the rendered entries. The folder is derived, never written: see the table
+KEY }`, as files). A Service syncs only these keys, its chart keys and rendered
+entries into `<unit>-secrets`. An Application syncs its whole folder by default.
+The folder is derived, never written: see the table
 above. `secretFiles: { <path>: <secret>/<key> }` mounts a Secret the deploy itself writes.
 
 ## Connections

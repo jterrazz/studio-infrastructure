@@ -58,9 +58,9 @@ flowchart LR
    ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
    The node also holds the operator credentials in a Kubernetes Secret.
 2. **Synced by the operator.** A unit that needs keys gets an
-   `InfisicalSecret` for its folder. By default the operator syncs the
-   whole folder to `<unit>-secrets`. Workloads reference individual keys.
-   A unit with `secretTemplates` selects the output keys instead. Private
+   `InfisicalSecret` for its folder. A Service syncs only declared keys and rendered
+   entries to `<unit>-secrets`. An Application syncs its whole folder by default.
+   Private
    images also get a separate registry pull template.
 
 3. **Read by CI.** An application's pipeline pushes its image with the

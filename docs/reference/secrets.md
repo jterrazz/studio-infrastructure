@@ -95,7 +95,8 @@ Three more secrets are read outside that list:
 
 A unit lists the keys each workload reads. The chart renders one
 `InfisicalSecret` for the unit; the operator syncs the unit's folder into
-`<unit>-secrets`. Without a template this syncs the whole folder.
+`<unit>-secrets`. A Service template selects only declared keys and rendered
+entries. An Application syncs its whole folder by default.
 Workloads reference individual keys. A key missing from
 Infisical fails the pod loudly instead of arriving empty.
 
