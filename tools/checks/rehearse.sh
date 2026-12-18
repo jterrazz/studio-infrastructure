@@ -112,6 +112,8 @@ while IFS=$'\t' read -r pv uid path; do
 done <"$inventory"
 # invariant: Helm keeps namespaces. Rehearse the operator's retirement only after proving
 # every old binding, and still check the files below. This never runs in the platform play.
+# hazard: Ansible owns the registry login as root. The runner needs no login to uninstall.
+export HELM_REGISTRY_CONFIG="$work/registry.json"
 catalog=src/kubernetes/charts/manifest/files/generated/catalog.yaml
 yq -o=json '.' "$work/base/$catalog" >"$work/previous.json"
 yq -o=json '.' "$catalog" | jq -r --slurpfile previous "$work/previous.json" '
