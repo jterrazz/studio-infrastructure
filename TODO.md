@@ -93,9 +93,6 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   `BACKUP_AGE_IDENTITY`, so nothing alerts when nobody ran it. Unblocked by a
   place that may hold the private key and run docker: the station server, or
   a second key the exports are also encrypted to, kept for the drill alone.
-- **signews-api's volume carries 2.6 GB of `main.sqlite.bak-*`** (2026-12-14),
-  which every nightly export archives again. The owner deletes them once a
-  night's export has passed the drill.
 - **The cluster moves to a station server.** The owner's vision (accepted
   2026-11-20, its five recommendations on 2026-11-21): the machine is a
   Debian 13 server that station builds from its Machinefile on the Mac

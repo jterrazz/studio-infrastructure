@@ -142,7 +142,7 @@ is back above 10% and stays there.
 Why: the Mac's disk holds every volume and every backup, so under 10% free threatens the data and its only copies at once. This rule sent 2,299 notifications in October 2026: the risk is real, not theoretical.
 
 Respond: on the Mac, compare `~/.local/share/studio-infrastructure/volumes` with `~/.local/share/studio-infrastructure/backups`. Check
-signews-api's `main.sqlite.bak-*` files for growth. Never delete a volume
+nightly exports and look for duplicate files beside live databases. Never delete a volume
 directory to make room.
 
 ### host-node-memory
