@@ -5,6 +5,8 @@
 
 Revised 2026-12-16: the route template is the manifest chart's, keyed on `to:`; external-dns left its 0.21 pin for chart 1.24.0 with the legacy annotation prefix.
 
+Revised 2026-12-18 to separate tunnel administration from DNS updates.
+
 ## Context
 
 Until 2026-10-25 a public hostname was three things kept in step by hand: a
@@ -49,10 +51,10 @@ public.
   CNAME behind, which resolves to a tunnel that answers 404. It was pinned to
   0.21 until 2026-12-16; the chart now runs 1.24.0 with
   `--enable-legacy-annotation-prefix`, a migration aid upstream will remove.
-- **Two Cloudflare tokens.** `CLOUDFLARE_DNS01_TOKEN` (DNS:Edit on
-  `jterrazz.com`) is cert-manager's alone; `CLOUDFLARE_RECORDS_TOKEN` (DNS:Edit
-  on the public zones, Tunnel:Edit) serves the `cloudflare` role and
-  external-dns. The single token both used to share is revoked.
+- **Separate account tokens.** external-dns and controller_dns share a
+  DNS token. cert-manager uses its own for DNS-01. The controller edits
+  tunnel configuration with a third token. See the
+  [rotation guide](../guides/rotate-a-credential.md#cloudflare-account-tokens).
 
 ## Consequences
 
