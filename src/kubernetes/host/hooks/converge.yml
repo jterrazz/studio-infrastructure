@@ -1,0 +1,42 @@
+---
+- name: Create the restricted CI metrics account
+  ansible.builtin.user:
+    name: studio-ci-metrics
+    system: true
+    shell: /bin/sh
+    password_lock: true
+    home: /var/lib/studio-ci-metrics
+
+- name: Install the CI snapshot validator
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../kubernetes/host/hooks/receive.py"
+    dest: /usr/local/bin/studio-ci-metrics
+    owner: root
+    mode: "0755"
+
+- name: Give the receiver its own directory under the read-only collector mount
+  ansible.builtin.file:
+    path: /var/lib/node-exporter/textfile/ci
+    state: directory
+    owner: studio-ci-metrics
+    mode: "0755"
+
+- name: Keep the collector readable before the first measurement
+  ansible.builtin.copy:
+    content: ""
+    dest: /var/lib/node-exporter/textfile/ci/snapshot
+    mode: "0644"
+    force: false
+
+- name: Publish only the validated snapshot to the textfile collector
+  ansible.builtin.file:
+    path: /var/lib/node-exporter/textfile/ci.prom
+    src: ci/snapshot
+    state: link
+
+- name: Admit only the forced metrics command from the tailnet
+  ansible.posix.authorized_key:
+    user: studio-ci-metrics
+    key_options: 'restrict,from="100.64.0.0/10",command="/usr/local/bin/studio-ci-metrics"'
+    exclusive: true
+    key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBIX0eE/kjvpu/624AGcfTqQf5IzHdJGjizeT3jFJYrH ci-metrics"

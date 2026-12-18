@@ -258,3 +258,22 @@ Why: a broken registry, or an unreachable upstream one, shows as pods waiting in
 Respond: find the waiting pods, then test the registry from the node: it must resolve
 to a tailnet address and answer 401 on `/v2/`. Do not retry a release while the registry
 is unreachable.
+
+### host-ci-runner-offline
+
+Why: private jobs wait when the Mac stops accepting work. The runner API
+can also become unreadable or the last snapshot go stale.
+
+Respond: inspect both LaunchAgents and the repository switch on the Mac.
+Follow [CI runners](../../../docs/guides/operate.md#ci-runners) to recover.
+A fresh online or busy reading clears the warning.
+
+### host-actions-usage-high
+
+Why: hosted jobs stop at the monthly allowance with the zero extra budget.
+The warning leaves one fifth of the allowance to investigate.
+
+Respond: check the largest runner charges in GitHub Billing and confirm
+that private jobs still use the Mac. The warning clears on reset or when
+billing data disappears. Check the credential in Studio OS before assuming
+a reset.

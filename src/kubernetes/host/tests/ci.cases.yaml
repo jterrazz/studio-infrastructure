@@ -1,0 +1,24 @@
+host-ci-runner-offline:
+  series:
+    studio_ci_runner_online{repository="example"}: 1 0x15 1x20
+    studio_ci_timestamp_seconds: 946684800+60x16 946685820x20
+  expect:
+    15m: []
+    16m:
+    - repository: example
+    17m: []
+    34m: []
+    35m:
+    - repository: example
+host-actions-usage-high:
+  series:
+    studio_ci_linux_minutes: 1600x1 1601x4
+    studio_ci_included_minutes: 2000x6
+    studio_ci_billing_available: 1x3 0x2
+    studio_ci_timestamp_seconds: 946684800+60x6
+  expect:
+    1m: []
+    2m: []
+    3m:
+    - {}
+    4m: []

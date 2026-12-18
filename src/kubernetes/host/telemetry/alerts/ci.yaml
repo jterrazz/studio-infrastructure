@@ -1,0 +1,91 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    interval: 1m
+    rules:
+      - uid: host-ci-runner-offline
+        title: CI runner offline
+        condition: C
+        for: 15m
+        noDataState: NoData
+        labels:
+          severity: warning
+        annotations:
+          summary: Private jobs may be waiting because the runner for {{ $labels.repository }} is unreachable.
+          value: '{{ $values.B.Value }} (expected 1 for the last 15 minutes)'
+          __dashboardUid__: host-node
+          __panelId__: "33"
+          action: Check the runner and metrics agents on the agents Mac.
+          runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-ci-runner-offline
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              expr: min by (repository) (clamp_min(studio_ci_runner_online, 0)) * scalar((time() - max(studio_ci_timestamp_seconds)) < bool 180) or on() absent(studio_ci_timestamp_seconds) * 0
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: lt
+                    params:
+                      - 1
+        execErrState: Error
+      - uid: host-actions-usage-high
+        title: Actions usage high
+        condition: C
+        for: 1m
+        noDataState: OK
+        labels:
+          severity: warning
+        annotations:
+          summary: Hosted builds may stop before the next allowance resets.
+          value: '{{ humanize $values.B.Value }}% of included compute (limit 80%)'
+          __dashboardUid__: host-node
+          __panelId__: "34"
+          action: Review paid runner SKUs and the remaining allowance in GitHub Billing.
+          runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-actions-usage-high
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              expr: 100 * max(studio_ci_linux_minutes) / max(studio_ci_included_minutes) and on() (max(studio_ci_billing_available) == 1) and on() (time() - max(studio_ci_timestamp_seconds) < 180)
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 80
+        execErrState: Error
