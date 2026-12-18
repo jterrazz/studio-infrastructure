@@ -91,8 +91,8 @@ What a consumer may write in `consumes`:
 An `exposes` entry that carries a `capability` block becomes a named contract
 others consume. Writing `consumes: [telemetry]` gives a workload
 `OTEL_EXPORTER_OTLP_ENDPOINT` and egress to the collector. Writing
-`consumes: [cli-proxy-api]` gives `CLI_PROXY_API_BASE_URL` and egress to the model
-gateway. The chart resolves the contract named by the application
+`consumes: [cli-proxy-api]` gives `OPENAI_BASE_URL`, `OPENAI_API_KEY` and
+egress to the [model gateway](gateways.md#the-model-gateway). The chart resolves the contract named by the application
 ([Names](names.md)).
 
 ## The catalog

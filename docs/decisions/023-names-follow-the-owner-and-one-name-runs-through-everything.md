@@ -5,7 +5,7 @@
 
 Revised 2026-12-16: namespaces are `services-<capability>`, `host` and `<app>-<env>` for every application; labels are `studio.jterrazz.com/tier: service | application`; paths and folders follow `files/names.yaml`; private host rules are now in ADR-045.
 
-Revised 2026-10-25: the gateway variable is `STUDIO_INTELLIGENCE_BASE_URL`.
+Revised 2026-12-18: [ADR-050](050-gateway-variables-follow-the-client.md) owns gateway variables.
 Revised 2026-10-26: the substrate brand is `studio` (studio-os ADR-012), so
 `jterrazz-intelligence` is `studio-intelligence`, the alert relay is
 `studio-alerts`, and `os` is `studio-console`; the variable keeps its name.
@@ -63,5 +63,5 @@ name has to say who owns it.
   was uninstalled (its PV object goes, its data directory stays), the
   directory moved where the app was renamed, and the next deploy created the
   new namespace and bound the same data.
-- The model contract now injects `CLI_PROXY_API_BASE_URL` for signews-api.
+- The model contract supplies the client settings for signews-api.
 - A new app needs no entry here: the rules above decide all its names.

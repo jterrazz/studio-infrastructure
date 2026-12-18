@@ -775,3 +775,29 @@ tests:
     asserts:
       - notExists:
           path: spec.template.metadata.labels["platform-client.jterrazz.com/ci-collector"]
+
+  - it: publishes exactly the OpenAI pair on the model connection
+    templates: ["templates/records.yaml"]
+    values: [../../../services/ai/cli-proxy-api/manifest.yaml]
+    set:
+      context.capability: ai
+      context.files: { "upstream/config.yaml": "port: 8317" }
+    release: { name: cli-proxy-api, namespace: ai-cli-proxy-api }
+    asserts:
+      - equal:
+          path: spec.exposes[0].env
+          value:
+            OPENAI_API_KEY: gateway-noauth
+            OPENAI_BASE_URL: http://cli-proxy-api.ai-cli-proxy-api.svc.cluster.local:8317/v1
+
+  - it: denies the model connection to a reader outside the caller list
+    templates: ["templates/workloads.yaml"]
+    values: [../ci/shared-reader-values.yaml]
+    set:
+      context.environment: prod
+      context.image: registry.internal.jterrazz.com/example-reader@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      connections.consumes: [cli-proxy-api]
+    release: { name: example-reader, namespace: example-reader }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'example-reader consumes "cli-proxy-api", but cli-proxy-api exposes nothing to it'

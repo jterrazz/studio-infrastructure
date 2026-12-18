@@ -65,7 +65,8 @@
           app.kubernetes.io/name: cli-proxy-api
           studio.jterrazz.com/unit: cli-proxy-api
         env:
-          CLI_PROXY_API_BASE_URL: http://cli-proxy-api.ai-cli-proxy-api.svc.cluster.local:8317/v1
+          OPENAI_API_KEY: gateway-noauth
+          OPENAI_BASE_URL: http://cli-proxy-api.ai-cli-proxy-api.svc.cluster.local:8317/v1
       - name: web
         to:
           - tailnet

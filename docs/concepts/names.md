@@ -83,8 +83,11 @@ Private hosts live under `internal.jterrazz.com`, staging ones under
 ([Networking](networking.md)). A product keeps the same first label in both
 zones.
 
-The model endpoint is `cli-proxy-api.internal.jterrazz.com`. An application
-asks for `cli-proxy-api` and receives `CLI_PROXY_API_BASE_URL`.
+A gateway keeps the tool name for its host and connection. Its environment
+variables follow the client protocol so an SDK can use them directly
+([ADR-050](../decisions/050-gateway-variables-follow-the-client.md)).
+A consumer of `cli-proxy-api` gets `OPENAI_BASE_URL` including `/v1` and
+`OPENAI_API_KEY`. The same names apply [outside the cluster](outside.md#model-clients).
 
 An MCP server never has a hostname of its own. It is a path behind the one
 door, `agentgateway.internal.jterrazz.com/<group>/mcp`
@@ -157,8 +160,6 @@ The procedure is [Rename a host](../guides/rename-a-host.md).
 - **One root for everything under `/var/lib`.** By convention that is state a
   rebuild erases. Two roots say which data survives: `/srv/studio` persists,
   `/var/lib/studio` is local to the node and disposable ([Data](data.md)).
-- **`OPENAI_BASE_URL` for the model gateway.** A standard name any SDK would
-  read without being asked, for a gateway that holds a Claude login.
 - **Short names for applications** (`os`, `alerts`). The repository rule gives
   `studio-os`; the product is displayed as "os".
 
