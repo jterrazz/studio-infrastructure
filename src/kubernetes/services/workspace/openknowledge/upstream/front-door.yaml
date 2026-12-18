@@ -14,18 +14,17 @@ routes:
   policies:
     directResponse: {body: "ok", status: 200}
 
-# invariant: the gateway dials the front door's Service; the server answers only its own name
-# (manifest.yaml, OK_BIND), so the Host is rewritten to it.
+# invariant: only this exact path reaches the local brain's MCP adapter.
 - name: mcp
   gateways: main
-  matches: [{path: {pathPrefix: /mcp}}]
+  matches: [{path: {exact: /mcp}}]
   policies:
     urlRewrite: {authority: {full: openknowledge-server.workspace-openknowledge.svc.cluster.local}}
   backends:
   - host: openknowledge-server.workspace-openknowledge.svc.cluster.local:8080
 
 # invariant: everything else, the editor and its API (writes, deletes, renames, restores): 401
-# without the password. The Host stays Traefik's, the external URL the server consents to.
+# without the password. The adapter checks the browser origin.
 # invariant: no file, no listener: agentgateway refuses to start without the htpasswd, so a
 # missing secret closes the route instead of opening it.
 - name: editor

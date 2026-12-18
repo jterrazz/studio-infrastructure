@@ -93,7 +93,7 @@ Namespace `workspace-<service>`, secrets under `/services/workspace/<service>`.
 | Unit | Title | What it is | Runs | Keeps | Answers at |
 | --- | --- | --- | --- | --- | --- |
 | [kaneo](../../src/kubernetes/services/workspace/kaneo/README.md) | Kaneo | Private project boards and tasks for the founder. | `kaneo`: `kaneo:2.53.0`<br/>`kaneo-postgres`: `postgres:18-alpine` | `postgres` 2Gi | `kaneo.internal.jterrazz.com` |
-| [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | OpenKnowledge | The estate's knowledge base, a live clone of jterrazz/studio-knowledge with an editor and an MCP server. | `openknowledge`: `agentgateway:v1.8.1`<br/>`openknowledge-server`: `openknowledge:0.89.23-1` | `data` 2Gi | `openknowledge.internal.jterrazz.com` |
+| [openknowledge](../../src/kubernetes/services/workspace/openknowledge/README.md) | OpenKnowledge | The estate's knowledge base, a live clone of jterrazz/studio-knowledge with an editor and an MCP server. | `openknowledge`: `agentgateway:v1.8.1`<br/>`openknowledge-server`: `openknowledge:1.0.1-1` | `data` 2Gi | `openknowledge.internal.jterrazz.com` |
 
 <!-- /GENERATED:services -->
 

@@ -187,8 +187,9 @@ done <<<"$call_rules"
 check "every call rule opens with a client the manifest renders, or the prober" equals "$anonymous" ""
 check "no call rule is a deny-list (no negation): a new tool is refused until named" equals "$denying" ""
 check "the prober's rule is tools/list alone" equals "$prober" ""
-check "the agents' OpenKnowledge tools are named one by one" test -n \
-    "$(yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].allow' "$CONFIG" | grep -F "$SA == \"mcp-client-agents\" && mcp.tool.target == \"openknowledge\" && mcp.tool.name in [" || true)"
+openknowledge_rules=$(yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].allow' "$CONFIG" | grep -F 'mcp.tool.target == "openknowledge"' | grep -F 'mcp-client-agents' || true)
+check "agents get exactly the five approved OpenKnowledge 1.0.1 tools" equals "$openknowledge_rules" \
+    "$SA"' == "mcp-client-agents" && mcp.tool.target == "openknowledge" && mcp.tool.name in ["exec", "properties", "search", "read_asset", "links"]'
 
 read_files=$(grep -ohE '/secrets/[A-Z0-9_]+' "$CONFIG" | sorted)
 mounted=$(yq -r '.runtime["agentgateway"].secretFiles | keys | .[]' "$MANIFEST" | sorted)
