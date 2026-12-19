@@ -5,7 +5,7 @@
     zone: "{{ dns_zone }}"
     record: tunnel
     type: CNAME
-    value: "{{ controller_secrets_tunnel.CLOUDFLARE_TUNNEL_ID }}.cfargotunnel.com"
+    value: "{{ controller_dns_tunnel_id }}.cfargotunnel.com"
     proxied: true
     solo: true
     state: present
@@ -17,7 +17,7 @@
   ansible.builtin.uri:
     url: "{{ controller_dns_tunnel_api }}"
     headers:
-      Authorization: "Bearer {{ controller_secrets_tunnel.CLOUDFLARE_TUNNEL_ADMIN_TOKEN }}"
+      Authorization: "Bearer {{ controller_dns_tunnel_admin_token }}"
   check_mode: false
   register: controller_dns_tunnel_config
   no_log: true
@@ -29,7 +29,7 @@
     url: "{{ controller_dns_tunnel_api }}"
     method: PUT
     headers:
-      Authorization: "Bearer {{ controller_secrets_tunnel.CLOUDFLARE_TUNNEL_ADMIN_TOKEN }}"
+      Authorization: "Bearer {{ controller_dns_tunnel_admin_token }}"
     body_format: json
     body:
       config:

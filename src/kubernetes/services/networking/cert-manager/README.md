@@ -68,7 +68,7 @@ entries `internal` and `staging` do. Renewal starts 30 days before expiry.
 ## Not in code
 
 - The DNS-01 token (`CLOUDFLARE_DNS01_TOKEN`, the account token `studio-certificates`) is read by
-  the deploy from `/host` and written as the Secret `cloudflare-api-token` by the
+  the deploy from `/services/networking/cert-manager` and written as the Secret `cloudflare-api-token` by the
   `platform_bootstrap` role. Rotating it is
   [Rotate a credential](../../../../../docs/guides/rotate-a-credential.md).
 - `upstream/issuers.yaml` (the ClusterIssuer `letsencrypt-production`) is applied by the

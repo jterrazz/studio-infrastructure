@@ -90,7 +90,7 @@ Setting up a tunnel is done once, by the founder:
 2. Store it as `CLOUDFLARE_TUNNEL_TOKEN` in Infisical, project `studio-infrastructure`,
    environment `prod`, folder `/services/networking/cloudflared`.
 3. Store the account id, the tunnel id and the account token `studio-tunnel` in
-   `/host` as `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID` and
+   `/services/networking/cloudflared` as `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID` and
    `CLOUDFLARE_TUNNEL_ADMIN_TOKEN`. The deploy uses the records token for
    the alias and the administration token for the catch-all.
 

@@ -27,7 +27,7 @@ Three roots, one per responsibility, each folder derived from where its
 reader lives in this repository:
 
 ```text
-/host/                          the machine, read by Ansible alone
+/host/                          the machine and cross-unit deployment
 /services/<capability>/<svc>/   a platform service, read by its own unit alone
 /applications/<app>/            an application, read by its own unit alone
 ```
@@ -41,9 +41,8 @@ reader lives in this repository:
   one.
 - **The deploy's own secrets** stay one list, `infisical_secrets` in
   `group_vars/all/deploy-secrets.yml` ([ADR-015](015-deploy-secrets-are-fetched-once-by-ansible.md)),
-  each entry at a derived path. cert-manager's DNS-01 token is under `/host`:
-  the deploy writes it into a Secret before the operator that would sync it
-  exists.
+  each entry at a derived path. The deploy reads the DNS-01 token from
+  cert-manager's folder before the operator exists.
 - **CI's registry accounts** stay in the project `studio-ci`, which CI reads
   over GitHub OIDC.
 - **No folder is anywhere but its derived place.** The table that mapped each

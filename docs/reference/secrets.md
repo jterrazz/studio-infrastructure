@@ -19,7 +19,7 @@ Two Infisical projects. `studio-infrastructure` mirrors the repository;
 
 | Folder | Whose | Environments |
 | --- | --- | --- |
-| `/host` | the node's own: the tailnet join, the certificate token, the backups' key | `prod` |
+| `/host` | the node's own: the tailnet join, the shared edge policy, the backups' key | `prod` |
 | `/services/<capability>/<service>` | one Service's, derived from its folder | `prod` |
 | `/applications/<app>` | one Application's | each environment it deploys to |
 | `studio-ci`, `/` | the registry accounts and CI warning webhook | `prod` |
@@ -61,7 +61,10 @@ It fetches only what the cluster's own operator cannot provide.
 
 | Project | Folder | Key | Fetched by |
 | --- | --- | --- | --- |
-| `studio-infrastructure` | `/host` | `CLOUDFLARE_DNS01_TOKEN` | both playbooks |
+| `studio-infrastructure` | `/services/networking/cert-manager` | `CLOUDFLARE_DNS01_TOKEN` | both playbooks |
+| `studio-infrastructure` | `/services/networking/cloudflared` | `CLOUDFLARE_ACCOUNT_ID` | both playbooks |
+| `studio-infrastructure` | `/services/networking/cloudflared` | `CLOUDFLARE_TUNNEL_ID` | both playbooks |
+| `studio-infrastructure` | `/services/networking/cloudflared` | `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | both playbooks |
 | `studio-infrastructure` | `/host` | `CLOUDFLARE_SECURITY_TOKEN` | both playbooks |
 | `studio-infrastructure` | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN` | both playbooks |
 | `studio-ci` | `/` | `REGISTRY_PUSH_USERNAME` | both playbooks |
@@ -78,6 +81,7 @@ It fetches only what the cluster's own operator cannot provide.
 | `CLOUDFLARE_DNS01_TOKEN` | cert-manager's DNS-01 challenge. The deploy writes it into the Secret `cloudflare-api-token`, since cert-manager is installed before the operator |
 | `CLOUDFLARE_SECURITY_TOKEN` | [Edge security](../concepts/edge-security.md) on the controller alone |
 | `CLOUDFLARE_RECORDS_TOKEN` | DNS only, shared by controller_dns and external-dns |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | the controller converges the tunnel alias and configuration |
 | `CLOUDFLARE_TUNNEL_TOKEN` | cloudflared alone, through its operator-managed Secret |
 | `REGISTRY_PUSH_USERNAME`, `REGISTRY_PUSH_PASSWORD` | the registry's write account, hashed into the Secret `registry-auth` that zot mounts; CI logs in with it to push images and the chart |
 | `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD` | the read-only account, hashed into the same Secret; every unit whose image is in the registry pulls with it |
