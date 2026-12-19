@@ -6,12 +6,18 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 
 ## Open
 
-- Permanent CI machine managed by spwn (Linux VM now, macOS VM later for iOS builds); replace the temporary VM on the agents' Mac
+- **Move CI to a permanent machine provisioned by Spwn.** First prove the
+  Linux runner contract and the cleanup of each guest. Rehearse iOS builds
+  on macOS separately. Keep the agents' Mac in service until then.
 
-- **Investigate VictoriaLogs memory spikes.** The kernel killed the store
-  at its 512 MiB limit on 18 December at 01:43 UTC. Compare query load,
-  ingestion and compaction at the next spike before changing the budget.
-  Check the restart count and recent log ingestion after any change.
+- **Watch VictoriaLogs at its current limit.** The node killed the process
+  at 01:43 UTC on 18 December. Around the restart the measured query rate
+  rose from 104 to about 5,630 rows read per second. Ingestion stayed
+  between 10 and 23 KiB/s. No active merge appeared at the one-minute
+  sample points. Those samples cannot establish the cause. Keep 512 MiB
+  and capture query concurrency, compaction and peak resident memory at
+  finer resolution if it recurs. Verify restarts and ingestion after any
+  change.
 
 - **Give Claude and other agents access to GitGuardian.** Today a finding
   waits on the founder, the only one who can open it. Allow agents to read
@@ -63,92 +69,40 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   30-day Object Lock with distinct upload and recovery keys. Alert on missed
   uploads and drills.
 
-  On another machine with an empty
-  registry, restore encrypted exports, the encrypted vault export and
+  On another machine with an empty registry, restore encrypted exports, the encrypted vault export and
   verified receipts without contacting the source Mac or original vault.
-  Verify Zot, locked chart digests and OpenKnowledge, restore Grafana
-  separately and both Paperclip stores from one stamp. Reconcile all
+  Verify Zot and the digest of the manifest Helm chart at 7.0.0, or prove
+  every caller has adopted a tested replacement. Rebuild and pull the
+  pinned OpenKnowledge image. Restore Grafana separately and both
+  Paperclip stores from one stamp. Reconcile all
   counts and investigate every difference. Verify all nine application
   instances by SHA and digest and run both public and private probes.
   Record elapsed recovery time and the last recovered write. Keep original
   exports until the drill passes and their removal is approved.
-- **The cluster moves to a station server.** The owner's vision (accepted
-  2026-11-20, its five recommendations on 2026-11-21): the machine is a
-  Debian 13 server that station builds from its Machinefile on the Mac
-  mini, and CI is the only deployer of what runs on it (`site.yml`, then
-  `platform.yml`, as root over ssh across `tailscale0`). Secrets stay on the
-  runner (ADR-015 kept); no GitOps, the VM never clones this repository, and
-  `make deploy` from a Mac goes. The machine's half (base apt, UTC,
-  unattended-upgrades, sshd hardening, the CI's public key, systemd-resolved,
-  sysctls, the modprobe blacklist, Tailscale joined by a vault grant, a data
-  disk) is station's: its lots S1 to S6 are in jterrazz/spwn's
-  `machines/TODO.md`, "studio-infrastructure on a station server".
-  - A rehearsal on 2026-11-20 deployed the whole stack from a CI stand-in
-    onto a bare Debian 13 arm64 node with fake secrets: k3s Ready, 33
-    releases, 8 of 8 PVs Bound, 5 of 6 host specs, a backup written; about
-    2.6 GiB of working set (a lower bound), 12 GB of disk, a cold deploy in
-    about 3 min plus pulls. It broke three times: k3s pins
-    `/run/systemd/resolve/resolv.conf` (no pod starts without it), a
-    `DirectoryOrCreate` volume on ext4 is `root 0755` (five stateful
-    workloads crash-looped), and the guard's `eth0` and `192.168.139.1` are
-    OrbStack's. Also: `/etc/modprobe.d` is absent on a bare trixie, nftables
-    comes only as a Recommends of iptables, and `lookup('env','USER')` is
-    the controller's user.
-  - I0, the Machinefile: `machinefiles/studio-node.machine.yaml` extends
-    station's `base-debian`, 16 CPU and 30 GB (the new Mac mini M5 Pro), a
-    data disk at `/srv/data` with k3s's local-path at `/srv/data/k3s`, and
-    the settings with this repository's values (the sysctls of
-    `security/defaults`, upstreams 1.1.1.1 and 8.8.8.8, the CI key). Proof:
-    a new host spec beside `specs/specs/node/sshd/` reading it and the
-    node.
-  - I1, the roles cut: `site.yml` loses `resolved` and `tailscale` (keeping
-    `tailscale/tasks/facts.yml` where k3s, cluster and cloudflare read it),
-    `base` shrinks to the CI's apt list plus nftables and the data link with
-    a `mountpoint -q` check, `security` to the guard, and the site-scoped
-    OAuth pair leaves `group_vars/all/deploy-secrets.yml`. Proof: `make check`, the
-    k3d upgrade test (ADR-021), the Host contract.
-  - I2, k3s asserts the resolver file before its install (break 1 becomes a
-    red play, not a 515 s hang) and gains `RequiresMountsFor=/srv/data`.
-  - I3, chart ownership, needed on the ext4 data disk (break 2): a root init
-    container with CHOWN alone in the manifest chart, allowed by the enforced
-    baseline (`k3s/templates/pod-security.yaml.j2`, whose
-    "fix-permissions" note is stale), and the `cluster` role creating each
-    platform PV's directory with its owner. Proof: helm unittest snapshots,
-    the k3d upgrade test with the stateful pods Ready. HYPOTHESIS
-    (2026-11-20): k3d's hostPath enforces ownership as ext4 did.
-  - I4, Deploy runs `site.yml`; the hazard at `deploy.yaml:4-5` goes (the
-    rehearsal saw an sshd restart mid-play kept by ControlPersist), with
-    `make deploy`, `tools/deliver/deploy.sh` and `inventories/orbstack.yml`.
-  - I5, the guard re-pointed: the interface and gateway come from
-    `ansible_default_ipv4`, accepting `tailscale0` on 22, 80, 443 and 6443
-    and the Mac mini's NAT gateway on 22 and 6443 alone; the guard spec
-    reads them from the node.
-  - I6, the OrbStack lines go: the Makefile's `orbctl` targets and
-    `kubectl.ts`, `helmfile.sh`, `backup.sh`, the 198.19.0.0/16 network
-    policy with its snapshots, `/mnt/mac` and `eth0` in the node alerts and
-    dashboard, the skill, the README, and the write-through unit if
-    station's fsync measure on the data disk says so (HYPOTHESIS,
-    2026-11-20: tart pays OrbStack's tax).
-  - I7, the ADRs, Proposed until the owner accepts: a new ADR (one
-    station server is the only target, CI deploys all of it), superseding
-    004 and 008; amendments to 006 (the guard's addresses from the default
-    route, sshd's hardening the Machinefile's) and 015 (the OAuth pair
-    leaves, the join is the machine's).
-  - The cutover, by the owner on the new Mac mini, never with OrbStack and
-    the server running together:
-    - inventory `helm list -A` against the app repositories' deploys, take
-      a final age backup and copy it off the Mac, `orbctl stop` (never
-      delete), and rename the old device in Tailscale;
-    - create the server, grant it the Tailscale key (one-off,
-      pre-approved, `tag:cluster`, a day), run Deploy, then each app's
-      deploy, and check Watch, `make test` and every PV Bound;
-    - rollback: stop the server, `orbctl start`. Verify the replacement and its backups
-      before retiring the OrbStack VM;
-    - the old Mac mini is a test bench, its test server under
-      its own name, never on 80, 443 or 6443.
-  - HYPOTHESIS (2026-11-20): every app release is rebuilt by re-running its
-    repository's deploy; settled by that inventory before the window. Open:
-    the plan restored by mounting the same data folder; with a data disk,
-    how today's data reaches it is not decided.
-  - Starts with I0 once station's S1, S2 and S6 have landed; I1 to I7
-    follow, then the cutover with all lots merged.
+- **Rehearse the move to a Spwn-managed server.** The November design
+  called the machine builder Station. Spwn now owns the engine and Studio
+  Fleet owns the Machinefiles. OrbStack remains the live target. The
+  November rehearsal ran on bare Debian with synthetic credentials and
+  did not test a live cutover.
+
+  1. Prove a Debian 13 arm64 Machinefile with a dedicated data disk on
+     the replacement Mac. Verify the resolver, time, unattended updates,
+     kernel settings, SSH hardening, CI key and a one-time tailnet join.
+     Rehearse the host play without a cluster credential on disk. Keep
+     short-lived CI access and machine enrollment separate.
+  2. Require the data mount and resolver before k3s starts. Verify volume
+     ownership on ext4 with the workload user, including fresh volumes.
+     Exercise platform and application permissions in the upgrade test.
+     Discover the interface and gateway from the default route. Test the
+     firewall from the tailnet, the gateway and an untrusted source.
+  3. Prove CI can run the host and platform plays over SSH across a
+     daemon restart. Measure fsync on the replacement disk before changing
+     durability settings. Recheck storage paths, network policies, firewall,
+     node alerts, dashboards, backups, runner access and all host specs.
+     Propose replacements for ADRs 004 and 008 and updates to 006 and 015.
+  4. With the owner, inventory every release, preserve receipts and a
+     final encrypted backup off the Mac, and prove the data transfer.
+     Stop the old target before starting its replacement. Check Watch,
+     every bound volume, restore counts, application digests and probes.
+     On failure stop the replacement before restarting OrbStack.
+     Keep the old VM until the new backup passes a restore drill.

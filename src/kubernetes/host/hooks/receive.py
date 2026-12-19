@@ -24,7 +24,6 @@ def number(value):
 def render(snapshot, now):
     rows = [
         f"studio_ci_timestamp_seconds {now}",
-        "studio_ci_budget_euros 0",
         f"studio_ci_included_minutes {number(snapshot['included'])}",
         f"studio_ci_billing_available {number(snapshot['available'])}",
     ]

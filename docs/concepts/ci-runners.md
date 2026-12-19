@@ -12,6 +12,20 @@ VM will boot. An API error means unknown. A snapshot expires after three
 minutes. Fifteen minutes of unavailable capacity warrants a warning through
 the Grafana relay, including when the Mac itself stops reporting.
 
+## Job capacity
+
+The controller in `jterrazz/studio-ci` admits four guests at a time and
+one image scan at a time to limit simultaneous layer downloads. The local
+switch and the repository variable must agree. Changing the variable only
+affects jobs created after the change. A job already queued keeps its labels.
+Look for boot, JIT registration, busy and disposal in that order. A busy
+machine can time out before registration and retry with a new disk.
+
+Keep the `Scan ·` job prefix and its trailing space when updating the shared workflow. The
+controller uses it to reserve the scan slot. Recovery also matches the
+Plan, Build and Deploy jobs to their receipts. Test a partial rerun before
+changing those names. See [the App permissions](outside.md#github-app).
+
 ## Monthly allowance
 
 The [user usage report](https://docs.github.com/en/rest/billing/usage#get-billing-usage-report-for-a-user)
