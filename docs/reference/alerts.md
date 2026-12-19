@@ -22,7 +22,7 @@ source, regenerate, and `make check-alerts` refuses a stale copy.
   message of its own, `OK` treats absence as healthy. **Error** is what a broken query
   does, always `Error`. **Panel** is the dashboard panel the message opens.
 
-## 26 rules
+## 27 rules
 
 A rule is Grafana's: a threshold on a series or a count of log lines, in the owner's
 `telemetry/alerts/`. It names its culprit by a label.
@@ -57,7 +57,7 @@ A rule is Grafana's: a threshold on a series or a count of log lines, in the own
 | [infisical](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/secrets/infisical/README.md#alerts) | [`infisical-secret-not-synced`](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/secrets/infisical/README.md#infisical-secret-not-synced) | Secret synchronization failed | warning | 1m | 30m | NoData | Error | 42 | an InfisicalSecret with no True readiness for thirty minutes means a unit runs on stale secrets or will not start after its next restart. The staging folder lost on 2026-12-13 went unseen for two days. |
 | [openpanel](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/analytics/openpanel/README.md#alerts) | [`openpanel-events-missing`](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/analytics/openpanel/README.md#openpanel-events-missing) | Site events missing under traffic | warning | 1m | 10m | NoData | Error | 1 | an event not ingested is lost for good, and a broken ingest returns nothing to the visitor. The rule fires only when the site saw at least 100 successful page loads in six hours and no event arrived, so a quiet night does not alert. |
 
-## 54 checks
+## 55 checks
 
 A check is the prober's: a declared promise of one unit, in `health.checks` of its
 manifest, plus the checks the chart derives from a route or an MCP entry. Only a
