@@ -57,10 +57,8 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   and `HostName`. Replace `agent-mac` with `studio-vm-linux` in the tailnet
   policy and its tests, then rename the Paperclip environment
   from `agent-mac` to `studio-vm-linux`. Update this repository and the agent memory files with the actual names.
-- **Protect main and release tags.** The founder deferred rulesets and
-  GitHub Pro on 2026-12-17. Require green checks and block deletion and
-  force pushes on the public repositories. Review Pro for private callers.
-- **`render-diff` compares `matchExpressions`**, and pairs a renamed object
+- **Review release tag protection** and Pro for private callers.
+- **`render-diff` pairs** a renamed object
   with its old name (today a rename reads as one removed, one added).
 
 ## Standing work

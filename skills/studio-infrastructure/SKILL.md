@@ -47,7 +47,7 @@ reaches.
 make deploy           # create the VM if absent, then Ansible site.yml
 make deploy LAYER=platform  # Ansible platform.yml only, everything above k3s
 make diff             # what a platform deploy would change
-make verify            # the platform contract from the Mac
+make test VANTAGE=auto            # the platform contract from the Mac
 make redeploy-apps    # rebuild every app (ARGS=--dry-run lists the repositories)
 make check            # the checks CI runs (alias: make lint)
 

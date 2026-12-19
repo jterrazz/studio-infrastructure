@@ -43,6 +43,7 @@ one file atomically. Node-exporter's read-only textfile mount already feeds
 VictoriaMetrics. Neither GitHub credential leaves the Mac for the node.
 Only the public half of the transport key belongs in the platform hook.
 
+Install the exporter from [studio-ci](https://github.com/jterrazz/studio-ci) with its controller.
 After [runner setup](../guides/operate.md#ci-runners), create an Ed25519
 key at `~/.config/studio-ci-runner/metrics` and deploy its public half in
 `src/kubernetes/host/hooks/converge.yml`. Run `python3 tools/ci/install.py`

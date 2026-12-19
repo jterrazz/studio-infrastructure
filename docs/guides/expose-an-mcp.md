@@ -104,7 +104,7 @@ environment variables across it.
 ```bash
 make generate    # the catalog, then generated/config.yaml from the policy and the catalog
 # invariant: record the new chart version and digest for a changed catalog.
-make generate && make generate
+make generate
 make check       # tests/config.test.sh holds the declarations, the policy and inactive.yaml together
 ```
 

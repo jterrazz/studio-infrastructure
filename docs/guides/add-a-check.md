@@ -84,7 +84,7 @@ health:
 ## 4. Give it a reason
 
 Add a `### <check name>` entry with its `Why:` and `Respond:` paragraphs
-under `## Alerts` of the unit's README, then regenerate the catalogue
+under `## Alerts` of the unit's README, then inspect the catalogue
 ([Add an alert, step 5](add-an-alert.md#5-give-it-a-reason-and-a-response)).
 A derived check owes an entry too.
 
@@ -95,12 +95,12 @@ catalog, so bump the chart version and record its digest
 ([Develop](develop.md#before-you-commit)). Then refresh the pages.
 
 ```bash
-make generate && make generate
+make generate
 make check
 ```
 
 The render fails on an unknown key, a second target or a connection that does
-not exist, and the regenerated [catalogue](../reference/alerts.md) shows the
+not exist, and the [catalogue](../reference/alerts.md) shows the
 row. After the deploy:
 
 ```bash

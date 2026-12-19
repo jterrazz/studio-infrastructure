@@ -134,8 +134,8 @@ compare all data counts before admitting traffic.
 
 ```bash
 helm list -A --failed          # empty
-make verify
-make verify VANTAGE=node
+make test VANTAGE=auto
+make test VANTAGE=node
 kubectl get pv                 # every volume Bound, Retain
 ```
 

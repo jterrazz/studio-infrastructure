@@ -34,7 +34,7 @@ jobs:
     if: always()
     runs-on: ubuntu-26.04-arm
     permissions:
-      actions: read # Read job conclusions and timestamps from this run
+      actions: read # Read job conclusions from this run
       contents: read # Check out the summary formatter
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,5 +49,5 @@ jobs:
         run: |
           set -eo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
-            --jq '[.jobs[] | {name, conclusion, started_at, completed_at, run_attempt}]' |
+            --jq '[.jobs[] | {name, conclusion, run_attempt}]' |
             python3 tools/checks/summary.py | tee -a "$GITHUB_STEP_SUMMARY"

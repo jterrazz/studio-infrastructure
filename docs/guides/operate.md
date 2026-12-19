@@ -40,12 +40,12 @@ sees, then what the next deploy would change.
 ```bash
 kubectl get pod -A | grep -v Running ; helm list -A --failed
 kubectl get certificate.cert-manager.io -A
-make verify                                      # the platform contract, from this Mac
+make test VANTAGE=auto                                      # the platform contract, from this Mac
 make diff-live                                       # what the next platform deploy changes (tailnet)
 ./tools/deliver/helmfile.sh diff -l name=grafana  # one release
 ```
 
-`make verify` picks its vantage from the Mac's Tailscale: up, it probes the
+`make test VANTAGE=auto` picks its vantage from the Mac's Tailscale: up, it probes the
 private routes; down, it probes the public ones and the boundary
 ([Test](test.md#3-read-the-live-platform)).
 
@@ -137,7 +137,7 @@ Three resolvers exist on the node, and confusing them cost a day on
 ```bash
 orb -m studio-infrastructure -u root cat /etc/rancher/k3s/resolv.conf   # dns_upstreams, no search line
 orb -m studio-infrastructure -u root resolvectl status eth0             # no "DNS Servers:" line
-make verify VANTAGE=node                                                          # each upstream and CoreDNS answer
+make test VANTAGE=node                                                          # each upstream and CoreDNS answer
 ```
 
 A pod's `EAI_AGAIN` that the node does not see is an upstream refusing the
@@ -259,7 +259,7 @@ public verdict agrees:
 
 ```bash
 helm list -A --failed                               # empty
-make verify                                          # green
+make test VANTAGE=auto                                          # green
 curl -s -o /dev/null -w '%{http_code}\n' https://health.jterrazz.com/healthz   # 200
 ```
 

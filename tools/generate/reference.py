@@ -1,43 +1,18 @@
-"""Write the generated regions of docs/reference/ from the files that own each fact.
-
-value: a reference page whose source is a file is derived, never typed: names.yaml, the policy
-tables, every unit's manifest, versions.yaml, the deploy's secret list and the manifest schema.
-invariant: a page stays hand-written prose around `<!-- GENERATED:<name> -->` regions; this script
-owns the regions alone, and `--check` (make check-reference) refuses a page that is behind its
-source. Usage: reference.py [--check]
-outside: yq reads every YAML file, as generate.sh does; nothing here needs helm or a cluster.
-"""
+"""Read the cross-unit views offline. Never resolve a secret value."""
 
 import argparse
 import json
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 KUBERNETES = ROOT / "src/kubernetes"
 CHART = KUBERNETES / "charts/manifest"
-PAGES = ROOT / "docs/reference"
-GITHUB = "https://github.com/jterrazz/studio-infrastructure/blob/main"
-# value: the worked examples of the names page, one unit per level.
-EXAMPLES = {
-    "service": ("analytics", "openpanel"),
-    "application": ("signews-api", "prod"),
-}
 
 
 def read(path):
-    # outside: yq warns about merge anchors on stderr at every call; it is shown on a failure alone.
-    result = subprocess.run(
-        ["yq", "-o=json", "-I=0", ".", str(path)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        raise SystemExit(f"yq cannot read {path}: {result.stderr.strip()}")
-    return json.loads(result.stdout)
+    return json.loads(subprocess.check_output(["yq", "-o=json", ".", path]))
 
 
 def table(header, rows):
@@ -64,10 +39,6 @@ def plain(text):
 
 def code(value):
     return f"`{value}`"
-
-
-def codes(values, empty="none"):
-    return ", ".join(code(value) for value in values) or empty
 
 
 def units():
@@ -106,101 +77,6 @@ def link(unit):
     return (
         f"[{unit['identity']['name']}](../../{unit['dir'].relative_to(ROOT)}/README.md)"
     )
-
-
-def render_constants():
-    grammar = names()
-    rows = [
-        (
-            "`domain`",
-            code(grammar["domain"]),
-            "the founder's zone, under which every private host sits",
-        ),
-        (
-            "`zones.tailnet`",
-            code(grammar["zones"]["tailnet"]),
-            "hosts reached over the tailnet alone",
-        ),
-        (
-            "`zones.staging`",
-            code(grammar["zones"]["staging"]),
-            "an application's staging hosts, tailnet alone",
-        ),
-        (
-            "`tunnel`",
-            code(grammar["tunnel"]),
-            "the name every public record is a CNAME of",
-        ),
-        (
-            "`labels`",
-            code(grammar["labels"]),
-            "the prefix of every label and annotation the estate invents",
-        ),
-        (
-            "`github.owner`, `github.id`",
-            f"{code(grammar['github']['owner'])}, {code(grammar['github']['id'])}",
-            "the account whose workflows the API server accepts, by name and by id",
-        ),
-        (
-            "`cluster.node`",
-            code(grammar["cluster"]["node"]),
-            "the node, and the OrbStack machine",
-        ),
-        (
-            "`cluster.api`",
-            code(grammar["cluster"]["api"]),
-            "the API server, on the tailnet",
-        ),
-        (
-            "`cluster.oidcAudience`",
-            code(grammar["cluster"]["oidcAudience"]),
-            "the audience a deploy job asks GitHub for",
-        ),
-        (
-            "`registry.host`",
-            code(grammar["registry"]["host"]),
-            "the registry every image reference starts with",
-        ),
-        (
-            "`registry.charts`",
-            code(grammar["registry"]["charts"]),
-            "the repository the manifest chart is pushed to",
-        ),
-        ("`secrets.api`", code(grammar["secrets"]["api"]), "the Infisical instance"),
-        (
-            "`secrets.project`",
-            code(grammar["secrets"]["project"]),
-            "the project whose folders mirror the tree",
-        ),
-        (
-            "`secrets.ciProject`",
-            code(grammar["secrets"]["ciProject"]),
-            "the project CI reads over GitHub OIDC",
-        ),
-    ]
-    return table(("Key", "Value", "Names"), rows)
-
-
-def render_patterns():
-    grammar = names()
-    rows = []
-    for level, arguments in (
-        ("host", ()),
-        ("service", EXAMPLES["service"]),
-        ("application", EXAMPLES["application"]),
-    ):
-        for key, what in (
-            ("namespace", "namespace"),
-            ("secrets", "Infisical folder"),
-            ("volumes", "volume directory root"),
-            ("folder", "Grafana folder"),
-        ):
-            pattern = grammar[level].get(key)
-            if pattern is None:
-                continue
-            example = fill(pattern, arguments)
-            rows.append((level, what, code(pattern), code(example)))
-    return table(("Level", "Name of its", "Pattern", "Example"), rows)
 
 
 def audience(host, to, grammar):
@@ -254,55 +130,6 @@ def render_hosts():
             )
     rows.sort(key=lambda row: (row[1], row[0].strip("`*.")))
     return table(("Host", "Reached from", "Unit", "Serves"), rows)
-
-
-def render_applications():
-    grammar = names()
-    rows = []
-    for name, policy in sorted(
-        read(KUBERNETES / "policy/applications.yaml")["applications"].items()
-    ):
-        repository = policy.get("repository", f"{grammar['github']['owner']}/{name}")
-        paired = "paired by this line" if "repository" in policy else "its own name"
-        rows.append(
-            (
-                code(name),
-                codes([f"{env} ({mode})" for env, mode in policy["instances"].items()]),
-                codes(application_hosts(policy)),
-                codes(policy.get("grants", [])),
-                f"{code(repository)} ({paired})",
-            )
-        )
-    return table(
-        ("Application", "Instances", "Hosts it may route", "Grants", "Deployed by"),
-        rows,
-    )
-
-
-def render_cluster():
-    cluster = read(KUBERNETES / "policy/cluster.yaml")
-    security = cluster["podSecurity"]
-    rows = [
-        (
-            "`environments`",
-            codes(cluster["environments"]),
-            "the environments an application may deploy to; any other fails admission",
-        ),
-        (
-            "`podSecurity.default`",
-            code(security["default"]),
-            "the Pod Security level every namespace enforces",
-        ),
-    ]
-    for capability, level in sorted(security.get("exceptions", {}).items()):
-        rows.append(
-            (
-                f"`podSecurity.exceptions.{capability}`",
-                code(level),
-                f"the level of `{capability}` alone",
-            )
-        )
-    return table(("Key", "Value", "Grants"), rows)
 
 
 def short(image):
@@ -372,55 +199,6 @@ def render_services():
             )
         )
     return "\n\n".join(sections)
-
-
-def render_tools():
-    tools = read(ROOT / "versions.yaml")["tools"]
-    rows = [
-        (
-            code(name),
-            code(tool["version"]),
-            tool.get("repository") or tool.get("package", "the runtime line"),
-            "pinned by digest" if "sha256" in tool else "by version",
-        )
-        for name, tool in tools.items()
-    ]
-    return table(("Tool", "Version", "Upstream", "Download"), rows)
-
-
-def render_collections():
-    rows = [
-        (
-            code(entry["repository"].split("/")[-1]),
-            code(entry["version"]),
-            entry["repository"],
-        )
-        for entry in read(ROOT / "versions.yaml")["collections"]
-    ]
-    return table(("Ansible collection", "Version", "Upstream"), rows)
-
-
-def render_charts():
-    rows = []
-    for name in ("manifest", "cluster"):
-        chart = read(KUBERNETES / "charts" / name / "Chart.yaml")
-        published = (
-            "published to the registry, pinned by every application"
-            if name == "manifest"
-            else "installed by this repository alone, never published"
-        )
-        rows.append((code(name), code(chart["version"]), published))
-    return table(("Chart", "Version", "Reach"), rows)
-
-
-def render_deploy_secrets():
-    variables = read(ROOT / "src/ansible/inventories/group_vars/all/deploy-secrets.yml")
-    rows = []
-    for entry in variables["infisical_secrets"]:
-        project = entry.get("project", variables["infisical_project"])
-        scope = "`site.yml` alone" if entry.get("scope") == "site" else "both playbooks"
-        rows.append((code(project), code(entry["path"]), code(entry["key"]), scope))
-    return table(("Project", "Folder", "Key", "Fetched by"), rows)
 
 
 def template_keys(unit, source):
@@ -619,61 +397,13 @@ def render_manifest_keys():
     return table(("Key", "Type", "Allowed", "Default", "Schema's note"), rows)
 
 
-REGIONS = {
-    "names.md": {"constants": render_constants, "patterns": render_patterns},
-    "hosts.md": {"hosts": render_hosts},
-    "policy.md": {"applications": render_applications, "cluster": render_cluster},
-    "services.md": {"services": render_services},
-    "versions.md": {
-        "tools": render_tools,
-        "collections": render_collections,
-        "charts": render_charts,
-    },
-    "secrets.md": {"deploy": render_deploy_secrets, "synced": render_synced_secrets},
-    "manifest.md": {"keys": render_manifest_keys},
-}
-
-
-def rewrite(name, regions):
-    page = (PAGES / name).read_text()
-    for region, render in regions.items():
-        pattern = re.compile(
-            rf"(<!-- GENERATED:{region} -->\n).*?(<!-- /GENERATED:{region} -->)",
-            re.DOTALL,
-        )
-        if not pattern.search(page):
-            raise SystemExit(
-                f"docs/reference/{name} holds no GENERATED:{region} region"
-            )
-        body = render()
-        page = pattern.sub(
-            lambda match, body=body: f"{match.group(1)}\n{body}\n\n{match.group(2)}",
-            page,
-        )
-    return page
-
-
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true")
-    arguments = parser.parse_args()
-    stale = []
-    for name, regions in REGIONS.items():
-        fresh = rewrite(name, regions)
-        if arguments.check:
-            if fresh != (PAGES / name).read_text():
-                stale.append(name)
-        else:
-            (PAGES / name).write_text(fresh)
-    if stale:
-        sys.exit(
-            "stale generated regions, run make generate: "
-            + ", ".join(f"docs/reference/{name}" for name in stale)
-        )
-    print(
-        "reference pages " + ("match their sources" if arguments.check else "written")
-    )
-
-
 if __name__ == "__main__":
-    main()
+    views = {
+        "services": render_services,
+        "hosts": render_hosts,
+        "manifest": render_manifest_keys,
+        "secrets": render_synced_secrets,
+    }
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("view", choices=views)
+    print(views[parser.parse_args().view]())

@@ -77,12 +77,12 @@ a list that names one is stale, never a cue to bring it back.
 make check       # everything CI runs on the tree
 make diff # what the tree changes against a git ref, without a cluster
 make generate    # refresh the catalog, grants and schemas after editing a manifest
-make generate   # refresh the generated reference pages
+make -s generate VIEW=alerts  # read the alert catalogue
 make deploy      # create the VM if absent, then Ansible site.yml
 make diff-live        # what a platform deploy would change, without changing it
-make verify       # the platform contract from this Mac
+make test VANTAGE=auto       # the platform contract from this Mac
 make test        # isolated backup and alert delivery checks
-make verify VANTAGE=node  # node contract
+make test VANTAGE=node  # node contract
 ```
 
 What each one proves is [docs/guides/test.md](docs/guides/test.md); what a change
@@ -90,8 +90,7 @@ owes before it is committed is [docs/guides/develop.md](docs/guides/develop.md).
 
 ## Rules an agent breaks most often
 
-- A page of `docs/reference/` that says it is generated is never edited by
-  hand: change its source, then run `make generate` or `make generate`.
+- Read reference views on demand. Edit the sources, then run `make generate`.
 - A unit's README carries one `### <name>` entry with `Why:` and `Respond:` per
   alert rule and check; the catalogue is generated from them and fails without.
 - A decision record is written `Proposed`; only the founder writes `Accepted`.

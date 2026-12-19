@@ -17,22 +17,16 @@ lives.
 
 ## The proof pyramid
 
-```mermaid
-flowchart TB
-  L4["4 · The live platform contract<br/>specs/ from the tailnet and from the internet<br/>after every deploy, and daily"]
-  L3["3 · The upgrade test<br/>the real platform.yml on k3d, base tree then this one"]
-  L2["2 · Alert tests<br/>thresholds on synthetic series, a real Grafana engine"]
-  L1["1 · Tree-side checks<br/>lint, schema, unit tests, snapshots, generated files, docs"]
-
-  L1 --> L2 --> L3 --> L4
-```
-
-| Layer | Needs | Proves | Cannot prove |
-| --- | --- | --- | --- |
-| 1 | the tree alone | every file is well formed and every render is the expected one | that it applies on a cluster |
-| 2 | the tree, then docker | a rule fires and clears when it should, and reaches a receiver | that the live series look like the synthetic ones |
-| 3 | a k3d cluster in CI | every release applies on top of the previous tree; admission admits and denies | that pods start (the secrets are dummies) |
-| 4 | the live cluster | routes answer, certificates hold, the boundary is closed | what breaks between two runs (the prober and the rules watch in between) |
+| Command | Where it runs | Limit |
+| --- | --- | --- |
+| `make generate`, then `make check` | checkout and local tools | no installation |
+| `make test` | isolated containers in CI or on the Mac | synthetic inputs |
+| `make rehearse` | disposable Linux arm64 runner | dummy credentials |
+| `make deploy LAYER=platform` | controller with node access | leaves host roles alone |
+| `make test VANTAGE=tailnet` | Watch or a connected Mac | private access hides the boundary |
+| `make test VANTAGE=internet` | outside the tailnet | CI reads a route snapshot |
+| `make test VANTAGE=node` | after deployment or via OrbStack | reads the current node |
+| `make backup MODE=restore-test` | backup Mac | tests one export |
 
 ## Where a test lives
 
@@ -68,12 +62,11 @@ changes, the upgrade test.
 | Target | Proves |
 | --- | --- |
 | `make check-versions` | the generated pip and Galaxy requirements match `versions.yaml` |
-| `make check-reference` | generated reference pages match their sources |
-| `make check-alerts` | every metric rule's threshold and pending period on synthetic series, and the generated alert catalogue is current |
+| `make check-alerts` | every metric rule's threshold and pending period on synthetic series, plus Record, rule and runbook consistency |
 | `make check-scripts` | ShellCheck on every script and shell proof, then the offline script and role tests, the nightly export against a fake cluster included |
 | `make check-ansible` | ansible-lint, registry accounts and edge convergence on synthetic input, and a syntax check of each playbook with its inventory |
 | `make check-charts` | generated files fresh, names against the grammar, the chart's digest, `helm lint`, strict unit tests for both charts and catalog snapshots, every unit's own shell proof, release ordering |
-| `make check-workflows` | actionlint on the workflows |
+| `make check-workflows` | actionlint and zizmor on the workflows |
 | `make check-secrets` | gitleaks on the working tree |
 | `make check-docs` | the manual's layout, Markdown, prose gates, comment keywords, names, credentials |
 | `make check-specs` | types, lint, format and test conventions of the specs project |
@@ -193,19 +186,6 @@ is probed today with no edit here.
 
 ### The two vantages
 
-```mermaid
-flowchart LR
-  subgraph T["Tailnet vantage (CI job 1, or the Mac with Tailscale up)"]
-    T1["private + public routes, certificates"]
-    T2["cluster invariants, health"]
-  end
-  subgraph I["Internet vantage (CI job 2, never on the tailnet)"]
-    I1["public routes"]
-    I2["boundary: private hosts must not answer"]
-  end
-  T -->|"snapshot of the IngressRoutes"| I
-```
-
 One vantage cannot prove both halves: a machine on the tailnet reaches the
 private hosts, so it can never prove the internet cannot. The tailnet job
 reads the cluster as `github:jterrazz/studio-infrastructure` through the
@@ -245,16 +225,11 @@ cert-manager renews at 30, so 21 leaves nine days for renewal.
 ### Running it from the Mac
 
 ```bash
-make verify                   # Tailscale down: public routes, certificates, boundary, cluster, health
-                             # Tailscale up: the private routes instead of the boundary
-make verify VANTAGE=internet  # force a vantage; the boundary then needs a machine off the tailnet
-make verify VANTAGE=node               # the node, as root through orb
-make verify
-make verify VANTAGE=node
-DISPOSABLE_RUNNER=yes make rehearse   # disposable Linux arm64 runner only
+make test VANTAGE=auto      # choose tailnet or internet from Tailscale status
+make test VANTAGE=node      # the node through OrbStack
 ```
 
-`make verify CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then the kubectl default,
+`make test VANTAGE=auto CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then the kubectl default,
 instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset. The
 admission specs impersonate application identities and create namespaces,
 so supply a
@@ -263,12 +238,12 @@ It cannot verify that the cluster is disposable.
 
 ## 4. Test the backups for real
 
-`make test` is the one test of the backups that runs real engines.
+`make test` runs the recovery tests in CI and locally.
 With docker, it starts the PostgreSQL and ClickHouse images the cluster
 runs, puts a kubectl shim in front of them, runs the node's export, then the
 restore drill on what it wrote, and checks the drill fails on a falsified
 count. It also runs the PostgreSQL major script's own test. It touches no
-cluster, and CI does not run it.
+cluster.
 
 ## Prove it
 
@@ -293,12 +268,12 @@ refusal on the live gateway would ban the shared proxy.
 
 - **That a deploy changes only what it should.** `make diff-live` previews it
   from a tailnet client and `make diff` compares renders; both are
-  habits before a deploy. A new volume alone changes the verdict. `render-diff` does not compare
-  `matchExpressions` selectors (`TODO.md`).
+  habits before a deploy. The comparison covers every rendered object,
+  including selector expressions. It prints identities and storage details only.
 - **That the checks a unit declares hold before the deploy.** The prober
   runs them on the live cluster; nothing runs them in CI.
 - **That last night's export restores.** The alert proves a night was
-  written; only `make restore-test`, by hand with the private key, proves it
+  written; the weekly `make backup MODE=restore-test` proves that one export
   loads ([Back up and restore](back-up-and-restore.md#2-prove-a-night-restores)).
 - **Every admission case in production.** The node checks each policy with
   server dry runs. Cases that create fixture namespaces run on k3d alone.
@@ -315,6 +290,6 @@ refusal on the live gateway would ban the shared proxy.
 | --- | --- |
 | a tree-side job | run the same `make` target locally; the output is identical |
 | Upgrade test | the failing release in `helm list -A` at the end of the job; an immutable field or an admission denial is the usual cause |
-| Smoke · tailnet right after a deploy | whether a runner glitch: rerun; the routes are probed from the Mac with `make verify` |
+| Smoke · tailnet right after a deploy | whether a runner glitch: rerun; the routes are probed from the Mac with `make test VANTAGE=auto` |
 | Smoke · internet on the boundary | a private host exposed `to: [internet]` by mistake |
 | Host contract | the named spec under `specs/specs/node/`, then the role that owns it |

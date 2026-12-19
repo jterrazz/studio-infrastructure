@@ -7,18 +7,19 @@ CLUSTER_KUBECTL ?= orb -m $(VM_NAME) -u root kubectl
 HOST_SHELL ?= orb -m $(VM_NAME) -u root
 export CLUSTER_KUBECTL HOST_SHELL
 
-# invariant: the Mac is the internet vantage unless its Tailscale is up, read off tailscale itself,
-# since the boundary spec run from the tailnet fails on every private host (docs/guides/test.md).
-VANTAGE ?= $(shell tailscale status >/dev/null 2>&1 && echo tailnet || echo internet)
-SPECS_internet := specs/api/routes/public specs/api/certificates/public specs/api/boundary specs/policy specs/health specs/secrets specs/delivery
-SPECS_tailnet := specs/api/routes specs/api/certificates specs/policy specs/health specs/secrets specs/delivery
-
-
+# outside: only the hosted internet job reads a snapshot without cluster access.
+VANTAGE ?= isolated
+ifeq ($(VANTAGE),auto)
+override VANTAGE := $(shell tailscale status >/dev/null 2>&1 && echo tailnet || echo internet)
+endif
+SPECS_common := specs/policy specs/health specs/secrets specs/delivery
+SPECS_internet := specs/api/routes/public specs/api/boundary $(if $(INGRESSROUTES_FILE),,specs/api/certificates/public $(SPECS_common))
+SPECS_tailnet := specs/api/routes specs/api/certificates $(SPECS_common)
 SPECS_node := specs/node
 LAYER ?= site
 REF ?= origin/main
 CHART ?= src/kubernetes/charts/manifest
-export LAYER MODE CONFIRM PHASE VANTAGE REF CHART FLEET APPLY
+export VIEW LAYER MODE CONFIRM PHASE VANTAGE REF CHART FLEET APPLY
 
 deploy: ## Configure the site or just the platform (LAYER=site|platform|check)
 	@case "$$LAYER" in site) tools/deliver/deploy.sh ;; platform) tools/deliver/deploy.sh --platform ;; check) tools/deliver/deploy.sh --check ;; *) exit 2 ;; esac
@@ -35,25 +36,33 @@ specs/node_modules/.install: specs/package-lock.json
 	@touch $@
 
 diff: ## Compare rendered releases to a git revision (REF=origin/main)
-	@tools/checks/render-diff.sh "$$REF" $(ARGS)
+	@python3 tools/checks/render-diff.py "$$REF" $(ARGS)
 
 diff-live: ## Compare the platform to the cluster
 	tools/deliver/helmfile.sh diff
 
-generate: ## Refresh derived files or verify them (ARGS=--check)
+generate: ## Refresh derived files, verify them (ARGS=--check) or print a VIEW
+ifeq ($(VIEW),alerts)
+	@python3 tools/generate/alerts-reference.py
+else ifneq ($(VIEW),)
+	@python3 tools/generate/reference.py "$$VIEW"
+else
 	tools/checks/toolchain.sh $(if $(filter --check,$(ARGS)),--check,generate)
 	tools/generate/generate.sh $(ARGS)
-	python3 tools/generate/alerts-reference.py $(ARGS)
-	python3 tools/generate/reference.py $(ARGS)
+endif
 
 chart-digest: ## Compute a package digest (CHART=path)
 	@tools/deliver/chart.sh digest "$$CHART"
 
-backup: ## Run a backup operation (MODE=export|snapshot|verify)
-	@tools/data/backup.sh "--$$MODE"
-
-restore-test: ## Restore and count the newest exports (ARGS="--night <stamp>")
+backup: ## Run a backup operation (MODE=export|snapshot|verify|restore-test)
+ifeq ($(MODE),restore-test)
 	@tools/data/restore-test.sh $(ARGS)
+else
+	@tools/data/backup.sh "--$$MODE"
+endif
+
+restore-test:
+	@$(MAKE) backup MODE=restore-test
 
 postgres-major: ## Upgrade a database (PHASE=prepare|restore ARGS="namespace deployment writer...")
 	@tools/data/postgres-major.sh "$$PHASE" $(ARGS)
@@ -61,25 +70,26 @@ postgres-major: ## Upgrade a database (PHASE=prepare|restore ARGS="namespace dep
 volumes: ## Prepare application storage (APP=... ENVIRONMENT=... MANIFEST=...)
 	python3 tools/data/volumes.py
 
-test: ## Exercise backups, databases, management login and alerts in isolation
+test: ## Test in isolation or from VANTAGE=auto|internet|tailnet|node
+ifeq ($(VANTAGE),isolated)
 	src/kubernetes/services/ai/cli-proxy-api/tests/management.sh
 	src/ansible/roles/node_backup/tests/export-roundtrip.test.sh
 	tools/data/tests/postgres-major.test.sh
 	python3 src/kubernetes/services/telemetry/grafana/tests/engine.py
-
-verify: specs/node_modules/.install ## Check live contracts (VANTAGE=internet|tailnet|node)
+else
+test: specs/node_modules/.install
 	@case "$$VANTAGE" in internet|tailnet|node) ;; *) echo "Unknown vantage" >&2; exit 2 ;; esac
 	cd specs && npx vitest --run $(if $(filter node,$(VANTAGE)),--no-file-parallelism) $(SPECS_$(VANTAGE))
+endif
+
+verify:
+	@$(MAKE) test VANTAGE=$(if $(filter isolated,$(VANTAGE)),auto,$(VANTAGE))
 
 rehearse: specs/node_modules/.install ## Install, upgrade and test a disposable cluster (REF=origin/main)
 	tools/checks/rehearse.sh
 
 doctor: ## Check the tools and their versions
 	@tools/checks/doctor.sh
-
-.PHONY: ci-gates
-ci-gates:
-	@tools/checks/gates.sh $(GATES)
 
 ci-tools:
 	@tools/checks/toolchain.sh $(TOOLS)
@@ -96,7 +106,7 @@ check-generated:
 check-chart:
 	tools/deliver/chart.sh check
 
-check: check-versions check-alerts check-reference check-scripts check-yaml check-ansible check-charts check-workflows check-secrets check-docs check-specs ## Run the checks CI runs on the tree
+check: check-versions check-alerts check-scripts check-yaml check-ansible check-charts check-workflows check-secrets check-docs check-specs ## Run the checks CI runs on the tree
 
 check-versions:
 	./tools/checks/toolchain.sh --check
@@ -113,6 +123,7 @@ check-yaml:
 	yamllint --strict $$(git ls-files '*.yaml' '*.yml')
 
 check-ansible:
+	tools/checks/tests/ansible.sh
 	ansible-lint --strict -c src/ansible/.ansible-lint src/ansible/
 	cd src/ansible && ansible-playbook -i localhost, roles/controller_secrets/tests/registry.yml
 	cd src/ansible && python3 roles/controller_dns/tests/check.py
@@ -155,8 +166,5 @@ check-names:
 	python3 tools/checks/host_secrets.py
 	./tools/checks/rules.sh
 
-check-reference:
-	python3 tools/generate/reference.py --check
 
-
-.PHONY: deploy destroy redeploy-apps diff diff-live generate chart-digest backup restore-test postgres-major volumes test verify rehearse doctor ci-tools ci-runtimes ci-publish check-generated check-chart check check-versions check-scripts check-yaml check-ansible check-charts check-workflows check-secrets check-docs check-specs help check-alerts check-names check-reference
+.PHONY: deploy destroy redeploy-apps diff diff-live generate chart-digest backup restore-test postgres-major volumes test verify rehearse doctor ci-tools ci-runtimes ci-publish check-generated check-chart check check-versions check-scripts check-yaml check-ansible check-charts check-workflows check-secrets check-docs check-specs help check-alerts check-names

@@ -141,8 +141,7 @@ storage:
 ```bash
 make generate      # the catalog lists every Service: regenerate it
 # invariant: bump the manifest chart and append its digest here (Develop).
-make generate     # the generated reference pages
-make generate  # include the new checks and rules
+make check-alerts
 make check         # renders it, judges it, runs the snapshots
 make diff   # what it adds to the cluster, and nothing else
 ```
@@ -157,7 +156,7 @@ A merge deploys it ([Release](release.md)). Then:
 
 - `kubectl get records -n <capability>-<service>` shows its Record;
 - os shows the unit with its checks green;
-- `make verify` probes its routes;
+- `make test VANTAGE=auto` probes its routes;
 - `kubectl get infisicalsecret -n <capability>-<service>` is `Ready`.
 
 ## If it goes wrong
