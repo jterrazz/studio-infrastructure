@@ -1,0 +1,29 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "Better Stack incident comments", "version": "2"},
+  "paths": {
+    "/api/v2/incidents/{incident_id}/comments": {
+      "post": {
+        "operationId": "create_incident_comment",
+        "summary": "Post a Markdown comment on an existing Better Stack incident.",
+        "parameters": [
+          {"in": "path", "name": "incident_id", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["content"],
+                "properties": {"content": {"type": "string", "minLength": 1}}
+              }
+            }
+          }
+        },
+        "responses": {"201": {"description": "Comment posted"}}
+      }
+    }
+  }
+}
