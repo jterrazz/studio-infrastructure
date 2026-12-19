@@ -37,6 +37,11 @@ and one for an Application in `/applications/<app>`, even when the deploy or a
 person uses it. Tunnel administration follows cloudflared. The edge policy
 covers all public zones and stays in `/host`.
 
+`make check-names` (part of `make check`) compares deploy paths and Service
+keys with `infisical_host_keys` in `deploy-secrets.yml`. With an authenticated
+Infisical CLI it also checks the live folder. Every deploy enforces the same
+list on the controller before assigning credentials.
+
 A unit lists the **keys** it reads (`runtime.<workload>.secrets`), never the
 folder. Moving a unit in the repository moves its folder. A second project,
 `studio-ci`, exists because application CI reads it with a federated GitHub

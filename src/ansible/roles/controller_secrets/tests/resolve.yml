@@ -6,7 +6,7 @@
         name: controller_secrets
         tasks_from: assign
   rescue:
-    - name: Only an incomplete account may fail
+    - name: Require rejection only for invalid folders
       ansible.builtin.assert:
         that: scenario.expected is undefined
         quiet: true

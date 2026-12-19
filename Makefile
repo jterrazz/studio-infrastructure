@@ -152,6 +152,7 @@ check-alerts:
 	python3 tools/generate/alerts-reference.py --check
 
 check-names:
+	python3 tools/checks/host_secrets.py
 	./tools/checks/rules.sh
 
 check-reference:
