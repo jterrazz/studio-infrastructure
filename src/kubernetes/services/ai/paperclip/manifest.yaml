@@ -79,10 +79,17 @@ storage:
 
 connections:
   exposes:
+    - name: mcp
+      kind: mcp
+      workload: paperclip
+      path: /mcp/paperclip
+      to: [agentgateway]
+      smoke: false
     - name: web
       kind: http
       workload: paperclip
       host: paperclip.internal.jterrazz.com
+      except: [/mcp/paperclip]
       to: [tailnet]
       # invariant: the pod's own probe is an exec, so nothing derives the path.
       # hazard: /api/health, never /health: the app answers 200 with its HTML shell on every

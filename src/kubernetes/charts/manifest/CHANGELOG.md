@@ -1,5 +1,9 @@
 # Manifest chart
 
+## 7.4.0
+
+OpenPanel and Paperclip declare private MCP paths for agentgateway.
+
 ## 7.3.0
 
 Kaneo declares its private MCP connection to agentgateway pending OAuth consent.
