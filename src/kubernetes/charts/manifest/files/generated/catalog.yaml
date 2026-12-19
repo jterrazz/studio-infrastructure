@@ -250,6 +250,13 @@
       - /srv/studio/volumes/services/analytics/openpanel/postgres
       - /srv/studio/volumes/services/analytics/openpanel/redis
     exposes:
+      - name: mcp
+        to:
+          - agentgateway
+        port: 3000
+        selector:
+          app.kubernetes.io/name: openpanel-api
+          studio.jterrazz.com/unit: openpanel
       - name: api
         to:
           - tailnet
@@ -315,6 +322,13 @@
       - /srv/studio/volumes/services/ai/paperclip/home
       - /srv/studio/volumes/services/ai/paperclip/postgres
     exposes:
+      - name: mcp
+        to:
+          - agentgateway
+        port: 3100
+        selector:
+          app.kubernetes.io/name: paperclip
+          studio.jterrazz.com/unit: paperclip
       - name: web
         to:
           - tailnet

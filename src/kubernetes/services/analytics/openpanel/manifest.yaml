@@ -160,6 +160,12 @@ storage:
 
 connections:
   exposes:
+    - name: mcp
+      kind: mcp
+      workload: openpanel-api
+      path: /mcp
+      to: [agentgateway]
+      smoke: false
     # invariant: /api of the private host, and the public ingest alone.
     - name: api
       kind: http

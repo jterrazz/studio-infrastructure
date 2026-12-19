@@ -202,6 +202,31 @@ kaneo_rules=$(grep -F 'mcp.tool.target == "kaneo"' <<<"$call_rules" || true)
 check "agents get only the approved Kaneo reads and task writes" equals "$kaneo_rules" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
 
+check "openpanel grants agents exactly the reviewed tools" equals \
+    "$(grep -F 'mcp.tool.target == "openpanel"' <<<"$call_rules" || true)" \
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openpanel" && mcp.tool.name in ["list_projects", "list_dashboards", "list_reports", "get_report_data", "list_event_names", "get_analytics_overview", "get_rolling_active_users", "get_top_pages", "get_page_performance", "get_page_conversions", "get_entry_exit_pages", "get_top_referrers", "get_country_breakdown", "get_device_breakdown", "get_funnel", "get_retention_cohort", "get_weekly_retention_series", "get_user_last_seen_distribution", "get_user_flow", "get_engagement_metrics"]'
+check "betterstack grants agents exactly the reviewed tools" equals \
+    "$(grep -F 'mcp.tool.target == "betterstack"' <<<"$call_rules" || true)" \
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "monitor_availability", "monitor_response_times", "heartbeats", "heartbeat", "heartbeat_availability"]'
+check "cloudflare grants agents exactly the reviewed tools" equals \
+    "$(grep -F 'mcp.tool.target == "cloudflare"' <<<"$call_rules" || true)" \
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "cloudflare" && mcp.tool.name in ["search", "execute"]'
+check "paperclip grants agents exactly the reviewed tools" equals \
+    "$(grep -F 'mcp.tool.target == "paperclip"' <<<"$call_rules" || true)" \
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_get_agent", "paperclip_add_comment"]'
+
+# invariant: a probe must identify a permitted tool from its own target.
+for server in openpanel betterstack cloudflare paperclip; do
+    entry=$(yq -o=json ".servers[] | select(.name == \"$server\")" "$INACTIVE")
+    bearer="/secrets/$(tr '[:lower:]' '[:upper:]' <<<"$server")_MCP_TOKEN"
+    if [ "$server" = paperclip ]; then bearer=/run/paperclip/access-token; fi
+    actual=$(jq -r '.target.policies.backendAuth.key.file' <<<"$entry")
+    check "$server uses its own gateway bearer" equals "$actual" "$bearer"
+    probe=$(jq -r '.probe' <<<"$entry")
+    expected=$(jq -r '.rules[0]' <<<"$entry")
+    check "$server has a visible probe tool" grep -qF "\"${probe#"$server"_}\"" <<<"$expected"
+done
+
 read_files=$(grep -ohE '/secrets/[A-Z0-9_]+' "$CONFIG" | sorted)
 mounted=$(yq -r '.runtime["agentgateway"].secretFiles | keys | .[]' "$MANIFEST" | sorted)
 check "every file the config reads under /secrets/ is mounted from the unit's secrets" equals "$read_files" "$mounted"

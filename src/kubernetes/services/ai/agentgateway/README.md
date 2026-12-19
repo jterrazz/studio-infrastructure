@@ -29,7 +29,7 @@ flowchart LR
   P["studio-prober<br/>tools/list only"] -.->|"pending"| G
 
   G["agentgateway<br/>agentgateway.internal /studio/mcp"] --> OK["openknowledge"]
-  G -.->|"inactive"| PL["github, grafana"]
+  G -.->|"inactive"| PL["kaneo, openpanel, paperclip, betterstack, cloudflare, github, grafana"]
   H["/home/mcp<br/>not served yet"] -.->|"inactive"| GO["gmail, calendar, drive"]
 ```
 
@@ -170,6 +170,10 @@ works. Nothing mounts the file. What the founder creates:
 
 | Server                 | Key                             | Infisical folder                  | Scope                                                              |
 | ---------------------- | ------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| openpanel | `OPENPANEL_MCP_TOKEN` | `/services/ai/agentgateway` | Root client for the founder, aggregate analytics for agents |
+| betterstack | `BETTERSTACK_MCP_TOKEN` | `/services/ai/agentgateway` | read-only team token |
+| cloudflare | `CLOUDFLARE_MCP_TOKEN` | `/services/ai/agentgateway` | account token, zone reads only |
+| paperclip | `PAPERCLIP_MCP_OAUTH_JSON` | `/services/ai/agentgateway` | device grant for one company |
 | kaneo                  | `KANEO_MCP_TOKEN`               | `/services/ai/agentgateway`       | project member with task editing rights |
 | github                 | `GITHUB_MCP_TOKEN`              | `/services/ai/agentgateway`       | fine-grained token, chosen repositories; read, plus issues and pull requests write |
 | grafana                | `GRAFANA_SERVICE_ACCOUNT_TOKEN` | `/services/telemetry/grafana-mcp` | a service account `mcp-grafana`, role Viewer; the server runs `--disable-write` |
@@ -187,6 +191,34 @@ Even listing needs a session. Keep direct smoke off. Before activation,
 give the prober a gateway audience token and check that `tools/list` on
 `/studio/mcp` includes `kaneo_get_task`. A successful list from another
 target alone cannot prove Kaneo works.
+
+### Studio targets awaiting credentials
+
+[OpenPanel 2.3.0](https://github.com/Openpanel-dev/openpanel/blob/v2.3.0/apps/public/content/docs/mcp/index.mdx)
+serves MCP on the API workload. Use the MCP token from API Clients as a bearer.
+Verify session initialization through the gateway before enabling the target.
+
+[Better Stack](https://betterstack.com/docs/mcp/tools/) serves the monitoring and
+incident reads on its read-only endpoint. Keep the tool filter and the client rule.
+[Cloudflare](https://github.com/cloudflare/mcp) exposes a general API through
+`execute`. Both clients rely on the same account token for read enforcement.
+Check its All Domains policy for Read alone on DNS, Zone, Analytics, Firewall
+Services and Zone WAF. Never reuse a DNS automation token.
+
+[Paperclip](https://github.com/paperclipai/paperclip/blob/v2026.1214.0/server/src/services/public-mcp/oauth.ts)
+requires founder consent. Keep the OAuth endpoints available for the browser.
+A device grant supplies a client ID and rotating refresh token. Never send that
+bundle as a bearer. Activation needs durable refresh rotation and a private
+access token file renewed within 15 minutes. A comment runs as the connected
+person and may wake an agent. The agent rule excludes generic API calls,
+connection management and approvals.
+
+### Activate a server
+
+The `probe` field names the exact tool to require in the authenticated prober
+list. Check it on both Mac clients too. A count cannot detect a missing target.
+Keep these entries inactive until the prober can send its own audience token
+and check each name. For Paperclip mount the grant only in the refresh helper.
 
 Activating one is a single pull request, after the key exists in Infisical:
 
