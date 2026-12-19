@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-07-26
 
+Revised 2026-12-19. [ADR-051](051-traces-stay-local.md) replaces the cloud export.
+
 Revised 2026-12-18 for the split between the host log reader in
 `agents-node-logs` and the OTLP receiver in `telemetry-otel-collector`.
 
@@ -134,24 +136,6 @@ to VictoriaLogs. Grafana reads all three stores.
 - VictoriaLogs is a plugin, signed and served from the Grafana catalog, so it
   installs with no unsigned-plugin allowlisting, at every pod start; metrics
   and traces need none.
-
-### Langfuse gets one span per LLM call, from prod only
-
-Added 2026-08-29 (6c77b9b, 338879f). The collector fans GenAI traces out to
-Langfuse, where each ingested span is billable (Hobby: 50k a month). The AI
-SDK emits three spans per call (`invoke_agent` as root, `agent_step`,
-`chat`) in each of prod, next and staging, nine times a single generation
-record: about 411k a month projected. A filter processor on
-`traces/langfuse` forwards only prod's `chat` span, about 46k a month.
-
-- **`chat`, not `invoke_agent`**: Langfuse reads model, token usage and cost
-  from the inference span only; an `invoke_agent` observation lands as type
-  AGENT with no model and zero tokens (verified through its API). The
-  agent's name reaches `chat` through `@jterrazz/intelligence`'s middleware.
-- **The filter drops what a condition matches.** `error_mode: ignore` keeps
-  a span whose condition errors flowing; the `== nil` guard drops a span with
-  no `gen_ai` attribute.
-- **The exporter stays OTLP/HTTP**: Langfuse accepts no gRPC.
 
 ## Consequences
 

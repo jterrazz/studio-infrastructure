@@ -54,9 +54,8 @@ flowchart LR
   give every routed unit request rate, errors and latency without a line of
   code in the unit. The access log carries no client address, header or
   query string.
-- **One export leaves the machine.** Traces of model calls in production are
-  also sent to Langfuse, filtered to one span kind because that service bills
-  per span.
+- **Traces stay local.** Model prompts and responses go only to VictoriaTraces.
+  The collector has no internet access.
 
 ## Dashboards and rules are files
 
