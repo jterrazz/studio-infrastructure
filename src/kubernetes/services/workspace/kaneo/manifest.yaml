@@ -61,12 +61,19 @@ storage:
 
 connections:
   exposes:
+    # hazard: Kaneo requires a bearer even for tools/list. The direct prober has none.
+    - name: mcp
+      kind: mcp
+      workload: kaneo
+      path: /api/mcp
+      to: [agentgateway]
+      smoke: false
     - name: web
       kind: http
       workload: kaneo
       host: kaneo.internal.jterrazz.com
       to: [tailnet]
-      # invariant: local bootstrap only. No MCP client has a grant for this tracker.
+      # invariant: only the gateway may reach MCP. Registration stays local.
       except: [/api/auth/sign-up, /api/mcp, /.well-known/oauth-protected-resource/api/mcp]
       smoke: {path: /, expect: "200"}
 

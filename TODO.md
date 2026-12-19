@@ -23,7 +23,7 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   to the Mac over USB, then configure macOS to shut down cleanly when the
   battery runs low and document the settings. The 15 December power cut
   put the Postgres and SQLite databases at risk.
-- **The MCP gateway's inactive servers** (ADR-038): GitHub, Grafana and
+- **The MCP gateway's inactive servers** (ADR-038): Kaneo, GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
   creates (`services/ai/agentgateway/upstream/inactive.yaml` says which, where
   and with what scope); each is then one pull request. signews-api declares its

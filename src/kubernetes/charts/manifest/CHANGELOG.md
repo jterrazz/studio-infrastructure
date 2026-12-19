@@ -1,5 +1,9 @@
 # Manifest chart
 
+## 7.3.0
+
+Kaneo declares its private MCP connection to agentgateway pending OAuth consent.
+
 ## 7.2.0
 
 A Service syncs only its declared keys and rendered entries. Operator and founder
