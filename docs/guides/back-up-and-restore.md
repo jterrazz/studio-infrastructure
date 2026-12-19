@@ -122,7 +122,7 @@ discards the partial archive. Only a ready node and API allow publication.
 | --- | --- |
 | `make backup MODE=export` | an export now, nothing stops |
 | `make backup MODE=snapshot` | a snapshot now: every workload stops for two to four minutes |
-| `make backup MODE=verify` | decrypts the newest snapshot with `BACKUP_AGE_IDENTITY` and lists what it holds |
+| `make backup MODE=verify` | decrypts the newest snapshot with `BACKUP_AGE_IDENTITY` and requires a complete tar listing with a nonempty volume inventory |
 
 Treat `--verify` as a listing. The remote shell reports the last command
 of a pipeline, so its success alone cannot prove decryption. Check the

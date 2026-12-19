@@ -36,8 +36,16 @@ case "${1:-}" in
             error "No snapshot in $OUT_DIR"; exit 1
         }
         section "Verifying $(basename "$latest")"
-        identity | orb -m "$MACHINE" -u root bash -c \
-            "age -d -i <(cat) '/mnt/mac$latest' | tar -tzf - | awk -F/ 'NF>2 {print \$2}' | sort | uniq -c"
+        inventory=$(
+            set -e
+            identity | orb -m "$MACHINE" -u root bash -o pipefail -c \
+                'age -d -i <(cat) "$1" | tar -tzf - | awk -F/ '\''NF>2 && $2 != "" {print $2}'\'' | sort | uniq -c' \
+                verify "/mnt/mac$latest"
+        )
+        [[ -n $inventory ]] || {
+            error "Empty snapshot inventory"; exit 1
+        }
+        printf '%s\n' "$inventory"
         success "The snapshot decrypts with BACKUP_AGE_IDENTITY"
         ;;
     *)
