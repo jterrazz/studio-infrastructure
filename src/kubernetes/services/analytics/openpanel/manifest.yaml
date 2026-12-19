@@ -34,6 +34,8 @@ runtime:
         # invariant: upstream/clickhouse-init-db.sh creates the `openpanel` database.
         CLICKHOUSE_URL: "http://openpanel-clickhouse:8123/openpanel"
         DASHBOARD_URL: "https://openpanel.internal.jterrazz.com"
+        # hazard: OpenPanel otherwise sends session cookies to every jterrazz.com host.
+        CUSTOM_COOKIE_DOMAIN: "openpanel.internal.jterrazz.com"
         API_URL: "https://openpanel.internal.jterrazz.com/api"
         # invariant: the dashboard's server-side fetches; dropping it brings back three workarounds
         # together (ADR-010).
