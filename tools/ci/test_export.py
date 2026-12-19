@@ -1,6 +1,8 @@
+import datetime as dt
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import export
 
@@ -28,6 +30,46 @@ class Snapshot(unittest.TestCase):
             {"example": 1767225600},
         )
 
+    def test_billing(self):
+        app = Mock(public_repositories={"free"})
+        row = {
+            "product": "Actions",
+            "unitType": "Minutes",
+            "quantity": 5,
+            "grossAmount": 0.03,
+        }
+        app.billing.return_value = [
+            dict(row, repositoryName="owner/Free"),
+            dict(row, repositoryName="free"),
+            dict(row, repositoryName="private"),
+            row,
+        ]
+        now = dt.datetime(2026, 12, 1, tzinfo=dt.UTC)
+        with patch.object(export.dt, "datetime") as clock:
+            clock.now.return_value = now
+            self.assertEqual(
+                export.billing(app),
+                {"available": 1, "usage_minutes": 20, "linux_minutes": 10},
+            )
+            clock.now.assert_called_once_with(dt.UTC)
+            app.billing.assert_called_once_with(2026, 12)
+
+    def test_billing_failures(self):
+        app = Mock()
+        for code in (401, 403, 404, 429, 500):
+            error = RuntimeError()
+            error.status = code
+            app.billing.side_effect = error
+            self.assertEqual(export.billing(app), {"available": 0 if code < 429 else 2})
+        for failure, state in (
+            (PermissionError, 0),
+            (FileNotFoundError, 0),
+            (TimeoutError, 2),
+            (KeyError, 2),
+        ):
+            app.billing.side_effect = failure
+            self.assertEqual(export.billing(app), {"available": state})
+
     def test_minutes(self):
         row = {
             "product": "Actions",
@@ -36,7 +78,7 @@ class Snapshot(unittest.TestCase):
             "grossAmount": 0.12,
         }
         usage = export.usage(
-            [row, dict(row, product="Packages"), dict(row, unitType="GB")]
+            [row, dict(row, product="Packages"), dict(row, unitType="GB")], set()
         )
         self.assertEqual(
             usage, {"available": 1, "usage_minutes": 12, "linux_minutes": 20}
