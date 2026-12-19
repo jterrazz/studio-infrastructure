@@ -58,7 +58,7 @@ flowchart LR
 
 | Client               | `studio`                                                                      | `home`     |
 | -------------------- | ----------------------------------------------------------------------------- | ---------- |
-| `mcp-client-founder` | every tool                                                                    | every tool |
+| `mcp-client-founder` | all OpenKnowledge and OpenPanel tools, same remote reads as agents | every tool |
 | `mcp-client-agents`  | OpenKnowledge 1.0.1, only `exec`, `properties`, `search`, `read_asset` and `links`. The virtual shell can move and remove files. OpenPanel analytics, Better Stack monitoring and incidents, Cloudflare search and execute with read-only credentials. | none (403) |
 | `studio-prober`      | `tools/list` alone                                                            | `tools/list` alone |
 
@@ -201,7 +201,8 @@ Check for `openpanel_get_analytics_overview`, `betterstack_monitors` and
 `cloudflare_search` in both client lists after deployment.
 
 [Better Stack](https://betterstack.com/docs/mcp/tools/) serves the monitoring and
-incident reads on its read-only endpoint. Keep the tool filter and the client rule.
+incident reads on its read-only endpoint. Keep the tool filter and both client rules. Both remote servers see the
+gateway as User-Agent. Forwarding a generic HTTP library name can cause a 403.
 [Cloudflare](https://github.com/cloudflare/mcp) exposes a general API through
 `execute`. Both clients rely on the same account token for read enforcement.
 Check its All Domains policy for Read alone on DNS, Zone, Analytics, Firewall
@@ -224,7 +225,7 @@ and check each name. For Paperclip mount the grant only in the refresh helper.
 
 Activating one is a single pull request, after the key exists in Infisical:
 
-1. the entry leaves `upstream/inactive.yaml`, and its `rules` join its group's
+1. explicitly grant the founder the reviewed target or its approved names. The entry leaves `upstream/inactive.yaml`, and its `rules` join its group's
    `mcpAuthorization` in `upstream/policy.yaml` (for `home`, the group itself first);
 2. its key joins `secretFiles` in `manifest.yaml` (`/secrets/<KEY>: <KEY>`), unless the
    server holds it;

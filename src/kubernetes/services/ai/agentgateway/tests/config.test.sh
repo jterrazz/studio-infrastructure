@@ -204,12 +204,12 @@ check "agents get only the approved Kaneo reads and task writes" equals "$kaneo_
 
 check "openpanel grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "openpanel"' <<<"$call_rules" || true)" \
-    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openpanel" && mcp.tool.name in ["list_projects", "list_dashboards", "list_reports", "get_report_data", "list_event_names", "get_analytics_overview", "get_rolling_active_users", "get_top_pages", "get_page_performance", "get_page_conversions", "get_entry_exit_pages", "get_top_referrers", "get_country_breakdown", "get_device_breakdown", "get_funnel", "get_retention_cohort", "get_weekly_retention_series", "get_user_last_seen_distribution", "get_user_flow", "get_engagement_metrics"]'
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openpanel" && mcp.tool.name in ["list_projects", "list_dashboards", "list_reports", "get_report_data", "list_event_names", "get_analytics_overview", "get_rolling_active_users", "get_top_pages", "get_page_performance", "get_page_conversions", "get_entry_exit_pages", "get_top_referrers", "get_country_breakdown", "get_device_breakdown", "get_funnel", "get_retention_cohort", "get_weekly_retention_series", "get_user_last_seen_distribution", "get_user_flow"]'
 check "betterstack grants agents exactly the reviewed tools" equals \
-    "$(grep -F 'mcp.tool.target == "betterstack"' <<<"$call_rules" || true)" \
-    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "monitor_availability", "monitor_response_times", "heartbeats", "heartbeat", "heartbeat_availability"]'
+    "$(grep -F 'mcp.tool.target == "betterstack"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "heartbeats"]'
 check "cloudflare grants agents exactly the reviewed tools" equals \
-    "$(grep -F 'mcp.tool.target == "cloudflare"' <<<"$call_rules" || true)" \
+    "$(grep -F 'mcp.tool.target == "cloudflare"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "cloudflare" && mcp.tool.name in ["search", "execute"]'
 check "paperclip grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "paperclip"' <<<"$call_rules" || true)" \
@@ -233,6 +233,14 @@ for server in openpanel betterstack cloudflare paperclip; do
     esac
     expected=$(grep -F "mcp.tool.target == \"$server\"" <<<"$call_rules")
     check "$server has a visible probe tool" grep -qF "\"$probe\"" <<<"$expected"
+done
+
+# invariant: no generic discovery, feedback or indirect tool dispatcher on either remote.
+for server in betterstack cloudflare; do
+    reads=$(grep -F "mcp.tool.target == \"$server\"" <<<"$call_rules")
+    founder=$(grep -F mcp-client-founder <<<"$reads")
+    agents=$(grep -F mcp-client-agents <<<"$reads")
+    check "$server gives both clients the same reads" equals "$founder" "${agents/mcp-client-agents/mcp-client-founder}"
 done
 
 remote=$(yq -r '.mcp.endpoints[].targets[] | select(.mcp.host | test("^https://")) | .mcp.host' "$CONFIG" | sorted)
