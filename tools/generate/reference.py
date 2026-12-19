@@ -433,33 +433,38 @@ def template_keys(unit, source):
     )
 
 
+def synced_keys(unit):
+    runtime = unit.get("runtime") or {}
+    found = {}
+
+    def add(key, use, found=found):
+        found.setdefault(key, []).append(use)
+
+    for name, workload in runtime.items():
+        if name == "chart":
+            for key in workload.get("secrets", []):
+                add(key, "the upstream chart's values, by name")
+            for target, source in workload.get("secretTemplates", {}).items():
+                for key in template_keys(unit, source):
+                    add(key, f"the file {code(target)}, rendered by the operator")
+            continue
+        if name == "bundled":
+            continue
+        for key in workload.get("secrets", []):
+            add(key, f"env of {code(name)}")
+        for path, key in workload.get("secretFiles", {}).items():
+            if "/" in key:
+                continue
+            add(key, f"file {code(path)} in {code(name)}")
+    return found
+
+
 def render_synced_secrets():
     grammar = names()
     rows = []
     for unit in units():
         folder = secrets_folder(unit, grammar)
-        runtime = unit.get("runtime") or {}
-        found = {}
-
-        def add(key, use, found=found):
-            found.setdefault(key, []).append(use)
-
-        for name, workload in runtime.items():
-            if name == "chart":
-                for key in workload.get("secrets", []):
-                    add(key, "the upstream chart's values, by name")
-                for target, source in workload.get("secretTemplates", {}).items():
-                    for key in template_keys(unit, source):
-                        add(key, f"the file {code(target)}, rendered by the operator")
-                continue
-            if name == "bundled":
-                continue
-            for key in workload.get("secrets", []):
-                add(key, f"env of {code(name)}")
-            for path, key in workload.get("secretFiles", {}).items():
-                if "/" in key:
-                    continue
-                add(key, f"file {code(path)} in {code(name)}")
+        found = synced_keys(unit)
         for key in sorted(found):
             rows.append(
                 (

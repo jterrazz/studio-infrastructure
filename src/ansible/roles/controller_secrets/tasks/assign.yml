@@ -1,4 +1,15 @@
 ---
+- name: Reject unexpected keys in the live host folder
+  ansible.builtin.assert:
+    that:
+      - host_folder.json.secrets | map(attribute='secretKey') | difference(infisical_host_keys) | length == 0
+    quiet: true
+  vars:
+    host_folder: >-
+      {{ controller_secrets_infisical_folders.results
+         | selectattr('item', 'equalto', infisical_project ~ '|/host') | first }}
+  no_log: true
+
 - name: Set every secret as a variable, refusing a missing one
   ansible.builtin.set_fact:
     "{{ item.var }}": >-
