@@ -46,8 +46,7 @@ The store has no Kubernetes API token.
 
 - The data is on the Mac share, `/srv/studio/volumes/services/telemetry/victoria-traces/data`.
   The monthly snapshot is its only copy.
-- Langfuse receives its own filtered copy of model spans from the collector; it does
-  not read this store.
+- Model spans stay inside the cluster.
 - Its pod mounts a ServiceAccount token it does not need.
 
 ## Alerts
