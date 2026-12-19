@@ -59,7 +59,7 @@ loosely before the 2026-12 restructure and are now held to one sense each.
 | Word | Meaning |
 | --- | --- |
 | **family** | one of the six kinds of shared file: Policy, Contract, Declaration, Mechanism, Derived, Proof ([Sharing](../concepts/sharing.md)) |
-| **derived, generated** | computed from another file and never edited; a committed copy lives under `generated/` or between `GENERATED` markers, with a check that fails on drift |
+| **derived, generated** | computed from another file and never edited; a committed copy under `generated/` has a drift check. Read reference views on demand with `make generate VIEW=…` |
 | **upstream** | the third-party project behind a service; `upstream/` holds files in its own format |
 | **telemetry** | metrics, logs and traces, and a unit's `telemetry/` folder of Grafana files ([Telemetry](../concepts/telemetry.md)) |
 | **hazard, invariant, value, outside** | the four comment markers of the tree: what breaks if touched, what always holds, why a number is what it is, what depends on something external ([Develop](../guides/develop.md)) |
