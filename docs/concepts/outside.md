@@ -218,6 +218,23 @@ The steps are [Connect alert monitors](../guides/connect-alert-monitors.md).
 - **GitGuardian** scans the repositories. Agents cannot read or resolve its
   incidents yet ([TODO.md](../../TODO.md)).
 
+### GitHub App
+
+The founder registered [jterrazz-studio-ci](https://github.com/settings/apps/jterrazz-studio-ci)
+because GitHub had already assigned the name `studio-ci`. The App is public.
+The installation on `jterrazz` covers all repositories. The controller checks
+the account, repository visibility and a local switch before registration.
+
+- **Metadata** read discovers repositories. **Actions** read finds queued jobs.
+  **Administration** read and write registers and removes disposable runners.
+- **Contents** read lets mobile workflows check out the private design kit.
+  Their Actions variable `STUDIO_CI_APP_ID` and secret `STUDIO_CI_APP_PRIVATE_KEY`
+  sign a request for a token scoped to that repository and permission.
+  Protect workflow edits as carefully as the full installation key.
+- **Plan** read uses **Enable Device Flow** and **Expire user authorization
+  tokens** for [monthly usage](ci-runners.md#monthly-allowance).
+  The agents' Mac polls GitHub and needs no webhook.
+
 ## The machines
 
 - **Two infrastructure Macs.** One runs the VM that is the cluster; the other is where the

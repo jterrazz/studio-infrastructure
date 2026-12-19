@@ -236,12 +236,12 @@ launchctl kickstart -k "$service"
 ```
 
 3. To rebuild the guest from the retained image and seed, unload the
-   idle service. Check the credential file has mode 600 without reading
+   idle service. Check the [App](../concepts/outside.md#github-app) key has mode 600 without reading
    it. Keep the network filter and the seed beside the disk.
 
 ```bash
 cd ~/.config/studio-ci-runner
-test "$(stat -f %Lp hosts.yml)" = 600
+test "$(stat -f %Lp app.pem)" = 600
 launchctl bootout "gui/$(id -u)/com.jterrazz.studio-ci-runner"
 (cd vm && ./rebuild && python3 probe.py)
 launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.jterrazz.studio-ci-runner.plist

@@ -1,10 +1,7 @@
 """One launchd run on the agents' Mac. Only numbers and repository names leave it."""
 
 import datetime as dt
-import http.client
 import json
-import os
-import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -12,45 +9,36 @@ from pathlib import Path
 ROOT = Path.home() / ".config/studio-ci-runner"
 
 
-def usage(items):
+def usage(items, public):
     actions = [
         item
         for item in items
         if item["product"].lower() == "actions"
         and item["unitType"].lower() == "minutes"
     ]
+    # outside: GitHub includes free public jobs in the gross amount.
+    gross = sum(
+        row["grossAmount"]
+        for row in actions
+        if row.get("repositoryName", "").split("/")[-1].casefold() not in public
+    )
     return {
         "available": 1,
         "usage_minutes": sum(row["quantity"] for row in actions),
-        "linux_minutes": round(sum(row["grossAmount"] for row in actions) / 0.006, 3),
+        "linux_minutes": round(gross / 0.006, 3),
     }
 
 
-def billing():
-    path = ROOT / "billing-token"
+def billing(app):
+    now = dt.datetime.now(dt.UTC)
     try:
-        info = path.lstat()
-        if info.st_uid != os.getuid() or info.st_mode != stat.S_IFREG | 0o600:
-            return {"available": 0}
-        now = dt.datetime.now(dt.UTC)
-        client = http.client.HTTPSConnection("api.github.com", timeout=12)
-        client.request(
-            "GET",
-            f"/users/jterrazz/settings/billing/usage?year={now.year}&month={now.month}",
-            headers={
-                "User-Agent": "studio-ci",
-                "X-GitHub-Api-Version": "2026-03-10",
-                "Authorization": "Bearer " + path.read_text().strip(),
-            },
-        )
-        response = client.getresponse()
-        if response.status in (401, 403, 404):
-            return {"available": 0}
-        if response.status == 200:
-            return usage(json.load(response)["usageItems"])
-    except FileNotFoundError:
+        return usage(app.billing(now.year, now.month), app.public_repositories)
+    except (FileNotFoundError, PermissionError):
         return {"available": 0}
-    except (OSError, ValueError, TypeError, KeyError, http.client.HTTPException):
+    except RuntimeError as error:
+        if getattr(error, "status", None) in (401, 403, 404):
+            return {"available": 0}
+    except (OSError, ValueError, TypeError, KeyError):
         pass
     return {"available": 2}
 
@@ -82,7 +70,7 @@ def snapshot(service):
     with (ROOT / "events.log").open() as stream:
         last = jobs(stream)
     repositories = {}
-    for repo in service.repos:
+    for repo in service.repositories():
         try:
             guests = service.api(repo, "/actions/runners?per_page=100")["runners"]
             state = status(guests, ready and (ROOT / repo).is_file())
@@ -93,7 +81,7 @@ def snapshot(service):
     return {
         "repositories": repositories,
         "included": int(plan.read_text()) if plan.exists() else 2000,
-        **billing(),
+        **billing(service.app),
     }
 
 

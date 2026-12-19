@@ -15,12 +15,20 @@ the Grafana relay, including when the Mac itself stops reporting.
 ## Monthly allowance
 
 The [user usage report](https://docs.github.com/en/rest/billing/usage#get-billing-usage-report-for-a-user)
-takes a separate fine-grained token with the account permission Plan read.
+uses the [GitHub App](outside.md#github-app) user token with Plan read.
+The installation token handles runner operations. The Mac refreshes user
+authorization under a lock and replaces the token pair atomically.
+
 The exporter requests the current UTC year and month. Only Actions rows
-measured in minutes count. The raw total and gross compute at the
+measured in minutes count. The raw total includes public jobs. To estimate
+allowance use, exclude repositories currently known to be public and
+convert the remaining gross amount at the
 [standard Linux rate](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
-of USD 0.006 per minute answer different questions. The latter drives the
-80% warning. The default Free allowance is USD 12 or 2,000 Linux minutes.
+of USD 0.006 per minute. This estimate drives the 80% warning.
+Deleted or renamed repositories count towards the estimate. Visibility
+changes during the month can also shift it away from GitHub's meter.
+
+The default Free allowance is USD 12 or 2,000 Linux minutes.
 Set `included-minutes` in the runner directory to 3000 for Pro.
 The extra budget of €0 is the founder's policy. The report cannot certify
 the spending limit in GitHub settings. Missing authorization omits usage
@@ -40,6 +48,7 @@ key at `~/.config/studio-ci-runner/metrics` and deploy its public half in
 `src/kubernetes/host/hooks/converge.yml`. Run `python3 tools/ci/install.py`
 on the Mac. It pins the inventory host key and loads the metrics agent.
 Check `launchctl list com.jterrazz.studio-ci-metrics` for exit status zero.
-The optional `billing-token` file must be owned by this user with mode 0600.
+If GitHub refuses usage, run `python3 ~/.config/studio-ci-runner/vm/authorize.py`
+again as the founder on the agents' Mac. Keep the device code private.
 Confirm a current reading in Studio OS and both panels in Host → Node.
 Remove the agent and its authorization together when retiring the Mac.
