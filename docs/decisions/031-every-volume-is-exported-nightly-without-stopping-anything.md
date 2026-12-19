@@ -28,6 +28,8 @@ database, taken before each migration for want of a restorable export.
 
 ## Decision
 
+Revised 2026-12-19
+
 Revised 2026-12-18.
 
 - **The node exports every persistent volume each night at 02:30**,
@@ -85,9 +87,9 @@ Revised 2026-12-18.
 - **The proof is a drill**, `make restore-test`, on the Mac with docker: each
   export of a night is loaded into a throwaway container of the image it came
   from (or opened, for SQLite and file archives) and its row counts are
-  compared with the source's. SQLite and file archives must match exactly;
-  PostgreSQL and ClickHouse, counted just before a dump of a live source, may
-  drift by ten rows or 2%.
+  compared with the source's. Every count must match. A live write
+  between a count and a dump is indistinguishable from a missing row.
+  Compare file sets too, since the tar excludes databases copied separately.
 - **The cold snapshot stays, monthly**: the first Sunday at 03:30, three kept.
   It is the only copy of the telemetry stores and of whatever sits in a volume
   that an export skips, and the one restore that needs no thought. The export

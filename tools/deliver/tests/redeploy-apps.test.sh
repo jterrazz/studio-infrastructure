@@ -21,7 +21,7 @@ fleet = {
 
 class Recovery(unittest.TestCase):
     def test_channels(self):
-        with patch.dict(verify.__globals__, api=lambda *_: {"sha": "b"*40}, resolve=lambda *_: {}):
+        with patch.dict(verify.__globals__, api=lambda *_: {"sha": "b"*40}, newest_tag=lambda repo:"v1.0.0", resolve=lambda *_: {}):
             self.assertEqual(verify(fleet, policy, False), [(repo, "v1.0.0", "b"*40), (repo, "main", "b"*40)])
             for broken in ({}, {"app-prod": fleet["app-prod"]}):
                 with self.assertRaises(ValueError):
@@ -41,16 +41,21 @@ class Recovery(unittest.TestCase):
         resolve = verify.__globals__["resolve"]
         sha, tag, digest = "b"*40, "sha-bbbbbbb", "sha256:" + "a"*64
         jobs = [
+            dict(id=9, run_attempt=1, name="Deploy / Plan", started_at="00", completed_at="01"),
             dict(id=1, run_attempt=1, name="Build · "+tag, started_at="01", completed_at="02"),
             dict(id=2, run_attempt=1, name="Deploy · prod", started_at="03", completed_at="04"),
             dict(id=3, run_attempt=2, name="Deploy · prod", started_at="05", completed_at="06"),
         ]
         artifacts = [
+            dict(id=10, name="plan", created_at="00"),
             dict(id=11, name="build-bbbbbbb", created_at="02"),
             dict(id=12, name="deploy-prod", created_at="04"),
             dict(id=13, name="deploy-prod", created_at="06"),
         ]
+        push = dict(env="prod", sha=sha, tag=tag, ref=sha, alias="latest")
+        release = dict(push, ref="refs/tags/v1.0.0", alias="v1.0.0")
         reports = {
+            "10": dict(image="app", sha=sha, deployments=[push]),
             "11": dict(tag=tag, sha=sha, digest=digest, image=image),
             "13": dict(env="prod", namespace="app-prod", outcome="success", tag=tag, digest=digest),
         }
@@ -61,7 +66,7 @@ class Recovery(unittest.TestCase):
             return data.getvalue()
 
         def api(repo, path):
-            if path == "commits/main":
+            if path.startswith("commits/"):
                 return {"sha":sha}
             if path.startswith("deployments?"):
                 return [dict(id=4, ref="main", sha=sha)]
@@ -81,11 +86,28 @@ class Recovery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 resolve(*args)
             artifacts.pop()
-            jobs.append(dict(jobs[0], id=4, run_attempt=2, started_at="03", completed_at="04"))
-            artifacts.append(dict(artifacts[0], id=15, created_at="04"))
+            jobs.append(dict(jobs[1], id=4, run_attempt=2, started_at="03", completed_at="04"))
+            artifacts.append(dict(artifacts[1], id=15, created_at="04"))
             reports["15"] = reports["11"]
             plan = resolve(*args)
             self.assertEqual(plan["build"]["artifact"], 15)
+            self.assertEqual(plan["plan"]["attempt"], 1)
+            for rows in ([], [push, push], [dict(push, tag="wrong")], [dict(push, sha="a"*40)], [dict(release, alias="wrong")]):
+                reports["10"]["deployments"] = rows
+                with self.assertRaises(ValueError):
+                    resolve(*args)
+            reports["10"]["deployments"] = [dict(push, env="staging"), release]
+            release_policy = {"app-prod": (repo, "prod", "release", image)}
+            rows = {"app-prod": dict(repository=repo, environment="prod", image=args[-1])}
+            with patch.dict(verify.__globals__, newest_tag=lambda repo:"v1.0.0"):
+                self.assertEqual(verify(rows, release_policy, True), [(repo, "v1.0.0", sha)])
+                self.assertEqual(verify(rows, release_policy, False), [(repo, "v1.0.0", sha)])
+            with patch.dict(verify.__globals__, newest_tag=lambda repo:"v1.0.1"), self.assertRaises(ValueError):
+                verify(rows, release_policy, False)
+            reports["10"]["deployments"] = [push]
+            artifacts.pop(0)
+            with self.assertRaises(ValueError):
+                resolve(*args)
             artifacts.clear()
             with self.assertRaises(ValueError):
                 resolve(*args)

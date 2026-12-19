@@ -20,10 +20,6 @@ source "$SCRIPT_DIR/../../src/ansible/roles/node_backup/files/export-counts.sh"
 
 MACHINE="${ORB_MACHINE:-studio-infrastructure}"
 EXPORTS_DIR="${EXPORTS_DIR:-$HOME/.local/share/studio-infrastructure/exports}"
-# value: a live source moves between its count and its dump; past ten rows and 2% it is no longer drift.
-DRIFT_ROWS=10
-DRIFT_PERCENT=2
-
 night=""
 only="postgres,clickhouse,sqlite,files"
 while [ $# -gt 0 ]; do
@@ -83,21 +79,17 @@ wait_for() {
     done
 }
 
-# invariant: prints one verdict line and fails on a missing or extra table, on any difference when
-# `exact`, and on a difference past the drift allowance otherwise.
+# invariant: a concurrent write can explain a discrepancy but cannot prove a restore.
 compare() {
-    local file=$1 mode=$2 actual=$3
-    awk -F'\t' -v file="$file" -v mode="$mode" -v rows="$DRIFT_ROWS" -v percent="$DRIFT_PERCENT" '
+    local file=$1 actual=$2
+    awk -F'\t' -v file="$file" '
         NR == FNR { if ($1 == file) { expected[$2] = $3; tables++ } next }
-        { seen[$1] = 1
-          if (!($1 in expected)) { print "      extra at restore: " $1; bad++; next }
-          delta = $2 - expected[$1]; if (delta < 0) delta = -delta
-          allowed = expected[$1] * percent / 100; if (allowed < rows) allowed = rows
-          if (delta == 0) same++
-          else if (mode == "exact" || delta > allowed) { print "      " $1 ": " expected[$1] " at the source, " $2 " restored"; bad++ }
-          else { print "      drift " $1 ": " expected[$1] " at the source, " $2 " restored"; drift++ } }
-        END { for (table in expected) if (!(table in seen)) { print "      missing at restore: " table; bad++ }
-              printf "      %d counted at the source, %d identical, %d drifted, %d wrong\n", tables, same, drift, bad
+        NF != 2 || $2 !~ /^[0-9]+$/ || seen[$1]++ || !($1 in expected) { bad++; next }
+        ("n" $2) != ("n" expected[$1]) {
+            print "      " $1 ": " expected[$1] " at the source, " $2 " restored"; bad++
+        }
+        END { for (table in expected) if (!(table in seen)) bad++
+              printf "      %d counted at the source, %d wrong\n", tables, bad
               exit (bad > 0 || tables == 0) }' "$scratch/counts.tsv" "$actual"
 }
 
@@ -119,7 +111,7 @@ drill_postgres() {
         query=$(postgres_counts)
         docker exec "$container" psql -X -U postgres -d "$database" -Atc "$query" >>"$scratch/actual.tsv"
     done
-    compare "$file" drift "$scratch/actual.tsv"
+    compare "$file" "$scratch/actual.tsv"
 }
 
 drill_clickhouse() {
@@ -136,7 +128,7 @@ drill_clickhouse() {
     docker exec "$container" clickhouse-client --query "RESTORE ALL FROM File('restore.tar')" >/dev/null
     query=$(clickhouse_counts "")
     docker exec "$container" clickhouse-client --query "$query" >"$scratch/actual.tsv"
-    compare "$file" drift "$scratch/actual.tsv"
+    compare "$file" "$scratch/actual.tsv"
 }
 
 drill_sqlite() {
@@ -148,14 +140,14 @@ drill_sqlite() {
     }
     sqlite_counts "$scratch/restore.sqlite" >"$scratch/actual.tsv"
     rm -f "$scratch/restore.sqlite"
-    compare "$file" exact "$scratch/actual.tsv"
+    compare "$file" "$scratch/actual.tsv"
 }
 
 drill_files() {
     local file=$1
     entries=$(decrypt "$source_dir/$file" | tar -tzf - | wc -l | tr -d ' ')
     printf '(entries)\t%s\n' "$entries" >"$scratch/actual.tsv"
-    compare "$file" exact "$scratch/actual.tsv"
+    compare "$file" "$scratch/actual.tsv"
 }
 
 section "Restore drill of $night"
@@ -164,6 +156,7 @@ decrypt "$source_dir/counts.tsv.age" >"$scratch/counts.tsv"
     error "counts.tsv.age did not decrypt: wrong key, or no export that night"; exit 1
 }
 
+python3 "$SCRIPT_DIR/weekly.py" --inventory "$source_dir" "$scratch/counts.tsv"
 passed=0
 failed=0
 grep -v '	skipped$' "$source_dir/index.tsv" >"$scratch/entries.list"

@@ -104,6 +104,30 @@ def receipt(repo, name, artifacts, job, saved=None):
         return dict(proof, artifact=artifact, report=json.loads(archive.read(files[0])))
 
 
+def unique_latest(jobs):
+    last = max(j["run_attempt"] for j in jobs)
+    matches = [j for j in jobs if j["run_attempt"] == last]
+    require(len(matches) == 1, "ambiguous job")
+    return matches[0]
+
+
+def newest_tag(repo):
+    refs = (
+        read(
+            "git",
+            "ls-remote",
+            "--refs",
+            "--sort=version:refname",
+            f"https://github.com/{repo}.git",
+            "refs/tags/v*",
+        )
+        .decode()
+        .splitlines()
+    )
+    require(refs, "no release tags")
+    return refs[-1].split("\t")[1].removeprefix("refs/tags/")
+
+
 def resolve(repo, env, ns, image, saved=None):
     latest = api(repo, f"deployments?environment={env}&per_page=1")[0]
     status = api(repo, f"deployments/{latest['id']}/statuses")[0]
@@ -146,11 +170,12 @@ def resolve(repo, env, ns, image, saved=None):
         and j["run_attempt"] <= job["run_attempt"]
     ]
     require(builds, f"{ns} missing Build")
+    build_job = unique_latest(builds)
     source = receipt(
         repo,
         "build-" + deploy["tag"].removeprefix("sha-"),
         artifacts,
-        max(builds, key=lambda j: j["run_attempt"]),
+        build_job,
         saved and saved["build"],
     )
     build = source["report"]
@@ -158,18 +183,45 @@ def resolve(repo, env, ns, image, saved=None):
         build["tag"] == deploy["tag"] == "sha-" + build["sha"][:7], "wrong build tag"
     )
     require(build["image"] + "@" + build["digest"] == image, f"{ns} differs from Build")
-    ref = latest["ref"]
-    if ref == "main" and latest["sha"] != build["sha"]:
-        tags = api(repo, "tags?per_page=100")
-        versions = [
-            tag["name"]
-            for tag in tags
-            if tag["commit"]["sha"] == build["sha"] and tag["name"].startswith("v")
-        ]
-        require(len(versions) == 1, f"{ns} has no unique release tag")
-        ref = versions[0]
+    plans = [
+        j
+        for j in jobs
+        if j["name"].split(" / ")[-1] == "Plan"
+        and j["run_attempt"] <= source["attempt"]
+        and j["completed_at"] <= build_job["started_at"]
+    ]
+    require(plans, f"{ns} missing Plan")
+    plan = receipt(
+        repo, "plan", artifacts, unique_latest(plans), saved and saved["plan"]
+    )
+    report = plan["report"]
+    rows = [r for r in report["deployments"] if r["env"] == env]
+    require(
+        report["image"] == repo.split("/")[-1]
+        and report["sha"] == delivery["head_sha"]
+        and len(rows) == 1
+        and rows[0]["sha"] == build["sha"]
+        and rows[0]["tag"] == build["tag"],
+        f"{ns} differs from Plan",
+    )
+    row = rows[0]
+    if row["ref"] == build["sha"]:
+        require(
+            latest["ref"] == "main"
+            and latest["sha"] == build["sha"]
+            and row["alias"] == "latest",
+            f"{ns} wrong push source",
+        )
+        ref = "main"
+    else:
+        ref = row["alias"]
+        require(
+            row["ref"] == "refs/tags/" + ref and latest["ref"] in ("main", ref),
+            f"{ns} wrong release source",
+        )
     return {
         "ref": ref,
+        "plan": plan,
         "sha": build["sha"],
         "run": run,
         "deploy": target,
@@ -210,6 +262,8 @@ def verify(fleet, policy, capture):
             and api(repo, f"commits/{ref}")["sha"] == sha,
             f"{ns} moved since deployment",
         )
+        if event == "release":
+            require(newest_tag(repo) == ref, f"{ns} superseded release")
         dispatches.append((repo, ref, sha))
     return list(dict.fromkeys(dispatches))
 

@@ -131,7 +131,7 @@ back to the tree: it deletes the rules no file delivers any more and prunes
 emptied folders
 ([ADR-041](../decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 A rule's `uid` is its identity: keep it across edits, or its state history
-restarts. How a dashboard is built is the `studio-telemetry` skill and
+restarts. How a dashboard is built is the `studio-grafana` skill and
 [ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md).
 
 ## Prove it

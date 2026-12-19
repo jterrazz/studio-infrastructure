@@ -39,17 +39,19 @@ reaches.
 | Backup, restore, repave, rotate, database majors  | `docs/guides/{back-up-and-restore,repave-the-cluster,rotate-a-credential,upgrade-a-datastore}.md` |
 | What proves a change, and what a deploy proves    | `docs/guides/test.md`                 |
 | Why a choice was made                             | `docs/decisions/`                     |
-| Dashboards and alert rules                        | the `studio-telemetry` skill      |
+| Dashboards and alert rules                        | the `studio-grafana` skill      |
 
 ## Commands
 
 ```bash
 make deploy           # create the VM if absent, then Ansible site.yml
 make deploy LAYER=platform  # Ansible platform.yml only, everything above k3s
-make diff             # what a platform deploy would change
+make diff             # compare rendered files with origin/main
+make diff-live        # compare the platform with the cluster
 make test VANTAGE=auto            # the platform contract from the Mac
-make redeploy-apps    # rebuild every app (ARGS=--dry-run lists the repositories)
-make check            # the checks CI runs (alias: make lint)
+make -s redeploy-apps # capture the verified fleet
+make -s redeploy-apps FLEET=plan.json # preview only, APPLY=yes dispatches
+make check            # the checks CI runs
 
 orb -m studio-infrastructure -u root kubectl get pod -A   # cluster access from the Mac
 ./tools/deliver/helmfile.sh diff -l name=grafana              # one release

@@ -68,7 +68,7 @@ a list that names one is stale, never a cue to bring it back.
 | Where does a secret live, and who reads it?               | [docs/reference/secrets.md](docs/reference/secrets.md)           |
 | What is configured in a console, under which name, and why? | [docs/concepts/outside.md](docs/concepts/outside.md)           |
 | I am deploying or configuring an application              | [docs/reference/deploy-contract.md](docs/reference/deploy-contract.md) |
-| I am building a dashboard or an alert rule                | the `studio-telemetry` skill, [docs/guides/add-an-alert.md](docs/guides/add-an-alert.md) |
+| I am building a dashboard or an alert rule                | the `studio-grafana` skill, [docs/guides/add-an-alert.md](docs/guides/add-an-alert.md) |
 | Why was a choice made?                                    | [docs/decisions/](docs/decisions/)                               |
 
 ## Gestures
