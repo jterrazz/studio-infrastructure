@@ -205,7 +205,7 @@ the volume's events. Recovered when the API answers `status: ok` and
 
 ### database-backup
 
-Why: Paperclip's own hourly dump, as it reports it. It explains a recovery point older than expected; the nightly export covers the volume either way. A detail, it notifies nobody.
+Why: Paperclip's own hourly dump, as it reports it. It explains a recovery point older than expected; the nightly export covers the volume either way.
 
 Respond: check free space on `home` and the server's log around the last dump.
 

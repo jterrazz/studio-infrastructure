@@ -115,7 +115,7 @@ restart of Traefik reloads the store. Shown in Studio OS, it notifies nobody.
 
 ### server-errors
 
-Why: more than 5% of 5xx across the entrypoints over ten minutes explains a burning journey budget when the cause is the door or a shared dependency rather than one unit. A detail, not a notification.
+Why: more than 5% of 5xx across the entrypoints over ten minutes explains a burning journey budget when the cause is the door or a shared dependency rather than one unit.
 
 Respond: open Host > Ingress and sort errors by route. One route points at its unit;
 all routes point at Traefik or the node.

@@ -45,7 +45,7 @@ holds.
 | Key | Write |
 | --- | --- |
 | `level: service` | the unit is down without it. It notifies |
-| `level: detail` | it explains why a service check fails. Shown in Studio OS, never sent |
+| `level: detail` | it explains why a service check fails. It also notifies |
 | `severity: critical` | outside harm now, or irreversible loss within hours. Counts in the public verdict |
 | `severity: warning` | everything else: an internal tool, staging, a drift |
 | `for` | how long it must fail before it counts: `5m` by default, `0m` for a fact that is never a blip |

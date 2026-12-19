@@ -150,8 +150,23 @@ SQLite and file archives must match exactly. A PostgreSQL or ClickHouse table
 may drift by the larger of ten rows and 2%, since the source was live between its count and
 its dump. Run the drill after any change to the export and before trusting a
 night for a migration: an alert proves a night was written, only the drill
-proves it loads. The drill runs by hand because it needs the private key and
-docker; nothing alerts when nobody ran it (`TODO.md`).
+proves it loads. The Mac LaunchAgent runs on Wednesdays at 08:15 local time.
+It requires an export under 24 hours old, reconciles each volume and skip
+reason with live PVs and runs the full drill with networking disabled in
+the disposable containers. The existing studio-host identity stays on
+the Mac. A failure writes zero to the proof metric. Grafana warns on zero,
+absence or a proof older than eight days.
+
+From a persistent copy of this revision on the backup Mac, install the
+agent and run it once. Keep its working tree in place.
+
+```bash
+python3 tools/data/weekly.py --install
+python3 tools/data/weekly.py
+```
+
+Check the export count and the Restore proof panel on the Node dashboard.
+A partial manual drill cannot renew this timestamp.
 
 ## 3. Restore one thing from an export
 

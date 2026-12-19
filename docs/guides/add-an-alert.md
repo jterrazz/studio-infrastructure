@@ -11,8 +11,7 @@ and a response in the catalogue.
 ## When to use this
 
 Use it when a failure would otherwise be found by a user, or too late. Do not
-use it for a fact that calls for no gesture: that is a dashboard panel or a
-detail check. Before writing anything, answer three questions in one sentence
+use it for a fact that calls for no gesture: that is a dashboard panel. Before writing anything, answer three questions in one sentence
 each. If one has no answer, there is no alert yet.
 
 - **Who is harmed, and when?**
@@ -34,7 +33,7 @@ flowchart TD
   Q3 -->|yes| L2["A check<br/>health.checks"]
   Q3 -->|no| Q4{"A label names the culprit,<br/>or a trend, a ratio,<br/>a count of log lines?"}
   Q4 -->|yes| L3["A rule<br/>telemetry/alerts/"]
-  Q4 -->|no| NO["Not an alert:<br/>a panel or a detail check"]
+  Q4 -->|no| NO["Not an alert:<br/>a panel"]
 ```
 
 A check and a rule never say the same thing twice. A check states a promise

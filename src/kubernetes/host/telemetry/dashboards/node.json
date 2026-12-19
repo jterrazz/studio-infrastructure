@@ -1648,7 +1648,7 @@
       "gridPos": {
         "x": 0,
         "y": 33,
-        "w": 8,
+        "w": 6,
         "h": 4
       }
     },
@@ -1753,9 +1753,9 @@
         }
       ],
       "gridPos": {
-        "x": 8,
+        "x": 6,
         "y": 33,
-        "w": 8,
+        "w": 6,
         "h": 4
       }
     },
@@ -1866,9 +1866,122 @@
         }
       ],
       "gridPos": {
-        "x": 16,
+        "x": 12,
         "y": 33,
-        "w": 8,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "Restore proof",
+      "description": "Hours since the weekly restore succeeded. Check the Mac agent after 192 hours or on a failed or missing proof.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "time() - (max(studio_restore_proof_timestamp_seconds) or vector(0))",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "(time() - (max(studio_restore_proof_timestamp_seconds) or vector(0))) / 3600 and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180)) and on() (max(node_textfile_scrape_error)==0) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"host-metrics-fresh\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"textfile-readable\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1)",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:h",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 192.00001,
+                "color": "orange"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Restore guide",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/docs/guides/back-up-and-restore.md",
+          "targetBlank": false
+        },
+        {
+          "title": "Export index",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-export-stale",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 33,
+        "w": 6,
         "h": 4
       }
     },

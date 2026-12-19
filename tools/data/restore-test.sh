@@ -98,18 +98,17 @@ compare() {
           else { print "      drift " $1 ": " expected[$1] " at the source, " $2 " restored"; drift++ } }
         END { for (table in expected) if (!(table in seen)) { print "      missing at restore: " table; bad++ }
               printf "      %d counted at the source, %d identical, %d drifted, %d wrong\n", tables, same, drift, bad
-              exit (bad > 0) }' "$scratch/counts.tsv" "$actual"
+              exit (bad > 0 || tables == 0) }' "$scratch/counts.tsv" "$actual"
 }
 
 drill_postgres() {
     local file=$1 image=$2 database errors
-    docker run -d --name "$container" -e POSTGRES_PASSWORD=drill -m 512m "$image" >/dev/null
+    docker run -d --network none --name "$container" -e POSTGRES_PASSWORD=drill -m 512m "$image" >/dev/null
     # outside: the image's init runs a first server on the socket alone; TCP answers only once the real one is up.
     wait_for docker exec "$container" pg_isready -h 127.0.0.1 -U postgres
     decrypt "$source_dir/$file" | gunzip | docker exec -i "$container" psql -X -q -U postgres -d postgres >/dev/null 2>"$scratch/restore.log"
     errors=$(grep -c 'ERROR:' "$scratch/restore.log" || true)
     [ "$errors" -eq 0 ] || {
-        sort "$scratch/restore.log" | uniq -c | head -5
         error "$errors errors while loading"; return 1
     }
     : >"$scratch/actual.tsv"
@@ -125,7 +124,7 @@ drill_postgres() {
 
 drill_clickhouse() {
     local file=$1 image=$2
-    docker run -d --name "$container" -e CLICKHOUSE_SKIP_USER_SETUP=1 -m 1536m "$image" >/dev/null
+    docker run -d --network none --name "$container" -e CLICKHOUSE_SKIP_USER_SETUP=1 -m 1536m "$image" >/dev/null
     wait_for docker exec "$container" clickhouse-client --query "SELECT 1"
     decrypt "$source_dir/$file" >"$scratch/restore.tar"
     docker exec -u 0 "$container" mkdir -p /var/lib/clickhouse/backups

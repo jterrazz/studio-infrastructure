@@ -111,7 +111,7 @@ def render():
             severity = check["severity"]
             if severity == "critical" and check["name"] != "tunnel-connected":
                 raise ValueError(f"Unexpected critical check in {unit}")
-            route = severity if level == "service" else "diagnostic"
+            route = severity
             link, anchor = row(unit, reasons[unit], used[unit], check["name"])
             checks.append(
                 f"| {link} | {anchor} | {check['type']} | {level} | {check['for']} | {route} | "
@@ -159,8 +159,7 @@ source, regenerate, and `make check-alerts` refuses a stale copy.
 - **Owner** links the unit's `Alerts` section; the name links its own entry, which holds
   the first gesture and what proves recovery.
 - **Route** is where the fact goes. `critical` posts to `#alerts-critical` and mentions
-  the channel once; `warning` posts to `#alerts-warning`; `diagnostic` is a detail check,
-  shown in Studio OS and never sent.
+  the channel once; `warning` posts to `#alerts-warning`. Both levels notify.
 - **For** is how long the fact must hold before it counts. **Every** is the rule's
   evaluation interval; the prober runs each check every 60 seconds.
 - **Empty** is what a rule does when its query returns no series: `NoData` says so in a

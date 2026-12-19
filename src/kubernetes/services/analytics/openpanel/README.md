@@ -142,7 +142,7 @@ to 18 (2026-12-16) restored 36 of 36 tables with identical counts.
 
 ## Alerts
 
-One rule and six checks. Only the rule and the two service checks notify.
+One rule and six checks. All notify.
 
 ### openpanel-events-missing
 

@@ -26,3 +26,11 @@ health:
         query: sum(kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull"})
         above: 0
         absent: ok
+    # invariant: count distinct expected repositories so a new runner cannot mask a missing one.
+    - name: runner-inventory
+      level: detail
+      severity: warning
+      for: 5m
+      metric:
+        query: count(count by (repository) (studio_ci_runner_online{repository=~"jterrazz-web|signews-api|signews-web|spwn-web|studio-os|studio-prober"})) or vector(0)
+        below: 6

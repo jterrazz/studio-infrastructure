@@ -31,3 +31,14 @@ host-export-missed:
     6m:
     - {}
     8m: []
+host-restore-unproven:
+  series:
+    studio_restore_proof_timestamp_seconds: 945993600x1 946684920 0 946685040
+  expect:
+    0m: []
+    1m:
+    - {}
+    2m: []
+    3m:
+    - {}
+    4m: []

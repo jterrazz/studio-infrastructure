@@ -67,35 +67,68 @@ def discover():
     return inventory
 
 
-def receipt(repo, run, name):
-    artifacts = api(repo, f"actions/runs/{run}/artifacts")["artifacts"]
-    matches = [a for a in artifacts if a["name"] == name and not a["expired"]]
+def listing(repo, path, key):
+    page = api(repo, path)
+    require(page["total_count"] == len(page[key]), "incomplete delivery history")
+    return page[key]
+
+
+def receipt(repo, name, artifacts, job, saved=None):
+    proof = {"job": job["id"], "attempt": job["run_attempt"]}
+    matches = [
+        a
+        for a in artifacts
+        if a["name"] == name
+        and job["started_at"] <= a["created_at"] <= job["completed_at"]
+    ]
+    if saved and (not matches or (len(matches) == 1 and matches[0]["expired"])):
+        require(
+            all(saved[k] == v for k, v in proof.items())
+            and (not matches or matches[0]["id"] == saved["artifact"]),
+            "expired receipt changed",
+        )
+        return saved
     require(
-        len(matches) == 1 and matches[0]["size_in_bytes"] < 100000,
+        len(matches) == 1
+        and not matches[0]["expired"]
+        and matches[0]["size_in_bytes"] < 100000,
         "missing or ambiguous receipt",
     )
-    data = read("gh", "api", f"repos/{repo}/actions/artifacts/{matches[0]['id']}/zip")
+    artifact = matches[0]["id"]
+    data = read("gh", "api", f"repos/{repo}/actions/artifacts/{artifact}/zip")
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         files = archive.infolist()
         require(len(files) == 1 and files[0].file_size < 100000, "invalid receipt")
-        return json.loads(archive.read(files[0]))
+        return dict(proof, artifact=artifact, report=json.loads(archive.read(files[0])))
 
 
-def resolve(repo, env, ns, image):
+def resolve(repo, env, ns, image, saved=None):
     latest = api(repo, f"deployments?environment={env}&per_page=1")[0]
     status = api(repo, f"deployments/{latest['id']}/statuses")[0]
     require(status["state"] == "success", f"{ns} has no successful current deployment")
     match = re.fullmatch(
-        rf"https://github.com/{re.escape(repo)}/actions/runs/(\d+)/job/\d+",
+        rf"https://github.com/{re.escape(repo)}/actions/runs/(\d+)/job/(\d+)",
         status["log_url"],
     )
     require(match, f"{ns} has no delivery run")
-    run = match[1]
+    run, job_id = match.groups()
+    delivery = api(repo, f"actions/runs/{run}")
     require(
-        api(repo, f"actions/runs/{run}")["conclusion"] == "success",
+        delivery["conclusion"] == "success" and delivery["head_sha"] == latest["sha"],
         f"{ns} failed verification",
     )
-    deploy = receipt(repo, run, f"deploy-{env}")
+    jobs = listing(repo, f"actions/runs/{run}/jobs?filter=all&per_page=100", "jobs")
+    artifacts = listing(repo, f"actions/runs/{run}/artifacts?per_page=100", "artifacts")
+    jobs = [job for job in jobs if job["conclusion"] == "success"]
+    deploy_jobs = [
+        job
+        for job in jobs
+        if str(job["id"]) == job_id and job["name"].endswith(f"Deploy · {env}")
+    ]
+    require(len(deploy_jobs) == 1, f"{ns} missing successful deploy job")
+    job = deploy_jobs[0]
+    target = receipt(repo, f"deploy-{env}", artifacts, job, saved and saved["deploy"])
+    deploy = target["report"]
     require(
         deploy["namespace"] == ns
         and deploy["env"] == env
@@ -103,7 +136,25 @@ def resolve(repo, env, ns, image):
         and image.endswith("@" + deploy["digest"]),
         f"{ns} differs from its receipt",
     )
-    build = receipt(repo, run, "build-" + deploy["tag"].removeprefix("sha-"))
+    builds = [
+        j
+        for j in jobs
+        if j["name"].endswith(f"Build · {deploy['tag']}")
+        and j["completed_at"] <= job["started_at"]
+        and j["run_attempt"] <= job["run_attempt"]
+    ]
+    require(builds, f"{ns} missing Build")
+    source = receipt(
+        repo,
+        "build-" + deploy["tag"].removeprefix("sha-"),
+        artifacts,
+        max(builds, key=lambda j: j["run_attempt"]),
+        saved and saved["build"],
+    )
+    build = source["report"]
+    require(
+        build["tag"] == deploy["tag"] == "sha-" + build["sha"][:7], "wrong build tag"
+    )
     require(build["image"] + "@" + build["digest"] == image, f"{ns} differs from Build")
     ref = latest["ref"]
     if ref == "main" and latest["sha"] != build["sha"]:
@@ -115,7 +166,13 @@ def resolve(repo, env, ns, image):
         ]
         require(len(versions) == 1, f"{ns} has no unique release tag")
         ref = versions[0]
-    return {"ref": ref, "sha": build["sha"], "run": run}
+    return {
+        "ref": ref,
+        "sha": build["sha"],
+        "run": run,
+        "deploy": target,
+        "build": source,
+    }
 
 
 def verify(fleet, policy, capture):
