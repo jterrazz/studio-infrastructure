@@ -13,6 +13,8 @@ Revised 2026-12-15: the owner is the unit, a platform service's included, and th
 
 Revised 2026-12-15: the folder is nested and mirrors the tree ([ADR-041](041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 
+Revised 2026-12-19. The founder approved filtered Ingress links in place of HTTP copies.
+
 ## Context
 
 Five dashboards existed, written by hand with no shared rule: titles
@@ -26,8 +28,8 @@ written rule lived in the workstation's corpus (studio-os
 `home/_all/context/observability.md`), far from the chart that renders the
 dashboards, and nothing enforced it.
 
-What the stores hold shaped the rest. Only signews-api emits metrics, and no
-app emits HTTP server metrics; Traefik counted requests per entrypoint only;
+What the stores hold shaped the rest. Only signews-api emits metrics, and the earliest
+apps emitted no HTTP server metrics; Traefik counted requests per entrypoint only;
 the model gateway is an upstream Go binary that writes access lines and
 nothing else.
 
@@ -47,7 +49,7 @@ nothing else.
   to every dashboard of the unit and, for a unit that runs workloads, a link
   to `Workload` (uid `host-workload`) on its own namespace. The owner is the
   unit: an application, a service, or `host` for what no service owns (node,
-  cluster, ingress). Whatever the file says about its own identity is
+  cluster, ingress and runners). Whatever the file says about its own identity is
   overwritten, and a catch-all kind (`overview`, `misc`, `general`, `main`,
   `dashboard`) fails the render.
 - **What every workload shares lives once, in the `host` unit.** `Node` (the
@@ -55,15 +57,17 @@ nothing else.
   container's resources against its requests and limits, restarts and logs,
   for any namespace) and `Ingress` (rate, errors and latency per app, from
   Traefik with `addServicesLabels`, so every routed app has RED signals without
-  instrumenting anything). An app's dashboards hold only what is its own.
+  instrumenting anything). `Runners` covers private capacity and Actions billing.
+  An app owns only its distinct service and business questions.
 - **Traefik writes one access line per request**, JSON with host, path, status,
   duration and route, and the collector lifts its fields so LogsQL filters on
   them. No client field, no header and no query string reach the store: the
   client address is the visitor's real IP once Traefik trusts cloudflared's
-  `X-Forwarded-For`, and a query string can carry a token. It is the per-path
-  signal apps without instrumentation lack: jterrazz-web, signews-web,
-  spwn-web and studio-os have nothing else, so their `service`
-  dashboards are their routes, paths and latency read from it.
+  `X-Forwarded-For`, and a query string can carry a token. Studio OS
+  links each exposed host to Ingress with the Record namespace and host.
+  This replaces the HTTP dashboards of jterrazz-web, signews-web,
+  spwn-web and studio-os. Only allowlisted path classes reach a panel.
+  The four public objectives remain global when a host is selected.
 - **One reading order.** A top row of four to six numbers with thresholds, then
   symptoms before causes; a description and a unit on every panel; datasources
   by uid. Metrics are preferred, logs read with LogsQL where the app has

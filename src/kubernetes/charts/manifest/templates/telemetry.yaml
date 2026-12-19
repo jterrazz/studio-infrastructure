@@ -42,12 +42,7 @@ broken query green forever. */ -}}
 {{- fail (printf "%s: not a JSON dashboard: %s" $field $doc.Error) }}
 {{- end }}
 {{- if hasKey $doc "template" }}
-{{- if or (ne $kind "service") (not $unit.isApp) (ne $doc.template "http-service") (not (kindIs "string" $doc.description)) (empty $doc.description) (ne (len $doc) 2) }}
-{{- fail (printf "%s: an application service dashboard takes template http-service and a description" $field) }}
-{{- end }}
-{{- $description := $doc.description }}
-{{- $doc = $.Files.Get "files/http-service.json" | replace "__APPLICATION__" $owner | replace "__NAMESPACE__" $.Release.Namespace | fromJson }}
-{{- $_ := set $doc "description" $description }}
+{{- fail (printf "%s: supply a Grafana document or link the host to Ingress" $field) }}
 {{- end }}
 {{- if $unit.primary }}
 {{- $_ := unset $doc "id" }}

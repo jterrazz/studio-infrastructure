@@ -92,12 +92,37 @@ A dashboard answers one question for one reader
 | a subsystem's name | an investigator | what is this one part doing | as needed |
 
 A catch-all name (`overview`, `general`) fails the render. What every
-workload shares lives once, in the `host` unit: `Node`, `Cluster`, `Ingress`
+workload shares lives once, in the `host` unit: `Node`, `Cluster`, `Ingress`, `Runners`
 and the generic `Workload` dashboard that every unit's own dashboards link
 to. An application's dashboards hold only what is its own.
 
 An alert rule points at the panel that explains it, so a notification opens
 the graph that shows the same query ([Alerting](alerting.md)).
+
+## Where to start
+
+Follow the alert to its panel. A threshold crossing alone cannot tell you
+how long it has lasted. For a site without custom telemetry, open its
+Studio OS card and select the host. The link carries the Record namespace
+and host even when the unit publishes no dashboard.
+
+| Open | First question | Next step |
+| --- | --- | --- |
+| Host / Ingress | Which public journey burns budget? | Compare downstream and origin codes, then open Workload. |
+| Host / Workload | Which replica changed? | Compare readiness, exits, resource limits and classified output. |
+| Host / Cluster | What failed to start? | Check admission, sync readiness and active requests. |
+| Host / Node | Are storage and copies safe? | Check the exporter before reading ages. Verify power outside the Mac. |
+| Host / Runners | Can a private job start? | Check report age, repository state and billing access. |
+| studio-prober / Checks | Can we trust the probes? | Compare discovery and coverage before checking delivery. |
+| cli-proxy-api / Service | Do model calls succeed? | Compare POST failures and latency of successful chat calls. |
+| openpanel / Service | Did traffic produce an event? | Check the GET guard before investigating the collector. |
+| signews-api / Service | Is the API serving and publishing? | Select the environment and follow the cycle trace. |
+| signews-api / Business | What did the pipeline produce? | Compare UTC days, distinct articles and measured generation usage. |
+
+The admission rule opens Cluster panel 41. Panel 42 shows the readiness
+of existing sync objects. Infisical still owns the rule. For Kaneo use
+Checks and follow its workload. The watchdog normally runs. Its link
+opens Checks panel 60, while Better Stack confirms receipt outside the Mac.
 
 ## What was rejected
 

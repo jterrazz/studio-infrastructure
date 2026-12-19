@@ -1,5 +1,10 @@
 # Manifest chart
 
+## 8.0.0
+
+Remove the HTTP dashboard template. Drop the application dashboard file
+when Ingress covers its routes. Studio OS reads hosts from the Record.
+
 ## 7.4.0
 
 OpenPanel and Paperclip declare private MCP paths for agentgateway.

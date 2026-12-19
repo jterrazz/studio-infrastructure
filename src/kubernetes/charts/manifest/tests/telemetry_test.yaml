@@ -1077,25 +1077,7 @@ tests:
           path: spec.checks
           value: []
 
-  - it: scopes the shared HTTP dashboard to the release and treats the description as text
-    values: ["../ci/test-values.yaml"]
-    release: {name: ci-test-app-prod, namespace: ci-test-app-prod}
-    templates: ["templates/telemetry.yaml"]
-    set:
-      context.telemetry.dashboards.service: '{"template":"http-service","description":"{{ fail \"never evaluated\" }}"}'
-    documentSelector: { path: metadata.name, value: ci-test-app-dashboard-service }
-    asserts:
-      - matchRegex:
-          path: data["ci-test-app-service.json"]
-          pattern: 'never evaluated'
-      - matchRegex:
-          path: data["ci-test-app-service.json"]
-          pattern: 'ci-test-app-prod'
-      - notMatchRegex:
-          path: data["ci-test-app-service.json"]
-          pattern: '__APPLICATION__|__NAMESPACE__'
-
-  - it: refuses arbitrary templates
+  - it: refuses dashboard templates in place of Grafana documents
     values: ["../ci/test-values.yaml"]
     release: {name: ci-test-app-prod, namespace: ci-test-app-prod}
     templates: ["templates/telemetry.yaml"]
@@ -1103,4 +1085,4 @@ tests:
       context.telemetry.dashboards.service: '{"template":"other","description":"dashboard"}'
     asserts:
       - failedTemplate:
-          errorMessage: "telemetry/dashboards/service.json: an application service dashboard takes template http-service and a description"
+          errorMessage: "telemetry/dashboards/service.json: supply a Grafana document or link the host to Ingress"

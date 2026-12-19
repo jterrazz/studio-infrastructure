@@ -7,6 +7,8 @@ Revised 2026-12-16: the host unit is of kind `Host`, named `host` in the namespa
 
 The owner accepted it on 2026-12-15 ("accept them all").
 
+Revised 2026-12-19. The prober now publishes Checks. HTTP-only units link to Ingress.
+
 ## Context
 
 Dashboards landed in one flat folder per unit, named by the chart, while each
@@ -39,7 +41,7 @@ therefore land in the same nested folders, by title, with no folder uid written.
   of kind `Host`, from which the chart derives the folder; its name, release
   and namespace are `host`, and its dashboard and rule uids `host-<kind>` and
   `host-<problem>` (the UID rename shipped with the 2.6.0 changes on 2026-12-16). The prober is an Application:
-  `Applications/studio-prober`, its `Studio` dashboard included.
+  `Applications/studio-prober`, its `Checks` dashboard included.
 - **No name says the unit twice** (revised 2026-12-15, chart 2.3.0): the folder
   names the unit, so nothing under it repeats it. A dashboard is titled by its
   kind alone (`Service`, `Business`; it was `<unit> / Service`). A rules file is
@@ -49,7 +51,7 @@ therefore land in the same nested folders, by title, with no folder uid written.
   problem (`Event-loop lag high`); one that starts with the unit's name fails,
   and so do two rules of one title in the unit. Grafana then reads
   `Applications > signews-api > runtime > Event-loop lag high` and
-  `Applications > jterrazz-web > Service`. The title-only change preserved rule IDs.
+  `Applications > studio-prober > Checks`. The title-only change preserved rule IDs.
 - **A UID change separates rule histories.** Grafana's annotations on 2026-12-16
   still showed `platform-scrape-target-down` under ID 6 and
   `platform-certificate-expiring` under ID 7. Their `host-*` successors

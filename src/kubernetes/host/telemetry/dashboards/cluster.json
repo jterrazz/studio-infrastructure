@@ -1,89 +1,26 @@
 {
-  "description": "Kubernetes as a whole: what is broken right now, what keeps crashing, and where CPU and memory go. A container name opens its own workload dashboard. Blue marks are deploys.",
-  "editable": true,
+  "description": "Find missing workloads, refused releases and capacity pressure. Filters apply only to resource comparisons.",
+  "editable": false,
   "graphTooltip": 1,
   "panels": [
     {
-      "id": 1,
+      "id": 201,
       "type": "row",
-      "title": "Is anything broken?",
-      "collapsed": false,
+      "title": "Workloads   /   cluster-wide symptoms and active reservations",
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
         "h": 1
       },
+      "collapsed": false,
       "panels": []
     },
     {
-      "type": "stat",
-      "title": "Pods failing",
-      "description": "Pods Pending, Failed or Unknown right now.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "count(kube_pod_status_phase{phase=~\"Pending|Failed|Unknown\"} == 1) or vector(0)",
-          "legendFormat": "",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 2,
-      "gridPos": {
-        "x": 0,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
+      "id": 3,
       "type": "stat",
       "title": "Unavailable",
-      "description": "Workloads with desired replicas and none ready.",
+      "description": "Controllers with desired replicas but none available. Warn after 10 min. Inspect exceptions below.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -94,129 +31,119 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum(max by (namespace, deployment) ((kube_deployment_spec_replicas > bool 0) * (kube_deployment_status_replicas_available == bool 0)) or max by (namespace, statefulset) ((kube_statefulset_replicas > bool 0) * (kube_statefulset_status_replicas_ready == bool 0)) or max by (namespace, daemonset) ((kube_daemonset_status_desired_number_scheduled > bool 0) * (kube_daemonset_status_number_available == bool 0))) or vector(0)",
-          "legendFormat": "",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
+          "expr": "max by (namespace, deployment) ((kube_deployment_spec_replicas > bool 0) * (kube_deployment_status_replicas_available == bool 0)) or max by (namespace, statefulset) ((kube_statefulset_replicas > bool 0) * (kube_statefulset_status_replicas_ready == bool 0)) or max by (namespace, daemonset) ((kube_daemonset_status_desired_number_scheduled > bool 0) * (kube_daemonset_status_number_available == bool 0))",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 3,
-      "gridPos": {
-        "x": 4,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Restarts, 30 min",
-      "description": "Container restarts in thirty minutes.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum(increase(kube_pod_container_status_restarts_total[30m])) or vector(0)",
+          "expr": "(sum(max by (namespace, deployment) ((kube_deployment_spec_replicas > bool 0) * (kube_deployment_status_replicas_available == bool 0)) or max by (namespace, statefulset) ((kube_statefulset_replicas > bool 0) * (kube_statefulset_status_replicas_ready == bool 0)) or max by (namespace, daemonset) ((kube_daemonset_status_desired_number_scheduled > bool 0) * (kube_daemonset_status_number_available == bool 0))) or vector(0)) and on() (min(up{namespace=\"telemetry-kube-state-metrics\"})==1)",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "0",
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
               },
               {
-                "color": "orange",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 5
+                "value": 1,
+                "color": "orange"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
           "decimals": 0
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      }
+    },
+    {
       "id": 4,
-      "gridPos": {
-        "x": 8,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
       "type": "stat",
-      "title": "OOM killed",
-      "description": "Last termination was an OOM kill within the hour.",
+      "title": "Most restarts · 30m",
+      "description": "Highest increase for a single pod and container. More than three warrants investigation.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -227,60 +154,119 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum(max by (namespace, pod, container, uid) (kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} * on (namespace, pod, container, uid) (time() - kube_pod_container_status_last_terminated_timestamp < bool 3600))) or vector(0)",
+          "expr": "max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[30m]))",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "(max(max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[30m]))) or vector(0)) and on() (min(up{namespace=\"telemetry-kube-state-metrics\"})==1)",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "0",
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
               },
               {
-                "color": "orange",
-                "value": 1
+                "value": 3.001,
+                "color": "orange"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 0
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 5,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      }
+    },
+    {
       "id": 5,
-      "gridPos": {
-        "x": 12,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
       "type": "stat",
-      "title": "CPU reserved",
-      "description": "CPU requests over what the node can allocate: what the scheduler has left to give.",
+      "title": "OOM victims · 1h",
+      "description": "Containers whose last termination was an OOM kill during the past hour. A later exit can overwrite this.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -291,64 +277,119 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum(kube_pod_container_resource_requests{resource=\"cpu\"}) / sum(kube_node_status_allocatable{resource=\"cpu\"})",
+          "expr": "max by (namespace, pod, container, uid) (kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} * on (namespace, pod, container, uid) (time() - kube_pod_container_status_last_terminated_timestamp < bool 3600))",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "(sum(max by (namespace, pod, container, uid) (kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} * on (namespace, pod, container, uid) (time() - kube_pod_container_status_last_terminated_timestamp < bool 3600))) or vector(0)) and on() (min(up{namespace=\"telemetry-kube-state-metrics\"})==1)",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "noValue": "0",
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
               },
               {
-                "color": "orange",
-                "value": 0.8
-              },
-              {
-                "color": "red",
-                "value": 0.95
+                "value": 1,
+                "color": "orange"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 0
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 10,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      }
+    },
+    {
       "id": 6,
-      "gridPos": {
-        "x": 16,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
       "type": "stat",
-      "title": "RAM reserved",
-      "description": "Memory requests over allocatable: past 100%, new pods stay Pending.",
+      "title": "CPU requested",
+      "description": "Active container requests over allocatable CPU. Completed pods excluded. Indicative, without scheduler overhead.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -359,77 +400,209 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum(kube_pod_container_resource_requests{resource=\"memory\"}) / sum(kube_node_status_allocatable{resource=\"memory\"})",
+          "expr": "100*sum(max by(namespace,pod,container)(kube_pod_container_resource_requests{resource=\"cpu\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1)))/(sum(kube_node_status_allocatable{resource=\"cpu\"})>0)",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "noValue": "0",
+          "unit": "percent",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.8
-              },
-              {
-                "color": "red",
-                "value": 0.95
+                "value": null,
+                "color": "text"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 7,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
-        "x": 20,
+        "x": 15,
         "y": 1,
         "w": 4,
         "h": 4
       }
     },
     {
-      "id": 8,
+      "id": 7,
+      "type": "stat",
+      "title": "Memory requested",
+      "description": "Active memory requests over allocatable memory. See Node for actual headroom.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "100*sum(max by(namespace,pod,container)(kube_pod_container_resource_requests{resource=\"memory\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1)))/(sum(kube_node_status_allocatable{resource=\"memory\"})>0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 19,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      }
+    },
+    {
+      "id": 202,
       "type": "row",
-      "title": "What is unhealthy",
-      "collapsed": false,
+      "title": "Exceptions   /   select a namespace to inspect its workload",
       "gridPos": {
         "x": 0,
         "y": 5,
         "w": 24,
         "h": 1
       },
+      "collapsed": false,
       "panels": []
     },
     {
+      "id": 2,
       "type": "table",
-      "title": "Restarted in the last 24 hours",
-      "description": "Containers that restarted, most first. svclb's lb-* pods restart with Traefik and are expected.",
+      "title": "Unavailable controllers, pod phases, image waits and volume policy",
+      "description": "A failed Job is distinct from a missing service. Inspect the controller type, pod UID, image reason or PV phase and reclaim policy.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -440,7 +613,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sort_desc(sum by (namespace, container) (increase(kube_pod_container_status_restarts_total[24h])) > 0.5)",
+          "expr": "((max by (namespace, deployment) ((kube_deployment_spec_replicas > bool 0) * (kube_deployment_status_replicas_available == bool 0)) or max by (namespace, statefulset) ((kube_statefulset_replicas > bool 0) * (kube_statefulset_status_replicas_ready == bool 0)) or max by (namespace, daemonset) ((kube_daemonset_status_desired_number_scheduled > bool 0) * (kube_daemonset_status_number_available == bool 0)))>0 or max by(namespace,pod,uid,phase)(kube_pod_status_phase{phase=~\"Pending|Failed|Unknown\"}==1) or max by(namespace,pod,container,uid,reason)(kube_pod_container_status_waiting_reason{reason=~\"ImagePullBackOff|ErrImagePull\"}==1) or label_del(((max by(persistentvolume,phase)(kube_persistentvolume_status_phase==1) * on(persistentvolume) group_left(reclaim_policy) max by(persistentvolume,reclaim_policy) (kube_persistentvolume_info)) unless on(persistentvolume) (kube_persistentvolume_status_phase{phase=\"Bound\"}==1 and on(persistentvolume) kube_persistentvolume_info{reclaim_policy=\"Retain\"})),\"namespace\")) or on() (label_set(vector(0),\"state\",\"No exceptions observed\") and on() (min(up{namespace=\"telemetry-kube-state-metrics\"})==1))",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -448,28 +621,34 @@
           "format": "table"
         }
       ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "namespace": 0,
-              "container": 1,
-              "Value": 2
-            },
-            "renameByName": {
-              "Value": "restarts"
-            }
-          }
-        }
-      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "No restart",
+          "unit": "locale",
+          "noValue": "No exceptions observed",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No exceptions observed",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
           "custom": {
             "align": "auto"
           }
@@ -478,33 +657,23 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "container"
+              "options": "namespace"
             },
             "properties": [
               {
                 "id": "links",
                 "value": [
                   {
-                    "title": "Open the workload",
-                    "url": "/d/host-workload?var-namespace=${__data.fields.namespace}&var-container=${__data.fields.container}&${__url_time_range}"
+                    "title": "Workload",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Ingress",
+                    "url": "/d/host-ingress?var-namespace=${__data.fields.namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "restarts"
-            },
-            "properties": [
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 90
               }
             ]
           }
@@ -517,18 +686,320 @@
           "show": false
         }
       },
-      "id": 9,
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "Value": true
+            },
+            "renameByName": {
+              "state": "Summary"
+            },
+            "indexByName": {}
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 0,
         "y": 6,
-        "w": 12,
+        "w": 24,
+        "h": 5
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Recent exits · latest reason per pod UID",
+      "description": "Last exit within one hour and positive restarts over 30 min. Missing reasons remain unknown. Controller names can outlive a pod UID.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "(((time()-max by(namespace,pod,container,uid)(kube_pod_container_status_last_terminated_timestamp>0))/60 * on(namespace,pod,container,uid) group_left(reason) max by(namespace,pod,container,uid,reason)(kube_pod_container_status_last_terminated_reason==1)) < 60) or on() (label_set(vector(0),\"state\",\"No recent exits\") and on() (min(up{namespace=\"telemetry-kube-state-metrics\"})==1))",
+          "legendFormat": "Minutes",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max by(namespace,pod,container,uid)(increase(kube_pod_container_status_restarts_total{}[30m]))>0",
+          "legendFormat": "Restarts",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max by (namespace, pod, container, uid) (kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} * on (namespace, pod, container, uid) (time() - kube_pod_container_status_last_terminated_timestamp < bool 3600))>0",
+          "legendFormat": "OOM",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "No recent exits",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No recent exits",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "uid"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 365
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "pod"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 300
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "namespace"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Workload",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.namespace}&var-container=${__data.fields.container}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Restarts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "text"
+                    },
+                    {
+                      "value": 3.001,
+                      "color": "orange"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "OOM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "text"
+                    },
+                    {
+                      "value": 1,
+                      "color": "orange"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "Value #A": "Minutes",
+              "Value #B": "Restarts",
+              "Value #C": "OOM"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Minutes",
+                "desc": false
+              }
+            ]
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
         "h": 7
       }
     },
     {
+      "id": 33,
       "type": "table",
-      "title": "Crashed or killed",
-      "description": "Containers whose last stop was an error or an OOM kill (a job's Completed is left out).",
+      "title": "Jobs · terminal failure or active over 1h",
+      "description": "Rule A remains per Job. Warning after 5 min. Duration applies only while active. Terminal failure is independent of elapsed time.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -539,34 +1010,66 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "max by (namespace, container, reason) (kube_pod_container_status_last_terminated_reason{reason=~\"OOMKilled|Error|ContainerCannotRun|DeadlineExceeded\"})",
+          "expr": "max by (namespace, job_name) (kube_job_failed{condition=\"true\"} or ((kube_job_status_active > bool 0) * (time() - kube_job_status_start_time > bool 3600)))",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
           "range": false,
           "format": "table"
-        }
-      ],
-      "transformations": [
+        },
         {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "namespace": 0,
-              "container": 1,
-              "reason": 2
-            },
-            "excludeByName": {
-              "Time": true,
-              "Value": true
-            }
-          }
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max by(namespace,job_name)((time()-kube_job_status_start_time)/60 and kube_job_status_active>0)",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max by(namespace,job_name)(kube_job_failed{condition=\"true\"}==1)",
+          "legendFormat": "",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "Nothing crashed",
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "—",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
           "custom": {
             "align": "auto"
           }
@@ -575,17 +1078,59 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "container"
+              "options": "namespace"
             },
             "properties": [
               {
                 "id": "links",
                 "value": [
                   {
-                    "title": "Open the workload",
-                    "url": "/d/host-workload?var-namespace=${__data.fields.namespace}&var-container=${__data.fields.container}&${__url_time_range}"
+                    "title": "Workload",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Ingress",
+                    "url": "/d/host-ingress?var-namespace=${__data.fields.namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Condition"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "text"
+                    },
+                    {
+                      "value": 1,
+                      "color": "orange"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
               }
             ]
           }
@@ -598,31 +1143,61 @@
           "show": false
         }
       },
-      "id": 10,
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "Value #A": "Condition",
+              "Value #B": "Active min",
+              "Value #C": "Failed"
+            },
+            "indexByName": {}
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
-        "x": 12,
-        "y": 6,
-        "w": 12,
-        "h": 7
+        "x": 0,
+        "y": 18,
+        "w": 15,
+        "h": 8
       }
     },
     {
       "id": 11,
-      "type": "row",
-      "title": "Where the capacity goes",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 13,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "timeseries",
-      "title": "CPU by namespace",
-      "description": "Cores used per namespace, stacked: the top line is the cluster's CPU.",
+      "type": "state-timeline",
+      "title": "Node conditions",
+      "description": "Ready should be true. Pressure should be false. Unknown is distinct from false. Check Linux metrics in Node.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -633,184 +1208,1180 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\"}[$__rate_interval])) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_capability=~\"${capability:regex}\"}",
-          "legendFormat": "{{namespace}}",
-          "refId": "A"
+          "expr": "max by(condition)(kube_node_status_condition{status=\"true\"}) + on(condition) 2*max by(condition)(kube_node_status_condition{status=\"unknown\"})",
+          "legendFormat": "{{condition}}",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "1m"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
+          "unit": "none",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#42678C"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Absent",
+                  "color": "#42678C"
+                },
+                "1": {
+                  "text": "Pressure",
+                  "color": "orange"
+                },
+                "2": {
+                  "text": "Unknown",
+                  "color": "#89939f"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
             }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0,
-          "decimals": 2
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
           ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 12,
-      "gridPos": {
-        "x": 0,
-        "y": 14,
-        "w": 12,
-        "h": 10
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Memory by namespace",
-      "description": "Working set per namespace, stacked: memory the kernel cannot take back.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\"}) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_capability=~\"${capability:regex}\"}",
-          "legendFormat": "{{namespace}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
           "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 13,
-      "gridPos": {
-        "x": 12,
-        "y": 14,
-        "w": 12,
-        "h": 10
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Memory per unit — 7 days",
-      "description": "Container working set by unit namespace. Dashed lines show databases separately. Blue marks show deploys.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",container!~\"(.*-)?(postgres|redis|clickhouse|vmsingle|vlsingle|vtsingle)\"}) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_tier=~\"application|service\",label_studio_jterrazz_com_capability=~\"${capability:regex}\"} @ end()",
-          "legendFormat": "{{namespace}}",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",container=~\"(.*-)?(postgres|redis|clickhouse|vmsingle|vlsingle|vtsingle)\"}) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_tier=~\"application|service\",label_studio_jterrazz_com_capability=~\"${capability:regex}\"} @ end()",
-          "legendFormat": "Database · {{namespace}}",
-          "refId": "B"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byFrameRefID",
-              "options": "B"
+              "id": "byName",
+              "options": "Ready"
             },
             "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Not ready",
+                        "color": "orange"
+                      },
+                      "1": {
+                        "text": "Ready",
+                        "color": "#42678C"
+                      },
+                      "2": {
+                        "text": "Unknown",
+                        "color": "#89939f"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        },
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.76,
+        "alignValue": "left"
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "interval": "1m",
+      "gridPos": {
+        "x": 15,
+        "y": 18,
+        "w": 9,
+        "h": 8
+      }
+    },
+    {
+      "id": 203,
+      "type": "row",
+      "title": "Admission and access   /   decisions, not identities",
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 41,
+      "type": "stat",
+      "title": "Admission denials · 5m",
+      "description": "Audit lines over five minutes. Any denial warrants correlation with deployment time. Policy tests can also generate denials.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "\"studio-audit admission-denied\" | stats count() as failures",
+          "legendFormat": "",
+          "refId": "A",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1,
+                "color": "orange"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "timeFrom": "5m",
+      "hideTimeOverride": true,
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "id": 43,
+      "type": "logs",
+      "title": "Denied requests · logged time and decision time",
+      "description": "Latest 50 denials. First time is log time. Decision timestamp, status and fingerprints follow. A recent line does not prove complete capture.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "\"studio-audit\" log.file.name:* | extract \"studio-audit <kind> <stamp> status=<code> actor=<actor> target=<target> id=<hash>\" | filter kind:~\"admission-denied|access-denied\" | format \"<stamp>  <kind>  <code>  <actor>  <target>\" as _msg | fields _time,_msg",
+          "legendFormat": "",
+          "maxLines": 50,
+          "refId": "A",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No denials observed",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No denials observed",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLogLevel": false,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "prettifyLogMessage": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": false,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 27,
+        "w": 18,
+        "h": 7
+      }
+    },
+    {
+      "id": 44,
+      "type": "stat",
+      "title": "Last audit record",
+      "description": "Time of last audit record including ordinary reads. Inspect the log reader if stale.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "\"studio-audit\" log.file.name:* | extract \"studio-audit <kind> <stamp> status=<code> actor=<actor> target=<target> id=<hash>\" | stats max(_time) as last | math last/1e6 as stamp | fields stamp",
+          "legendFormat": "",
+          "refId": "A",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsIso",
+          "noValue": "No recent record",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No recent record",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 8,
+        "h": 4
+      }
+    },
+    {
+      "id": 45,
+      "type": "stat",
+      "title": "Log reader",
+      "description": "Pod and file collector export status. It cannot certify progress of the audit cursor.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (s=min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-logs\",check=\"exporting-logs\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180)), f=max by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_firing{unit=\"node-logs\",check=\"exporting-logs\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) (1-s) * (1+(label_match(s,\"level\",\"service\")*0+1 or 0*s) + (f or 0*s) + (label_match(f,\"severity\",\"critical\") or 0*s))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Passed",
+                  "color": "text"
+                },
+                "1": {
+                  "text": "Detail failed",
+                  "color": "#F5B977"
+                },
+                "2": {
+                  "text": "Pending",
+                  "color": "orange"
+                },
+                "3": {
+                  "text": "Warning",
+                  "color": "orange"
+                },
+                "4": {
+                  "text": "Critical",
+                  "color": "red"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 8,
+        "y": 34,
+        "w": 8,
+        "h": 4
+      }
+    },
+    {
+      "id": 46,
+      "type": "stat",
+      "title": "Log ingestion",
+      "description": "VictoriaLogs overall ingestion status. Check store and reader together.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (s=min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"victoria-logs\",check=\"ingesting\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180)), f=max by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_firing{unit=\"victoria-logs\",check=\"ingesting\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) (1-s) * (1+(label_match(s,\"level\",\"service\")*0+1 or 0*s) + (f or 0*s) + (label_match(f,\"severity\",\"critical\") or 0*s))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Passed",
+                  "color": "text"
+                },
+                "1": {
+                  "text": "Detail failed",
+                  "color": "#F5B977"
+                },
+                "2": {
+                  "text": "Pending",
+                  "color": "orange"
+                },
+                "3": {
+                  "text": "Warning",
+                  "color": "orange"
+                },
+                "4": {
+                  "text": "Critical",
+                  "color": "red"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 34,
+        "w": 8,
+        "h": 4
+      }
+    },
+    {
+      "id": 42,
+      "type": "table",
+      "title": "Ready to sync · current objects",
+      "description": "Warning after 30 min without True. Readiness does not validate secret contents or last sync. Deleted objects leave the inventory.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (objects = max by (object_namespace, name) (studio_infisical_object), ready = max by (object_namespace, name) (studio_infisical_sync{state=\"True\"})) objects - (ready or 0 * objects)",
+          "legendFormat": "Missing",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max by(object_namespace,name,state)(studio_infisical_sync==1)",
+          "legendFormat": "Condition",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "Condition absent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Condition absent",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Missing"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "text"
+                    },
+                    {
+                      "value": 1,
+                      "color": "orange"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "object_namespace"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Workload",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.object_namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "Value #B": true
+            },
+            "renameByName": {
+              "Value #A": "Missing",
+              "Value #B": "Condition"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Missing",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Workload",
+          "url": "/d/host-workload?var-namespace=secrets-infisical&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 27
+      }
+    },
+    {
+      "id": 204,
+      "type": "row",
+      "title": "Scrape coverage   /   absent targets need independent checks",
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 32,
+      "type": "state-timeline",
+      "title": "Targets",
+      "description": "Per scrape target. A present target at zero for 10 min warns. A vanished target requires inventory checks.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "min by (job, namespace, pod, instance) (up)",
+          "legendFormat": "{{namespace}} · {{job}} · {{pod}} · {{instance}}",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "1m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#42678C"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "#42678C"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        },
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.76,
+        "alignValue": "left"
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=telemetry&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "interval": "1m",
+      "gridPos": {
+        "x": 0,
+        "y": 66,
+        "w": 24,
+        "h": 22
+      }
+    },
+    {
+      "id": 205,
+      "type": "row",
+      "title": "Active capacity   /   selected namespaces and capabilities",
+      "gridPos": {
+        "x": 0,
+        "y": 88,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "CPU · cores",
+      "description": "Top eight by mean usage over this range and all others grouped. Dashed requests exclude completed pods. No scheduler guarantee.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (x=(sum by(namespace)((max by(namespace,pod,container)(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\",cpu=\"total\"}[5m])) and on(namespace,pod,container) (kube_pod_container_info{container!=\"\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1)))) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"})), leaders=topk(8,avg_over_time(((sum by(namespace)((max by(namespace,pod,container)(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\",cpu=\"total\"}[5m])) and on(namespace,pod,container) (kube_pod_container_info{container!=\"\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1)))) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"})))[$__range:5m] @ end()))) ((x and on(namespace) leaders) or label_set(sum(x unless on(namespace) leaders),\"namespace\",\"Other\"))/1",
+          "legendFormat": "{{namespace}}",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (x=(sum by(namespace)(max by(namespace,pod,container)(kube_pod_container_resource_requests{resource=\"cpu\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1))) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"})), leaders=topk(8,avg_over_time(((sum by(namespace)((max by(namespace,pod,container)(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\",cpu=\"total\"}[5m])) and on(namespace,pod,container) (kube_pod_container_info{container!=\"\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1)))) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"})))[$__range:5m] @ end()))) ((x and on(namespace) leaders) or label_set(sum(x unless on(namespace) leaders),\"namespace\",\"Other\"))/1",
+          "legendFormat": "Request · {{namespace}}",
+          "refId": "B",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:cores",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(agents|networking|secrets|analytics)-/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8CBDF3"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(ai|signews|spwn)-/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9A90F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B3C9ED"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Request/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              },
               {
                 "id": "custom.lineStyle",
                 "value": {
                   "fill": "dash",
                   "dash": [
-                    6,
-                    4
+                    5,
+                    5
                   ]
                 }
               }
@@ -820,42 +2391,57 @@
       },
       "options": {
         "legend": {
+          "showLegend": true,
           "displayMode": "table",
-          "placement": "bottom",
+          "placement": "right",
+          "width": 385,
           "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
+            "last"
+          ]
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
       },
-      "id": 34,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 0,
-        "y": 24,
-        "w": 24,
-        "h": 11
+        "y": 89,
+        "w": 12,
+        "h": 17
       }
     },
     {
-      "id": 35,
-      "type": "stat",
-      "title": "Application memory change over 7 days",
-      "description": "Current working set minus the working set seven days earlier, excluding databases. Only applications with both samples appear.",
+      "id": 13,
+      "type": "timeseries",
+      "title": "Working set · GiB",
+      "description": "Top eight by mean usage over this range and all others grouped. Dashed requests exclude completed pods. No scheduler guarantee.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 35,
-        "w": 24,
-        "h": 5
       },
       "targets": [
         {
@@ -863,211 +2449,451 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "(sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",container!~\"(.*-)?(postgres|redis|clickhouse|vmsingle|vlsingle|vtsingle)\"}) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_tier=~\"application\",label_studio_jterrazz_com_capability=~\"${capability:regex}\"}) - (sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",container!~\"(.*-)?(postgres|redis|clickhouse|vmsingle|vlsingle|vtsingle)\"} offset 7d))",
+          "expr": "WITH (x=(sum by(namespace)((max by(namespace,pod,container)(container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}) and on(namespace,pod,container) (kube_pod_container_info{container!=\"\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1)))) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"})), leaders=topk(8,avg_over_time(((sum by(namespace)((max by(namespace,pod,container)(container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}) and on(namespace,pod,container) (kube_pod_container_info{container!=\"\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1)))) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"})))[$__range:5m] @ end()))) ((x and on(namespace) leaders) or label_set(sum(x unless on(namespace) leaders),\"namespace\",\"Other\"))/1024^3",
           "legendFormat": "{{namespace}}",
           "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
+          "instant": false,
+          "range": true,
+          "format": "time_series"
         },
-        "overrides": []
-      },
-      "options": {
-        "textMode": "value_and_name",
-        "graphMode": "none",
-        "colorMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false,
-          "fields": ""
-        }
-      }
-    },
-    {
-      "type": "bargauge",
-      "title": "Closest to their memory limit",
-      "description": "Working set over limit for the ten fullest containers; near 100% the next spike is an OOM kill.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "topk(10, max by (namespace, container) (container_memory_working_set_bytes{container!=\"\"}) / max by (namespace, container) (kube_pod_container_resource_limits{resource=\"memory\"}))",
-          "legendFormat": "{{namespace}} / {{container}}",
-          "refId": "A"
+          "expr": "WITH (x=(sum by(namespace)(max by(namespace,pod,container)(kube_pod_container_resource_requests{resource=\"memory\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1))) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"})), leaders=topk(8,avg_over_time(((sum by(namespace)((max by(namespace,pod,container)(container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}) and on(namespace,pod,container) (kube_pod_container_info{container!=\"\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1)))) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"})))[$__range:5m] @ end()))) ((x and on(namespace) leaders) or label_set(sum(x unless on(namespace) leaders),\"namespace\",\"Other\"))/1024^3",
+          "legendFormat": "Request · {{namespace}}",
+          "refId": "B",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
+          "unit": "suffix:GiB",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.75
-              },
-              {
-                "color": "red",
-                "value": 0.9
+                "value": null,
+                "color": "text"
               }
             ]
           },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(agents|networking|secrets|analytics)-/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8CBDF3"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(ai|signews|spwn)-/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9A90F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B3C9ED"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Request/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    5,
+                    5
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "width": 385,
+          "calcs": [
+            "last"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 89,
+        "w": 12,
+        "h": 17
+      }
+    },
+    {
+      "id": 14,
+      "type": "bargauge",
+      "title": "Closest to memory limit",
+      "description": "Working set over the positive limit of the same container. Investigate at 90%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "topk(10,(100*(max by(namespace,pod,container)(container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}) and on(namespace,pod,container) (kube_pod_container_info{container!=\"\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1))) / on(namespace,pod,container) (max by(namespace,pod,container)(kube_pod_container_resource_limits{resource=\"memory\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1))>0)) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"}))",
+          "legendFormat": "{{namespace}} / {{container}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Source unavailable",
           "color": {
             "mode": "thresholds"
           },
-          "links": [
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#5794F2"
+              },
+              {
+                "value": 90,
+                "color": "orange"
+              }
+            ]
+          },
+          "mappings": [
             {
-              "title": "Open the workload",
-              "url": "/d/host-workload?var-namespace=${__field.labels.namespace}&var-container=${__field.labels.container}&${__url_time_range}"
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
             }
-          ]
+          ],
+          "min": 0,
+          "max": 100
         },
         "overrides": []
       },
       "options": {
-        "displayMode": "basic",
-        "orientation": "horizontal",
-        "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "sizing": "manual",
-        "minVizHeight": 18,
-        "maxVizHeight": 22,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "color"
       },
-      "id": 14,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Node",
+          "url": "/d/host-node?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-cluster?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 0,
-        "y": 40,
-        "w": 24,
-        "h": 9
+        "y": 106,
+        "w": 13,
+        "h": 12
       }
     },
     {
-      "id": 31,
-      "title": "Certificate lifetime",
-      "description": "Days left before expiry.",
-      "type": "timeseries",
+      "id": 34,
+      "type": "table",
+      "title": "Without a memory limit",
+      "description": "Current working set in MiB excluded from ratios. Inspect the named container.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "d"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 70,
-        "h": 7,
-        "w": 24
-      },
       "targets": [
         {
-          "refId": "A",
-          "expr": "min by (namespace, name) ((certmanager_certificate_expiration_timestamp_seconds - time()) / 86400)",
           "datasource": {
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "legendFormat": "{{namespace}} {{name}}",
-          "range": true
+          "expr": "(((max by(namespace,pod,container)(container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}) and on(namespace,pod,container) (kube_pod_container_info{container!=\"\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1))) unless on(namespace,pod,container) (max by(namespace,pod,container)(kube_pod_container_resource_limits{resource=\"memory\"} unless on(namespace,pod,uid) (kube_pod_status_phase{phase=~\"Succeeded|Failed\"}==1))>0)) and on(namespace) (label_match((label_set(kube_namespace_labels{namespace=\"kube-system\"},\"capability\",\"system\") or on(namespace) label_set(kube_namespace_labels{label_studio_jterrazz_com_tier=\"application\"},\"capability\",\"application\") or on(namespace) label_copy(kube_namespace_labels,\"label_studio_jterrazz_com_capability\",\"capability\")),\"capability\",\"${capability:regex}\") and on(namespace) kube_namespace_labels{namespace=~\"${namespace:regex}\"}))/1024^2",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
-      ]
-    },
-    {
-      "id": 32,
-      "title": "Scrape health",
-      "description": "One for a successful scrape.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
+      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 77,
-        "h": 7,
-        "w": 24
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "min by (job, namespace, pod, instance) (up)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
+          "unit": "suffix:MiB",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
           },
-          "legendFormat": "{{job}} {{instance}}",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 33,
-      "title": "Job failed or stalled",
-      "description": "{{ $labels.namespace }}/{{ $labels.job_name }} failed or stayed active over an hour.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 84,
-        "h": 7,
-        "w": 24
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max by (namespace, job_name) (kube_job_failed{condition=\"true\"} or ((kube_job_status_active > bool 0) * (time() - kube_job_status_start_time > bool 3600)))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
           },
-          "legendFormat": "{{namespace}} {{job_name}}",
-          "range": true
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "namespace"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Workload",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Ingress",
+                    "url": "/d/host-ingress?var-namespace=${__data.fields.namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
         }
-      ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "Value": "Working set"
+            },
+            "indexByName": {}
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "7d p95",
+          "url": "/explore?schemaVersion=1&panes=%7B%22studio%22%3A%7B%22datasource%22%3A%22victoria-metrics%22%2C%22queries%22%3A%5B%7B%22datasource%22%3A%7B%22type%22%3A%22prometheus%22%2C%22uid%22%3A%22victoria-metrics%22%7D%2C%22refId%22%3A%22A%22%2C%22expr%22%3A%22quantile_over_time%280.95%2C%28sum%20by%28namespace%29%28%28max%20by%28namespace%2Cpod%2Ccontainer%29%28container_memory_working_set_bytes%7Bcontainer%21%3D%5C%22%5C%22%2Ccontainer%21%3D%5C%22POD%5C%22%7D%29%20and%20on%28namespace%2Cpod%2Ccontainer%29%20%28kube_pod_container_info%7Bcontainer%21%3D%5C%22%5C%22%7D%20unless%20on%28namespace%2Cpod%2Cuid%29%20%28kube_pod_status_phase%7Bphase%3D~%5C%22Succeeded%7CFailed%5C%22%7D%3D%3D1%29%29%29%29%29%5B7d%3A5m%5D%29%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+          "targetBlank": false
+        },
+        {
+          "title": "7d samples",
+          "url": "/explore?schemaVersion=1&panes=%7B%22studio%22%3A%7B%22datasource%22%3A%22victoria-metrics%22%2C%22queries%22%3A%5B%7B%22datasource%22%3A%7B%22type%22%3A%22prometheus%22%2C%22uid%22%3A%22victoria-metrics%22%7D%2C%22refId%22%3A%22A%22%2C%22expr%22%3A%22count_over_time%28%28sum%20by%28namespace%29%28%28max%20by%28namespace%2Cpod%2Ccontainer%29%28container_memory_working_set_bytes%7Bcontainer%21%3D%5C%22%5C%22%2Ccontainer%21%3D%5C%22POD%5C%22%7D%29%20and%20on%28namespace%2Cpod%2Ccontainer%29%20%28kube_pod_container_info%7Bcontainer%21%3D%5C%22%5C%22%7D%20unless%20on%28namespace%2Cpod%2Cuid%29%20%28kube_pod_status_phase%7Bphase%3D~%5C%22Succeeded%7CFailed%5C%22%7D%3D%3D1%29%29%29%29%29%5B7d%3A5m%5D%29%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 13,
+        "y": 106,
+        "w": 11,
+        "h": 12
+      }
     }
   ],
   "refresh": "1m",
@@ -1076,21 +2902,92 @@
     "list": [
       {
         "name": "capability",
-        "type": "query",
         "label": "Capability",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "victoria-metrics"
-        },
         "multi": true,
         "includeAll": true,
-        "allValue": ".*",
-        "query": "label_values(kube_namespace_labels, label_studio_jterrazz_com_capability)",
         "current": {
           "text": "All",
           "value": "$__all"
         },
-        "refresh": 2
+        "type": "custom",
+        "query": "application,system,agents,ai,analytics,networking,registry,secrets,telemetry,workspace",
+        "options": [
+          {
+            "text": "application",
+            "value": "application",
+            "selected": false
+          },
+          {
+            "text": "system",
+            "value": "system",
+            "selected": false
+          },
+          {
+            "text": "agents",
+            "value": "agents",
+            "selected": false
+          },
+          {
+            "text": "ai",
+            "value": "ai",
+            "selected": false
+          },
+          {
+            "text": "analytics",
+            "value": "analytics",
+            "selected": false
+          },
+          {
+            "text": "networking",
+            "value": "networking",
+            "selected": false
+          },
+          {
+            "text": "registry",
+            "value": "registry",
+            "selected": false
+          },
+          {
+            "text": "secrets",
+            "value": "secrets",
+            "selected": false
+          },
+          {
+            "text": "telemetry",
+            "value": "telemetry",
+            "selected": false
+          },
+          {
+            "text": "workspace",
+            "value": "workspace",
+            "selected": false
+          }
+        ],
+        "allValue": ".*"
+      },
+      {
+        "name": "namespace",
+        "label": "Namespace",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "type": "query",
+        "query": {
+          "query": "label_values(kube_namespace_labels, namespace)",
+          "refId": "namespace"
+        },
+        "definition": "label_values(kube_namespace_labels, namespace)",
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+        },
+        "allValue": ".*"
       }
     ]
   },
@@ -1104,37 +3001,15 @@
         },
         "enable": true,
         "hide": true,
-        "iconColor": "rgba(0, 211, 255, 1)",
+        "iconColor": "#5794F2",
         "name": "Annotations & Alerts",
         "type": "dashboard"
-      },
-      {
-        "name": "Deploys",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "victoria-metrics"
-        },
-        "enable": true,
-        "iconColor": "blue",
-        "step": "1m",
-        "titleFormat": "deploy",
-        "textFormat": "{{namespace}} / {{deployment}}",
-        "useValueForTime": false,
-        "target": {
-          "refId": "Anno",
-          "expr": "changes(max by (namespace, deployment) (kube_deployment_metadata_generation{namespace=~\".+\", deployment=~\".+\"})[1m]) > 0",
-          "interval": "1m",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          }
-        }
       }
     ]
   },
   "time": {
-    "from": "now-7d",
+    "from": "now-6h",
     "to": "now"
   },
-  "timezone": "browser"
+  "timezone": "Europe/Paris"
 }

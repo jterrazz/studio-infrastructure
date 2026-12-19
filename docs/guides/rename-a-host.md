@@ -110,10 +110,17 @@ while, never swapped:
 
 ## 5. Switch and verify the clients
 
-Update every client of step 1 and exercise it. Use **Host > Ingress**,
-row **Retired hosts**. The counter keeps the namespace in the route name
-so a staging request cannot count against production. Compare the last
-request time with the cutover time.
+Update every client of step 1 and exercise it. In Grafana Explore, select
+VictoriaLogs and seven days. Group by namespace and host so a staging
+request cannot count against production. Compare the last request with
+the cutover time and check the reader before accepting silence.
+
+```text
+{k8s.namespace.name="kube-system"} KubernetesIngressRouteName:~"-retired-"
+| stats by (KubernetesIngressRouteNamespace, RequestHost) count() requests, max(_time) last_request
+```
+
+Open Ingress with that namespace and host for response codes and latency.
 Trace any unexpected call back to its client.
 
 ## 6. Remove the twin
@@ -125,7 +132,7 @@ host grant. For a public host, also remove the DNS records by hand
 ## Prove it
 
 - After step 3: `curl` both hosts, both answer; `make verify` is green.
-- After step 5: the Retired hosts row shows the last request time stop
+- After step 5: the last request time for the retiring host stops
   advancing.
 - After step 6: the old private host answers 404 or the public name stops resolving, `make diff` shows one
   route removed and nothing else, and no rule or dashboard names the old
@@ -139,4 +146,4 @@ host grant. For a public host, also remove the DNS records by hand
 | An application's render fails on the new variable | its pinned chart predates the catalog change | move the application's chart pin first |
 | A client gets 401 on the new MCP host | its token carries the old audience | mint a new token with the new audience |
 | The old host still receives requests | an unlisted client | Traefik counts per route, not per caller: search the unit's own logs in VictoriaLogs for requests carrying the old host |
-| The Retired hosts row is empty | no `retired-*` route exists, or router labels are off | check the entry's name and Traefik's `addRoutersLabels` |
+| No access lines | no traffic or no ingestion | check the route name and the log reader in Checks |

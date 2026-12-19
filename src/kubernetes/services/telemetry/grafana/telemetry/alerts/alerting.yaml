@@ -12,6 +12,8 @@ groups:
       purpose: heartbeat
     annotations:
       runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/telemetry/grafana/README.md#grafana-watchdog
+      __dashboardUid__: studio-prober-checks
+      __panelId__: '60'
       summary: Fresh probe cycle and delivery path.
     data:
     - refId: A

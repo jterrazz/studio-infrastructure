@@ -15,8 +15,8 @@ groups:
       value: '{{ humanize $values.B.Value }} days left (cert-manager renews at 30)'
       action: Inspect the certificate and the issuer challenge.
       runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-certificate-expiring
-      __dashboardUid__: host-cluster
-      __panelId__: '31'
+      __dashboardUid__: host-ingress
+      __panelId__: '41'
     data:
     - refId: A
       relativeTimeRange:

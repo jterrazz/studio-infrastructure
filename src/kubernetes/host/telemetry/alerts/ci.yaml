@@ -13,8 +13,8 @@ groups:
         annotations:
           summary: Private jobs may be waiting because the runner for {{ $labels.repository }} is unreachable.
           value: '{{ $values.B.Value }} (expected 1 for the last 15 minutes)'
-          __dashboardUid__: host-node
-          __panelId__: "33"
+          __dashboardUid__: host-runners
+          __panelId__: '33'
           action: Check the runner and metrics agents on the agents Mac.
           runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-ci-runner-offline
         data:
@@ -56,8 +56,8 @@ groups:
         annotations:
           summary: Hosted builds may stop before the next allowance resets.
           value: '{{ with $values.B }}{{ humanize .Value }}% of included compute (limit 80%){{ else }}Billing unavailable{{ end }}'
-          __dashboardUid__: host-node
-          __panelId__: "34"
+          __dashboardUid__: host-runners
+          __panelId__: '34'
           action: Review paid runner SKUs and the remaining allowance in GitHub Billing.
           runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-actions-usage-high
         data:

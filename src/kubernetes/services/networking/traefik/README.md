@@ -90,8 +90,8 @@ every routed unit has without instrumenting anything; Host > Ingress reads both.
   role before Traefik's install job is awaited; k3s merges it into its own chart.
 - Its version otherwise follows k3s: review both in the same change
   ([ADR-007](../../../../../docs/decisions/007-k3s-runs-single-node-on-sqlite.md)).
-- A retired host's route is named `<unit>-retired-<label>` and counted on Host > Ingress,
-  Retired hosts, until it has seen no request.
+- A retired host's route is named `<unit>-retired-<label>` and counted by namespace and host
+  during the [cutover check](../../../../../docs/guides/rename-a-host.md#5-switch-and-verify-the-clients).
 
 ## Alerts
 

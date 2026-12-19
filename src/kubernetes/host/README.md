@@ -46,7 +46,7 @@ flowchart LR
 | `telemetry/alerts/certificates.yaml` | expiry of each certificate cert-manager issued                 |
 | `telemetry/alerts/backups.yaml`  | the monthly snapshot and the nightly export                        |
 | `telemetry/alerts/ingress.yaml`  | the error budget of each public journey, and its missing counters  |
-| `telemetry/dashboards/`          | `host-cluster`, `host-ingress`, `host-node`, `host-workload`       |
+| `telemetry/dashboards/`          | `host-cluster`, `host-ingress`, `host-node`, `host-runners`, `host-workload`       |
 | `tests/*.cases.yaml`             | synthetic series replayed against each rule by `make check-alerts` |
 
 `host-workload` is the generic dashboard every unit's own dashboards link to: a unit
