@@ -6,26 +6,6 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
 
 ## Open
 
-- **switch type-aware lint to tsrs-lint when oxc-project/tsgolint#1385 is fixed**.
-  Run this parity check from package-typescript after installing the candidate.
-  Both engines must rewrite lines 2 to 5 identically and leave lines 6 and 7
-  unchanged. Repeat the consumer checks before switching.
-
-  ```bash
-  bin="$PWD/node_modules/.bin"
-  (d=$(mktemp -d) && cd "$d" || exit 1
-  trap 'rm -rf "$d"' EXIT
-  echo '{"compilerOptions":{"strict":true}}' >tsconfig.json
-  echo '{"plugins":["typescript"],"categories":{"correctness":"off"},"rules":{"typescript/prefer-optional-chain":"error"}}' >.oxlintrc.json
-  printf '%s\n' 'declare const x: { flag: boolean, text: string, days: number[], n: number } | null, y: { broken: boolean } | undefined' 'export const a = x === null || !x.flag' 'export const b = y === undefined || !y.broken' \
-    'export const c = x === null || !x.text.startsWith("sha256:")' 'export const d = x === null || !x.days.includes(2)' 'export const e = x && x.n' 'export const f = x !== null && x.n' >probe.ts
-  for engine in tsgolint tsrs-lint; do
-    cp probe.ts "$engine.ts"
-    OXLINT_TSGOLINT_PATH="$bin/$engine" TSRS_FAST=0 "$bin/oxlint" --type-aware --fix "$engine.ts" || test "$?" = 1 || exit 1
-  done
-  diff -u tsgolint.ts tsrs-lint.ts)
-  ```
-
 - Permanent CI machine managed by spwn (Linux VM now, macOS VM later for iOS builds); replace the temporary VM on the agents' Mac
 
 - **Investigate VictoriaLogs memory spikes.** The kernel killed the store
