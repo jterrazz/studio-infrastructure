@@ -247,6 +247,8 @@ targets=$(yq -r '.mcp.endpoints[].targets[].name' "$CONFIG" | sorted)
 probes=$(yq -r '.health.checks[] | select(.name == "studio-tools") | .mcp.requiredTools[]' "$MANIFEST")
 observed=$(cut -d_ -f1 <<<"$probes" | sorted)
 check "one authenticated listing covers every active server" equals "$observed" "$targets"
+observed=$(yq -r '.runtime.agentgateway.strategy' "$MANIFEST")
+check "the existing reader keeps its rolling strategy" equals "$observed" "RollingUpdate"
 observed=$(yq -r '.runtime.agentgateway.mounts | keys | .[]' "$MANIFEST")
 check "the gateway never mounts the refresh state" equals "$observed" "access"
 observed=$(yq -r '.runtime | to_entries[] | select(.value.secretFiles[] == "PAPERCLIP_MCP_OAUTH_JSON") | .key' "$MANIFEST")

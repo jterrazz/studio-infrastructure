@@ -89,6 +89,8 @@ safe_deploy() {
         exit 1
     fi
     if ((rc)); then
+        # invariant: list only the failed releases. The runner has no registry config.
+        HELM_REGISTRY_CONFIG="$work/registry.json" helm list -A --failed --short >&2 || true
         grep -E '^TASK |^Origin: ' "$work/deploy.log" | tail -6 >&2
         exit "$rc"
     fi

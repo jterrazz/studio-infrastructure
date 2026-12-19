@@ -16,6 +16,8 @@ runtime:
     image: ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
     port: 8080
     args: ["-f", "/app/config.yaml"]
+    # invariant: only renew writes. Keep the existing rollout strategy when adding the reader mount.
+    strategy: RollingUpdate
     # invariant: the catalogue: which servers, which group, which client may call which tool. It
     # holds no secret: a client is a ServiceAccount (`clients` below) judged against the cluster's
     # public key, written in the file (README.md, Clients).
