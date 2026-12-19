@@ -62,7 +62,10 @@ policy="$gateway/upstream/policy.yaml"
 config="$gateway/generated/config.yaml"
 inactive=$(yq -o=json '[.servers[].unit]' "$gateway/upstream/inactive.yaml")
 apps=$(yq -o=json '.applications | keys' "$applications")
+# invariant: Records own local addresses. Policy supplies credentials and complete HTTPS targets.
+overrides=$(yq -o=json '.mcp.endpoints[] | select(.path == "/studio/mcp") | .targets' "$policy")
 targets=$(printf '%s\n' "$fresh" | yq -o=json '.' | jq -e \
+    --argjson overrides "$overrides" \
     --argjson inactive "$inactive" \
     --argjson apps "$apps" '
   (map(.metadata.name) + $apps + ["tailnet","internet","apiserver","applications"]) as $known |
@@ -72,6 +75,10 @@ targets=$(printf '%s\n' "$fresh" | yq -o=json '.' | jq -e \
    select(.kind=="mcp" and (.to | index("agentgateway"))) |
    select($inactive | index($record.spec.capability + "/" + $record.metadata.name) | not) |
    {name: $record.metadata.name, mcp: {host: (.address | split(":")[0]), port, path: (.internal | sub("^http://[^/]+";""))}}] |
+   if ($overrides | map(.name) | unique | length) != ($overrides | length) then error("duplicate gateway policy") else
+   map(. as $unit | . + ([$overrides[] | select(.name == $unit.name) | del(.mcp)][0] // {})) +
+   [$overrides[] | select(.mcp.host | strings | startswith("https://"))] |
+   if ([$overrides[].name] - map(.name) | length) != 0 then error("gateway policy without a target") else . end end |
    if length == 0 or (map(.name) | unique | length) != length then error("empty or duplicate gateway target") else . end end')
 # shellcheck disable=SC2016
 generated=$(TARGETS="$targets" yq '(.mcp.endpoints[] | select(.path == "/studio/mcp")).targets = (strenv(TARGETS) | from_json)' "$policy")

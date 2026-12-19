@@ -217,15 +217,28 @@ check "paperclip grants agents exactly the reviewed tools" equals \
 
 # invariant: a probe must identify a permitted tool from its own target.
 for server in openpanel betterstack cloudflare paperclip; do
-    entry=$(yq -o=json ".servers[] | select(.name == \"$server\")" "$INACTIVE")
+    case "$server" in
+        paperclip) entry=$(yq -o=json '.servers[] | select(.name == "paperclip") | .target' "$INACTIVE") ;;
+        *) entry=$(yq -o=json ".mcp.endpoints[].targets[] | select(.name == \"$server\")" "$CONFIG") ;;
+    esac
     bearer="/secrets/$(tr '[:lower:]' '[:upper:]' <<<"$server")_MCP_TOKEN"
     if [ "$server" = paperclip ]; then bearer=/run/paperclip/access-token; fi
-    actual=$(jq -r '.target.policies.backendAuth.key.file' <<<"$entry")
+    actual=$(jq -r '.policies.backendAuth.key.file' <<<"$entry")
     check "$server uses its own gateway bearer" equals "$actual" "$bearer"
-    probe=$(jq -r '.probe' <<<"$entry")
-    expected=$(jq -r '.rules[0]' <<<"$entry")
-    check "$server has a visible probe tool" grep -qF "\"${probe#"$server"_}\"" <<<"$expected"
+    case "$server" in
+        openpanel) probe=get_analytics_overview ;;
+        betterstack) probe=monitors ;;
+        cloudflare) probe=search ;;
+        paperclip) probe=paperclip_read_task ;;
+    esac
+    expected=$(grep -F "mcp.tool.target == \"$server\"" <<<"$call_rules")
+    check "$server has a visible probe tool" grep -qF "\"$probe\"" <<<"$expected"
 done
+
+remote=$(yq -r '.mcp.endpoints[].targets[] | select(.mcp.host | test("^https://")) | .mcp.host' "$CONFIG" | sorted)
+check "only the reviewed endpoints receive gateway credentials" equals "$remote" \
+    "https://mcp.betterstack.com/readonly https://mcp.cloudflare.com/mcp"
+check "remote servers have internet egress" grep -qw internet <<<"$consumes"
 
 read_files=$(grep -ohE '/secrets/[A-Z0-9_]+' "$CONFIG" | sorted)
 mounted=$(yq -r '.runtime["agentgateway"].secretFiles | keys | .[]' "$MANIFEST" | sorted)

@@ -1,5 +1,5 @@
 # invariant: the whole catalogue (README.md): the groups, their servers, who enters which group and
-# which tools each client may call. A server here is one a unit declares (`exposes kind: mcp`,
+# which tools each client may call. A server here is one a unit declares or a vendor hosts (`exposes kind: mcp`,
 # `to: [agentgateway]`); a declared server whose credential does not exist yet waits in
 # inactive.yaml. tests/config.test.sh holds the three files to each other.
 # hazard: agentgateway expands environment variables across this file: a literal dollar is doubled.
@@ -50,7 +50,7 @@ mcp:
     # invariant: the studio group: the estate's own servers.
     - path: /studio/mcp
       # invariant: the Record catalog supplies the approved internal servers during generation.
-      targets: [{"name": "openknowledge", "mcp": {"host": "openknowledge.workspace-openknowledge.svc.cluster.local", "port": 8080, "path": "/mcp"}}]
+      targets: [{"name": "openknowledge", "mcp": {"host": "openknowledge.workspace-openknowledge.svc.cluster.local", "port": 8080, "path": "/mcp"}}, {"name": "openpanel", "mcp": {"host": "openpanel-api.analytics-openpanel.svc.cluster.local", "port": 3000, "path": "/mcp"}, "policies": {"backendAuth": {"key": {"file": "/secrets/OPENPANEL_MCP_TOKEN"}}}}, {"name": "betterstack", "mcp": {"host": "https://mcp.betterstack.com/readonly"}, "policies": {"backendAuth": {"key": {"file": "/secrets/BETTERSTACK_MCP_TOKEN"}}, "requestHeaderModifier": {"set": {"X-MCP-Tools-Only": "incidents,incident,incident_timeline,monitors,monitor,monitor_availability,monitor_response_times,heartbeats,heartbeat,heartbeat_availability"}}}}, {"name": "cloudflare", "mcp": {"host": "https://mcp.cloudflare.com/mcp"}, "policies": {"backendAuth": {"key": {"file": "/secrets/CLOUDFLARE_MCP_TOKEN"}}}}]
       policies:
         # invariant: who enters: 403 for any other identity, before a server is reached.
         authorization:
@@ -68,6 +68,9 @@ mcp:
             # invariant: an allow-list, by exact name: a tool a new OpenKnowledge adds, or a variant of a
             # name (openknowledge_Delete), is neither listed nor callable until it is written here.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openknowledge" && mcp.tool.name in ["exec", "properties", "search", "read_asset", "links"]'
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openpanel" && mcp.tool.name in ["list_projects", "list_dashboards", "list_reports", "get_report_data", "list_event_names", "get_analytics_overview", "get_rolling_active_users", "get_top_pages", "get_page_performance", "get_page_conversions", "get_entry_exit_pages", "get_top_referrers", "get_country_breakdown", "get_device_breakdown", "get_funnel", "get_retention_cohort", "get_weekly_retention_series", "get_user_last_seen_distribution", "get_user_flow", "get_engagement_metrics"]'
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "monitor_availability", "monitor_response_times", "heartbeats", "heartbeat", "heartbeat_availability"]'
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "cloudflare" && mcp.tool.name in ["search", "execute"]'
             # invariant: the prober lists and calls nothing.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
   # invariant: the home group (/home/mcp) is not served while every server of it is inactive: a

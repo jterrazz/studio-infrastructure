@@ -24,6 +24,9 @@ runtime:
     # invariant: the UI's htpasswd, read as a file by the config; a server's credential joins it
     # here when the server is activated (upstream/inactive.yaml).
     secretFiles:
+      /secrets/OPENPANEL_MCP_TOKEN: OPENPANEL_MCP_TOKEN
+      /secrets/BETTERSTACK_MCP_TOKEN: BETTERSTACK_MCP_TOKEN
+      /secrets/CLOUDFLARE_MCP_TOKEN: CLOUDFLARE_MCP_TOKEN
       /secrets/UI_HTPASSWD: UI_HTPASSWD
     resources:
       cpu: 20m
@@ -47,7 +50,7 @@ connections:
   clients: [mcp-client-founder, mcp-client-agents]
   # invariant: the servers the gateway dials, each consenting by its own `exposes ... to:
   # [agentgateway]`.
-  consumes: [openknowledge]
+  consumes: [openknowledge, openpanel, internet]
 
 health:
   probes:
