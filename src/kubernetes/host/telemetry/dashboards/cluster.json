@@ -753,6 +753,143 @@
       }
     },
     {
+      "type": "timeseries",
+      "title": "Memory per unit — 7 days",
+      "description": "Container working set by unit namespace. Dashed lines show databases separately. Blue marks show deploys.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",container!~\"(.*-)?(postgres|redis|clickhouse|vmsingle|vlsingle|vtsingle)\"}) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_tier=~\"application|service\",label_studio_jterrazz_com_capability=~\"${capability:regex}\"} @ end()",
+          "legendFormat": "{{namespace}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",container=~\"(.*-)?(postgres|redis|clickhouse|vmsingle|vlsingle|vtsingle)\"}) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_tier=~\"application|service\",label_studio_jterrazz_com_capability=~\"${capability:regex}\"} @ end()",
+          "legendFormat": "Database · {{namespace}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "barAlignment": 0
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 34,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": 35,
+      "type": "stat",
+      "title": "Application memory change over 7 days",
+      "description": "Current working set minus the working set seven days earlier, excluding databases. Only applications with both samples appear.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "(sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",container!~\"(.*-)?(postgres|redis|clickhouse|vmsingle|vlsingle|vtsingle)\"}) and on (namespace) kube_namespace_labels{label_studio_jterrazz_com_tier=~\"application\",label_studio_jterrazz_com_capability=~\"${capability:regex}\"}) - (sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",container!~\"(.*-)?(postgres|redis|clickhouse|vmsingle|vlsingle|vtsingle)\"} offset 7d))",
+          "legendFormat": "{{namespace}}",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "graphMode": "none",
+        "colorMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
       "type": "bargauge",
       "title": "Closest to their memory limit",
       "description": "Working set over limit for the ten fullest containers; near 100% the next spike is an OOM kill.",
@@ -825,7 +962,7 @@
       "id": 14,
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 40,
         "w": 24,
         "h": 9
       }
@@ -847,7 +984,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 70,
         "h": 7,
         "w": 24
       },
@@ -881,7 +1018,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 61,
+        "y": 77,
         "h": 7,
         "w": 24
       },
@@ -915,7 +1052,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 68,
+        "y": 84,
         "h": 7,
         "w": 24
       },
@@ -996,7 +1133,7 @@
     ]
   },
   "time": {
-    "from": "now-6h",
+    "from": "now-7d",
     "to": "now"
   },
   "timezone": "browser"
