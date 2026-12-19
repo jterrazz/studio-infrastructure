@@ -56,7 +56,7 @@ declared=$(printf '%s' "$declared" | sed '/^$/d' | LC_ALL=C sort)
 
 # invariant: every target the gateway dials inside the cluster, as `<host>:<port><path>`, its query
 # string left off (the server's own option, not its address).
-active=$(yq -r '.mcp.endpoints[].targets[] | select(.mcp.host | test("\.svc\.cluster\.local$")) | "\(.mcp.host):\(.mcp.port)\(.mcp.path)"' "$CONFIG" | sed 's/?.*$//' | LC_ALL=C sort)
+active=$(yq -r '.mcp.endpoints[].targets[] | select((.mcp.host // "") | test("\.svc\.cluster\.local$")) | "\(.mcp.host):\(.mcp.port)\(.mcp.path)"' "$CONFIG" | sed 's/?.*$//' | LC_ALL=C sort)
 inactive_units=$(yq -r '.servers[] | select(.unit != "external") | .unit' "$INACTIVE" | LC_ALL=C sort -u)
 
 missing=""
@@ -200,7 +200,7 @@ check "openpanel grants agents exactly the reviewed tools" equals \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openpanel" && mcp.tool.name in ["list_projects", "list_dashboards", "list_reports", "get_report_data", "list_event_names", "get_analytics_overview", "get_rolling_active_users", "get_top_pages", "get_page_performance", "get_page_conversions", "get_entry_exit_pages", "get_top_referrers", "get_country_breakdown", "get_device_breakdown", "get_funnel", "get_retention_cohort", "get_weekly_retention_series", "get_user_last_seen_distribution", "get_user_flow"]'
 check "betterstack grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "betterstack"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
-    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "heartbeats", "acknowledge_incident", "resolve_incident", "create_incident_comment"]'
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "heartbeats", "acknowledge_incident", "resolve_incident"]'
 check "cloudflare grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "cloudflare"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "cloudflare" && mcp.tool.name in ["search", "execute"]'
@@ -227,14 +227,24 @@ for server in openpanel betterstack cloudflare paperclip kaneo; do
 done
 
 # invariant: no generic discovery, feedback or indirect tool dispatcher on either remote.
-for server in betterstack cloudflare; do
+for server in betterstack betterstack-comments cloudflare; do
     reads=$(grep -F "mcp.tool.target == \"$server\"" <<<"$call_rules")
     founder=$(grep -F mcp-client-founder <<<"$reads")
     agents=$(grep -F mcp-client-agents <<<"$reads")
     check "$server gives both clients the same remote tools" equals "$founder" "${agents/mcp-client-agents/mcp-client-founder}"
 done
 
-remote=$(yq -r '.mcp.endpoints[].targets[] | select(.mcp.host | test("^https://")) | .mcp.host' "$CONFIG" | sorted)
+observed=$(yq -r '.mcp.endpoints[].targets[] | select(.openapi) | [.name, .openapi.host, .openapi.schema.file, .policies.backendAuth.key.file] | join(" ")' "$CONFIG")
+check "only the incident API receives the comment credential" equals "$observed" \
+    "betterstack-comments https://incidents.betterstack.com /app/comment.json /secrets/BETTERSTACK_MCP_TOKEN"
+observed=$(jq -r '.paths | to_entries[] | .key as $path | .value | to_entries[] | [$path, .key, .value.operationId] | join(" ")' "$UNIT/upstream/comment.json")
+check "one fixed comment operation, no other write" equals "$observed" \
+    "/api/v2/incidents/{incident_id}/comments post create_incident_comment"
+observed=$(yq -r '.mcp.endpoints[].targets[] | select(.name == "paperclip") | .policies.requestHeaderModifier.set | [."X-Forwarded-Host", .Origin] | join(" ")' "$CONFIG")
+check "Paperclip receives its own hostname and origin" equals "$observed" \
+    "paperclip.internal.jterrazz.com https://paperclip.internal.jterrazz.com"
+
+remote=$(yq -r '.mcp.endpoints[].targets[] | select((.mcp.host // "") | test("^https://")) | .mcp.host' "$CONFIG" | sorted)
 check "only the reviewed endpoints receive gateway credentials" equals "$remote" \
     "https://mcp.betterstack.com/ https://mcp.cloudflare.com/mcp"
 check "remote servers have internet egress" grep -qw internet <<<"$consumes"

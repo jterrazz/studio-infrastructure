@@ -77,7 +77,7 @@ targets=$(printf '%s\n' "$fresh" | yq -o=json '.' | jq -e \
    {name: $record.metadata.name, mcp: {host: (.address | split(":")[0]), port, path: (.internal | sub("^http://[^/]+";""))}}] |
    if ($overrides | map(.name) | unique | length) != ($overrides | length) then error("duplicate gateway policy") else
    map(. as $unit | . + ([$overrides[] | select(.name == $unit.name) | del(.mcp)][0] // {})) +
-   [$overrides[] | select(.mcp.host | strings | startswith("https://"))] |
+   [$overrides[] | select((.mcp.host // .openapi.host) | strings | startswith("https://"))] |
    if ([$overrides[].name] - map(.name) | length) != 0 then error("gateway policy without a target") else . end end |
    if length == 0 or (map(.name) | unique | length) != length then error("empty or duplicate gateway target") else . end end')
 # shellcheck disable=SC2016

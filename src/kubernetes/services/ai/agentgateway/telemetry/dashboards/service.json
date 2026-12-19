@@ -35,7 +35,7 @@
       "id": 2,
       "type": "stat",
       "title": "Studio tools",
-      "description": "The last authenticated listing includes the required tools from all six targets. The prober never calls a tool.",
+      "description": "The last authenticated listing includes the required tools from all active targets. The prober never calls a tool.",
       "gridPos": {"x": 16, "y": 0, "w": 8, "h": 9},
       "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
       "targets": [

@@ -201,7 +201,11 @@ Check for `openpanel_get_analytics_overview`, `betterstack_monitors` and
 `cloudflare_search` in both client lists after deployment.
 
 [Better Stack](https://betterstack.com/docs/mcp/tools/) serves the monitoring and
-incident tools. The only writes are acknowledge, resolve and comment. Keep the tool filter and both client rules. Both remote servers see the
+incident tools. The team listing provides acknowledge and resolve but omits
+comment creation. The separate `betterstack-comments` target maps only
+[create comment](https://betterstack.com/docs/uptime/api/create-a-new-comment/)
+to a fixed POST using the same bearer. Listing checks the schema. It does
+not post a test comment. Keep both client rules. Both remote servers see the
 gateway as User-Agent. Forwarding a generic HTTP library name can cause a 403.
 [Cloudflare](https://github.com/cloudflare/mcp) exposes a general API through
 `execute`. Both clients rely on the same account token for read enforcement.
@@ -210,6 +214,8 @@ Services and Zone WAF. Never reuse a DNS automation token.
 
 [Paperclip](https://github.com/paperclipai/paperclip/blob/v2026.1214.0/server/src/services/public-mcp/oauth.ts)
 requires founder consent. Keep the OAuth endpoints available for the browser.
+Set its own forwarded hostname and origin on gateway requests. Paperclip
+checks the forwarded hostname before its Service name.
 A device grant supplies a client ID and rotating refresh token. Never send that
 bundle as a bearer. The renewer holds a single writer lock. Every ten minutes
 it marks the current grant spent before exchange, then commits the successor
