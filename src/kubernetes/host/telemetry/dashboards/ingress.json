@@ -1,25 +1,26 @@
 {
-  "description": "Every request that reaches Traefik, per app: rate, errors, latency, and which paths fail or crawl, the signals no app has to instrument. Public routes enter on `tunnel`, private ones on `websecure`. A call between pods (an app to cli-proxy-api) never crosses Traefik and is not here.",
-  "editable": true,
+  "description": "Start with the four public journeys. Namespace, host and entry point filter routed access logs only. Journey filters the rolling 30-day review. Traefik cannot see cache hits or failures before the tunnel.",
+  "editable": false,
   "graphTooltip": 1,
   "panels": [
     {
-      "id": 1,
+      "id": 201,
       "type": "row",
-      "title": "Is the front door healthy?",
-      "collapsed": false,
+      "title": "Public journeys   /   global alerts and selected traffic",
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
         "h": 1
       },
+      "collapsed": false,
       "panels": []
     },
     {
+      "id": 50,
       "type": "stat",
-      "title": "Requests",
-      "description": "Requests per second across the selected apps.",
+      "title": "Burning · 6h + 30m",
+      "description": "Journeys with more than 3% 5xx in both windows and at least 20 in 6h. Inspect A per journey.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -30,45 +31,106 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum(rate(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__rate_interval]))",
+          "expr": "WITH (\n  longTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"jterrazz-web\")\n),\n  longErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"jterrazz-web\")\n)\n)\n((longErrors or 0 * longTotal) / clamp_min(longTotal, 1) > bool 0.03)\n* ((shortErrors or 0 * shortTotal) / clamp_min(shortTotal, 1) > bool 0.03)\n* ((longErrors or 0 * longTotal) >= bool 20)",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "sum(WITH (\n  longTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"jterrazz-web\")\n),\n  longErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"jterrazz-web\")\n)\n)\n((longErrors or 0 * longTotal) / clamp_min(longTotal, 1) > bool 0.03)\n* ((shortErrors or 0 * shortTotal) / clamp_min(shortTotal, 1) > bool 0.03)\n* ((longErrors or 0 * longTotal) >= bool 20))",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
-          "noValue": "0",
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1,
+                "color": "orange"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 2,
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 0,
         "y": 1,
@@ -77,9 +139,10 @@
       }
     },
     {
+      "id": 53,
       "type": "stat",
-      "title": "Server errors",
-      "description": "Share of responses that are 5xx.",
+      "title": "Missing · 15m",
+      "description": "Journeys without a request counter in 15 min. Warn after 5 min. Suspend budget conclusions.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -90,53 +153,91 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "(sum(rate(traefik_service_requests_total{service=~\"${namespace:regex}-.+\", code=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__rate_interval]))",
+          "expr": "(\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-api\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-mobile\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-web\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"jterrazz-web\")\n)",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "sum((\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-api\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-mobile\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-web\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"jterrazz-web\")\n))",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "noValue": "0",
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
               },
               {
-                "color": "orange",
-                "value": 0.01
-              },
-              {
-                "color": "red",
-                "value": 0.05
+                "value": 1,
+                "color": "orange"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 3,
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Scrape targets",
+          "url": "/d/host-cluster?viewPanel=32&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 4,
         "y": 1,
@@ -145,62 +246,98 @@
       }
     },
     {
+      "id": 54,
       "type": "stat",
-      "title": "Client errors",
-      "description": "Share of 4xx: bad links, scanners, expired sessions. Watch the jumps, not the level.",
+      "title": "Routed · 5m",
+      "description": "Selected access lines per second. Zero means no routed requests observed. Verify ingestion in Checks.",
       "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
       },
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
           },
-          "expr": "(sum(rate(traefik_service_requests_total{service=~\"${namespace:regex}-.+\", code=~\"4..\"}[$__rate_interval])) or vector(0)) / sum(rate(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__rate_interval]))",
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` | stats count() n | math n/300 as rate | fields rate",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "A",
+          "queryType": "stats"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "noValue": "0",
+          "unit": "reqps",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.5
+                "value": null,
+                "color": "text"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 2
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 4,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "timeFrom": "5m",
+      "hideTimeOverride": true,
       "gridPos": {
         "x": 8,
         "y": 1,
@@ -209,210 +346,267 @@
       }
     },
     {
+      "id": 55,
       "type": "stat",
-      "title": "Latency p95",
-      "description": "95th percentile of the time Traefik waited on the apps, over 5-minute windows.",
+      "title": "5xx · 5m",
+      "description": "5xx out of routed requests. No percentage without traffic. The global rule has different windows.",
       "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
       },
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=~\"${namespace:regex}-.+\"}[5m])))",
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` | stats count() Requests,count() if (DownstreamStatus:>=500 DownstreamStatus:<600) Errors | math Errors*100/Requests as Share | fields Share,Errors,Requests",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "A",
+          "queryType": "stats"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "noValue": "0",
+          "unit": "locale",
+          "noValue": "No traffic",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
+                "value": null,
+                "color": "text"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No traffic",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 5,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "timeFrom": "5m",
+      "hideTimeOverride": true,
       "gridPos": {
         "x": 12,
         "y": 1,
-        "w": 4,
+        "w": 6,
         "h": 4
       }
     },
     {
+      "id": 56,
       "type": "stat",
-      "title": "Public",
-      "description": "Requests per second on the tunnel entrypoint, the internet's way in (all apps).",
+      "title": "Duration · 30m",
+      "description": "Routed durations in ms. Below 20 valid samples use the maximum instead of p95.",
       "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
       },
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
           },
-          "expr": "sum(rate(traefik_entrypoint_requests_total{entrypoint=\"tunnel\"}[$__rate_interval]))",
-          "legendFormat": "",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` | math Duration / 1e6 as ms | stats count(ms) samples,quantile(0.95,ms) p95 | filter samples:>=20 | fields p95",
+          "legendFormat": "p95",
+          "refId": "A",
+          "queryType": "stats"
         },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 6,
-      "gridPos": {
-        "x": 16,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Private",
-      "description": "Requests per second on websecure, the tailnet's way in (all apps).",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
           },
-          "expr": "sum(rate(traefik_entrypoint_requests_total{entrypoint=\"websecure\"}[$__rate_interval]))",
-          "legendFormat": "",
-          "refId": "A"
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` | math Duration / 1e6 as ms | stats count(ms) samples,max(ms) peak | filter samples:<20 | fields peak",
+          "legendFormat": "Max",
+          "refId": "B",
+          "queryType": "stats"
+        },
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` | math Duration / 1e6 as ms | stats count(ms) samples",
+          "legendFormat": "Samples",
+          "refId": "C",
+          "queryType": "stats"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
-          "noValue": "0",
+          "unit": "suffix:ms",
+          "noValue": "No durations",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No durations",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Samples"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 7,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "timeFrom": "30m",
+      "hideTimeOverride": true,
       "gridPos": {
-        "x": 20,
+        "x": 18,
         "y": 1,
-        "w": 4,
+        "w": 6,
         "h": 4
       }
     },
     {
-      "id": 8,
+      "id": 202,
       "type": "row",
-      "title": "Per app",
-      "collapsed": false,
+      "title": "Why now   /   3% in both windows, at least 20 errors in six hours",
       "gridPos": {
         "x": 0,
         "y": 5,
         "w": 24,
         "h": 1
       },
+      "collapsed": false,
       "panels": []
     },
     {
+      "id": 57,
       "type": "table",
-      "title": "Each app over the window",
-      "description": "Requests, server errors and p95 for each app across the selected range, busiest first.",
+      "title": "Traffic, failures and burn multiple",
+      "description": "Service counters include historical aliases. Burn is the 5xx fraction divided by 0.005. Click a journey to isolate its host.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -423,8 +617,8 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (namespace) (label_replace(increase(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__range]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\"))",
-          "legendFormat": "",
+          "expr": "WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) n",
+          "legendFormat": "30m Total",
           "refId": "A",
           "instant": true,
           "range": false,
@@ -435,8 +629,8 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (namespace) (label_replace(increase(traefik_service_requests_total{service=~\"${namespace:regex}-.+\", code=~\"5..\"}[$__range]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\"))",
-          "legendFormat": "",
+          "expr": "WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) e",
+          "legendFormat": "30m 5xx",
           "refId": "B",
           "instant": true,
           "range": false,
@@ -447,14 +641,309 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "histogram_quantile(0.95, sum by (namespace, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~\"${namespace:regex}-.+\"}[$__range]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\")))",
-          "legendFormat": "",
+          "expr": "WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) p*100",
+          "legendFormat": "30m Share",
           "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30m])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) p/0.005",
+          "legendFormat": "30m Burn",
+          "refId": "D",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) n",
+          "legendFormat": "6h Total",
+          "refId": "E",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) e",
+          "legendFormat": "6h 5xx",
+          "refId": "F",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) p*100",
+          "legendFormat": "6h Share",
+          "refId": "G",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[6h])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) p/0.005",
+          "legendFormat": "6h Burn",
+          "refId": "H",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "(\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-api\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-mobile\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-web\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"jterrazz-web\")\n)",
+          "legendFormat": "Missing",
+          "refId": "I",
           "instant": true,
           "range": false,
           "format": "table"
         }
       ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "No traffic",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No traffic",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 0,
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "journey"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open host",
+                    "url": "/d/host-ingress?var-namespace=${__data.fields.namespace}&var-host=${__data.fields.host}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Workload",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Better Stack",
+                    "url": "https://uptime.betterstack.com/team",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 195
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "namespace"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "host"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/Share$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "text"
+                    },
+                    {
+                      "value": 3.00001,
+                      "color": "orange"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/Burn$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "text"
+                    },
+                    {
+                      "value": 6.00001,
+                      "color": "orange"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "suffix:×"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Missing"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "text"
+                    },
+                    {
+                      "value": 1,
+                      "color": "orange"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
       "transformations": [
         {
           "id": "merge",
@@ -464,32 +953,102 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true
+              "Time": true,
+              "__name__": true
             },
             "renameByName": {
-              "namespace": "app",
-              "Value #A": "requests",
-              "Value #B": "5xx",
-              "Value #C": "p95"
-            }
+              "Value #A": "30m Total",
+              "Value #B": "30m 5xx",
+              "Value #C": "30m Share",
+              "Value #D": "30m Burn",
+              "Value #E": "6h Total",
+              "Value #F": "6h 5xx",
+              "Value #G": "6h Share",
+              "Value #H": "6h Burn",
+              "Value #I": "Missing"
+            },
+            "indexByName": {}
           }
+        }
+      ],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
         },
         {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "requests",
-                "desc": true
-              }
-            ]
-          }
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 7
+      }
+    },
+    {
+      "id": 58,
+      "type": "table",
+      "title": "Response and origin · 5xx",
+      "description": "Compare the downstream code to the origin. Zero or missing origin is unattributed. Inspect the workload before blaming the proxy.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` | stats by (DownstreamStatus,OriginStatus) count() if (DownstreamStatus:>=500 DownstreamStatus:<600) failures | filter failures:>0 | sort by (failures desc)",
+          "legendFormat": "",
+          "refId": "A",
+          "queryType": "stats"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "Nothing here",
+          "unit": "locale",
+          "noValue": "No 5xx observed",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No 5xx observed",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
           "custom": {
             "align": "auto"
           }
@@ -498,12 +1057,1473 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "requests"
+              "options": "Failures"
             },
             "properties": [
               {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "text"
+                    },
+                    {
+                      "value": 1,
+                      "color": "orange"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Origin"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Unspecified",
+                        "color": "#89939f"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "DownstreamStatus": "Response",
+              "OriginStatus": "Origin",
+              "failures": "Failures"
+            },
+            "indexByName": {}
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 6,
+        "h": 9
+      }
+    },
+    {
+      "id": 59,
+      "type": "logs",
+      "title": "Latest 5xx · safe paths",
+      "description": "Last 50 selected failures. With no failures the count uses the last observation time. Paths use a fixed vocabulary. Open the workload within 15 min of the event.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` DownstreamStatus:>=500 DownstreamStatus:<600 | format \"other\" as route | format if (RequestPath:=\"/\") \"/\" as route | format if (RequestPath:~\"^/articles(/|$)\") \"/articles\" as route | format if (RequestPath:~\"^/events(/|$)\") \"/events\" as route | format if (RequestPath:~\"^/api(/|$)\") \"/api\" as route | format if (RequestPath:~\"^/indicators(/|$)\") \"/indicators\" as route | format if (RequestPath:~\"^/search(/|$)\") \"/search\" as route | format if (RequestPath:~\"^/blog(/|$)\") \"/blog\" as route | format if (RequestPath:~\"^/docs(/|$)\") \"/docs\" as route | format if (RequestPath:~\"^/news(/|$)\") \"/news\" as route | format if (RequestPath:~\"^/_astro(/|$)\") \"/_astro\" as route | format if (RequestPath:~\"^/assets(/|$)\") \"/assets\" as route | format if (RequestPath:~\"^/login(/|$)\") \"/login\" as route | format if (RequestPath:~\"^/health(/|$)\") \"/health\" as route | format if (RequestPath:~\"^/ready(/|$)\") \"/ready\" as route | format if (RequestPath:~\"^/robots.txt(/|$)\") \"/robots.txt\" as route | format if (RequestPath:~\"^/favicon.ico(/|$)\") \"/favicon.ico\" as route | format if (RequestPath:~\"^/sitemap.xml(/|$)\") \"/sitemap.xml\" as route | format if (RequestPath:~\"^/articles/([a-fA-F0-9-]{36}|[0-9]+)(/|$)\") \"/articles/:id\" as route | format if (RequestPath:~\"^/events/([a-fA-F0-9-]{36}|[0-9]+)(/|$)\") \"/events/:id\" as route | format if (RequestPath:~\"^/api/articles/([a-fA-F0-9-]{36}|[0-9]+)(/|$)\") \"/api/articles/:id\" as route | format if (RequestPath:~\"^/api/events/([a-fA-F0-9-]{36}|[0-9]+)(/|$)\") \"/api/events/:id\" as route | fields _time,RequestHost,route,RequestMethod,DownstreamStatus,OriginStatus,KubernetesIngressRouteNamespace,Duration | format if (OriginStatus:=0) \"Unspecified\" as OriginStatus | format \"<DownstreamStatus>  origin <OriginStatus>  <RequestMethod>  <RequestHost>  <route>\" as _msg | fields _time,_msg,KubernetesIngressRouteNamespace | union ({k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` | stats count() n,count() if (DownstreamStatus:>=500 DownstreamStatus:<600) bad,max(_time) as last | filter bad:=0 | format \"No 5xx among <n> routed responses\" as _msg | format if (n:=0) \"No routed requests observed\" as _msg | format \"<last>\" as _time | format if (n:=0) \"${__to:date:iso}\" as _time | fields _time,_msg)",
+          "legendFormat": "",
+          "maxLines": 50,
+          "refId": "A",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No 5xx observed",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No 5xx observed",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLogLevel": false,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "prettifyLogMessage": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": false,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 13,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "id": 67,
+      "type": "table",
+      "title": "Open Workload · ±15 min",
+      "description": "Click the local time of a response to centre the workload on that event.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` DownstreamStatus:>=500 DownstreamStatus:<600 | stats by (_time,KubernetesIngressRouteNamespace) count() n | sort by (_time desc) | limit 50 | math floor(_time/1e6) as epoch | fields _time,KubernetesIngressRouteNamespace,epoch",
+          "legendFormat": "",
+          "refId": "A",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "No 5xx observed",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No 5xx observed",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Local time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:HH:mm:ss.SSS"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Workload ±15 min",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.Namespace}&time=${__value.raw}&time.window=1800000",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 168
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "_time": true
+            },
+            "renameByName": {
+              "KubernetesIngressRouteNamespace": "Namespace",
+              "epoch": "Local time"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Local time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 13,
+        "w": 6,
+        "h": 9
+      }
+    },
+    {
+      "id": 203,
+      "type": "row",
+      "title": "Rolling 30 days   /   99.5% without 5xx   ·   check external availability in Better Stack",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 51,
+      "type": "table",
+      "title": "Success by journey",
+      "description": "30 days of observed requests, not minutes of availability. Missing counters or scrape gaps make this partial. Check external monitors separately.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "label_match((WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) n),\"journey\",\"${journey:regex}\")",
+          "legendFormat": "Requests",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "label_match((WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) e),\"journey\",\"${journey:regex}\")",
+          "legendFormat": "5xx",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "label_match((WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) 100*(1-p)),\"journey\",\"${journey:regex}\")",
+          "legendFormat": "Success",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 0,
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "journey"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open host",
+                    "url": "/d/host-ingress?var-namespace=${__data.fields.namespace}&var-host=${__data.fields.host}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Workload",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Better Stack",
+                    "url": "https://uptime.betterstack.com/team",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 195
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "namespace"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "host"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Success"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 99.5,
+                      "color": "text"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
                 "id": "decimals",
-                "value": 0
+                "value": 4
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value #B": "5xx",
+              "Value #C": "Success"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "journey",
+                "desc": false
+              }
+            ]
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 14,
+        "h": 7
+      }
+    },
+    {
+      "id": 52,
+      "type": "table",
+      "title": "Remaining budget",
+      "description": "Signed share of the 0.5% error allowance. A negative value is an overrun. Excludes cache hits and calls between pods.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "label_match((WITH (n=(label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")), e=((label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-api\",\"namespace\",\"signews-api-prod\",\"host\",\"signews.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-mobile\",\"namespace\",\"signews-api-prod\",\"host\",\"signews-next.jterrazz.com\") or label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"signews-web\",\"namespace\",\"signews-web-prod\",\"host\",\"sig.news\") or label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])),\"journey\",\"jterrazz-web\",\"namespace\",\"jterrazz-web-prod\",\"host\",\"www.jterrazz.com\")) or 0*n), p=e/(n>0)) 100*(1-p/0.005)),\"journey\",\"${journey:regex}\")",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "journey"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open host",
+                    "url": "/d/host-ingress?var-namespace=${__data.fields.namespace}&var-host=${__data.fields.host}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Workload",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.namespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Better Stack",
+                    "url": "https://uptime.betterstack.com/team",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 195
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "namespace"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "host"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Remaining"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 0,
+                      "color": "#5794F2"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "Value": "Remaining"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "journey",
+                "desc": false
+              }
+            ]
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 14,
+        "y": 23,
+        "w": 10,
+        "h": 7
+      }
+    },
+    {
+      "id": 60,
+      "type": "stat",
+      "title": "Observed scrape minutes · 30d",
+      "description": "Out of 43,200. Missing samples are not proof of downtime.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "sum_over_time((max(up{namespace=\"kube-system\",pod=~\"traefik-.+\"}))[30d:1m])",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#89939f"
+              },
+              {
+                "value": 43200,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 7,
+        "h": 4
+      }
+    },
+    {
+      "id": 61,
+      "type": "stat",
+      "title": "Counter coverage · 30d",
+      "description": "First observed sample must reach the start of the window within two minutes. Any missing Traefik scrapes also make the budget partial.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "(min by(journey)(label_match((label_set(min(tfirst_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-api\") or label_set(min(tfirst_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-mobile\") or label_set(min(tfirst_over_time(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"signews-web\") or label_set(min(tfirst_over_time(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30d])),\"journey\",\"jterrazz-web\")),\"journey\",\"${journey:regex}\")) > bool (time()-2592000+120)) + scalar((sum_over_time((max(up{namespace=\"kube-system\",pod=~\"traefik-.+\"}))[30d:1m])) < bool 43200)",
+          "legendFormat": "{{journey}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "At start",
+                  "color": "text"
+                },
+                "1": {
+                  "text": "Partial",
+                  "color": "#89939f"
+                },
+                "2": {
+                  "text": "Partial",
+                  "color": "#89939f"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 7,
+        "y": 30,
+        "w": 17,
+        "h": 4
+      }
+    },
+    {
+      "id": 204,
+      "type": "row",
+      "title": "Traffic   /   entry points include requests without a route",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 62,
+      "type": "timeseries",
+      "title": "Global entry points",
+      "description": "Public tunnel and private TLS entry points, requests per second. No namespace filter.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "sum by(entrypoint)(rate(traefik_entrypoint_requests_total{entrypoint=~\"tunnel|websecure\"}[5m]))",
+          "legendFormat": "{{entrypoint}}",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "websecure"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 9,
+        "h": 12
+      }
+    },
+    {
+      "id": 63,
+      "type": "timeseries",
+      "title": "Routed responses · 5 min",
+      "description": "Selected responses per namespace and code. Last interval partial. Violet 4xx, orange 5xx.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` | stats by (KubernetesIngressRouteNamespace,DownstreamStatus) count() n",
+          "legendFormat": "{{KubernetesIngressRouteNamespace}} · {{DownstreamStatus}}",
+          "refId": "A",
+          "queryType": "statsRange"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 65,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "barAlignment": -1
+          },
+          "links": [
+            {
+              "title": "Workload",
+              "url": "/d/host-workload?var-namespace=${__field.labels.KubernetesIngressRouteNamespace}&from=${__from}&to=${__to}",
+              "targetBlank": false
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ · [123][0-9][0-9]$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ · 4[0-9][0-9]$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ · 5[0-9][0-9]$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "width": 385,
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Total",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "interval": "5m",
+      "gridPos": {
+        "x": 9,
+        "y": 35,
+        "w": 15,
+        "h": 12
+      }
+    },
+    {
+      "id": 64,
+      "type": "table",
+      "title": "Safe paths · top 15 by failures, then traffic",
+      "description": "Known prefixes only. Below 20 durations the maximum replaces p95. Click a host for the workload.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:* KubernetesIngressRouteNamespace:~\"^${namespace:regex}$\" entryPointName:~\"^${entrypoint:regex}$\" RequestHost:~`^${host:regex}$` | format \"other\" as route | format if (RequestPath:=\"/\") \"/\" as route | format if (RequestPath:~\"^/articles(/|$)\") \"/articles\" as route | format if (RequestPath:~\"^/events(/|$)\") \"/events\" as route | format if (RequestPath:~\"^/api(/|$)\") \"/api\" as route | format if (RequestPath:~\"^/indicators(/|$)\") \"/indicators\" as route | format if (RequestPath:~\"^/search(/|$)\") \"/search\" as route | format if (RequestPath:~\"^/blog(/|$)\") \"/blog\" as route | format if (RequestPath:~\"^/docs(/|$)\") \"/docs\" as route | format if (RequestPath:~\"^/news(/|$)\") \"/news\" as route | format if (RequestPath:~\"^/_astro(/|$)\") \"/_astro\" as route | format if (RequestPath:~\"^/assets(/|$)\") \"/assets\" as route | format if (RequestPath:~\"^/login(/|$)\") \"/login\" as route | format if (RequestPath:~\"^/health(/|$)\") \"/health\" as route | format if (RequestPath:~\"^/ready(/|$)\") \"/ready\" as route | format if (RequestPath:~\"^/robots.txt(/|$)\") \"/robots.txt\" as route | format if (RequestPath:~\"^/favicon.ico(/|$)\") \"/favicon.ico\" as route | format if (RequestPath:~\"^/sitemap.xml(/|$)\") \"/sitemap.xml\" as route | format if (RequestPath:~\"^/articles/([a-fA-F0-9-]{36}|[0-9]+)(/|$)\") \"/articles/:id\" as route | format if (RequestPath:~\"^/events/([a-fA-F0-9-]{36}|[0-9]+)(/|$)\") \"/events/:id\" as route | format if (RequestPath:~\"^/api/articles/([a-fA-F0-9-]{36}|[0-9]+)(/|$)\") \"/api/articles/:id\" as route | format if (RequestPath:~\"^/api/events/([a-fA-F0-9-]{36}|[0-9]+)(/|$)\") \"/api/events/:id\" as route | fields _time,RequestHost,route,RequestMethod,DownstreamStatus,OriginStatus,KubernetesIngressRouteNamespace,Duration | math Duration / 1e6 as ms | stats by (RequestHost,route,KubernetesIngressRouteNamespace) count() requests,count() if (DownstreamStatus:=404) missing,count() if (DownstreamStatus:>=500 DownstreamStatus:<600) failures,count(ms) samples,quantile(0.5,ms) median,quantile(0.95,ms) tail,max(ms) peak | sort by (failures desc, requests desc) | limit 15 | format if (samples:<20) \"\" as tail | format if (samples:>=20) \"\" as peak",
+          "legendFormat": "",
+          "refId": "A",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "—",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "KubernetesIngressRouteNamespace"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(p50|p95|Max)$/"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix:ms"
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
               }
             ]
           },
@@ -514,17 +2534,9 @@
             },
             "properties": [
               {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "noValue",
-                "value": "0"
-              },
-              {
-                "id": "custom.cellOptions",
+                "id": "color",
                 "value": {
-                  "type": "color-text"
+                  "mode": "thresholds"
                 }
               },
               {
@@ -533,14 +2545,20 @@
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "text",
-                      "value": null
+                      "value": null,
+                      "color": "text"
                     },
                     {
-                      "color": "red",
-                      "value": 1
+                      "value": 1,
+                      "color": "orange"
                     }
                   ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
                 }
               }
             ]
@@ -548,38 +2566,22 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "p95"
+              "options": "Host"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "s"
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Workload",
+                    "url": "/d/host-workload?var-namespace=${__data.fields.KubernetesIngressRouteNamespace}&from=${__from}&to=${__to}",
+                    "targetBlank": false
+                  }
+                ]
               },
               {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-text"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "text",
-                      "value": null
-                    },
-                    {
-                      "color": "orange",
-                      "value": 1
-                    },
-                    {
-                      "color": "red",
-                      "value": 3
-                    }
-                  ]
-                }
+                "id": "custom.width",
+                "value": 320
               }
             ]
           }
@@ -592,451 +2594,357 @@
           "show": false
         }
       },
-      "id": 9,
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "RequestHost": "Host",
+              "route": "Path",
+              "missing": "404",
+              "failures": "5xx",
+              "median": "p50",
+              "tail": "p95",
+              "peak": "Max",
+              "requests": "Requests",
+              "samples": "Samples"
+            },
+            "indexByName": {
+              "RequestHost": 0,
+              "route": 1,
+              "requests": 2,
+              "missing": 3,
+              "failures": 4,
+              "samples": 5,
+              "median": 6,
+              "tail": 7,
+              "peak": 8
+            }
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 47,
         "w": 24,
-        "h": 9
+        "h": 19
       }
     },
     {
-      "type": "timeseries",
-      "title": "Requests by app",
-      "description": "Requests per second, stacked by app.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "sum by (namespace) (label_replace(rate(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__rate_interval]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\"))",
-          "legendFormat": "{{namespace}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 10,
-      "gridPos": {
-        "x": 0,
-        "y": 15,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Server errors by app",
-      "description": "5xx per 5 minutes by app; any bar is a failed request.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "sum by (namespace) (label_replace(increase(traefik_service_requests_total{service=~\"${namespace:regex}-.+\", code=~\"5..\"}[5m]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\")) > 0",
-          "legendFormat": "{{namespace}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 70,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0,
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "interval": "5m",
-      "id": 11,
-      "gridPos": {
-        "x": 12,
-        "y": 15,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Latency p95 by app",
-      "description": "95th percentile per app over 5-minute windows. Streamed answers sit high by design.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "histogram_quantile(0.95, sum by (namespace, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~\"${namespace:regex}-.+\"}[5m]), \"namespace\", \"$1\", \"service\", \"^(${namespace:regex})-.*\")))",
-          "legendFormat": "{{namespace}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "interval": "5m",
-      "id": 12,
-      "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Responses by status",
-      "description": "Responses per second by status code across the selected apps.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "sum by (code) (rate(traefik_service_requests_total{service=~\"${namespace:regex}-.+\"}[$__rate_interval]))",
-          "legendFormat": "{{code}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 13,
-      "gridPos": {
-        "x": 12,
-        "y": 23,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "id": 14,
+      "id": 205,
       "type": "row",
-      "title": "Paths",
-      "collapsed": false,
+      "title": "Tunnel and TLS   /   public TLS terminates at Cloudflare",
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 66,
         "w": 24,
         "h": 1
       },
+      "collapsed": false,
       "panels": []
     },
     {
-      "type": "table",
-      "title": "Server errors by path",
-      "description": "Routes that answered 5xx over the range, by app, ids folded into :id. From Traefik's access lines.",
+      "id": 65,
+      "type": "stat",
+      "title": "Tunnel · ready",
+      "description": "Critical after 5 min of failed readiness. Consult the external monitor.",
       "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
+        "type": "prometheus",
+        "uid": "victoria-metrics"
       },
       "targets": [
         {
           "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
+            "type": "prometheus",
+            "uid": "victoria-metrics"
           },
-          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:~\"${namespace:regex}\" | replace_regexp (\"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\", \":id\") at RequestPath | filter DownstreamStatus:>=500 | stats by (KubernetesIngressRouteNamespace, RequestPath, DownstreamStatus) count() requests",
-          "queryType": "stats",
-          "refId": "A"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns",
-            "valueLabel": "__name__"
-          }
-        },
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "KubernetesIngressRouteNamespace": 0,
-              "RequestPath": 1,
-              "DownstreamStatus": 2,
-              "requests": 3
-            },
-            "renameByName": {
-              "KubernetesIngressRouteNamespace": "app",
-              "RequestPath": "path",
-              "DownstreamStatus": "status",
-              "_msg": "message",
-              "src": "source"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "requests",
-                "desc": true
-              }
-            ]
-          }
+          "expr": "WITH (s=min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"cloudflared\",check=\"tunnel-connected\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180)), f=max by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_firing{unit=\"cloudflared\",check=\"tunnel-connected\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) (1-s) * (1+(label_match(s,\"level\",\"service\")*0+1 or 0*s) + (f or 0*s) + (label_match(f,\"severity\",\"critical\") or 0*s))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "No server error",
-          "custom": {
-            "align": "auto"
-          }
+          "unit": "none",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Passed",
+                  "color": "text"
+                },
+                "1": {
+                  "text": "Detail failed",
+                  "color": "#F5B977"
+                },
+                "2": {
+                  "text": "Pending",
+                  "color": "orange"
+                },
+                "3": {
+                  "text": "Warning",
+                  "color": "orange"
+                },
+                "4": {
+                  "text": "Critical",
+                  "color": "red"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
-        }
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 15,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 0,
-        "y": 32,
-        "w": 12,
-        "h": 10
+        "y": 67,
+        "w": 5,
+        "h": 8
       }
     },
     {
-      "type": "table",
-      "title": "Slowest routes",
-      "description": "95th percentile per app and route over the range, for routes hit at least five times.",
+      "id": 41,
+      "type": "bargauge",
+      "title": "Issued certificates",
+      "description": "Days to expiry. Below 14 days for 1h warns. Check cert-manager and its issuer.",
       "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
+        "type": "prometheus",
+        "uid": "victoria-metrics"
       },
       "targets": [
         {
           "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
+            "type": "prometheus",
+            "uid": "victoria-metrics"
           },
-          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:~\"${namespace:regex}\" | replace_regexp (\"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\", \":id\") at RequestPath | math Duration / 1e9 as seconds | stats by (KubernetesIngressRouteNamespace, RequestPath) quantile(0.95, seconds) p95, count() requests | filter requests:>=5",
-          "queryType": "stats",
-          "refId": "A"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns",
-            "valueLabel": "__name__"
-          }
-        },
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "KubernetesIngressRouteNamespace": 0,
-              "RequestPath": 1,
-              "p95": 2,
-              "requests": 3
-            },
-            "renameByName": {
-              "KubernetesIngressRouteNamespace": "app",
-              "RequestPath": "path",
-              "DownstreamStatus": "status",
-              "_msg": "message",
-              "src": "source"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "p95",
-                "desc": true
-              }
-            ]
-          }
+          "expr": "min by (namespace, name) ((certmanager_certificate_expiration_timestamp_seconds - time()) / 86400)",
+          "legendFormat": "{{name}}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "Nothing here",
+          "unit": "suffix:d",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "orange"
+              },
+              {
+                "value": 14,
+                "color": "#5794F2"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "min": 0,
+          "max": 90
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Certificate runbook",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-certificate-expiring",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 5,
+        "y": 67,
+        "w": 9,
+        "h": 8
+      }
+    },
+    {
+      "id": 66,
+      "type": "table",
+      "title": "Loaded at Traefik",
+      "description": "Compare private names to the issued list separately. Probe is a diagnostic only.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "min by(cn)((traefik_tls_certs_not_after-time())/86400)",
+          "legendFormat": "Days",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max(WITH (s=min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"traefik\",check=\"served-certificates\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180)), f=max by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_firing{unit=\"traefik\",check=\"served-certificates\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) (1-s) * (1+(label_match(s,\"level\",\"service\")*0+1 or 0*s) + (f or 0*s) + (label_match(f,\"severity\",\"critical\") or 0*s)))",
+          "legendFormat": "Probe",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "—",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
           "custom": {
             "align": "auto"
           }
@@ -1045,12 +2953,78 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "p95"
+              "options": "Days"
             },
             "properties": [
               {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 14,
+                      "color": "text"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
                 "id": "unit",
-                "value": "s"
+                "value": "suffix:d"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Probe"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Passed",
+                        "color": "text"
+                      },
+                      "1": {
+                        "text": "Detail failed",
+                        "color": "#F5B977"
+                      },
+                      "2": {
+                        "text": "Pending",
+                        "color": "orange"
+                      },
+                      "3": {
+                        "text": "Warning",
+                        "color": "orange"
+                      },
+                      "4": {
+                        "text": "Critical",
+                        "color": "red"
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -1063,124 +3037,7 @@
           "show": false
         }
       },
-      "id": 16,
-      "gridPos": {
-        "x": 12,
-        "y": 32,
-        "w": 12,
-        "h": 10
-      }
-    },
-    {
-      "type": "row",
-      "title": "Retired hosts",
-      "collapsed": false,
-      "id": 17,
-      "gridPos": {
-        "x": 0,
-        "y": 42,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "table",
-      "title": "Requests on each retired host, last 7 days",
-      "description": "The route includes its namespace so staging and production count separately. Keep the old host until it has received no requests for seven consecutive days. This panel always shows the last seven days.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "sum by (route) (label_replace(increase(traefik_router_requests_total{router=~\".+-retired-.+\"}[7d]), \"route\", \"$1\", \"router\", \"^(.+-retired-[a-z0-9-]+)-[0-9a-f]{20}@kubernetescrd$\"))",
-          "format": "table",
-          "instant": true,
-          "refId": "A"
-        }
-      ],
       "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "renameByName": {
-              "Value": "requests (7 d)"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "requests (7 d)",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "noValue": "No request on a retired host",
-          "custom": {
-            "align": "auto"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
-        }
-      },
-      "id": 18,
-      "gridPos": {
-        "x": 0,
-        "y": 43,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "table",
-      "title": "Last request on each retired host",
-      "description": "From Traefik's access lines (90 days): which retired host was still called over the range, how often, and when last. No caller is kept (ADR-027).",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
-          },
-          "expr": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteName:~\"-retired-\" | stats by (RequestHost) count() requests, max(_time) last_request",
-          "queryType": "stats",
-          "refId": "A"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns",
-            "valueLabel": "__name__"
-          }
-        },
         {
           "id": "merge",
           "options": {}
@@ -1189,191 +3046,45 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "RequestHost": 0,
-              "requests": 1,
-              "last_request": 2
+              "Time": true,
+              "__name__": true
             },
             "renameByName": {
-              "RequestHost": "host",
-              "last_request": "last request"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "requests",
-                "desc": true
-              }
-            ]
+              "Value #A": "Days",
+              "Value #B": "Probe"
+            },
+            "indexByName": {}
           }
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "No request on a retired host",
-          "custom": {
-            "align": "auto"
-          }
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
         },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-capability=networking&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Studio OS",
+          "url": "https://os.internal.jterrazz.com",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-ingress?from=now-6h&to=now",
+          "targetBlank": false
         }
-      },
-      "id": 19,
+      ],
       "gridPos": {
-        "x": 12,
-        "y": 43,
-        "w": 12,
+        "x": 14,
+        "y": 67,
+        "w": 10,
         "h": 8
       }
-    },
-    {
-      "id": 50,
-      "title": "Public request budget burning",
-      "description": "One when both windows exceed the rate and volume guard.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 51,
-        "h": 7,
-        "w": 24
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "WITH (\n  longTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortTotal = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30m])), \"journey\", \"jterrazz-web\")\n),\n  longErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[6h])), \"journey\", \"jterrazz-web\")\n),\n  shortErrors = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30m])), \"journey\", \"jterrazz-web\")\n)\n)\n((longErrors or 0 * longTotal) / clamp_min(longTotal, 1) > bool 0.03)\n* ((shortErrors or 0 * shortTotal) / clamp_min(shortTotal, 1) > bool 0.03)\n* ((longErrors or 0 * longTotal) >= bool 20)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "legendFormat": "{{journey}}",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 51,
-      "title": "Successful requests over thirty days",
-      "description": "Share of non-5xx responses at Traefik. Goal 99.5 percent. Unknown without traffic.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 58,
-        "h": 7,
-        "w": 24
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "1 - (WITH (requests = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"jterrazz-web\")\n), failures = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"jterrazz-web\")\n))\n((failures or 0 * requests) / (requests > 0)))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "legendFormat": "{{journey}}",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 52,
-      "title": "Remaining request budget",
-      "description": "Fraction of the 0.5 percent budget left. Negative means exhausted.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 65,
-        "h": 7,
-        "w": 24
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "1 - (WITH (requests = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[30d])), \"journey\", \"jterrazz-web\")\n), failures = (\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-api\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-mobile\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"signews-web\") or\n  label_set(sum(increase(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\",code=~\"5..\"}[30d])), \"journey\", \"jterrazz-web\")\n))\n((failures or 0 * requests) / (requests > 0))) / 0.005",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "legendFormat": "{{journey}}",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 53,
-      "title": "Public route metrics missing",
-      "description": "One when an expected public journey has no series.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 72,
-        "h": 7,
-        "w": 24
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "(\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(0|api|public)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-api\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-api-prod-signews-api-(1|api-next|public-next)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-mobile\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"signews-web-prod-signews-web-(0|web)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"signews-web\") or\n  label_set((absent_over_time(traefik_service_requests_total{service=~\"jterrazz-web-prod-jterrazz-web-(0|www)-[0-9a-f]{20}@kubernetescrd\"}[15m]) or vector(0)), \"journey\", \"jterrazz-web\")\n)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "legendFormat": "{{journey}}",
-          "range": true
-        }
-      ]
     }
   ],
   "refresh": "1m",
@@ -1383,26 +3094,113 @@
       {
         "name": "namespace",
         "label": "Namespace",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
         "type": "query",
+        "query": {
+          "query": "label_values(kube_namespace_labels, namespace)",
+          "refId": "namespace"
+        },
+        "definition": "label_values(kube_namespace_labels, namespace)",
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
         "datasource": {
           "type": "prometheus",
           "uid": "victoria-metrics"
         },
+        "allValue": ".*"
+      },
+      {
+        "name": "entrypoint",
+        "label": "Entrypoint",
         "multi": true,
         "includeAll": true,
-        "allValue": null,
-        "query": {
-          "query": "label_values(kube_namespace_labels, namespace)",
-          "refId": "ns"
-        },
-        "definition": "label_values(kube_namespace_labels, namespace)",
-        "regex": "",
-        "refresh": 2,
-        "sort": 1,
         "current": {
           "text": "All",
           "value": "$__all"
-        }
+        },
+        "type": "custom",
+        "query": "tunnel,websecure",
+        "options": [
+          {
+            "text": "tunnel",
+            "value": "tunnel",
+            "selected": false
+          },
+          {
+            "text": "websecure",
+            "value": "websecure",
+            "selected": false
+          }
+        ],
+        "allValue": ".*"
+      },
+      {
+        "name": "host",
+        "label": "Host",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "type": "query",
+        "query": {
+          "type": "fieldValue",
+          "field": "RequestHost",
+          "query": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:*",
+          "limit": 250,
+          "refId": "host"
+        },
+        "definition": "{k8s.namespace.name=\"kube-system\"} KubernetesIngressRouteNamespace:*",
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+        },
+        "allValue": ".*"
+      },
+      {
+        "name": "journey",
+        "label": "Journey",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "type": "custom",
+        "query": "signews-api,signews-mobile,signews-web,jterrazz-web",
+        "options": [
+          {
+            "text": "signews-api",
+            "value": "signews-api",
+            "selected": false
+          },
+          {
+            "text": "signews-mobile",
+            "value": "signews-mobile",
+            "selected": false
+          },
+          {
+            "text": "signews-web",
+            "value": "signews-web",
+            "selected": false
+          },
+          {
+            "text": "jterrazz-web",
+            "value": "jterrazz-web",
+            "selected": false
+          }
+        ],
+        "allValue": ".*"
       }
     ]
   },
@@ -1416,7 +3214,7 @@
         },
         "enable": true,
         "hide": true,
-        "iconColor": "rgba(0, 211, 255, 1)",
+        "iconColor": "#5794F2",
         "name": "Annotations & Alerts",
         "type": "dashboard"
       }
@@ -1426,5 +3224,5 @@
     "from": "now-6h",
     "to": "now"
   },
-  "timezone": "browser"
+  "timezone": "Europe/Paris"
 }

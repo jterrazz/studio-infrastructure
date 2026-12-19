@@ -1,25 +1,26 @@
 {
-  "description": "The one machine everything runs on, an OrbStack VM: is it the bottleneck, and is anything about to run out? Open it when every app is slow at once, or a disk, export or snapshot alert fires.",
-  "editable": true,
+  "description": "Can the Mac and Linux VM continue to serve and protect data? UPS, automatic shutdown and temperature have no telemetry. Open Better Stack from another network after a power cut.",
+  "editable": false,
   "graphTooltip": 1,
   "panels": [
     {
-      "id": 1,
+      "id": 201,
       "type": "row",
-      "title": "Is the machine healthy?",
-      "collapsed": false,
+      "title": "Headroom   /   Mac and VM free space are not additive",
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
         "h": 1
       },
+      "collapsed": false,
       "panels": []
     },
     {
+      "id": 6,
       "type": "stat",
-      "title": "CPU",
-      "description": "Share of all cores busy (every mode but idle).",
+      "title": "Mac free",
+      "description": "Space visible at /mnt/mac through virtiofs. Critical below 10% for 15 min. Inspect shared volumes and exports.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -30,337 +31,395 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))",
+          "expr": "min(node_filesystem_avail_bytes{mountpoint=\"/mnt/mac\"} / node_filesystem_size_bytes{mountpoint=\"/mnt/mac\"})",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "100 * (min(node_filesystem_avail_bytes{mountpoint=\"/mnt/mac\"} / node_filesystem_size_bytes{mountpoint=\"/mnt/mac\"})) and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180))",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "noValue": "0",
+          "unit": "percent",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "red"
               },
               {
-                "color": "orange",
-                "value": 0.7
-              },
-              {
-                "color": "red",
-                "value": 0.9
+                "value": 10,
+                "color": "text"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 2,
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Cluster",
+          "url": "/d/host-cluster?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Incident · 1h",
+          "url": "/d/host-node?from=now-1h&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Trend · 7d",
+          "url": "/d/host-node?from=now-7d&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-node?from=now-24h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 4,
+        "w": 6,
         "h": 4
       }
     },
     {
-      "type": "stat",
-      "title": "Memory",
-      "description": "MemTotal minus MemAvailable: what the kernel could not hand out without reclaiming.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "1 - max(node_memory_MemAvailable_bytes) / max(node_memory_MemTotal_bytes)",
-          "legendFormat": "",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.8
-              },
-              {
-                "color": "red",
-                "value": 0.9
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 3,
-      "gridPos": {
-        "x": 4,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Load per core",
-      "description": "5-minute load over the core count: above 1, work queues.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "max(node_load5) / count(count by (cpu) (node_cpu_seconds_total{mode=\"idle\"}))",
-          "legendFormat": "",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.8
-              },
-              {
-                "color": "red",
-                "value": 1.2
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          },
-          "decimals": 2
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 4,
-      "gridPos": {
-        "x": 8,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "VM disk",
-      "description": "The VM's own root: images, containerd, logs. Not where the data lives.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "1 - max(node_filesystem_avail_bytes{mountpoint=\"/\"}) / max(node_filesystem_size_bytes{mountpoint=\"/\"})",
-          "legendFormat": "",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.8
-              },
-              {
-                "color": "red",
-                "value": 0.9
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
       "id": 5,
+      "type": "stat",
+      "title": "VM free",
+      "description": "Free btrfs space at /. Critical below 10% for 15 min. Inspect images and k3s data.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "min(node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "100 * (min(node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})) and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180))",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 10,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Cluster",
+          "url": "/d/host-cluster?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Incident · 1h",
+          "url": "/d/host-node?from=now-1h&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Trend · 7d",
+          "url": "/d/host-node?from=now-7d&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-node?from=now-24h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "VM memory available",
+      "description": "Linux MemAvailable over total. Below 8% for 10 min inspect active workloads.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max(node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "100 * (max(node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180))",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "orange"
+              },
+              {
+                "value": 8,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Cluster",
+          "url": "/d/host-cluster?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Incident · 1h",
+          "url": "/d/host-node?from=now-1h&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Trend · 7d",
+          "url": "/d/host-node?from=now-7d&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-node?from=now-24h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 12,
         "y": 1,
-        "w": 4,
+        "w": 6,
         "h": 4
       }
     },
     {
+      "id": 16,
       "type": "stat",
-      "title": "Mac disk",
-      "description": "/mnt/mac, the Mac's disk, holds every volume and the backups: full, every database stops.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "1 - max(node_filesystem_avail_bytes{mountpoint=\"/mnt/mac\"}) / max(node_filesystem_size_bytes{mountpoint=\"/mnt/mac\"})",
-          "legendFormat": "",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.8
-              },
-              {
-                "color": "red",
-                "value": 0.9
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 6,
-      "gridPos": {
-        "x": 16,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Last export",
-      "description": "Time since a nightly export last succeeded for every volume (ADR-031); past 30 hours a night was missed or an export failed: read the studio-export unit's journal.",
+      "title": "Last complete export",
+      "description": "Hours since last complete export. Above 30h for 1h inspect the last attempt and individual volumes.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -372,136 +431,121 @@
             "uid": "victoria-metrics"
           },
           "expr": "time() - max(studio_export_last_success_timestamp_seconds)",
-          "legendFormat": "",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "noValue": "never",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 108000
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 16,
-      "gridPos": {
-        "x": 20,
-        "y": 1,
-        "w": 4,
-        "h": 2
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Last snapshot",
-      "description": "Time since the monthly cold snapshot last succeeded (ADR-024); past 36 days a first Sunday was missed.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "time() - max(studio_snapshot_last_success_timestamp_seconds)",
+          "expr": "(time() - max(studio_export_last_success_timestamp_seconds)) / 3600 and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180)) and on() (max(node_textfile_scrape_error)==0) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"host-metrics-fresh\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"textfile-readable\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1)",
           "legendFormat": "",
-          "refId": "A"
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "noValue": "never",
+          "unit": "suffix:h",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
               },
               {
-                "color": "red",
-                "value": 3110400
+                "value": 30.00001,
+                "color": "orange"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 7,
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Restore guide",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/docs/guides/back-up-and-restore.md",
+          "targetBlank": false
+        },
+        {
+          "title": "Export index",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-export-stale",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
-        "x": 20,
-        "y": 3,
-        "w": 4,
-        "h": 2
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
       }
     },
     {
-      "id": 8,
+      "id": 202,
       "type": "row",
-      "title": "CPU and memory",
-      "collapsed": false,
+      "title": "Measurement integrity   /   power and temperature unmeasured",
       "gridPos": {
         "x": 0,
         "y": 5,
         "w": 24,
         "h": 1
       },
+      "collapsed": false,
       "panels": []
     },
     {
-      "type": "timeseries",
-      "title": "CPU by mode",
-      "description": "Busy share of all cores by mode. Rising iowait means the disks, not the code, are the bottleneck.",
+      "id": 8,
+      "type": "stat",
+      "title": "Linux uptime",
+      "description": "Linux uptime in hours does not identify a power cut or its duration. Consult remote monitors.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -512,155 +556,268 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "sum by (mode) (rate(node_cpu_seconds_total{mode!=\"idle\"}[$__rate_interval])) / scalar(count(count by (cpu) (node_cpu_seconds_total{mode=\"idle\"})))",
-          "legendFormat": "{{mode}}",
-          "refId": "A"
+          "expr": "(time()-max(node_boot_time_seconds))/3600 and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          },
+          "unit": "suffix:h",
+          "noValue": "Source unavailable",
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 9,
-      "gridPos": {
-        "x": 0,
-        "y": 6,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Load per core",
-      "description": "Runnable and waiting tasks per core. Under the dashed line at 1 every task gets a core; above it, work queues.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "max(node_load1) / count(count by (cpu) (node_cpu_seconds_total{mode=\"idle\"}))",
-          "legendFormat": "1 minute",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "max(node_load5) / count(count by (cpu) (node_cpu_seconds_total{mode=\"idle\"}))",
-          "legendFormat": "5 minutes",
-          "refId": "B"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "axisSoftMax": 1.2,
-            "thresholdsStyle": {
-              "mode": "dashed"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0,
-          "decimals": 2,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
+                "value": null,
+                "color": "text"
               }
             ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Power plan",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/TODO.md",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 6
+      }
+    },
+    {
+      "id": 9,
+      "type": "state-timeline",
+      "title": "Exporter and textfile",
+      "description": "Probe results and node_exporter scrape error each minute. Warning after 5 min of failed host scrapes. A textfile error invalidates export ages.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (s=min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"host-metrics-fresh\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180)), f=max by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_firing{unit=\"node-exporter\",check=\"host-metrics-fresh\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) (1-s) * (1+(label_match(s,\"level\",\"service\")*0+1 or 0*s) + (f or 0*s) + (label_match(f,\"severity\",\"critical\") or 0*s))",
+          "legendFormat": "Host metrics",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "1m"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "WITH (s=min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"textfile-readable\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180)), f=max by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_firing{unit=\"node-exporter\",check=\"textfile-readable\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) (1-s) * (1+(label_match(s,\"level\",\"service\")*0+1 or 0*s) + (f or 0*s) + (label_match(f,\"severity\",\"critical\") or 0*s))",
+          "legendFormat": "Textfile reader",
+          "refId": "B",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "1m"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max(node_textfile_scrape_error)",
+          "legendFormat": "Scrape error",
+          "refId": "C",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "1m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#42678C"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Clear",
+                  "color": "#42678C"
+                },
+                "1": {
+                  "text": "Detail failed",
+                  "color": "#F5B977"
+                },
+                "2": {
+                  "text": "Pending",
+                  "color": "orange"
+                },
+                "3": {
+                  "text": "Warning",
+                  "color": "orange"
+                },
+                "4": {
+                  "text": "Critical",
+                  "color": "red"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "spanNulls": false
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "showLegend": false,
+          "displayMode": "list",
           "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
+          "calcs": []
         },
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "desc"
-        }
+        },
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.76,
+        "alignValue": "left"
       },
-      "id": 10,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Cluster",
+          "url": "/d/host-cluster?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Incident · 1h",
+          "url": "/d/host-node?from=now-1h&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Trend · 7d",
+          "url": "/d/host-node?from=now-7d&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-node?from=now-24h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "interval": "1m",
       "gridPos": {
-        "x": 12,
+        "x": 6,
         "y": 6,
-        "w": 12,
-        "h": 8
+        "w": 18,
+        "h": 6
       }
     },
     {
+      "id": 203,
+      "type": "row",
+      "title": "Storage   /   observed space and 72-hour projection",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 10,
       "type": "timeseries",
-      "title": "Memory",
-      "description": "Used is what applications hold; cache is reclaimable. The dashed line is the total.",
+      "title": "Available space",
+      "description": "GiB by mount. Forecast from the last 24h shown only in the legend. Replacing the exporter shortens the sample.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -671,70 +828,138 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "max(node_memory_MemTotal_bytes) - max(node_memory_MemAvailable_bytes)",
-          "legendFormat": "used",
-          "refId": "A"
+          "expr": "min by(mountpoint)(node_filesystem_avail_bytes{mountpoint=~\"/|/mnt/mac\"})/1024^3",
+          "legendFormat": "{{mountpoint}}",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "max(node_memory_Cached_bytes) + max(node_memory_Buffers_bytes)",
-          "legendFormat": "cache and buffers",
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "max(node_memory_MemTotal_bytes)",
-          "legendFormat": "total",
-          "refId": "C"
+          "expr": "min by(mountpoint)(predict_linear(node_filesystem_avail_bytes{mountpoint=~\"/|/mnt/mac\"}[24h],259200))/1024^3",
+          "legendFormat": "+72h · {{mountpoint}}",
+          "instant": true,
+          "refId": "B",
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
+          "unit": "suffix:GiB",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
           "custom": {
             "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "auto",
             "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0
+            "axisSoftMin": 0
+          }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "total"
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
             },
             "properties": [
               {
-                "id": "custom.lineStyle",
+                "id": "color",
                 "value": {
-                  "fill": "dash",
-                  "dash": [
-                    10,
-                    10
-                  ]
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
                 }
-              },
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
               {
-                "id": "custom.fillOpacity",
-                "value": 0
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/mac$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^\\+72h/"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": false,
+                  "tooltip": true
+                }
               }
             ]
           }
@@ -742,32 +967,63 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "showLegend": true,
           "placement": "bottom",
+          "displayMode": "table",
           "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
+            "last"
+          ]
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
       },
-      "id": 11,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Cluster",
+          "url": "/d/host-cluster?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Incident · 1h",
+          "url": "/d/host-node?from=now-1h&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Trend · 7d",
+          "url": "/d/host-node?from=now-7d&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-node?from=now-24h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 13,
         "w": 12,
-        "h": 8
+        "h": 11
       }
     },
     {
-      "type": "timeseries",
-      "title": "Swap",
-      "description": "Sustained swap use means memory pressure the requests do not show.",
+      "id": 31,
+      "type": "state-timeline",
+      "title": "Below 25% and exhausted within 72h",
+      "description": "Both conditions must persist for 1h. The 24h sample may be partial after exporter replacement.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -778,75 +1034,516 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "max(node_memory_SwapTotal_bytes) - max(node_memory_SwapFree_bytes)",
-          "legendFormat": "swap used",
-          "refId": "A"
+          "expr": "max by (mountpoint) ((node_filesystem_avail_bytes{mountpoint=~\"/|/mnt/mac\"} / node_filesystem_size_bytes < bool 0.25) * (predict_linear(node_filesystem_avail_bytes[24h], 259200) < bool 0))",
+          "legendFormat": "{{mountpoint}}",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "1m"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
+          "unit": "none",
+          "noValue": "Source unavailable",
           "color": {
-            "mode": "palette-classic"
+            "mode": "fixed",
+            "fixedColor": "#42678C"
           },
-          "min": 0
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Clear",
+                  "color": "#42678C"
+                },
+                "1": {
+                  "text": "At risk",
+                  "color": "orange"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "showLegend": false,
+          "displayMode": "list",
           "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
+          "calcs": []
         },
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "desc"
-        }
+        },
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.76,
+        "alignValue": "left"
       },
-      "id": 12,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Cluster",
+          "url": "/d/host-cluster?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Incident · 1h",
+          "url": "/d/host-node?from=now-1h&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Trend · 7d",
+          "url": "/d/host-node?from=now-7d&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-node?from=now-24h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "interval": "1m",
       "gridPos": {
         "x": 12,
-        "y": 14,
+        "y": 13,
         "w": 12,
-        "h": 8
+        "h": 11
       }
     },
     {
-      "id": 13,
+      "id": 204,
       "type": "row",
-      "title": "Disks and network",
-      "collapsed": false,
+      "title": "Virtual disks   /   write diagnostics",
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 24,
         "w": 24,
         "h": 1
       },
+      "collapsed": true,
+      "panels": [
+        {
+          "id": 12,
+          "type": "table",
+          "title": "VM writes",
+          "description": "Virtual disks only. No time per write when idle. Do not attribute virtiofs writes to the physical SSD.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoria-metrics"
+              },
+              "expr": "max by(device)(rate(node_disk_written_bytes_total{device=~\"vd.+\",device=~\"${device:regex}\"}[5m]))/1024^2",
+              "legendFormat": "Throughput",
+              "refId": "A",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoria-metrics"
+              },
+              "expr": "1000*max by(device)(rate(node_disk_write_time_seconds_total{device=~\"vd.+\",device=~\"${device:regex}\"}[5m]))/(max by(device)(rate(node_disk_writes_completed_total{device=~\"vd.+\",device=~\"${device:regex}\"}[5m]))>0)",
+              "legendFormat": "Per write",
+              "refId": "B",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "noValue": "Idle",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": null,
+                    "color": "text"
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "special",
+                  "options": {
+                    "match": "null+nan",
+                    "result": {
+                      "text": "Idle",
+                      "color": "#89939f"
+                    }
+                  }
+                }
+              ],
+              "custom": {
+                "align": "auto"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Throughput"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "suffix:MiB/s"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Per write"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "suffix:ms"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": {
+              "show": false
+            }
+          },
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "__name__": true
+                },
+                "renameByName": {
+                  "Value #A": "Throughput",
+                  "Value #B": "Per write"
+                },
+                "indexByName": {}
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Throughput",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "links": [
+            {
+              "title": "Cluster",
+              "url": "/d/host-cluster?from=${__from}&to=${__to}",
+              "targetBlank": false
+            },
+            {
+              "title": "Checks",
+              "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+              "targetBlank": false
+            },
+            {
+              "title": "Better Stack",
+              "url": "https://uptime.betterstack.com/team",
+              "targetBlank": false
+            },
+            {
+              "title": "Incident · 1h",
+              "url": "/d/host-node?from=now-1h&to=now",
+              "targetBlank": false
+            },
+            {
+              "title": "Trend · 7d",
+              "url": "/d/host-node?from=now-7d&to=now",
+              "targetBlank": false
+            },
+            {
+              "title": "Default range",
+              "url": "/d/host-node?from=now-24h&to=now",
+              "targetBlank": false
+            }
+          ],
+          "gridPos": {
+            "x": 0,
+            "y": 25,
+            "w": 12,
+            "h": 7
+          }
+        },
+        {
+          "id": 11,
+          "type": "timeseries",
+          "title": "Write throughput",
+          "description": "Virtual writes per second over five minutes. Inspect the active device.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoria-metrics"
+              },
+              "expr": "max by(device)(rate(node_disk_written_bytes_total{device=~\"vd.+\",device=~\"${device:regex}\"}[5m]))/1024^2",
+              "legendFormat": "{{device}}",
+              "refId": "A",
+              "instant": false,
+              "range": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix:MiB/s",
+              "noValue": "Source unavailable",
+              "color": {
+                "mode": "palette-classic",
+                "seriesBy": "last"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": null,
+                    "color": "text"
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "special",
+                  "options": {
+                    "match": "null+nan",
+                    "result": {
+                      "text": "Source unavailable",
+                      "color": "#89939f"
+                    }
+                  }
+                }
+              ],
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 8,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "axisSoftMin": 0
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5794F2"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#B877D9"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "vda"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5794F2"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "vdb"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#B877D9"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "vdc"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#A7C4F1"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "showLegend": true,
+              "displayMode": "list",
+              "placement": "bottom",
+              "calcs": []
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "transformations": [],
+          "links": [
+            {
+              "title": "Cluster",
+              "url": "/d/host-cluster?from=${__from}&to=${__to}",
+              "targetBlank": false
+            },
+            {
+              "title": "Checks",
+              "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+              "targetBlank": false
+            },
+            {
+              "title": "Better Stack",
+              "url": "https://uptime.betterstack.com/team",
+              "targetBlank": false
+            },
+            {
+              "title": "Incident · 1h",
+              "url": "/d/host-node?from=now-1h&to=now",
+              "targetBlank": false
+            },
+            {
+              "title": "Trend · 7d",
+              "url": "/d/host-node?from=now-7d&to=now",
+              "targetBlank": false
+            },
+            {
+              "title": "Default range",
+              "url": "/d/host-node?from=now-24h&to=now",
+              "targetBlank": false
+            }
+          ],
+          "gridPos": {
+            "x": 12,
+            "y": 25,
+            "w": 12,
+            "h": 7
+          }
+        }
+      ]
+    },
+    {
+      "id": 205,
+      "type": "row",
+      "title": "Local recovery points   /   exports do not prove a restore",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
       "panels": []
     },
     {
-      "type": "timeseries",
-      "title": "Disk space used",
-      "description": "The VM root and the Mac's disk. The slope matters more than the level.",
+      "id": 32,
+      "type": "stat",
+      "title": "Last attempt",
+      "description": "Hours since the timer last ran. Above 26h for 5 min check scheduling first.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -857,46 +1554,1078 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "1 - max(node_filesystem_avail_bytes{mountpoint=\"/\"}) / max(node_filesystem_size_bytes{mountpoint=\"/\"})",
-          "legendFormat": "VM root",
-          "refId": "A"
+          "expr": "time() - max(studio_export_last_run_timestamp_seconds)",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "1 - max(node_filesystem_avail_bytes{mountpoint=\"/mnt/mac\"}) / max(node_filesystem_size_bytes{mountpoint=\"/mnt/mac\"})",
-          "legendFormat": "Mac disk (the data)",
-          "refId": "B"
+          "expr": "(time() - max(studio_export_last_run_timestamp_seconds)) / 3600 and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180)) and on() (max(node_textfile_scrape_error)==0) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"host-metrics-fresh\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"textfile-readable\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1)",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
+          "unit": "suffix:h",
+          "noValue": "Source unavailable",
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
-          "min": 0
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 26.00001,
+                "color": "orange"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Restore guide",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/docs/guides/back-up-and-restore.md",
+          "targetBlank": false
+        },
+        {
+          "title": "Export index",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-export-missed",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 8,
+        "h": 4
+      }
+    },
+    {
+      "id": 30,
+      "type": "stat",
+      "title": "Incomplete exports",
+      "description": "Failure count at the latest attempt. Any failure warrants reading the export index.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max(studio_export_last_run_failed)",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max(studio_export_last_run_failed) and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180)) and on() (max(node_textfile_scrape_error)==0) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"host-metrics-fresh\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"textfile-readable\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1)",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1,
+                "color": "orange"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Restore guide",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/docs/guides/back-up-and-restore.md",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 8,
+        "y": 33,
+        "w": 8,
+        "h": 4
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Last snapshot",
+      "description": "Days since the last successful monthly snapshot. Above 36 days for 1h inspect the schedule.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "(time() - max(studio_snapshot_last_success_timestamp_seconds)) / 86400",
+          "legendFormat": "Rule A",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "((time() - max(studio_snapshot_last_success_timestamp_seconds)) / 86400) / 1 and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180)) and on() (max(node_textfile_scrape_error)==0) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"host-metrics-fresh\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"textfile-readable\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1)",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:d",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 36.00001,
+                "color": "orange"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "B"
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Restore guide",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/docs/guides/back-up-and-restore.md",
+          "targetBlank": false
+        },
+        {
+          "title": "Export index",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-snapshot-stale",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 33,
+        "w": 8,
+        "h": 4
+      }
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "Copies by volume and kind",
+      "description": "Oldest first. Files and SQLite copies can share a volume. Above 30h inspect the index. Missing size is distinct from zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "(time()-max by(volume,kind)(studio_export_volume_last_success_timestamp_seconds))/3600 and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180)) and on() (max(node_textfile_scrape_error)==0) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"host-metrics-fresh\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"textfile-readable\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1)",
+          "legendFormat": "Age",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max by(volume,kind)(studio_export_volume_bytes)/1024^2 and on() (min(up{namespace=\"agents-node-exporter\"} == 1) and on() (max(timestamp(node_boot_time_seconds)) > time()-180)) and on() (max(node_textfile_scrape_error)==0) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"host-metrics-fresh\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1) and on() (min(min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"node-exporter\",check=\"textfile-readable\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) == 1)",
+          "legendFormat": "Size",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "Unmeasured",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Unmeasured",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "align": "auto"
+          }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Mac disk (the data)"
+              "options": "Age"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "text"
+                    },
+                    {
+                      "value": 30.001,
+                      "color": "orange"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "suffix:h"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Size"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix:MiB"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "Value #A": "Age",
+              "Value #B": "Size"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Age",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Restore guide",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/docs/guides/back-up-and-restore.md",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 17
+      }
+    },
+    {
+      "id": 206,
+      "type": "row",
+      "title": "Linux resources   /   CPU time, memory and kills",
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Accounted CPU time",
+      "description": "Non-idle time divided by measured CPU time. OrbStack can hot-add CPUs. I/O wait is not computation.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "100*sum by(mode)(max by(cpu,mode)(rate(node_cpu_seconds_total{mode!=\"idle\"}[5m])))/scalar(sum(max by(cpu,mode)(rate(node_cpu_seconds_total[5m]))))",
+          "legendFormat": "{{mode}}",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "100*(1-sum(max by(cpu,mode)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))/sum(max by(cpu,mode)(rate(node_cpu_seconds_total[5m]))))",
+          "legendFormat": "Total",
+          "refId": "B",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 50,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total"
+            },
+            "properties": [
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none",
+                  "group": "B"
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": false,
+                  "tooltip": true
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "system"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#7499FF"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "user"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8069D3"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nice"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9BC5ED"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "iowait"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#59B5CC"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "irq"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#BFA8FF"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "softirq"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#438AC9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "steal"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#A377B3"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "last"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Cluster",
+          "url": "/d/host-cluster?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Incident · 1h",
+          "url": "/d/host-node?from=now-1h&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Trend · 7d",
+          "url": "/d/host-node?from=now-7d&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-node?from=now-24h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 10,
+        "h": 8
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Available memory and swap",
+      "description": "Linux available memory and used swap in GiB. See the relative threshold above.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max(node_memory_MemAvailable_bytes)/1024^3",
+          "legendFormat": "Available",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max(node_memory_SwapTotal_bytes-node_memory_SwapFree_bytes)/1024^3",
+          "legendFormat": "Swap used",
+          "refId": "B",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:GiB",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Cluster",
+          "url": "/d/host-cluster?from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Better Stack",
+          "url": "https://uptime.betterstack.com/team",
+          "targetBlank": false
+        },
+        {
+          "title": "Incident · 1h",
+          "url": "/d/host-node?from=now-1h&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Trend · 7d",
+          "url": "/d/host-node?from=now-7d&to=now",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/host-node?from=now-24h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 10,
+        "y": 55,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "OOM kills · 5 min",
+      "description": "VM kills per 5 min. Last interval partial. Compare to the last termination reason retained by Kubernetes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "max(increase(node_vmstat_oom_kill[5m]))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "5m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 65,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "barAlignment": -1
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*/"
             },
             "properties": [
               {
@@ -905,6 +2634,10 @@
                   "mode": "fixed",
                   "fixedColor": "orange"
                 }
+              },
+              {
+                "id": "displayName",
+                "value": "Kills"
               }
             ]
           }
@@ -912,269 +2645,424 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "showLegend": true,
+          "displayMode": "list",
           "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
       },
-      "id": 14,
-      "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Traffic",
-      "description": "Bytes per second in (up) and out (down) on the VM's interface and the tailnet; pod interfaces left out.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "targets": [
+      "transformations": [],
+      "links": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "sum by (device) (rate(node_network_receive_bytes_total{device=~\"eth0|tailscale0\"}[$__rate_interval]))",
-          "legendFormat": "in {{device}}",
-          "refId": "A"
+          "title": "OOM victims",
+          "url": "/d/host-cluster?viewPanel=5&from=${__from}&to=${__to}",
+          "targetBlank": false
         },
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "-sum by (device) (rate(node_network_transmit_bytes_total{device=~\"eth0|tailscale0\"}[$__rate_interval]))",
-          "legendFormat": "out {{device}}",
-          "refId": "B"
+          "title": "Major faults",
+          "url": "/explore?schemaVersion=1&panes=%7B%22studio%22%3A%7B%22datasource%22%3A%22victoria-metrics%22%2C%22queries%22%3A%5B%7B%22datasource%22%3A%7B%22type%22%3A%22prometheus%22%2C%22uid%22%3A%22victoria-metrics%22%7D%2C%22refId%22%3A%22A%22%2C%22expr%22%3A%22max%28rate%28node_vmstat_pgmajfault%5B5m%5D%29%29%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+          "targetBlank": false
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 15,
+      "interval": "5m",
       "gridPos": {
-        "x": 12,
-        "y": 23,
-        "w": 12,
+        "x": 18,
+        "y": 55,
+        "w": 6,
         "h": 8
       }
     },
     {
-      "id": 30,
-      "title": "Incomplete nightly export",
-      "description": "The last run left one or more volumes unprotected.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
+      "id": 207,
+      "type": "row",
+      "title": "Network diagnostics   /   virtual interfaces",
       "gridPos": {
         "x": 0,
-        "y": 45,
-        "h": 7,
-        "w": 24
+        "y": 63,
+        "w": 24,
+        "h": 1
       },
-      "targets": [
+      "collapsed": true,
+      "panels": [
         {
-          "refId": "A",
-          "expr": "max(studio_export_last_run_failed)",
+          "id": 21,
+          "type": "timeseries",
+          "title": "Transfer by interface",
+          "description": "MiB/s over 5 min. The tunnel and the VM interface overlap. Never add them.",
           "datasource": {
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "legendFormat": "Failed exports",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 31,
-      "title": "Disk filling quickly",
-      "description": "{{ $labels.mountpoint }} is below a quarter free and trending to full within three days.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoria-metrics"
+              },
+              "expr": "max by(device)(rate(node_network_receive_bytes_total{device=~\"eth0|tailscale0\"}[5m]))/1024^2",
+              "legendFormat": "RX · {{device}}",
+              "refId": "A",
+              "instant": false,
+              "range": true,
+              "format": "time_series"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoria-metrics"
+              },
+              "expr": "max by(device)(rate(node_network_transmit_bytes_total{device=~\"eth0|tailscale0\"}[5m]))/1024^2",
+              "legendFormat": "TX · {{device}}",
+              "refId": "B",
+              "instant": false,
+              "range": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix:MiB/s",
+              "noValue": "Source unavailable",
+              "color": {
+                "mode": "palette-classic",
+                "seriesBy": "last"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": null,
+                    "color": "text"
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "special",
+                  "options": {
+                    "match": "null+nan",
+                    "result": {
+                      "text": "Source unavailable",
+                      "color": "#89939f"
+                    }
+                  }
+                }
+              ],
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 8,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "axisSoftMin": 0
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5794F2"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#B877D9"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "showLegend": true,
+              "displayMode": "list",
+              "placement": "bottom",
+              "calcs": []
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "transformations": [],
+          "links": [
+            {
+              "title": "Cluster",
+              "url": "/d/host-cluster?from=${__from}&to=${__to}",
+              "targetBlank": false
+            },
+            {
+              "title": "Checks",
+              "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+              "targetBlank": false
+            },
+            {
+              "title": "Better Stack",
+              "url": "https://uptime.betterstack.com/team",
+              "targetBlank": false
+            },
+            {
+              "title": "Incident · 1h",
+              "url": "/d/host-node?from=now-1h&to=now",
+              "targetBlank": false
+            },
+            {
+              "title": "Trend · 7d",
+              "url": "/d/host-node?from=now-7d&to=now",
+              "targetBlank": false
+            },
+            {
+              "title": "Default range",
+              "url": "/d/host-node?from=now-24h&to=now",
+              "targetBlank": false
+            }
+          ],
+          "gridPos": {
+            "x": 0,
+            "y": 64,
+            "w": 12,
+            "h": 8
+          }
         },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 52,
-        "h": 7,
-        "w": 24
-      },
-      "targets": [
         {
-          "refId": "A",
-          "expr": "max by (mountpoint) ((node_filesystem_avail_bytes{mountpoint=~\"/|/mnt/mac\"} / node_filesystem_size_bytes < bool 0.25) * (predict_linear(node_filesystem_avail_bytes[24h], 259200) < bool 0))",
+          "id": 22,
+          "type": "timeseries",
+          "title": "Errors and drops · 5 min",
+          "description": "Packets lost by direction. Inspect any nonzero count. Last interval partial.",
           "datasource": {
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "legendFormat": "{{mountpoint}}",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 32,
-      "title": "Nightly export run missing",
-      "description": "No export run has completed in twenty-six hours.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 59,
-        "h": 7,
-        "w": 24
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "time() - max(studio_export_last_run_timestamp_seconds)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoria-metrics"
+              },
+              "expr": "max by(device)(increase(node_network_receive_errs_total{device=~\"eth0|tailscale0\"}[5m]))",
+              "legendFormat": "RX errs · {{device}}",
+              "refId": "A",
+              "instant": false,
+              "range": true,
+              "format": "time_series",
+              "interval": "5m"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoria-metrics"
+              },
+              "expr": "max by(device)(increase(node_network_receive_drop_total{device=~\"eth0|tailscale0\"}[5m]))",
+              "legendFormat": "RX drop · {{device}}",
+              "refId": "B",
+              "instant": false,
+              "range": true,
+              "format": "time_series",
+              "interval": "5m"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoria-metrics"
+              },
+              "expr": "max by(device)(increase(node_network_transmit_errs_total{device=~\"eth0|tailscale0\"}[5m]))",
+              "legendFormat": "TX errs · {{device}}",
+              "refId": "C",
+              "instant": false,
+              "range": true,
+              "format": "time_series",
+              "interval": "5m"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoria-metrics"
+              },
+              "expr": "max by(device)(increase(node_network_transmit_drop_total{device=~\"eth0|tailscale0\"}[5m]))",
+              "legendFormat": "TX drop · {{device}}",
+              "refId": "D",
+              "instant": false,
+              "range": true,
+              "format": "time_series",
+              "interval": "5m"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "noValue": "Source unavailable",
+              "color": {
+                "mode": "palette-classic",
+                "seriesBy": "last"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": null,
+                    "color": "text"
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "special",
+                  "options": {
+                    "match": "null+nan",
+                    "result": {
+                      "text": "Source unavailable",
+                      "color": "#89939f"
+                    }
+                  }
+                }
+              ],
+              "custom": {
+                "drawStyle": "bars",
+                "lineWidth": 0,
+                "fillOpacity": 65,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "axisSoftMin": 0,
+                "barAlignment": -1
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5794F2"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#B877D9"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "/errs/"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "/drop/"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#F5B977"
+                    }
+                  }
+                ]
+              }
+            ]
           },
-          "legendFormat": "Time since completion",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 33,
-      "title": "CI runner availability",
-      "description": "One when the Mac can accept private jobs or a guest is busy. A lost heartbeat or GitHub read counts as unavailable.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 67,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "min by (repository) (clamp_min(studio_ci_runner_online, 0)) * scalar((time() - max(studio_ci_timestamp_seconds)) < bool 180) or on() absent(studio_ci_timestamp_seconds) * 0",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
+          "options": {
+            "legend": {
+              "showLegend": true,
+              "displayMode": "list",
+              "placement": "bottom",
+              "calcs": []
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
           },
-          "legendFormat": "{{repository}}",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 34,
-      "title": "GitHub Actions allowance",
-      "description": "Share of monthly compute used at the standard Linux rate. A missing credential leaves a gap.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 67,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "100 * max(studio_ci_linux_minutes) / max(studio_ci_included_minutes) and on() (max(studio_ci_billing_available) == 1) and on() (time() - max(studio_ci_timestamp_seconds) < 180)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "legendFormat": "Included compute used",
-          "range": true
+          "transformations": [],
+          "links": [
+            {
+              "title": "Cluster",
+              "url": "/d/host-cluster?from=${__from}&to=${__to}",
+              "targetBlank": false
+            },
+            {
+              "title": "Checks",
+              "url": "/d/studio-prober-checks?var-unit=node-exporter&from=${__from}&to=${__to}",
+              "targetBlank": false
+            },
+            {
+              "title": "Better Stack",
+              "url": "https://uptime.betterstack.com/team",
+              "targetBlank": false
+            },
+            {
+              "title": "Incident · 1h",
+              "url": "/d/host-node?from=now-1h&to=now",
+              "targetBlank": false
+            },
+            {
+              "title": "Trend · 7d",
+              "url": "/d/host-node?from=now-7d&to=now",
+              "targetBlank": false
+            },
+            {
+              "title": "Default range",
+              "url": "/d/host-node?from=now-24h&to=now",
+              "targetBlank": false
+            }
+          ],
+          "interval": "5m",
+          "gridPos": {
+            "x": 12,
+            "y": 64,
+            "w": 12,
+            "h": 8
+          }
         }
       ]
     }
@@ -1182,7 +3070,32 @@
   "refresh": "1m",
   "schemaVersion": 39,
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "device",
+        "label": "Device",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "type": "query",
+        "query": {
+          "query": "label_values(node_disk_io_time_seconds_total{device=~\"vd.+\"}, device)",
+          "refId": "device"
+        },
+        "definition": "label_values(node_disk_io_time_seconds_total{device=~\"vd.+\"}, device)",
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+        },
+        "allValue": ".*"
+      }
+    ]
   },
   "annotations": {
     "list": [
@@ -1194,15 +3107,15 @@
         },
         "enable": true,
         "hide": true,
-        "iconColor": "rgba(0, 211, 255, 1)",
+        "iconColor": "#5794F2",
         "name": "Annotations & Alerts",
         "type": "dashboard"
       }
     ]
   },
   "time": {
-    "from": "now-6h",
+    "from": "now-24h",
     "to": "now"
   },
-  "timezone": "browser"
+  "timezone": "Europe/Paris"
 }

@@ -16,8 +16,8 @@ groups:
           action: Compare the audit event and deployment time before changing any policy.
           runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-admission-denied
           value: '{{ humanize $values.B.Value }} refusals in five minutes (alert above 0)'
-          __dashboardUid__: host-node
-          __panelId__: '7'
+          __dashboardUid__: host-cluster
+          __panelId__: '41'
         data:
           - refId: A
             relativeTimeRange:

@@ -99,4 +99,4 @@ Why: an InfisicalSecret with no True readiness for thirty minutes means a unit r
 Respond: read the named object's conditions (`kubectl describe infisicalsecret`), then
 check that the folder and environment exist in Infisical and that the identity may read
 them. Confirm readiness and the presence of the expected key names, never the values. A
-deleted object escapes the rule: compare the object count with the dashboard.
+deleted object escapes the rule: compare the inventory with **Host > Cluster**, panel 42.

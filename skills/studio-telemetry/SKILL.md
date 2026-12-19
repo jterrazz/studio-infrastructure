@@ -63,7 +63,7 @@ spans, metrics) is the `studio-telemetry` skill's, not this one's.
   red paint it, so a colour always means something.
 - **A count is bars over a fixed interval** (`interval` on the panel); a sparse
   series never spans its gaps, so a missing point stays a gap, not a ramp.
-- **A count stat ends in `or vector(0)`**: when its series vanishes, a stat shows
+- **Guard an empty global count with source freshness before using `or vector(0)`**: when its series vanishes, a stat shows
   its last value, and a pod that was Pending an hour ago reads as failing now.
 - **Aggregate node series** (`max`, `sum by`): node-exporter's `instance` changes
   with its pod, and a bare selector shows each value twice.
@@ -103,8 +103,8 @@ spans, metrics) is the `studio-telemetry` skill's, not this one's.
 - Traefik's access lines are fields in `{k8s.namespace.name="kube-system"}`:
   filter on `KubernetesIngressRouteNamespace:="<app>-prod"`, read
   `RequestPath`, `DownstreamStatus`, `Duration` (nanoseconds). Fold ids into
-  `:id` before grouping by path. An app with no telemetry of its own builds its
-  `service` dashboard from them (see jterrazz-web's).
+  `:id` before grouping by path. Studio OS links each HTTP host to Ingress
+  by namespace and host. Only allowlisted paths may reach the dashboard.
 
 ## Before calling a dashboard done
 

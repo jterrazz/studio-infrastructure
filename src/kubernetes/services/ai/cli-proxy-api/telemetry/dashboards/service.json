@@ -1,221 +1,150 @@
 {
-  "description": "The model gateway (CLIProxyAPI) every app calls for completions: is it answering, how fast, and is its Claude login alive? Read off its own logs, since it emits no metric; callers reach it pod to pod, so studio-infrastructure / Ingress never sees these calls. Blue marks are deploys.",
-  "editable": true,
+  "description": "Can callers complete a chat? Compare model discovery, POST failures, refreshes and successful response times. No prompt or provider payload leaves the store.",
+  "editable": false,
   "graphTooltip": 1,
   "panels": [
     {
-      "id": 1,
+      "id": 201,
       "type": "row",
-      "title": "Is it answering?",
-      "collapsed": false,
+      "title": "Model access   /   alerts cover all POST requests",
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
         "h": 1
       },
+      "collapsed": false,
       "panels": []
     },
     {
+      "id": 1,
       "type": "stat",
-      "title": "Completions",
-      "description": "Chat completions served over the selected range.",
+      "title": "Models listed",
+      "description": "Model catalogue probe. Warn after 5 min. A list alone cannot prove completions.",
       "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
+        "type": "prometheus",
+        "uid": "victoria-metrics"
       },
       "targets": [
         {
           "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
+            "type": "prometheus",
+            "uid": "victoria-metrics"
           },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats count()",
-          "queryType": "stats",
-          "refId": "A"
+          "expr": "WITH (s=min by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_success{unit=\"cli-proxy-api\",check=\"models-listed\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180)), f=max by (capability, namespace, unit, environment, check, level, severity, type) (studio_check_firing{unit=\"cli-proxy-api\",check=\"models-listed\"} and on(instance) (topk(1,studio_prober_last_cycle_timestamp_seconds) > time()-180))) (1-s) * (1+(label_match(s,\"level\",\"service\")*0+1 or 0*s) + (f or 0*s) + (label_match(f,\"severity\",\"critical\") or 0*s))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "0",
+          "unit": "none",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Passed",
+                  "color": "text"
+                },
+                "1": {
+                  "text": "Detail failed",
+                  "color": "#F5B977"
+                },
+                "2": {
+                  "text": "Pending",
+                  "color": "orange"
+                },
+                "3": {
+                  "text": "Warning",
+                  "color": "orange"
+                },
+                "4": {
+                  "text": "Critical",
+                  "color": "red"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 2,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Workload",
+          "url": "/d/host-workload?var-namespace=ai-cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Log collection",
+          "url": "/d/studio-prober-checks?var-unit=node-logs&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/cli-proxy-api-service?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
       "gridPos": {
         "x": 0,
         "y": 1,
         "w": 4,
-        "h": 4
+        "h": 5
       }
     },
     {
+      "id": 5,
       "type": "stat",
-      "title": "Failed",
-      "description": "Share of completions that did not answer 200: 503 is no usable credential, 499 a caller that gave up.",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
-          },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats count() if (status:!=\"200\") failed, count() total | math failed / total as ratio | fields ratio",
-          "queryType": "stats",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.02
-              },
-              {
-                "color": "red",
-                "value": 0.1
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 3,
-      "gridPos": {
-        "x": 4,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Latency p95",
-      "description": "95th percentile of a completion, streaming included: the model's time, not the gateway's.",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
-          },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats quantile(0.95, seconds)",
-          "queryType": "stats",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "noValue": "no request",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 30
-              },
-              {
-                "color": "red",
-                "value": 60
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 4,
-      "gridPos": {
-        "x": 8,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Gateway POST requests failing",
-      "description": "More than five POST requests returned a 5xx in the last hour.",
+      "title": "POST 5xx · 1h",
+      "description": "All Gin POST requests over one hour. Warn above five. Inspect caller status codes.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -227,60 +156,98 @@
             "uid": "victoria-logs"
           },
           "expr": "{k8s.container.name=\"cli-proxy-api\"} \"gin_logger\" ~\"5[0-9][0-9] [|]\" \"POST\" | stats count() as failures",
-          "queryType": "stats",
-          "refId": "A"
+          "legendFormat": "",
+          "refId": "A",
+          "queryType": "stats"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "0",
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
               },
               {
-                "color": "red",
-                "value": 1
+                "value": 6,
+                "color": "orange"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 5,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Workload",
+          "url": "/d/host-workload?var-namespace=ai-cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Log collection",
+          "url": "/d/studio-prober-checks?var-unit=node-logs&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/cli-proxy-api-service?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "timeFrom": "1h",
+      "hideTimeOverride": true,
       "gridPos": {
-        "x": 12,
+        "x": 4,
         "y": 1,
         "w": 4,
-        "h": 4
-      },
-      "timeFrom": "1h"
+        "h": 5
+      }
     },
     {
+      "id": 6,
       "type": "stat",
-      "title": "Upstream credential refresh failing",
-      "description": "More than one refresh failure line in one hour. Completions may fail when the access token expires.",
+      "title": "Refresh failures · 1h",
+      "description": "Matched credential refresh or expiry events in one hour. Warn above one. No error bodies displayed.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -292,141 +259,83 @@
             "uid": "victoria-logs"
           },
           "expr": "{k8s.container.name=\"cli-proxy-api\"} (\"Token refresh attempt\" \"failed\" OR \"credential refresh failed\" OR \"Refresh token expired\" OR \"invalid_grant\") | stats count() as failures",
-          "queryType": "stats",
-          "refId": "A"
+          "legendFormat": "",
+          "refId": "A",
+          "queryType": "stats"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "0",
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "transparent",
-                "value": null
+                "value": null,
+                "color": "text"
               },
               {
-                "color": "red",
-                "value": 1
+                "value": 2,
+                "color": "orange"
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
       },
-      "id": 6,
-      "gridPos": {
-        "x": 16,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      },
-      "timeFrom": "1h"
-    },
-    {
-      "type": "stat",
-      "title": "Gateway errors",
-      "description": "Error lines the gateway wrote itself: an upstream call that failed or was cut.",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
-      },
-      "targets": [
+      "transformations": [],
+      "links": [
         {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
-          },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} \"[error]\" | stats count()",
-          "queryType": "stats",
-          "refId": "A"
+          "title": "Runbook",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/ai/cli-proxy-api/README.md#cli-proxy-api-refresh-failing",
+          "targetBlank": false
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 20
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "id": 7,
+      "timeFrom": "1h",
+      "hideTimeOverride": true,
       "gridPos": {
-        "x": 20,
+        "x": 8,
         "y": 1,
         "w": 4,
-        "h": 4
+        "h": 5
       }
     },
     {
-      "id": 8,
-      "type": "row",
-      "title": "Traffic and latency",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "timeseries",
-      "title": "Completions",
-      "description": "Completions per 15 minutes by HTTP status.",
+      "id": 2,
+      "type": "stat",
+      "title": "Chat completions · HTTP 200",
+      "description": "Gin POST completions on this range. Success over valid lines. Parse coverage over all candidate lines. Check the log reader before concluding inactivity.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -437,46 +346,389 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats by (status) count()",
-          "queryType": "statsRange",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\",k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<_>| <method> \\\"<_>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | replace_regexp (\"\\\\s+\", \"\") at method | math dur/1e9 as seconds | stats count() candidates,count() if (method:=\"POST\" status:~\"^[1-5][0-9]{2}$\" seconds:>=0) Calls,count() if (method:=\"POST\" status:~\"^[1-5][0-9]{2}$\" seconds:>=0 status:=\"200\") ok | math 100*ok/Calls as Success,100*Calls/candidates as Parsed | fields Calls,Success,Parsed",
+          "legendFormat": "",
           "refId": "A",
-          "legendFormat": "{{status}}"
+          "queryType": "stats"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 70,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          },
+          "unit": "locale",
+          "noValue": "No calls",
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
-          "min": 0,
-          "decimals": 0
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No calls",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "200"
+              "options": "Success"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Parsed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 100,
+                      "color": "text"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Workload",
+          "url": "/d/host-workload?var-namespace=ai-cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Log collection",
+          "url": "/d/studio-prober-checks?var-unit=node-logs&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/cli-proxy-api-service?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 7,
+        "h": 5
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Successful latency",
+      "description": "Seconds for HTTP 200. Maximum replaces p95 under 20 calls. Rejections are excluded.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\",k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<_>| <method> \\\"<_>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | replace_regexp (\"\\\\s+\", \"\") at method | math dur/1e9 as seconds | filter method:=\"POST\" status:~\"^[1-5][0-9]{2}$\" seconds:>=0 status:=\"200\" | stats count() n,quantile(0.95,seconds) p95 | filter n:>=20 | fields p95",
+          "legendFormat": "p95",
+          "refId": "A",
+          "queryType": "stats"
+        },
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\",k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<_>| <method> \\\"<_>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | replace_regexp (\"\\\\s+\", \"\") at method | math dur/1e9 as seconds | filter method:=\"POST\" status:~\"^[1-5][0-9]{2}$\" seconds:>=0 status:=\"200\" | stats count() n,max(seconds) peak | filter n:<20 | fields peak",
+          "legendFormat": "Max",
+          "refId": "B",
+          "queryType": "stats"
+        },
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\",k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<_>| <method> \\\"<_>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | replace_regexp (\"\\\\s+\", \"\") at method | math dur/1e9 as seconds | filter method:=\"POST\" status:~\"^[1-5][0-9]{2}$\" seconds:>=0 status:=\"200\" | stats count() n",
+          "legendFormat": "Samples",
+          "refId": "C",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:s",
+          "noValue": "No successes",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No successes",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Samples"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "transformations": [],
+      "links": [
+        {
+          "title": "Workload",
+          "url": "/d/host-workload?var-namespace=ai-cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Log collection",
+          "url": "/d/studio-prober-checks?var-unit=node-logs&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/cli-proxy-api-service?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "gridPos": {
+        "x": 19,
+        "y": 1,
+        "w": 5,
+        "h": 5
+      }
+    },
+    {
+      "id": 202,
+      "type": "row",
+      "title": "Gin chat completions   /   latest interval partial",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Responses · 5 min",
+      "description": "Completed POST calls. Separate bad requests, quota refusals and 5xx. Status alone cannot identify the upstream.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\",k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<_>| <method> \\\"<_>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | replace_regexp (\"\\\\s+\", \"\") at method | math dur/1e9 as seconds | filter method:=\"POST\" status:~\"^[1-5][0-9]{2}$\" seconds:>=0 | stats by (status) count() n",
+          "legendFormat": "{{status}}",
+          "refId": "A",
+          "queryType": "statsRange"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 65,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "barAlignment": -1
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^4/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^5/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
                 }
               }
             ]
@@ -485,33 +737,52 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "showLegend": true,
+          "displayMode": "list",
           "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
       },
-      "interval": "15m",
-      "id": 9,
+      "transformations": [],
+      "links": [
+        {
+          "title": "Workload",
+          "url": "/d/host-workload?var-namespace=ai-cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Log collection",
+          "url": "/d/studio-prober-checks?var-unit=node-logs&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/cli-proxy-api-service?from=now-6h&to=now",
+          "targetBlank": false
+        }
+      ],
+      "interval": "5m",
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 7,
         "w": 12,
-        "h": 8
+        "h": 12
       }
     },
     {
+      "id": 10,
       "type": "timeseries",
-      "title": "Latency",
-      "description": "Median and 95th percentile of a completion per 15 minutes; a gap is a quiet window.",
+      "title": "HTTP 200 duration · 15 min",
+      "description": "Successful requests only. At least 20 for p95. Right axis counts the population.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -522,389 +793,202 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats quantile(0.5, seconds) p50",
-          "queryType": "statsRange",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\",k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<_>| <method> \\\"<_>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | replace_regexp (\"\\\\s+\", \"\") at method | math dur/1e9 as seconds | filter method:=\"POST\" status:~\"^[1-5][0-9]{2}$\" seconds:>=0 status:=\"200\" | stats quantile(0.5,seconds) median",
+          "legendFormat": "p50",
           "refId": "A",
-          "legendFormat": "p50"
+          "queryType": "statsRange"
         },
         {
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | stats quantile(0.95, seconds) p95",
-          "queryType": "statsRange",
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\",k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<_>| <method> \\\"<_>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | replace_regexp (\"\\\\s+\", \"\") at method | math dur/1e9 as seconds | filter method:=\"POST\" status:~\"^[1-5][0-9]{2}$\" seconds:>=0 status:=\"200\" | stats count() n,quantile(0.95,seconds) tail | filter n:>=20 | fields tail",
+          "legendFormat": "p95",
           "refId": "B",
-          "legendFormat": "p95"
+          "queryType": "statsRange"
+        },
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\",k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<_>| <method> \\\"<_>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | replace_regexp (\"\\\\s+\", \"\") at method | math dur/1e9 as seconds | filter method:=\"POST\" status:~\"^[1-5][0-9]{2}$\" seconds:>=0 status:=\"200\" | stats count() n",
+          "legendFormat": "Samples",
+          "refId": "C",
+          "queryType": "statsRange"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
+          "unit": "suffix:s",
+          "noValue": "Source unavailable",
+          "color": {
+            "mode": "palette-classic",
+            "seriesBy": "last"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "Source unavailable",
+                  "color": "#89939f"
+                }
+              }
+            }
+          ],
           "custom": {
             "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 0,
+            "lineWidth": 2,
+            "fillOpacity": 8,
             "showPoints": "always",
-            "pointSize": 5,
             "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "interval": "15m",
-      "id": 10,
-      "gridPos": {
-        "x": 12,
-        "y": 6,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "id": 11,
-      "type": "row",
-      "title": "Failures",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 14,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "timeseries",
-      "title": "Failed completions",
-      "description": "Completions that did not answer 200, per 15 minutes by status.",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
-          },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | filter status:!=\"200\" | stats by (status) count()",
-          "queryType": "statsRange",
-          "refId": "A",
-          "legendFormat": "{{status}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 70,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0,
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "interval": "15m",
-      "id": 12,
-      "gridPos": {
-        "x": 0,
-        "y": 15,
-        "w": 8,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Login refusals",
-      "description": "Refresh refusals per 15 minutes. A successful refresh logs nothing, so this stays empty while the login is healthy.",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
-          },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} (\"credential refresh failed\" OR \"Refresh token expired\" OR \"invalid_grant\" OR (\"Token refresh attempt\" \"failed\")) | stats count()",
-          "queryType": "statsRange",
-          "refId": "A",
-          "legendFormat": "refused"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 70,
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "barAlignment": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "min": 0,
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "max",
-            "lastNotNull"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "interval": "15m",
-      "id": 13,
-      "gridPos": {
-        "x": 8,
-        "y": 15,
-        "w": 8,
-        "h": 8
-      }
-    },
-    {
-      "type": "table",
-      "title": "Where the errors come from",
-      "description": "Error lines over the range, grouped by the source line that wrote them.",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
-          },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} \"[error]\" | extract \"[error] [<src>] \" | stats by (src) count() lines",
-          "queryType": "stats",
-          "refId": "A"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns",
-            "valueLabel": "__name__"
+            "axisSoftMin": 0
           }
         },
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:GET|RX|tunnel|Available|p50|2|POST|ok|200|Samples|Other|Ingest)/"
             },
-            "indexByName": {
-              "src": 0,
-              "lines": 1
-            },
-            "renameByName": {
-              "KubernetesIngressRouteNamespace": "app",
-              "RequestPath": "path",
-              "DownstreamStatus": "status",
-              "_msg": "message",
-              "src": "source"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
+            "properties": [
               {
-                "field": "lines",
-                "desc": true
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(?:p95|TX|Sent|Failed|Swap|Request|Output|Errors|4|POST|Write|Empty|Event|Warning|system|Waiting)/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Samples"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8A99AC"
+                }
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Samples"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 15
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8A99AC"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
               }
             ]
           }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "No error",
-          "custom": {
-            "align": "auto"
-          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
         },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
       },
-      "id": 14,
-      "gridPos": {
-        "x": 16,
-        "y": 15,
-        "w": 8,
-        "h": 8
-      }
-    },
-    {
-      "id": 15,
-      "type": "row",
-      "title": "Logs",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "logs",
-      "title": "Errors and refusals",
-      "description": "Error lines and login refusals, newest first.",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
-      },
-      "targets": [
+      "transformations": [],
+      "links": [
         {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
-          },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} (\"[error]\" OR \"Refresh token expired\" OR \"invalid_grant\" OR \"credential refresh failed\") | extract \"[<_>] [<_>] [<level>] [<source>] <message>\" | replace_regexp (\"\\\\s+\", \"\") at level | format if (message:*) \"<message>  ·  <source>\" as _msg",
-          "queryType": "instant",
-          "refId": "A"
+          "title": "Workload",
+          "url": "/d/host-workload?var-namespace=ai-cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Checks",
+          "url": "/d/studio-prober-checks?var-unit=cli-proxy-api&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Log collection",
+          "url": "/d/studio-prober-checks?var-unit=node-logs&from=${__from}&to=${__to}",
+          "targetBlank": false
+        },
+        {
+          "title": "Default range",
+          "url": "/d/cli-proxy-api-service?from=now-6h&to=now",
+          "targetBlank": false
         }
       ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": false,
-        "prettifyLogMessage": false,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none"
-      },
-      "id": 16,
+      "interval": "15m",
       "gridPos": {
-        "x": 0,
-        "y": 24,
-        "w": 24,
-        "h": 9
-      }
-    },
-    {
-      "type": "logs",
-      "title": "Failed completions",
-      "description": "Completions that did not answer 200: status and duration.",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victoria-logs"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victoria-logs"
-          },
-          "expr": "{k8s.namespace.name=\"ai-cli-proxy-api\", k8s.container.name=\"cli-proxy-api\"} gin_logger \"/v1/chat/completions\" | extract \"[gin_logger.go:<_>] <status> |<dur>|<ip>| <method> \\\"<path>\\\"\" | replace_regexp (\"\\\\s+\", \"\") at status | replace_regexp (\"\\\\s+\", \"\") at dur | math dur / 1e9 as seconds | filter status:!=\"200\" | format \"<status>  completion  ·  <dur>\" as _msg | format \"warn\" as level",
-          "queryType": "instant",
-          "refId": "A"
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": false,
-        "prettifyLogMessage": false,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none"
-      },
-      "id": 17,
-      "gridPos": {
-        "x": 0,
-        "y": 33,
-        "w": 24,
-        "h": 8
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 12
       }
     }
   ],
@@ -923,31 +1007,9 @@
         },
         "enable": true,
         "hide": true,
-        "iconColor": "rgba(0, 211, 255, 1)",
+        "iconColor": "#5794F2",
         "name": "Annotations & Alerts",
         "type": "dashboard"
-      },
-      {
-        "name": "Deploys",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "victoria-metrics"
-        },
-        "enable": true,
-        "iconColor": "blue",
-        "step": "1m",
-        "titleFormat": "deploy",
-        "textFormat": "{{namespace}} / {{deployment}}",
-        "useValueForTime": false,
-        "target": {
-          "refId": "Anno",
-          "expr": "changes(max by (namespace, deployment) (kube_deployment_metadata_generation{namespace=~\"ai-cli-proxy-api\", deployment=~\"cli-proxy-api\"})[1m]) > 0",
-          "interval": "1m",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          }
-        }
       }
     ]
   },
@@ -955,5 +1017,5 @@
     "from": "now-6h",
     "to": "now"
   },
-  "timezone": "browser"
+  "timezone": "Europe/Paris"
 }
