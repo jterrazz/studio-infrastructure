@@ -26,7 +26,7 @@ is needed only to restore
 
 ```mermaid
 flowchart LR
-  V[("Mac volumes except the registry")]
+  V[("Mac volumes except registry and OAuth state")]
 
   V -->|"02:30 every night<br/>nothing stops"| E["Export<br/>eligible volumes"]
   G["Grafana in VM"] --> E
@@ -43,7 +43,7 @@ flowchart LR
 | Copy | When | Holds | Stops | Kept |
 | --- | --- | --- | --- | --- |
 | export | every night at 02:30 | each volume the way its content asks, one folder per night | nothing | seven nights |
-| snapshot | the first Sunday of the month at 03:30 | a tar of Mac volumes except the registry | every workload, two to four minutes | three |
+| snapshot | the first Sunday of the month at 03:30 | a tar of Mac volumes except registry and OAuth state | every workload, two to four minutes | three |
 
 Both folders sit on the Mac, beside the data, under `~/.local/share/studio-infrastructure/` (mode 0700).
 The node reaches them through the same share as the volumes:
@@ -146,9 +146,11 @@ make restore-test ARGS="--night 20261215T023000Z"
 make restore-test ARGS="--only postgres,sqlite"    # the ClickHouse container takes 1.5 GB
 ```
 
-SQLite and file archives must match exactly. A PostgreSQL or ClickHouse table
-may drift by the larger of ten rows and 2%, since the source was live between its count and
-its dump. Run the drill after any change to the export and before trusting a
+The index must cover the encrypted archives and every counted file.
+Each table must occur once and its row count must match exactly. A live
+write between count and dump can cause a discrepancy. Investigate it
+and repeat the export before relying on that night.
+Run the drill after any change to the export and before trusting a
 night for a migration: an alert proves a night was written, only the drill
 proves it loads. The Mac LaunchAgent runs on Wednesdays at 08:15 local time.
 It requires an export under 24 hours old, reconciles each volume and skip
@@ -259,7 +261,10 @@ separately from its export. Supply the verified archive path as `SNAPSHOT`.
 set -euo pipefail
 umask 077
 target=$(mktemp -d "$HOME/.local/share/studio-infrastructure/restore.XXXXXX")
-age -d -i "$IDENTITY_FILE" "$SNAPSHOT" | tar -xzf - -C "$target"
+gateway=volumes/services/ai/agentgateway
+age -d -i "$IDENTITY_FILE" "$SNAPSHOT" |
+  tar --exclude "$gateway/rotation" --exclude "$gateway/access" -xzf - -C "$target"
+mkdir -p "$target/$gateway/rotation" "$target/$gateway/access"
 ```
 
 ```text
@@ -273,11 +278,16 @@ volumes/
 └── applications/<app>/<environment>/<volume>/
 ```
 
-The registry is in neither copy: after restoring onto a new node,
-`make redeploy-apps` rebuilds every image
-([Repave the cluster](repave-the-cluster.md)). Every directory here survives
-a repave, so deleting one is the deletion the `Retain` policy protects
-against.
+Start the gateway with empty access and rotation directories. The owner
+consents again. An old refresh state can revoke the current grant. Trace
+history can include conversation text. Three monthly snapshots can outlive
+the trace store's online retention window.
+
+On an empty disk bring up Zot first and verify it answers. Republish the
+manifest chart versions locked by the callers against the recorded digests.
+Rebuild OpenKnowledge through Images before platform rollout. Only then
+replay the application fleet ([Repave the cluster](repave-the-cluster.md)).
+A VM repave keeps the Mac disk and cannot prove that sequence.
 
 ## Prove it
 

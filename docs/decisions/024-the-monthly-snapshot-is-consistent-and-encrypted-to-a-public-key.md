@@ -22,6 +22,8 @@ most of its bytes were the registry, which git can rebuild.
 
 ## Decision
 
+Revised 2026-12-19
+
 - **The node takes the snapshot**, `roles/node_backup`: a systemd timer on the first
   Sunday of the month at 03:30 (`Persistent=true`, so a run the Mac slept
   through happens on wake) stops the workloads with `k3s-killall.sh`, tars
@@ -34,8 +36,10 @@ most of its bytes were the registry, which git can rebuild.
   `group_vars/all/backup.yml`; the private half is `BACKUP_AGE_IDENTITY` in
   Infisical `/host`, and nothing on the node or in the
   deploy needs it. age authenticates what it decrypts, which CBC did not.
-- **The registry is left out**: `make redeploy-apps` rebuilds every image from
-  its repository, and it was 4.2 of the 7.2 GB. The first snapshot was 1.9 GB.
+- **OAuth renewal and access state stay out.** Replaying a rotated
+  credential invalidates a live grant. Restore empty directories.
+- **The registry is left out.** Application CI, chart publication and
+  the platform Images workflow rebuild its contents. It was 4.2 of the 7.2 GB. The first snapshot was 1.9 GB.
 - **`make backup MODE=snapshot`** runs a snapshot now; `make backup MODE=verify` decrypts the
   newest and lists what it holds, the key carried on stdin end to end.
 

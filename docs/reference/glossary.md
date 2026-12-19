@@ -71,7 +71,7 @@ loosely before the 2026-12 restructure and are now held to one sense each.
 | **host layer, platform layer** | the two Ansible playbooks: `host.yml` configures the node, `platform.yml` deploys the releases ([Delivery](../concepts/delivery.md)) |
 | **pass** | one of the helmfile's ordered steps: `cluster`, `operators`, `claims`, then everything else |
 | **repave** | deleting and rebuilding the node while the data directory stays ([Repave the cluster](../guides/repave-the-cluster.md)) |
-| **snapshot, export** | the monthly archive of Mac volumes except the registry, and the nightly export of eligible volumes ([Data](../concepts/data.md)) |
+| **snapshot, export** | the monthly archive of Mac volumes except registry and OAuth state, and the nightly export of eligible volumes ([Data](../concepts/data.md)) |
 | **drill** | restoring exports into throwaway containers and comparing row counts |
 | **vantage** | where a test stands: the tailnet or the internet. The platform contract runs from both ([Test](../guides/test.md)) |
 | **platform contract** | the TypeScript suite under `specs/`, run against the live cluster |

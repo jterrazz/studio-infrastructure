@@ -25,22 +25,9 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   put the Postgres and SQLite databases at risk.
 - **The MCP gateway's inactive servers** (ADR-038): GitHub, Grafana and
   the `home` group's three Google servers wait on a credential the founder
-  creates (`services/ai/agentgateway/upstream/inactive.yaml` says which, where
+  creates (`src/kubernetes/services/ai/agentgateway/upstream/inactive.yaml` says which, where
   and with what scope); each is then one pull request. signews-api declares its
   server from its own repository.
-- **The operator can read the push account.** Its access to `studio-ci`
-  covers `REGISTRY_PUSH_*` alongside the `REGISTRY_PULL_*` pair it needs.
-  Separate their read permissions when the operator can be limited to the
-  pull pair.
-- **Finish the console clean-up.** Each step is the founder's and closes a
-  credential that was superseded on 2026-12-18, not a new control
-  ([Outside the repository](docs/concepts/outside.md)):
-  - Cloudflare: delete the two user tokens the account tokens `studio-dns`
-    and `studio-certificates` replaced.
-  - GitHub: delete OpenKnowledge's former token, which read every
-    repository.
-  - Pulumi: delete the stacks and the project, or the account. The VM
-    stopped using it on 2026-08-30 ([ADR-004](docs/decisions/004-one-orbstack-vm-is-the-only-target.md)).
 - **Decide whether to compare the [redacted tailnet policy](src/kubernetes/policy/tailscale.json)
   with the console automatically.** The founder applies changes by hand.
 - **Checks that wait on code elsewhere**, not written as checks until then:
@@ -70,15 +57,21 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   workload sync and registry pulls still work while the operator cannot
   read `/host` or the registry push account. Moving the age key out of
   Infisical in the offsite work below removes most of the risk.
-- **Keep the age recovery key and an immutable copy offsite.** Deferred by
-  the founder on 2026-12-17. Keep the key outside Infisical in the owner’s
-  password manager with an offline copy. Upload encrypted nightly exports
-  and an encrypted export of every Infisical folder to a private B2 bucket
-  with 30 days of Object Lock. Use a write-only key on the uploader and a
-  separate recovery credential. With the station server below, rebuild the
-  full estate off the original Mac without Infisical or the original disk.
-  Replay the verified deployment receipts, restore the data, compare counts
-  and run both verification vantages. Alert on a missed copy or drill.
+- **Recover without the original disk or vault.** Deferred on 2026-12-19.
+  Prove access to the age identity outside Infisical with an offline
+  recovery copy. Decide immutable storage separately. Test the proposed
+  30-day Object Lock with distinct upload and recovery keys. Alert on missed
+  uploads and drills.
+
+  On another machine with an empty
+  registry, restore encrypted exports, the encrypted vault export and
+  verified receipts without contacting the source Mac or original vault.
+  Verify Zot, locked chart digests and OpenKnowledge, restore Grafana
+  separately and both Paperclip stores from one stamp. Reconcile all
+  counts and investigate every difference. Verify all nine application
+  instances by SHA and digest and run both public and private probes.
+  Record elapsed recovery time and the last recovered write. Keep original
+  exports until the drill passes and their removal is approved.
 - **The cluster moves to a station server.** The owner's vision (accepted
   2026-11-20, its five recommendations on 2026-11-21): the machine is a
   Debian 13 server that station builds from its Machinefile on the Mac

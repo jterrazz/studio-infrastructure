@@ -196,8 +196,7 @@ export_clickhouse() {
 # invariant: VACUUM INTO copies inside one read transaction: consistent under WAL, blocking no writer,
 # and never restarted by a write as `.backup` from a second process is.
 export_sqlite() {
-    local volume=$1 path=$2 namespace=$3 image=$4 relative=$5 file
-    file="$volume.$(printf '%s' "$relative" | tr -c 'A-Za-z0-9._-' '_').sqlite.gz.age"
+    local volume=$1 path=$2 namespace=$3 image=$4 relative=$5 file=$6
     rm -f "$work/copy.sqlite"
     sqlite3 -readonly "$path/$relative" ".timeout 60000" "VACUUM INTO '$work/copy.sqlite'"
     integrity=$(sqlite3 "$work/copy.sqlite" 'PRAGMA integrity_check')
@@ -215,12 +214,15 @@ export_sqlite() {
 export_files() {
     local volume=$1 path=$2 namespace=$3 image=$6 file="$1.files.tar.gz.age" candidate relative stages
     local excludes=(--exclude .DS_Store)
+    local database
     find "$path" -maxdepth 3 -type f \( -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.db' \) | sort >"$work/candidates.list"
     while IFS= read -r candidate; do
         magic=$(head -c 15 "$candidate")
         [ "$magic" = "SQLite format 3" ] || continue
         relative=${candidate#"$path"/}
-        export_sqlite "$volume" "$path" "$namespace" "$image" "$relative"
+        database="$volume.$(printf '%s' "$relative" | tr -c 'A-Za-z0-9._-' '_').sqlite.gz.age"
+        printf '%s\t%s\n' "$volume" "$database" >>"$work/databases.tsv"
+        export_sqlite "$volume" "$path" "$namespace" "$image" "$relative" "$database"
         excludes+=(--exclude "./$relative" --exclude "./$relative-wal" --exclude "./$relative-shm" --exclude "./$relative-journal")
     done <"$work/candidates.list"
     # hazard: every stage of the pipe is read: a tar that succeeded into an `age` that failed is no export.
@@ -253,6 +255,7 @@ cut -f3 "$work/plan.tsv" | jq -R -s -e --slurpfile expected "$work/expected.json
     echo "volume plan differs from Records" >&2
     exit 1
 }
+: >"$work/databases.tsv"
 : >"$work/index.tsv"
 : >"$work/counts.tsv"
 
@@ -293,23 +296,32 @@ done 3<"$work/plan.tsv"
 
 # invariant: a successful command without its index row is an incomplete export.
 if ! awk -F '\t' '
-    NR == FNR {
+    FILENAME == ARGV[1] {
         if (seen[$1]++) bad = 1
         kind[$1] = $2
         expected[$1] = ($2 ~ /^skip:/ ? "skipped" : "ok")
         next
     }
     {
+        if (FILENAME == ARGV[2]) {
+            if (databases[$1, $2]++) bad = 1
+            next
+        }
+        if ($2 == "sqlite") {
+            if (!(($3, $1) in databases)) bad = 1
+            delete databases[$3, $1]
+        }
         if (!($3 in expected) || $7 != expected[$3]) bad = 1
         if ($7 == "ok" && files[$1]++) bad = 1
         if (!($2 == "sqlite" && kind[$3] == "files") && ($2 != kind[$3] || done[$3]++)) bad = 1
         if ($7 == "ok" && ($6 !~ /^[0-9]+$/ || $6 < 1)) bad = 1
     }
     END {
+        for (db in databases) bad = 1
         for (volume in expected) if (!(volume in done)) bad = 1
         exit bad
     }
-' "$work/plan.tsv" "$work/index.tsv" && [ "$failed" -eq 0 ]; then
+' "$work/plan.tsv" "$work/databases.tsv" "$work/index.tsv" && [ "$failed" -eq 0 ]; then
     echo "export index differs from the volume plan" >&2
     failed=1
     record - index reconciliation - - 0 failed

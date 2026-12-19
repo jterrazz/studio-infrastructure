@@ -1,7 +1,7 @@
 #!/bin/bash
 # Managed by Ansible (roles/node_backup).
-# invariant: a consistent, encrypted snapshot of every persistent volume but the registry, which
-# `make redeploy-apps` rebuilds from git; encrypted to a public key, so the node holds no secret
+# hazard: restoring OAuth state replays a rotated grant. The registry is rebuilt.
+# invariant: encrypted to a public key, so the node holds no secret
 # (ADR-024). Monthly: studio-export carries the nights (ADR-031).
 set -euo pipefail
 umask 077
@@ -31,6 +31,8 @@ else
 fi
 
 tar -czf - --exclude '.DS_Store' --exclude "$(basename "$data")/services/registry" \
+    --exclude 'volumes/services/ai/agentgateway/rotation' \
+    --exclude 'volumes/services/ai/agentgateway/access' \
     -C "$(dirname "$data")" "$(basename "$data")" |
     age -r "{{ backup_age_recipient }}" -o "$archive.partial"
 test -s "$archive.partial"

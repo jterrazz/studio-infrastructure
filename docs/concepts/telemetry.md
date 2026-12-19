@@ -160,5 +160,5 @@ opens Checks panel 60, while Better Stack confirms receipt outside the Mac.
   [the host unit](../../src/kubernetes/host/README.md).
 - The derivation: `src/kubernetes/charts/manifest/templates/telemetry.yaml`,
   and Grafana's folder hook under the `grafana` unit.
-- Building one: the `studio-telemetry` skill in `skills/`, and
+- Building one: the `studio-grafana` skill in `skills/`, and
   [Add an alert](../guides/add-an-alert.md).

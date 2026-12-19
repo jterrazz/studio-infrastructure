@@ -353,6 +353,12 @@ check "and says why" contains "$root/stderr" "no persistent volume found"
 echo
 # hazard: simulate a writer that returned success but omitted an eligible row.
 cp "$(dirname "$EXPORT")/export-counts.sh" "$root/"
+sed '/record .* sqlite .* ok$/d' "$EXPORT" >"$root/no-db.sh"
+# invariant: refuse a missing database even though the tar is still present.
+# shellcheck disable=SC2310
+missing_db() { ! EXPORT="$root/no-db.sh" STUB_STAMP=29990103T010000Z run; }
+check "a missing SQLite row fails the run" missing_db
+check "the missing database is explicit" contains "$root/stderr" "export index differs"
 sed '/record .* postgres .* ok$/d' "$EXPORT" >"$root/missing-row.sh"
 EXPORT="$root/missing-row.sh"
 # invariant: this fixture asserts a refusal via the exit status.

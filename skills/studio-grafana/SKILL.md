@@ -1,9 +1,9 @@
 ---
-name: studio-telemetry
+name: studio-grafana
 description: "Grafana dashboards and alert rules for jterrazz apps and the platform: the kinds, the derived identity, the shared platform dashboards, LogsQL and PromQL against the Victoria stores. Use when creating, changing or reviewing a dashboard or an alert rule, in a unit's telemetry/ folder (an app's .infrastructure/telemetry/ or a service's in studio-infrastructure)."
 ---
 
-# studio-telemetry
+# studio-grafana
 
 Every unit ships its dashboards as `telemetry/dashboards/<kind>.json` and its
 alert rules as `telemetry/alerts/<name>.yaml`, beside its `manifest.yaml`: an

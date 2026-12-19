@@ -78,7 +78,7 @@ flowchart LR
 | Copy | How | Why this way |
 | --- | --- | --- |
 | **Nightly export** | each eligible volume exported according to its content: a logical dump for PostgreSQL, ClickHouse's own online backup, a safe copy for SQLite, a tar for files | a logical dump restores into a newer major version and is consistent without stopping anything ([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)) |
-| **Monthly snapshot** | the cluster is stopped and the Mac volumes tree except the registry is archived | a consistent tree, including caches and telemetry on the share ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)) |
+| **Monthly snapshot** | the cluster is stopped and the Mac volumes tree except registry and OAuth state is archived | a consistent tree, including caches and telemetry on the share ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)) |
 | **Restore drill** | a night's exports are loaded into throwaway containers and their row counts compared with the source | a backup nobody has restored is a hypothesis |
 
 The exporter skips staging, volumes marked `backup: none` and any

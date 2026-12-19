@@ -112,14 +112,17 @@ account, in a template the admission policy holds byte for byte.
 
 | Where | Secrets |
 | --- | --- |
-| `jterrazz/studio-infrastructure` | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `CI_DEPLOY_SSH_PRIVATE`, whose public half is `node_access_ci_deploy_pubkey` |
+| `jterrazz/studio-infrastructure` | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `CI_DEPLOY_SSH_PRIVATE` (public half `node_access_ci_deploy_pubkey`), `WATCH_HEARTBEAT_URL` |
 | every application repository | none: its deploy authenticates with the job's OIDC token |
 | `~/.config/studio-infrastructure/.env` (0600) on the Mac under `~/.config/studio-infrastructure` (0700) | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` |
 
 A job on `main` or a `v*` tag of any `jterrazz` repository reads `studio-ci`
 as the machine identity of that name, a Viewer of that project and of nothing
-else. A repave needs nothing new in Infisical: an application job reads the
-cluster's CA from the API server and its identity from GitHub.
+else. The registry pull and push names live at the project root.
+The signing inputs under `/spwn` share that Viewer. A narrow request
+does not limit the identity. Isolate signing before retiring fallback
+credentials. The cluster CA travels in the pinned connect-cluster action.
+After replacing it, review every caller before replaying a fleet.
 
 ## What is not covered
 

@@ -53,11 +53,20 @@ Freeze changes first. Save the Record of each instance with its verified
 GitHub deployment, build digest and source revision while the receipts
 are available. Capture needs live receipts. The successful deployment job
 selects its receipt within its own execution window. A partial rerun can
-reuse the previous successful Build. Two matching receipts block capture.
+reuse the previous successful Build and its Plan. The Plan row for the
+environment selects the source. A weekly run can build one commit once
+for both main and a tag. A manual release promotion uses the same
+`restore-release` input as recovery. Two matching receipts block capture.
+
 Store the reviewed plan outside the VM in protected storage. It includes
 the job, attempt, artifact ID and report for each step. After artifact
 expiry both preview and replay trust that copy and still check the
-current deployment, successful jobs, image and source ref. A moved ref blocks the whole batch.
+current deployment, successful jobs, image and source ref. A moved ref or a newer version tag
+blocks the whole batch. Even a documentation push can move main. A
+server CA change requires updating the pinned Actions revision in the
+callers. Treat that as a new reviewed delivery. Rehearse the new trust
+chain in isolation before stopping the old node, verify the intended
+sources and recapture after delivery. Never edit a stored SHA to match.
 
 ```bash
 fleet="$HOME/fleet-$(date +%F).json"

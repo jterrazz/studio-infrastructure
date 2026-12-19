@@ -37,7 +37,18 @@ for fault in stop writers seal ready; do
     observed=$(find "$root/backups" "$root/textfile" -type f -print -quit)
     test -z "${observed}"
 done
+gateway="$root/volumes/services/ai/agentgateway"
+mkdir -p "$gateway"/{rotation,access} "$root/volumes/services/telemetry/victoria-traces"
+touch "$gateway"/{rotation,access}/state "$root/volumes/services/telemetry/victoria-traces/fixture"
 FAULT=none bash "$root/snapshot" >/dev/null
 test -s "$root/textfile/studio_snapshot.prom"
 test -s "$root"/backups/snapshot-*.age
+tar -tzf "$root"/backups/snapshot-*.age >"$root/contents"
+grep -q 'victoria-traces/fixture$' "$root/contents"
+if grep -Eq 'agentgateway/(rotation|access)' "$root/contents"; then exit 1; fi
+mkdir "$root/restore"
+tar -xzf "$root"/backups/snapshot-*.age -C "$root/restore"
+mkdir -p "$root/restore/volumes/services/ai/agentgateway"/{rotation,access}
+restored=$(find "$root/restore/volumes/services/ai/agentgateway" -type f)
+test -z "$restored"
 echo "Snapshot refused failed stop, live writers, sealing failure and failed recovery"
