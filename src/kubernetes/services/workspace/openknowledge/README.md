@@ -86,6 +86,9 @@ flowchart LR
 - **A wrong editor origin** breaks collaboration. Keep `EDITOR_ORIGIN` identical
   to the editor URL, without a trailing slash. Check the browser connects to
   `/collab` on that host over WSS.
+- **A 403 through the gateway with a healthy MCP probe** can mean that
+  Traefik's client address reached the local brain. The probe starts inside
+  the cluster. Test `tools/list` through the tailnet after a proxy change.
 - **A missing password closes the route.** Without `WEB_HTPASSWD` the front door does
   not start and the editor answers 503. It fails closed, never open.
 - **Ready does not mean synced.** `/readyz` says ready while the sync with GitHub

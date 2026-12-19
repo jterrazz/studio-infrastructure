@@ -2,6 +2,19 @@ import http from 'node:http'
 import { spawn, execFile, execFileSync } from 'node:child_process'
 
 const local = '127.0.0.1'
+// Traefik sets X-Real-IP on both routes. End the external request here,
+// including the other client-address headers the local host rejects.
+const externalHeaders = new Set([
+  'authorization',
+  'proxy-authorization',
+  'forwarded',
+  'x-real-ip',
+  'x-client-ip',
+  'x-cluster-client-ip',
+  'cf-connecting-ip',
+  'fastly-client-ip',
+  'true-client-ip',
+])
 let lastPullOkUtc
 let synced = false
 
@@ -83,10 +96,7 @@ export function createAdapter(port, editorOrigin) {
     }
     const headers = { ...req.headers, host: local + ':' + port }
     for (const key of Object.keys(headers)) {
-      if (
-        key.startsWith('x-forwarded-') ||
-        ['forwarded', 'authorization', 'proxy-authorization'].includes(key)
-      )
+      if (key.startsWith('x-forwarded-') || externalHeaders.has(key))
         delete headers[key]
     }
     if (origin) headers.origin = 'http://' + headers.host

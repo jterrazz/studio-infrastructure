@@ -5,6 +5,14 @@ import { createAdapter } from '../upstream/server.mjs'
 
 const editor = 'https://editor.example.org'
 const brain = http.createServer((req, res) => {
+  if (
+    req.headers['x-real-ip'] ||
+    req.headers['x-forwarded-for'] ||
+    req.headers.forwarded
+  ) {
+    res.writeHead(403).end()
+    return
+  }
   if (req.url === '/v1/brains/local/bootstrap') {
     res.end(JSON.stringify({ collabUrl: 'ws://127.0.0.1:19877/collab' }))
   } else if (req.url === '/v1/brains/local/files?limit=1') {
@@ -29,9 +37,14 @@ try {
   assert.deepEqual(await (await fetch(base + '/readyz')).json(), {
     ready: true,
   })
+  const forwarded = {
+    'x-real-ip': '192.0.2.1',
+    'x-forwarded-for': '192.0.2.1',
+    forwarded: 'for=192.0.2.1',
+  }
   const get = (path) =>
     fetch(base + path, {
-      headers: { origin: editor, authorization: 'fixture' },
+      headers: { ...forwarded, origin: editor, authorization: 'fixture' },
     })
   assert.deepEqual(await (await get('/page')).json(), {
     path: '/page',
@@ -48,7 +61,9 @@ try {
     403,
   )
   assert.deepEqual(
-    await (await fetch(base + '/mcp', { method: 'POST' })).json(),
+    await (
+      await fetch(base + '/mcp', { method: 'POST', headers: forwarded })
+    ).json(),
     { path: '/brain-mcp' },
   )
   assert.equal(
