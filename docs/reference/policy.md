@@ -23,7 +23,7 @@ Admission still derives its default namespace rights from its repository.
 | --- | --- | --- | --- | --- |
 | `jterrazz-web` | `prod (push)` | `www.jterrazz.com`, `jterrazz.com`, `blog.jterrazz.com` | none | `jterrazz/jterrazz-web` (its own name) |
 | `signews-api` | `prod (release)`, `staging (push)` | `signews.jterrazz.com`, `signews-next.jterrazz.com`, `signews.internal.jterrazz.com`, `signews.staging.jterrazz.com` | none | `jterrazz/signews-api` (its own name) |
-| `signews-web` | `prod (push)` | `sig.news` | none | `jterrazz/signews-web` (its own name) |
+| `signews-web` | `prod (release)`, `staging (push)` | `sig.news` | none | `jterrazz/signews-web` (its own name) |
 | `spwn-web` | `prod (push)` | `spwn.sh` | none | `jterrazz/spwn-web` (its own name) |
 | `studio-alerts` | `prod (push)` | none | none | `jterrazz/studio-alerts` (its own name) |
 | `studio-os` | `prod (push)` | `os.internal.jterrazz.com` | `records` | `jterrazz/studio-os` (its own name) |
