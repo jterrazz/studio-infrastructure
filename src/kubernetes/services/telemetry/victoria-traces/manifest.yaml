@@ -17,7 +17,7 @@ runtime:
 # hazard: upstream/values.yaml mounts victoria-traces-data by name; rename either and the store starts empty.
 storage:
   data:
-    # value: nominal; the Mac disk is the cap.
+    # value: 8 GiB for retained data plus 2 GiB for merges on the existing claim.
     size: 10Gi
     path: /srv/studio/volumes/services/telemetry/victoria-traces/data
     # invariant: telemetry is not exported each night; the monthly cold snapshot is its only copy.
@@ -46,3 +46,9 @@ health:
       metric:
         query: max(vt_storage_is_read_only)
         above: 0
+    - name: storage-budget
+      level: service
+      severity: warning
+      metric:
+        query: sum(vt_data_size_bytes) / (8 * 1024 ^ 3)
+        above: 0.8

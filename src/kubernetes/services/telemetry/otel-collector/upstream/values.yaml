@@ -57,12 +57,65 @@ config:
       timeout: 5s
       send_batch_size: 1024
 
-    # value: parentless client spans were 99% of all traces (ADR-005).
-    filter/drop-orphan-client-spans:
-      error_mode: ignore
+    # invariant: exception events and free-form status messages can include request credentials.
+    filter/events:
+      error_mode: propagate
       traces:
-        span:
-          - 'kind == SPAN_KIND_CLIENT and IsRootSpan()'
+        spanevent:
+          - 'true'
+
+    transform/traces:
+      error_mode: propagate
+      trace_statements:
+        - context: resource
+          statements:
+            - keep_keys(attributes, ["service.name", "service.version", "deployment.environment", "deployment.environment.name"])
+        - context: span
+          statements:
+            - set(status.message, "")
+            - >-
+              keep_keys(attributes, ["http.request.method", "http.response.status_code", "http.route",
+              "http.request.resend_count", "db.operation.name", "db.system.name", "messaging.operation.type",
+              "messaging.system", "messaging.destination.name", "gen_ai.operation.name", "gen_ai.provider.name",
+              "gen_ai.agent.name", "gen_ai.request.model", "gen_ai.response.model", "gen_ai.response.finish_reasons",
+              "gen_ai.input.messages", "gen_ai.output.messages", "gen_ai.system_instructions",
+              "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens", "gen_ai.usage.cache_read.input_tokens",
+              "gen_ai.usage.cache_creation.input_tokens", "gen_ai.usage.cost", "gen_ai.usage.cost.type"])
+            - >-
+              delete_matching_keys(attributes, "^gen_ai[.](input|output|system_instructions)")
+              where attributes["gen_ai.operation.name"] != "chat"
+            - >-
+              replace_pattern(attributes["gen_ai.input.messages"], "(?i)https?://[^\\s\\x22\\x5c]+", "[url]")
+              where IsString(attributes["gen_ai.input.messages"])
+            - >-
+              replace_pattern(attributes["gen_ai.output.messages"], "(?i)https?://[^\\s\\x22\\x5c]+", "[url]")
+              where IsString(attributes["gen_ai.output.messages"])
+            - >-
+              replace_pattern(attributes["gen_ai.system_instructions"], "(?i)https?://[^\\s\\x22\\x5c]+", "[url]")
+              where IsString(attributes["gen_ai.system_instructions"])
+
+    transform/pricing:
+      error_mode: silent
+      trace_statements:
+        # value: Haiku 5.5 list price in USD, 5-minute cache writes, adjusted above 100k input.
+        - context: span
+          conditions:
+            - >-
+              attributes["gen_ai.operation.name"] == "chat" and attributes["gen_ai.response.model"] == "claude-haiku-5-5"
+              and attributes["gen_ai.usage.input_tokens"] != nil and attributes["gen_ai.usage.output_tokens"] != nil
+              and attributes["gen_ai.usage.cost"] == nil
+          statements:
+            - set(cache["read"], 0)
+            - set(cache["write"], 0)
+            - set(cache["read"], attributes["gen_ai.usage.cache_read.input_tokens"]) where attributes["gen_ai.usage.cache_read.input_tokens"] != nil
+            - set(cache["write"], attributes["gen_ai.usage.cache_creation.input_tokens"]) where attributes["gen_ai.usage.cache_creation.input_tokens"] != nil
+            - set(cache["rate"], 0.10)
+            - set(cache["rate"], 0.50) where attributes["gen_ai.usage.input_tokens"] > 100000
+            - >-
+              set(attributes["gen_ai.usage.cost"], (attributes["gen_ai.usage.input_tokens"] -
+              cache["read"] * 0.9 + cache["write"] * 0.25 + attributes["gen_ai.usage.output_tokens"] * 5)
+              * cache["rate"] / 1000000.0)
+            - set(attributes["gen_ai.usage.cost.type"], "estimated_usd")
 
   exporters:
     otlp_http/victoria-traces:
@@ -94,7 +147,7 @@ config:
     pipelines:
       traces:
         receivers: [otlp]
-        processors: [memory_limiter, filter/drop-orphan-client-spans, batch]
+        processors: [memory_limiter, filter/events, transform/traces, transform/pricing, batch]
         exporters: [otlp_http/victoria-traces]
       logs:
         receivers: [otlp]

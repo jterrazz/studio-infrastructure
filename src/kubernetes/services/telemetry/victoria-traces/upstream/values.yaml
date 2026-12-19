@@ -19,6 +19,8 @@ server:
     existingClaim: victoria-traces-data
 
   retentionPeriod: "720h"
+  # value: 51 MB/day compressed, five times the 30-day projection with room for merges.
+  retentionDiskSpaceUsage: 8GiB
 
   # value: 300s: trace history is the one stream that may be lost (ADR-005, ADR-008).
   extraArgs:
