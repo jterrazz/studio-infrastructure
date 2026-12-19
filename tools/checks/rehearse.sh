@@ -89,6 +89,8 @@ safe_deploy() {
         exit 1
     fi
     if ((rc)); then
+        # invariant: list only the failed releases. The runner has no registry config.
+        HELM_REGISTRY_CONFIG="$work/registry.json" helm list -A --failed --short >&2 || true
         grep -E '^TASK |^Origin: ' "$work/deploy.log" | tail -6 >&2
         exit "$rc"
     fi
@@ -104,14 +106,34 @@ while IFS=$'\t' read -r pv uid path; do
     docker exec "k3d-$name-server-0" sh -ec 'mkdir -p "$1"; echo "$2" >"$1/.rehearsal"' sh "$path" "$uid"
 done <"$inventory"
 safe_deploy . -e platform_cluster_values=charts/cluster/tests/fixtures/policy/applications.yaml --skip-tags cloudflare
+# invariant: prove admission on the disposable API server before the production reader rolls.
+reader=$(yq -er '."checked-units"[0]' src/kubernetes/charts/manifest/files/generated/grants.yaml)
+namespace="$reader-prod"
+kubectl -n "$namespace" create serviceaccount "$reader"
+kubectl -n "$namespace" create --dry-run=server -o json -f - <<YAML >"$work/reader.json"
+apiVersion: v1
+kind: Pod
+metadata: {name: test-reader}
+spec:
+  serviceAccountName: $reader
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: $reader
+      image: registry.k8s.io/pause:3.10
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+      volumeMounts: [{name: runtime-tmp, mountPath: /tmp}]
+  volumes: [{name: runtime-tmp, emptyDir: {}}]
+YAML
+jq -e '
+  .spec.volumes[] | select(.name=="gateway-mcp") |
+  .projected.sources[0].serviceAccountToken == {audience:"gateway-mcp",expirationSeconds:3600,path:"token"}' "$work/reader.json" >/dev/null
 while IFS=$'\t' read -r pv uid path; do
     kubectl get pv "$pv" -o json | jq -e --arg uid "$uid" --arg path "$path" '
       .metadata.uid==$uid and .spec.hostPath.path==$path and .status.phase=="Bound" and
       .spec.persistentVolumeReclaimPolicy=="Retain" and .spec.hostPath.type=="Directory" and
       .spec.claimRef.namespace==.metadata.annotations["meta.helm.sh/release-namespace"]' >/dev/null
 done <"$inventory"
-# invariant: Helm keeps namespaces. Rehearse the operator's retirement only after proving
-# every old binding, and still check the files below. This never runs in the platform play.
+# invariant: rehearse namespace retirement only after proving every old binding.
 # hazard: Ansible owns the registry login as root. The runner needs no login to uninstall.
 export HELM_REGISTRY_CONFIG="$work/registry.json"
 catalog=src/kubernetes/charts/manifest/files/generated/catalog.yaml

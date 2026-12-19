@@ -6,9 +6,27 @@
     namespace: ai-agentgateway
     selector:
       studio.jterrazz.com/unit: agentgateway
-    volumes: []
-    volumePaths: []
+    volumes:
+      - access
+      - rotation
+    volumePaths:
+      - /srv/studio/volumes/services/ai/agentgateway/access
+      - /srv/studio/volumes/services/ai/agentgateway/rotation
     exposes:
+      - name: expiry
+        to:
+          - victoria-metrics
+        port: 9090
+        selector:
+          app.kubernetes.io/name: renew
+          studio.jterrazz.com/unit: agentgateway
+      - name: studio
+        to:
+          - studio-prober
+        port: 8080
+        selector:
+          app.kubernetes.io/name: agentgateway
+          studio.jterrazz.com/unit: agentgateway
       - name: web
         to:
           - tailnet

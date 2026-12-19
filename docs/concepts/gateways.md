@@ -89,7 +89,7 @@ sequenceDiagram
 ### Which endpoints the door protects
 
 OpenKnowledge's route excludes `/mcp`. Its tools can write and delete.
-The gateway filters agent calls, while the prober lists tools directly.
+The gateway filters agent calls, and the prober checks the authenticated catalogue as well as this direct endpoint.
 NetworkPolicy restricts ports, not paths on a shared listener. Signews publishes its
 own product MCP endpoint, outside the agents' tool catalogue.
 
@@ -125,13 +125,13 @@ written and not served: all its servers wait on one Google credential.
   last token expires. Two rules of the `cli-proxy-api` unit give the warning;
   its README has the login procedure.
 - **An upstream dies silently.** The gateway drops a dead server from its
-  group without an error, so each server has its own `mcp` check.
+  group without an error, so the gateway check requires a known tool from each server.
 - **A token expires or its namespace is renamed.** The clients' tokens name
   the gateway's namespace and were reissued on 16 December 2026 for one year. Renewal is in
   [Rotate a credential](../guides/rotate-a-credential.md).
-- **The prober cannot yet list tools through the door.** It checks each
-  server directly; checking through the gateway waits on a projected token
-  ([TODO.md](../../TODO.md)).
+- **A missing projection prevents listing.** The cluster admission policy mounts
+  a separate one-hour token for the production check reader at pod creation.
+  The gateway gives this identity only `tools/list`.
 
 ## Where it lives
 

@@ -64,17 +64,18 @@ records continuously and leaves them in place when a route disappears.
 - **Status page.** The former manual name `status.jterrazz.com` returned
   NXDOMAIN from both authoritative servers on 2026-12-18. The public
   health check uses `health.jterrazz.com/healthz`.
-- **The four API tokens** below.
+- **The account API tokens** below.
 
-### The four tokens
+### Account tokens
 
-All four are account tokens. In the console they are under the account's
+The studio uses account tokens. In the console they are under the account's
 settings, in its access management, **Account API Tokens** (in the French
 interface: Paramètres du compte, Gestion d'Access, Jetons d'API du compte).
 A user token sits elsewhere, under the profile, and none is used.
 
 | Token | Permissions | Infisical key | Read by |
 | --- | --- | --- | --- |
+| `studio-mcp` | Zone, DNS, Zone WAF, Firewall Services and Analytics Read on all zones | `/services/ai/agentgateway`, `CLOUDFLARE_MCP_TOKEN` | MCP gateway |
 | `studio-tunnel` | Cloudflare One Connector: cloudflared, Edit | `/services/networking/cloudflared`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | the deploy |
 | `studio-security` | Zone WAF Edit, Firewall Services Edit, Zone Read on all zones; Account Firewall Access Rules Edit | `/host`, `CLOUDFLARE_SECURITY_TOKEN` | the deploy |
 | `studio-dns` | DNS Edit, Zone Read on all zones | `/services/networking/external-dns`, `CLOUDFLARE_RECORDS_TOKEN` | external-dns, the deploy |
@@ -180,6 +181,9 @@ The relay and Better Stack have separate delivery paths to Slack
   CI failures in `#alerts-warning`.
 - **No direct webhook from Grafana.** The old one to `#alerts-critical` is
   revoked and its key deleted: Grafana calls the relay alone.
+- **Better Stack team token `studio-mcp`.** Read and write, stored as
+  `BETTERSTACK_MCP_TOKEN` under `/services/ai/agentgateway`. The gateway
+  allows reads and three incident actions (acknowledge, resolve and comment).
 - **Better Stack, Free plan.** Five monitors and two heartbeats, **Alerting**
   and **Infrastructure**, named for what each proves alive. It posts through
   its own Slack integration and by email, so it needs neither the machine

@@ -23,10 +23,6 @@ mcp:
   # so two servers never collide and a tool rule can name its server.
   prefixMode: always
   # invariant: a dead server leaves its group instead of failing it.
-  # hazard: nothing sees it gone yet: the gateway's Record has no `mcp` check (only gateway-answers
-  # and config-synchronized) until the prober lists through the gateway with its token (TODO.md).
-  # OpenKnowledge keeps its own direct check; a `smoke: false` server has none, so none is
-  # activated before that check exists.
   failureMode: failOpen
   # value: no session at the door: a `tools/list` is one request, and a restart of the gateway cuts
   # no client. The gateway still opens and closes a session with a server that keeps one.
@@ -50,7 +46,7 @@ mcp:
     # invariant: the studio group: the estate's own servers.
     - path: /studio/mcp
       # invariant: the Record catalog supplies the approved internal servers during generation.
-      targets: [{"name": "openknowledge", "mcp": {"host": "openknowledge.workspace-openknowledge.svc.cluster.local", "port": 8080, "path": "/mcp"}}, {"name": "openpanel", "mcp": {"host": "openpanel-api.analytics-openpanel.svc.cluster.local", "port": 3000, "path": "/mcp"}, "policies": {"backendAuth": {"key": {"file": "/secrets/OPENPANEL_MCP_TOKEN"}}}}, {"name": "betterstack", "mcp": {"host": "https://mcp.betterstack.com/readonly"}, "policies": {"backendAuth": {"key": {"file": "/secrets/BETTERSTACK_MCP_TOKEN"}}, "requestHeaderModifier": {"set": {"User-Agent": "studio-agentgateway", "X-MCP-Tools-Only": "incidents,incident,incident_timeline,monitors,monitor,heartbeats"}}}}, {"name": "cloudflare", "mcp": {"host": "https://mcp.cloudflare.com/mcp"}, "policies": {"backendAuth": {"key": {"file": "/secrets/CLOUDFLARE_MCP_TOKEN"}}, "requestHeaderModifier": {"set": {"User-Agent": "studio-agentgateway"}}}}]
+      targets: [{"name": "kaneo", "mcp": {"host": "kaneo.workspace-kaneo.svc.cluster.local", "port": 5173, "path": "/api/mcp"}, "policies": {"backendAuth": {"key": {"file": "/secrets/KANEO_MCP_TOKEN"}}}}, {"name": "openknowledge", "mcp": {"host": "openknowledge.workspace-openknowledge.svc.cluster.local", "port": 8080, "path": "/mcp"}}, {"name": "openpanel", "mcp": {"host": "openpanel-api.analytics-openpanel.svc.cluster.local", "port": 3000, "path": "/mcp"}, "policies": {"backendAuth": {"key": {"file": "/secrets/OPENPANEL_MCP_TOKEN"}}}}, {"name": "paperclip", "mcp": {"host": "paperclip.ai-paperclip.svc.cluster.local", "port": 3100, "path": "/mcp/paperclip"}, "policies": {"backendAuth": {"key": {"file": "/run/paperclip/access-token"}}}}, {"name": "betterstack", "mcp": {"host": "https://mcp.betterstack.com/"}, "policies": {"backendAuth": {"key": {"file": "/secrets/BETTERSTACK_MCP_TOKEN"}}, "requestHeaderModifier": {"set": {"User-Agent": "studio-agentgateway", "X-MCP-Tools-Only": "incidents,incident,incident_timeline,monitors,monitor,heartbeats,acknowledge_incident,resolve_incident,create_incident_comment"}}}}, {"name": "cloudflare", "mcp": {"host": "https://mcp.cloudflare.com/mcp"}, "policies": {"backendAuth": {"key": {"file": "/secrets/CLOUDFLARE_MCP_TOKEN"}}, "requestHeaderModifier": {"set": {"User-Agent": "studio-agentgateway"}}}}]
       policies:
         # invariant: who enters: 403 for any other identity, before a server is reached.
         authorization:
@@ -61,18 +57,20 @@ mcp:
         # callable (`unknown resource`).
         mcpAuthorization:
           rules:
-            # invariant: the founder has all local tools and the same remote reads as agents.
-            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder" && mcp.tool.target in ["openknowledge", "openpanel"]'
+            # invariant: the founder has all local tools and the same remote tools as agents.
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder" && mcp.tool.target in ["openknowledge", "openpanel", "kaneo", "paperclip"]'
             # value: exec includes file writes, moves and removals. Keep trash,
             # version restores, settings, uploads and skill installation with the founder.
             # invariant: an allow-list, by exact name: a tool a new OpenKnowledge adds, or a variant of a
             # name (openknowledge_Delete), is neither listed nor callable until it is written here.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openknowledge" && mcp.tool.name in ["exec", "properties", "search", "read_asset", "links"]'
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openpanel" && mcp.tool.name in ["list_projects", "list_dashboards", "list_reports", "get_report_data", "list_event_names", "get_analytics_overview", "get_rolling_active_users", "get_top_pages", "get_page_performance", "get_page_conversions", "get_entry_exit_pages", "get_top_referrers", "get_country_breakdown", "get_device_breakdown", "get_funnel", "get_retention_cohort", "get_weekly_retention_series", "get_user_last_seen_distribution", "get_user_flow"]'
-            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "heartbeats"]'
-            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "heartbeats"]'
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "heartbeats", "acknowledge_incident", "resolve_incident", "create_incident_comment"]'
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "heartbeats", "acknowledge_incident", "resolve_incident", "create_incident_comment"]'
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "cloudflare" && mcp.tool.name in ["search", "execute"]'
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder" && mcp.tool.target == "cloudflare" && mcp.tool.name in ["search", "execute"]'
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_add_comment"]'
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
             # invariant: the prober lists and calls nothing.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
   # invariant: the home group (/home/mcp) is not served while every server of it is inactive: a

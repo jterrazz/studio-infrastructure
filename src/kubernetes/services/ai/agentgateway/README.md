@@ -26,11 +26,11 @@ The host follows the tool. A DNS change leaves the token audience intact
 flowchart LR
   F["Founder's Claude Code<br/>token of mcp-client-founder"] --> G
   A["Paperclip's agents, CLIs<br/>token of mcp-client-agents"] --> G
-  P["studio-prober<br/>tools/list only"] -.->|"pending"| G
+  P["studio-prober<br/>tools/list only"] --> G
 
   G["agentgateway<br/>agentgateway.internal /studio/mcp"] --> OK["openknowledge"]
-  G --> S["openpanel, betterstack, cloudflare"]
-  G -.->|"inactive"| PL["kaneo, paperclip, github, grafana"]
+  G --> S["openpanel, betterstack, cloudflare, kaneo, paperclip"]
+  G -.->|"inactive"| PL["github, grafana"]
   H["/home/mcp<br/>not served yet"] -.->|"inactive"| GO["gmail, calendar, drive"]
 ```
 
@@ -58,8 +58,8 @@ flowchart LR
 
 | Client               | `studio`                                                                      | `home`     |
 | -------------------- | ----------------------------------------------------------------------------- | ---------- |
-| `mcp-client-founder` | all OpenKnowledge and OpenPanel tools, same remote reads as agents | every tool |
-| `mcp-client-agents`  | OpenKnowledge 1.0.1, only `exec`, `properties`, `search`, `read_asset` and `links`. The virtual shell can move and remove files. OpenPanel analytics, Better Stack monitoring and incidents, Cloudflare search and execute with read-only credentials. | none (403) |
+| `mcp-client-founder` | all internal tools within scope, same remote tools as agents | every tool |
+| `mcp-client-agents`  | OpenKnowledge 1.0.1, only `exec`, `properties`, `search`, `read_asset` and `links`. The virtual shell can move and remove files. OpenPanel analytics, Kaneo tasks, Paperclip task reads and comments without approvals or generic API access, Better Stack monitoring and incident reads plus acknowledge, resolve and comment, Cloudflare search and execute with read-only credentials. | none (403) |
 | `studio-prober`      | `tools/list` alone                                                            | `tools/list` alone |
 
 ## Boundaries
@@ -97,9 +97,8 @@ flowchart LR
   again on 2026-12-16. The founder listed 19 tools and agents 14.
 - **Tokens last one year.** Those minted in December 2026 expire in December 2027; an
   expired token is a plain 401, with nothing to warn before.
-- **`failOpen` hides a dead upstream.** A dead server leaves its group without an error,
-  and nothing sees it gone through the gateway yet: the prober cannot mount a projected
-  token for the configured audience (TODO.md). OpenKnowledge keeps its own direct check.
+- **`failOpen` hides a dead upstream.** The prober requires a tool from
+  each target in one authenticated listing. OpenKnowledge retains its direct check.
 - **One Unix user reads both tokens.** Every client runs on the agent workstation as
   `jterrazz.ops`, so the split names who called what; it is not isolation (TODO.md, the
   agents' own account).
@@ -167,12 +166,12 @@ is a new one minted and the rule's name changed.
 
 `upstream/inactive.yaml` holds the servers whose credential does not exist yet, each with
 its exact Infisical key and folder, where to create it and the narrowest scope that
-works. Nothing mounts the file. The gateway also mounts three active keys for OpenPanel, Better Stack and Cloudflare.
+works. Nothing mounts the file. Only the renewer mounts the Paperclip grant.
 
 | Server                 | Key                             | Infisical folder                  | Scope                                                              |
 | ---------------------- | ------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
 | openpanel | `OPENPANEL_MCP_TOKEN` | `/services/ai/agentgateway` | Root client for the founder, aggregate analytics for agents |
-| betterstack | `BETTERSTACK_MCP_TOKEN` | `/services/ai/agentgateway` | read-only team token |
+| betterstack | `BETTERSTACK_MCP_TOKEN` | `/services/ai/agentgateway` | team token with read and write access |
 | cloudflare | `CLOUDFLARE_MCP_TOKEN` | `/services/ai/agentgateway` | account token, zone reads only |
 | paperclip | `PAPERCLIP_MCP_OAUTH_JSON` | `/services/ai/agentgateway` | device grant for one company |
 | kaneo                  | `KANEO_MCP_TOKEN`               | `/services/ai/agentgateway`       | project member with task editing rights |
@@ -181,17 +180,18 @@ works. Nothing mounts the file. The gateway also mounts three active keys for Op
 | gmail, calendar, drive | `GOOGLE_ADC_JSON`               | `/services/ai/agentgateway`       | an `authorized_user` file with read-only scopes                    |
 
 [Kaneo](https://kaneo.app/docs/core/integrations/mcp) needs user consent.
-Use the private instance and the `kaneo-mcp` device flow. Renew the bearer
-before expiry. The gateway reaches `/api/mcp` through the Service only.
+The [2.53.0 endpoint](https://github.com/usekaneo/kaneo/blob/v2.53.0/apps/api/src/mcp/index.ts)
+accepts a bearer session and has no refresh grant. Its validation drops
+`x-api-key`. The hourly `/api/auth/get-session` call uses the supported
+[rolling session](https://better-auth.com/docs/concepts/session-management).
+The expiry comes from the response. The gateway reaches `/api/mcp` internally.
 The founder gets every tool the account can use. Agents can read project
 and task context, create tasks and update tasks or their status. The
-[exact list](upstream/inactive.yaml) follows the
+[exact list](upstream/policy.yaml) follows the
 [2.53.0 registry](https://github.com/usekaneo/kaneo/blob/v2.53.0/packages/mcp/src/tools/register.ts).
 
-Even listing needs a session. Keep direct smoke off. Before activation,
-give the prober a gateway audience token and check that `tools/list` on
-`/studio/mcp` includes `kaneo_get_task`. A successful list from another
-target alone cannot prove Kaneo works.
+Even listing needs a session. The prober checks for `kaneo_get_task`
+through the gateway and never holds the Kaneo session.
 
 ### Studio targets
 
@@ -201,7 +201,7 @@ Check for `openpanel_get_analytics_overview`, `betterstack_monitors` and
 `cloudflare_search` in both client lists after deployment.
 
 [Better Stack](https://betterstack.com/docs/mcp/tools/) serves the monitoring and
-incident reads on its read-only endpoint. Keep the tool filter and both client rules. Both remote servers see the
+incident tools. The only writes are acknowledge, resolve and comment. Keep the tool filter and both client rules. Both remote servers see the
 gateway as User-Agent. Forwarding a generic HTTP library name can cause a 403.
 [Cloudflare](https://github.com/cloudflare/mcp) exposes a general API through
 `execute`. Both clients rely on the same account token for read enforcement.
@@ -211,17 +211,22 @@ Services and Zone WAF. Never reuse a DNS automation token.
 [Paperclip](https://github.com/paperclipai/paperclip/blob/v2026.1214.0/server/src/services/public-mcp/oauth.ts)
 requires founder consent. Keep the OAuth endpoints available for the browser.
 A device grant supplies a client ID and rotating refresh token. Never send that
-bundle as a bearer. Activation needs durable refresh rotation and a private
-access token file renewed within 15 minutes. A comment runs as the connected
+bundle as a bearer. The renewer holds a single writer lock. Every ten minutes
+it marks the current grant spent before exchange, then commits the successor
+by atomic rename and fsync before publishing the 15-minute bearer. Only the
+access file is shared with the gateway. Both directories are private and
+excluded from backup because restoring a spent token revokes the grant.
+
+After a lost response or disk loss, issue a new client by running
+`python3 ~/studio-migration/founder/paperclip-mcp.py 61b9a01b-5a69-4598-a37d-f7f3845fae4e`
+after signing in to Infisical Europe. A comment runs as the connected
 person and may wake an agent. The agent rule excludes generic API calls,
 connection management and approvals.
 
 ### Activate a server
 
-The `probe` field names the exact tool to require in the authenticated prober
-list. Check it on both Mac clients too. A count cannot detect a missing target.
-Keep these entries inactive until the prober can send its own audience token
-and check each name. For Paperclip mount the grant only in the refresh helper.
+Add a prefixed name to `requiredTools` and check both Mac clients.
+A count alone can miss the loss of a target.
 
 Activating one is a single pull request, after the key exists in Infisical:
 
@@ -280,3 +285,15 @@ Why: explains a gateway that answers but serves an old catalogue: the metric say
 
 Respond: restart the Deployment if the mount changed and the metric stays at zero; brief
 absences during a rollout are expected.
+
+### studio-tools
+
+Why: a healthy gateway can silently drop a server. One authenticated listing must include every required name, including the three incident actions.
+
+Respond: compare the founder and agent listings with the policy, then check the missing target and its credentials. For an ambiguous Paperclip exchange the founder must issue a new client grant.
+
+### agentgateway-kaneo-expiry
+
+Why: the Kaneo session has at most 48 hours left or the renewer stopped reporting.
+
+Respond: check the renewer and Kaneo availability. If the session no longer rolls, run `infisical login --domain=https://eu.infisical.com/api && python3 ~/studio-migration/founder/kaneo-mcp.py 61b9a01b-5a69-4598-a37d-f7f3845fae4e` on the Mac and confirm the expiry moves forward.

@@ -1,0 +1,39 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    interval: 1m
+    rules:
+      - uid: agentgateway-kaneo-expiry
+        title: Kaneo MCP session expiring
+        condition: C
+        for: 0s
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: The founder and agents will lose Kaneo task access within 48 hours.
+          action: infisical login --domain=https://eu.infisical.com/api && python3 ~/studio-migration/founder/kaneo-mcp.py 61b9a01b-5a69-4598-a37d-f7f3845fae4e
+          runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/ai/agentgateway/README.md#agentgateway-kaneo-expiry
+          value: '{{ humanizeDuration $values.B.Value }} remaining'
+          __dashboardUid__: agentgateway-service
+          __panelId__: "1"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              expr: min(last_over_time(kaneo_mcp_session_remaining_seconds{namespace="ai-agentgateway"}[1m]))
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: lt, params: [172801]}

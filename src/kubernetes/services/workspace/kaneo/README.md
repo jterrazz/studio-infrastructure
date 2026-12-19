@@ -8,7 +8,7 @@ Recreate keeps two versions from migrating the same database.
 
 ## Boundaries and recovery
 
-The unit has no internet grant. The gateway has no tracker credential.
+The unit has no internet grant. The gateway holds a device session for MCP. Its renewer checks the sliding expiry hourly.
 The route excludes MCP and registration. The first user becomes instance
 admin even when registration is disabled, so bootstrap happens through the
 pod's loopback interface. Later password registrations and guests are disabled.

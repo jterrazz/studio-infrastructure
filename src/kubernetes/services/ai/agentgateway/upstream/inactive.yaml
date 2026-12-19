@@ -31,44 +31,6 @@ groups:
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
 
 servers:
-  - name: paperclip
-    group: studio
-    unit: ai/paperclip
-    credential:
-      key: PAPERCLIP_MCP_OAUTH_JSON
-      folder: /services/ai/agentgateway
-      create: Founder device consent at /mcp-device for the studio company
-      scope: "paperclip:read paperclip:write offline_access, no configure"
-    target:
-      name: paperclip
-      mcp: {host: paperclip.ai-paperclip.svc.cluster.local, port: 3100, path: /mcp/paperclip}
-      policies:
-        backendAuth: {key: {file: /run/paperclip/access-token}}
-    rules:
-      - 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_get_agent", "paperclip_add_comment"]'
-    manifest: consumes gains paperclip. Allow the Service hostname in PAPERCLIP_ALLOWED_HOSTNAMES and provide a rotating OAuth helper that persists each refresh token before publishing the access token.
-    probe: paperclip_paperclip_read_task
-
-  # outside: Kaneo 2.53.0 authenticates even tools/list with a user session.
-  - name: kaneo
-    group: studio
-    unit: workspace/kaneo
-    credential:
-      key: KANEO_MCP_TOKEN
-      folder: /services/ai/agentgateway
-      create: https://kaneo.app/docs/core/integrations/mcp (kaneo-mcp device authorization on the private instance)
-      scope: A member restricted to the intended workspace and project, with task editing rights.
-    target:
-      name: kaneo
-      mcp: {host: kaneo.workspace-kaneo.svc.cluster.local, port: 5173, path: /api/mcp}
-      policies:
-        backendAuth: {key: {file: /secrets/KANEO_MCP_TOKEN}}
-    rules:
-      - 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
-    manifest: >-
-      Add kaneo to consumes and mount the token on the gateway. Carry backendAuth
-      through generation and verify tools/list includes kaneo_get_task through the gateway.
-
   # value: GitHub's own remote server; nothing to host.
   - name: github
     group: studio

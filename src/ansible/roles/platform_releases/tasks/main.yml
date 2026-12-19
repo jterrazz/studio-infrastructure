@@ -49,6 +49,27 @@
     mode: "0750"
   when: platform_create_volumes | default(false) | bool
 
+# hazard: bootstrap only before the first binding. A missing bound volume must stop the pod.
+- name: Look for existing gateway credential volumes
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ kubeconfig }}"
+    kind: PersistentVolume
+    name: "agentgateway-{{ item.key }}"
+  loop: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/services/ai/agentgateway/manifest.yaml') | from_yaml).storage | dict2items }}"
+  register: platform_releases_gateway_volumes
+
+- name: Prepare new gateway credential directories for the unprivileged writer
+  ansible.builtin.file:
+    path: "{{ item.item.value.path }}"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0700"
+  loop: "{{ platform_releases_gateway_volumes.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: item.resources | length == 0
+
 - name: Install the platform releases
   ansible.builtin.include_tasks: apply.yml
   vars:

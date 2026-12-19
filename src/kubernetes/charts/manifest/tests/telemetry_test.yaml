@@ -921,6 +921,7 @@ tests:
             host: ci-test-app.jterrazz.com
             url: https://ci-test-app.jterrazz.com/mcp
             minTools: 3
+            requiredTools: [shop_search]
       - notContains:
           path: spec.checks
           any: true

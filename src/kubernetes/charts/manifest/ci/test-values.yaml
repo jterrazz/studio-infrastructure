@@ -146,7 +146,7 @@ health:
       level: detail
       http: { workload: ci-test-app, port: 9100, path: /metrics }
     - name: tools
-      mcp: { connection: mcp, minTools: 3 }
+      mcp: { connection: mcp, minTools: 3, requiredTools: [shop_search] }
     - name: backlog
       level: detail
       metric: { query: "ci_test_backlog", above: 100, absent: ok }

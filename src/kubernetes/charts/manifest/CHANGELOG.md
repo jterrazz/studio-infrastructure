@@ -1,5 +1,9 @@
 # Manifest chart
 
+## 8.1.0
+
+MCP checks can require exact tool names in a single listing.
+
 ## 8.0.0
 
 Remove the HTTP dashboard template. Drop the application dashboard file

@@ -50,11 +50,12 @@ flowchart LR
 
 ### Cloudflare account tokens
 
-All four API tokens belong to the Cloudflare account. Store them in the
+All five API tokens belong to the Cloudflare account. Store them in the
 `studio-infrastructure` project in Infisical, environment `prod`.
 
 | Account token | Folder | Key | Use |
 | --- | --- | --- | --- |
+| `studio-mcp` | `/services/ai/agentgateway` | `CLOUDFLARE_MCP_TOKEN` | The gateway reads zones |
 | `studio-tunnel` | `/services/networking/cloudflared` | `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | Ansible edits the tunnel configuration |
 | `studio-security` | `/host` | `CLOUDFLARE_SECURITY_TOKEN` | Edge security rules |
 | `studio-dns` | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN` | external-dns and Ansible maintain DNS records |

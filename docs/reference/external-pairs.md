@@ -35,7 +35,7 @@ restore the private bindings. For names and scope see
 | --- | --- | --- |
 | The [tailnet policy](policy.md#console-controls), its private bindings and the three trust credentials | the Tailscale admin console | every deploy, every private route ([Security](../concepts/security.md)) |
 | The identities `studio-host` and `studio-ci`, and the latter's GitHub OIDC subject | Infisical | the deploy, the operator, every job that reads the registry accounts ([Secrets](secrets.md)) |
-| The zones, the tunnel, the four account tokens and Access | Cloudflare | public routes and every deploy; the edge rules themselves are a file |
+| The zones, the tunnel, the account tokens and Access | Cloudflare | public routes and every deploy; the edge rules themselves are a file |
 | The external monitors and heartbeats | Better Stack | the alerts that must survive the machine ([Connect alert monitors](../guides/connect-alert-monitors.md)) |
 | The **Studio** app, its bot token and its one incoming webhook | Slack | every alert message |
 
