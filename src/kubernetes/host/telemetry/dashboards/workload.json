@@ -519,7 +519,7 @@
             "uid": "victoria-metrics"
           },
           "expr": "label_replace((max by(namespace,pod,container,uid)(kube_pod_container_status_running{namespace=\"$namespace\",container=~\"${container:regex}\",pod=~\"${pod:regex}\"}) + max by(namespace,pod,container,uid)(kube_pod_container_status_ready{namespace=\"$namespace\",container=~\"${container:regex}\",pod=~\"${pod:regex}\"})) + on(namespace,pod,uid) group_left() 3*max by(namespace,pod,uid)(kube_pod_status_phase{namespace=\"$namespace\",pod=~\"${pod:regex}\",phase=\"Succeeded\"}),\"replica\",\"$1\",\"uid\",\"(.{8}).*\")",
-          "legendFormat": "{{container}} · {{pod}} · {{replica}}",
+          "legendFormat": "  {{container}} · {{pod}} · {{replica}}",
           "refId": "A",
           "instant": false,
           "range": true,
