@@ -170,9 +170,23 @@ works. Nothing mounts the file. What the founder creates:
 
 | Server                 | Key                             | Infisical folder                  | Scope                                                              |
 | ---------------------- | ------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| kaneo                  | `KANEO_MCP_TOKEN`               | `/services/ai/agentgateway`       | project member with task editing rights |
 | github                 | `GITHUB_MCP_TOKEN`              | `/services/ai/agentgateway`       | fine-grained token, chosen repositories; read, plus issues and pull requests write |
 | grafana                | `GRAFANA_SERVICE_ACCOUNT_TOKEN` | `/services/telemetry/grafana-mcp` | a service account `mcp-grafana`, role Viewer; the server runs `--disable-write` |
 | gmail, calendar, drive | `GOOGLE_ADC_JSON`               | `/services/ai/agentgateway`       | an `authorized_user` file with read-only scopes                    |
+
+[Kaneo](https://kaneo.app/docs/core/integrations/mcp) needs user consent.
+Use the private instance and the `kaneo-mcp` device flow. Renew the bearer
+before expiry. The gateway reaches `/api/mcp` through the Service only.
+The founder gets every tool the account can use. Agents can read project
+and task context, create tasks and update tasks or their status. The
+[exact list](upstream/inactive.yaml) follows the
+[2.53.0 registry](https://github.com/usekaneo/kaneo/blob/v2.53.0/packages/mcp/src/tools/register.ts).
+
+Even listing needs a session. Keep direct smoke off. Before activation,
+give the prober a gateway audience token and check that `tools/list` on
+`/studio/mcp` includes `kaneo_get_task`. A successful list from another
+target alone cannot prove Kaneo works.
 
 Activating one is a single pull request, after the key exists in Infisical:
 

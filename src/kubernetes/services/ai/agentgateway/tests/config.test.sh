@@ -191,6 +191,17 @@ openknowledge_rules=$(yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].
 check "agents get exactly the five approved OpenKnowledge 1.0.1 tools" equals "$openknowledge_rules" \
     "$SA"' == "mcp-client-agents" && mcp.tool.target == "openknowledge" && mcp.tool.name in ["exec", "properties", "search", "read_asset", "links"]'
 
+# invariant: a pending target must match its Service and mount the declared bearer on activation.
+pending=$(yq -r '.servers[] | select(.name == "kaneo") | "\(.unit) \(.target.mcp.host):\(.target.mcp.port)\(.target.mcp.path)"' "$INACTIVE")
+kaneo_address=$(grep '^workspace/kaneo ' <<<"$declared")
+check "Kaneo waits at its declared Service address" equals "$pending" "$kaneo_address"
+bearer=$(yq -r '.servers[] | select(.name == "kaneo") | .target.policies.backendAuth.key.file' "$INACTIVE")
+check "Kaneo uses the gateway bearer file" equals "$bearer" "/secrets/KANEO_MCP_TOKEN"
+# invariant: task editing never grants deletion, including while consent is pending.
+kaneo_rules=$(grep -F 'mcp.tool.target == "kaneo"' <<<"$call_rules" || true)
+check "agents get only the approved Kaneo reads and task writes" equals "$kaneo_rules" \
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
+
 read_files=$(grep -ohE '/secrets/[A-Z0-9_]+' "$CONFIG" | sorted)
 mounted=$(yq -r '.runtime["agentgateway"].secretFiles | keys | .[]' "$MANIFEST" | sorted)
 check "every file the config reads under /secrets/ is mounted from the unit's secrets" equals "$read_files" "$mounted"

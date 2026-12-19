@@ -152,6 +152,13 @@
     volumePaths:
       - /srv/studio/volumes/services/workspace/kaneo/postgres
     exposes:
+      - name: mcp
+        to:
+          - agentgateway
+        port: 5173
+        selector:
+          app.kubernetes.io/name: kaneo
+          studio.jterrazz.com/unit: kaneo
       - name: web
         to:
           - tailnet

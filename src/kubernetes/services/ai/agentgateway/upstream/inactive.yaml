@@ -31,6 +31,26 @@ groups:
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
 
 servers:
+  # outside: Kaneo 2.53.0 authenticates even tools/list with a user session.
+  - name: kaneo
+    group: studio
+    unit: workspace/kaneo
+    credential:
+      key: KANEO_MCP_TOKEN
+      folder: /services/ai/agentgateway
+      create: https://kaneo.app/docs/core/integrations/mcp (kaneo-mcp device authorization on the private instance)
+      scope: A member restricted to the intended workspace and project, with task editing rights.
+    target:
+      name: kaneo
+      mcp: {host: kaneo.workspace-kaneo.svc.cluster.local, port: 5173, path: /api/mcp}
+      policies:
+        backendAuth: {key: {file: /secrets/KANEO_MCP_TOKEN}}
+    rules:
+      - 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
+    manifest: >-
+      Add kaneo to consumes and mount the token on the gateway. Carry backendAuth
+      through generation and verify tools/list includes kaneo_get_task through the gateway.
+
   # value: GitHub's own remote server; nothing to host.
   - name: github
     group: studio
