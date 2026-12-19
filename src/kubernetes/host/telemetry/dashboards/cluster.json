@@ -746,7 +746,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "(((time()-max by(namespace,pod,container,uid)(kube_pod_container_status_last_terminated_timestamp>0))/60 * on(namespace,pod,container,uid) group_left(reason) max by(namespace,pod,container,uid,reason)(kube_pod_container_status_last_terminated_reason==1)) < 60) or on() (label_set(vector(0),\"state\",\"No recent exits\") and on() (min(up{namespace=\"telemetry-kube-state-metrics\"})==1))",
+          "expr": "(((time()-max by(namespace,pod,container,uid)(kube_pod_container_status_last_terminated_timestamp>0))/60 * on(namespace,pod,container,uid) group_left(reason) max by(namespace,pod,container,uid,reason)(kube_pod_container_status_last_terminated_reason==1)) < 60) or on() (label_set(vector(-1),\"state\",\"No recent exits\") and on() (min(up{namespace=\"telemetry-kube-state-metrics\"})==1))",
           "legendFormat": "Minutes",
           "refId": "A",
           "instant": true,
@@ -781,7 +781,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "locale",
-          "noValue": "No recent exits",
+          "noValue": "—",
           "color": {
             "mode": "thresholds"
           },
@@ -800,7 +800,7 @@
               "options": {
                 "match": "null+nan",
                 "result": {
-                  "text": "No recent exits",
+                  "text": "—",
                   "color": "#89939f"
                 }
               }
@@ -811,6 +811,32 @@
           }
         },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Minutes"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "—",
+                        "color": "#89939f"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byName",
@@ -949,7 +975,8 @@
             "renameByName": {
               "Value #A": "Minutes",
               "Value #B": "Restarts",
-              "Value #C": "OOM"
+              "Value #C": "OOM",
+              "state": "Summary"
             },
             "indexByName": {}
           }
@@ -1209,7 +1236,7 @@
             "uid": "victoria-metrics"
           },
           "expr": "max by(condition)(kube_node_status_condition{status=\"true\"}) + on(condition) 2*max by(condition)(kube_node_status_condition{status=\"unknown\"})",
-          "legendFormat": "{{condition}}",
+          "legendFormat": "  {{condition}}",
           "refId": "A",
           "instant": false,
           "range": true,
@@ -1272,8 +1299,8 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byName",
-              "options": "Ready"
+              "id": "byRegexp",
+              "options": "/Ready$/"
             },
             "properties": [
               {
@@ -1465,7 +1492,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victoria-logs"
           },
-          "expr": "\"studio-audit\" log.file.name:* | extract \"studio-audit <kind> <stamp> status=<code> actor=<actor> target=<target> id=<hash>\" | filter kind:~\"admission-denied|access-denied\" | format \"<stamp>  <kind>  <code>  <actor>  <target>\" as _msg | fields _time,_msg",
+          "expr": "\"studio-audit\" log.file.name:* | extract \"studio-audit <kind> <stamp> status=<code> actor=<actor> target=<target> id=<hash>\" | filter kind:~\"admission-denied|access-denied\" | format \"<stamp>  <kind>  <code>  <actor>  <target>\" as _msg | fields _time,_msg | union (\"studio-audit\" log.file.name:* | extract \"studio-audit <kind> <stamp> status=<code> actor=<actor> target=<target> id=<hash>\" | stats count() n,count() if (kind:~\"admission-denied|access-denied\") denied,max(_time) as last | filter denied:=0 | format \"No denials among <n> audit records\" as _msg | format if (n:=0) \"No audit records observed\" as _msg | format \"<last>\" as _time | format if (n:=0) \"${__to:date:iso}\" as _time | fields _time,_msg)",
           "legendFormat": "",
           "maxLines": 50,
           "refId": "A",
@@ -2095,7 +2122,7 @@
             "uid": "victoria-metrics"
           },
           "expr": "min by (job, namespace, pod, instance) (up)",
-          "legendFormat": "{{namespace}} · {{job}} · {{pod}} · {{instance}}",
+          "legendFormat": "  {{job}} · {{instance}}  {{namespace}}  {{pod}}",
           "refId": "A",
           "instant": false,
           "range": true,
@@ -2741,7 +2768,12 @@
         "orientation": "horizontal",
         "displayMode": "basic",
         "showUnfilled": true,
-        "valueMode": "color"
+        "valueMode": "color",
+        "namePlacement": "top",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 18
+        }
       },
       "transformations": [],
       "links": [
@@ -2769,8 +2801,8 @@
       "gridPos": {
         "x": 0,
         "y": 106,
-        "w": 13,
-        "h": 12
+        "w": 24,
+        "h": 17
       }
     },
     {
@@ -2889,10 +2921,10 @@
         }
       ],
       "gridPos": {
-        "x": 13,
-        "y": 106,
-        "w": 11,
-        "h": 12
+        "x": 0,
+        "y": 123,
+        "w": 24,
+        "h": 7
       }
     }
   ],

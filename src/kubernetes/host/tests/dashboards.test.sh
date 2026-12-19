@@ -34,6 +34,14 @@ for path in Path().glob("**/telemetry/alerts/*.yaml"):
             target = panels[uid][number]["targets"][0]
             assert target["expr"] == rule["data"][0]["model"]["expr"], rule["uid"]
 
+# A range projection without _time puts every bucket at the end of the range.
+for uid, group in panels.items():
+    for panel in group.values():
+        for target in panel.get("targets", []):
+            if target.get("queryType") == "statsRange":
+                for projection in target["expr"].split("| fields ")[1:]:
+                    assert "_time" in projection.split("|", 1)[0].replace(" ", "").split(","), (uid, panel["id"])
+
 ingress = panels["host-ingress"]
 for number in (50, 53):
     assert "$" not in ingress[number]["targets"][0]["expr"]
