@@ -47,7 +47,9 @@ flowchart LR
   ([ADR-041](../../../../../docs/decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 - **Datasources.** VictoriaMetrics, VictoriaLogs and Jaeger keep their original
   uids. The VictoriaLogs plugin also reads VictoriaTraces over LogsQL
-  through `victoria-spans` for the slow and failed traces tables.
+  through `victoria-spans` for the slow and failed traces tables. In Explore,
+  select **View trace** on a log with a `trace_id`. **Related logs** on
+  the trace shows the matching identifiers, routes and timings across services.
 - **Notifications.** The relay receives incidents grouped by folder and
   alert name. The relay keeps one Slack message per incident and resolves it in place.
 - **The cleanup hook.** `hooks/folders.py` runs inside the alerts sidecar after each

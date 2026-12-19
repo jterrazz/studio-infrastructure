@@ -122,10 +122,28 @@ datasources:
         type: victoriametrics-logs-datasource
         uid: victoria-logs
         url: http://victoria-logs.telemetry-victoria-logs.svc:9428
+        jsonData:
+          derivedFields:
+            - name: trace_id
+              matcherType: label
+              matcherRegex: trace_id
+              url: '$${__value.raw}'
+              urlDisplayLabel: View trace
+              datasourceUid: victoria-traces
       - name: VictoriaTraces
         type: jaeger
         uid: victoria-traces
         url: http://victoria-traces.telemetry-victoria-traces.svc:10428/select/jaeger
+        jsonData:
+          tracesToLogsV2:
+            datasourceUid: victoria-logs
+            spanStartTimeShift: '-1m'
+            spanEndTimeShift: '1m'
+            filterByTraceID: false
+            filterBySpanID: false
+            customQuery: true
+            # invariant: correlate across services without showing raw message bodies.
+            query: 'trace_id:="$${__trace.traceId}" | fields _time,service.name,trace_id,span_id,severity_text,route,status,durationMs'
       # invariant: instant LogsQL aggregates over spans, Jaeger opens the selected trace.
       - name: VictoriaTraces spans
         type: victoriametrics-logs-datasource
