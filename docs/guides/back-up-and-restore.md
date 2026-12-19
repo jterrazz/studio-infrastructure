@@ -147,6 +147,12 @@ make restore-test ARGS="--only postgres,sqlite"    # the ClickHouse container ta
 ```
 
 The index must cover the encrypted archives and every counted file.
+The ClickHouse drill [restores the schema first](https://clickhouse.com/docs/concepts/features/backup-restore/overview).
+It stops background merges on the empty tables before loading their parts.
+Replacing and aggregating engines can combine rows as soon as the parts
+arrive. Even the inner tables of materialized views must exist when the
+drill stops merges. The source server continues to run normally.
+
 Each table must occur once and its row count must match exactly. A live
 write between count and dump can cause a discrepancy. Investigate it
 and repeat the export before relying on that night.

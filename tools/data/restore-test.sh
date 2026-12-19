@@ -124,6 +124,9 @@ drill_clickhouse() {
     rm -f "$scratch/restore.tar"
     docker exec -u 0 "$container" chown -R clickhouse:clickhouse /var/lib/clickhouse/backups
     # hazard: a merge of a Replacing or Aggregating table changes its row count; none may run before the count.
+    # invariant: STOP MERGES applies to existing tables. Create the empty inner
+    # tables of materialized views before freezing them, then load the parts.
+    docker exec "$container" clickhouse-client --query "RESTORE ALL FROM File('restore.tar') SETTINGS structure_only=1" >/dev/null
     docker exec "$container" clickhouse-client --query "SYSTEM STOP MERGES"
     docker exec "$container" clickhouse-client --query "RESTORE ALL FROM File('restore.tar')" >/dev/null
     query=$(clickhouse_counts "")

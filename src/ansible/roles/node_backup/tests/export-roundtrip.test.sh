@@ -68,7 +68,12 @@ docker exec "$clickhouse" clickhouse-client --multiquery --query "
     CREATE MATERIALIZED VIEW openpanel.dau_mv ENGINE = AggregatingMergeTree ORDER BY day
         AS SELECT toDate(ts) AS day, uniqState(id) AS users FROM openpanel.events GROUP BY day;
     INSERT INTO openpanel.events SELECT number, 'screen_view', now() - number FROM numbers(50000);
-    INSERT INTO openpanel.profiles SELECT number % 1000, number FROM numbers(5000);"
+    SYSTEM STOP MERGES;
+    INSERT INTO openpanel.profiles SELECT number, number FROM numbers(1000);
+    INSERT INTO openpanel.profiles SELECT number, number + 1000 FROM numbers(1000);
+    INSERT INTO openpanel.profiles SELECT number, number + 2000 FROM numbers(1000);
+    INSERT INTO openpanel.profiles SELECT number, number + 3000 FROM numbers(1000);
+    INSERT INTO openpanel.profiles SELECT number, number + 4000 FROM numbers(1000);"
 sqlite3 "$data/app/database/main.sqlite" "PRAGMA journal_mode=WAL; CREATE TABLE \"Article\" (id);
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) INSERT INTO \"Article\" SELECT i FROM n;" >/dev/null
 echo "beside the database" >"$data/app/database/notes.txt"
@@ -141,7 +146,7 @@ drill() { BACKUP_AGE_IDENTITY="$identity" EXPORTS_DIR="$root/exports" bash "$DRI
 drill
 
 echo "▶ The drill fails on a count that is not the source's"
-age -d -i "$root/key.txt" "$night/counts.tsv.age" 2>/dev/null | sed 's/public\.task	1234$/public.task	9999/; s/	Article	500$/	Article	501/' |
+age -d -i "$root/key.txt" "$night/counts.tsv.age" 2>/dev/null | sed 's/public\.task	1234$/public.task	9999/; s/	Article	500$/	Article	501/; s/	openpanel\.profiles	5000$/	openpanel.profiles	4999/' |
     age -r "$recipient" -o "$night/counts.tsv.age.new" 2>/dev/null
 mv "$night/counts.tsv.age.new" "$night/counts.tsv.age"
 # invariant: this fixture asserts a refusal via the exit status.
@@ -156,6 +161,14 @@ if drill --only sqlite >"$root/drill.log" 2>&1; then
     echo "  ✗ a falsified SQLite count passed"; exit 1
 fi
 grep -q 'Article: 501 at the source, 500 restored' "$root/drill.log" && echo "  ✓ SQLite: one row of difference is refused"
+
+# invariant: physical rows in the five parts must survive until comparison.
+# shellcheck disable=SC2310
+if drill --only clickhouse >"$root/drill.log" 2>&1; then
+    echo "  ✗ a falsified ClickHouse count passed"; exit 1
+fi
+grep -q 'openpanel.profiles: 4999 at the source, 5000 restored' "$root/drill.log"
+echo "  ✓ ClickHouse: one row of difference is refused before merges"
 
 echo
 echo "✓ export and drill round trip"
