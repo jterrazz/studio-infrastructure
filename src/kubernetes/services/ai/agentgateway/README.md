@@ -29,7 +29,8 @@ flowchart LR
   P["studio-prober<br/>tools/list only"] -.->|"pending"| G
 
   G["agentgateway<br/>agentgateway.internal /studio/mcp"] --> OK["openknowledge"]
-  G -.->|"inactive"| PL["kaneo, openpanel, paperclip, betterstack, cloudflare, github, grafana"]
+  G --> S["openpanel, betterstack, cloudflare"]
+  G -.->|"inactive"| PL["kaneo, paperclip, github, grafana"]
   H["/home/mcp<br/>not served yet"] -.->|"inactive"| GO["gmail, calendar, drive"]
 ```
 
@@ -39,7 +40,7 @@ flowchart LR
    who enters each, which tools each client may call.
 3. **`make generate` joins the two** into `generated/config.yaml`, the file the pod
    mounts read-only: the targets of the `studio` group are the servers the catalog of
-   Records lists, minus those waiting in `upstream/inactive.yaml`.
+   Records lists plus the HTTPS targets from policy, minus those waiting in `upstream/inactive.yaml`.
 4. **A client presents a ServiceAccount token** for the configured audience. The gateway
    checks it offline against the cluster's public key, written in the config. It never
    calls the API server and never passes the token on to a server.
@@ -58,7 +59,7 @@ flowchart LR
 | Client               | `studio`                                                                      | `home`     |
 | -------------------- | ----------------------------------------------------------------------------- | ---------- |
 | `mcp-client-founder` | every tool                                                                    | every tool |
-| `mcp-client-agents`  | OpenKnowledge 1.0.1, only `exec`, `properties`, `search`, `read_asset` and `links`. The virtual shell can move and remove files. | none (403) |
+| `mcp-client-agents`  | OpenKnowledge 1.0.1, only `exec`, `properties`, `search`, `read_asset` and `links`. The virtual shell can move and remove files. OpenPanel analytics, Better Stack monitoring and incidents, Cloudflare search and execute with read-only credentials. | none (403) |
 | `studio-prober`      | `tools/list` alone                                                            | `tools/list` alone |
 
 ## Boundaries
@@ -162,11 +163,11 @@ path, and `MCP_TOKEN_AGENTS` reaches its process because the runs source `keys.e
 rule: validation is offline, so deleting the ServiceAccount revokes nothing. A lost token
 is a new one minted and the rule's name changed.
 
-### Inactive servers
+### Server credentials
 
 `upstream/inactive.yaml` holds the servers whose credential does not exist yet, each with
 its exact Infisical key and folder, where to create it and the narrowest scope that
-works. Nothing mounts the file. What the founder creates:
+works. Nothing mounts the file. The gateway also mounts three active keys for OpenPanel, Better Stack and Cloudflare.
 
 | Server                 | Key                             | Infisical folder                  | Scope                                                              |
 | ---------------------- | ------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
@@ -192,11 +193,12 @@ give the prober a gateway audience token and check that `tools/list` on
 `/studio/mcp` includes `kaneo_get_task`. A successful list from another
 target alone cannot prove Kaneo works.
 
-### Studio targets awaiting credentials
+### Studio targets
 
 [OpenPanel 2.3.0](https://github.com/Openpanel-dev/openpanel/blob/v2.3.0/apps/public/content/docs/mcp/index.mdx)
 serves MCP on the API workload. Use the MCP token from API Clients as a bearer.
-Verify session initialization through the gateway before enabling the target.
+Check for `openpanel_get_analytics_overview`, `betterstack_monitors` and
+`cloudflare_search` in both client lists after deployment.
 
 [Better Stack](https://betterstack.com/docs/mcp/tools/) serves the monitoring and
 incident reads on its read-only endpoint. Keep the tool filter and the client rule.
@@ -229,9 +231,9 @@ Activating one is a single pull request, after the key exists in Infisical:
 3. what its `manifest:` line says: a `consumes`, the new unit for Grafana's server;
 4. `make generate`, then `make check`, which holds the three files to the tree.
 
-The generator writes a target's address alone today. A server that needs a credential at
-the door (`backendAuth`), a query string or an external URL also needs its `target` block
-carried into the generated file, which is the first change such an activation owes. The
+For a local target add its name and policies to the studio targets in
+`upstream/policy.yaml`. The generator adds the address from the Record.
+For an external target include the full HTTPS URL as `mcp.host`. The
 Google servers were proven against a fake token endpoint only: try one call by hand
 before creating the key.
 

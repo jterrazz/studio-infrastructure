@@ -39,12 +39,11 @@ request would let a caller grant itself access.
 
 ### What the generator supports
 
-Today `tools/generate/generate.sh` builds the `studio` group from Service
-Records using host, port and path. It excludes inactive servers. Application
-Records exist only on the cluster. Adding a consumer or deleting an
-inactive entry cannot supply an application address, external URL, query
-string or `backendAuth`. Extend and test the generator before enabling
-such a target. Keep credentials out of generated files.
+`tools/generate/generate.sh` derives local addresses from Service Records.
+It skips inactive units and joins target policies by name. For a remote
+server supply a complete HTTPS URL in `mcp.host` in the studio policy.
+Use `backendAuth.key.file` for a mounted credential. Keep values out of
+generated files. Application Records exist only on the cluster.
 
 ## 1. The unit declares it
 
