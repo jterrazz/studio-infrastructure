@@ -45,9 +45,9 @@ flowchart LR
   sidecar writes the file into that directory and Grafana makes one nested folder per
   directory, for dashboards and rule groups alike
   ([ADR-041](../../../../../docs/decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
-- **Datasources.** Three, named by the store's own name and uid (`victoria-metrics`,
-  `victoria-logs`, `victoria-traces`), so nobody writes a query against a uid called
-  `loki`. The VictoriaLogs plugin installs from grafana.com at every pod start.
+- **Datasources.** VictoriaMetrics, VictoriaLogs and Jaeger keep their original
+  uids. The VictoriaLogs plugin also reads VictoriaTraces over LogsQL
+  through `victoria-spans` for the slow and failed traces tables.
 - **Notifications.** The relay receives incidents grouped by folder and
   alert name. The relay keeps one Slack message per incident and resolves it in place.
 - **The cleanup hook.** `hooks/folders.py` runs inside the alerts sidecar after each

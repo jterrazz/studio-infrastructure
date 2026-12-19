@@ -11,8 +11,8 @@ one operating model and one datasource style in Grafana ([ADR-005](../../../../.
 
 ## How it works
 
-Applications send OTLP spans to the collector, which drops parentless client spans and
-forwards the rest. Grafana reads the store as a Jaeger datasource. VictoriaMetrics
+Applications send OTLP spans to the collector, which removes sensitive attributes.
+The store retains up to 30 days within an 8 GiB budget. Grafana reads the store as a Jaeger datasource. VictoriaMetrics
 scrapes its counters.
 
 ## Boundaries
@@ -28,8 +28,6 @@ The store has no Kubernetes API token.
 - **Tempo.** A second family to operate for one signal.
 - **An ingestion check.** With no traffic there are no traces, and zero is legitimate.
   A check that fails at night teaches the reader to ignore it.
-- **Keeping every span.** Parentless client spans, one per outgoing fetch of a polling
-  loop, were 99% of everything stored. They are dropped at the collector.
 - **Backing traces up.** Telemetry is disposable (`backup: none`).
 
 ## What can go wrong
@@ -40,7 +38,7 @@ The store has no Kubernetes API token.
 - **The store starts empty** if the claim name in `upstream/values.yaml`
   (`victoria-traces-data`) and the manifest's volume stop agreeing.
 - **A healthy store with no trace of a request** usually means the application did not
-  export, or the collector dropped the span as an orphan.
+  export, or the query window excluded the request.
 
 ## Not in code
 
@@ -66,3 +64,14 @@ complete trace from an application.
 Why: explains missing traces. The store turns read-only when its disk is nearly full.
 
 Respond: free disk on the Mac, then confirm the flag clears by itself.
+
+### storage-budget
+
+Why: at 80% of the retention budget, growth could soon shorten the 30-day
+window. The storage and index share this budget. The hostPath claim is
+nominal. VictoriaTraces deletes whole days and always keeps the latest two,
+so a sudden burst can exceed the threshold.
+
+Respond: compare the daily change in vt_data_size_bytes with free disk.
+Check for probe loops before raising the cap. Preserve failed operations,
+slow requests and pipeline runs. Confirm the ratio falls below 0.8.

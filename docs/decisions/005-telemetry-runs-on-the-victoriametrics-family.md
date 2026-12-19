@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-07-26
 
+Revised 2026-12-19. Bound trace storage and retain all instrumented operations.
+
 Revised 2026-12-19. [ADR-051](051-traces-stay-local.md) replaces the cloud export.
 
 Revised 2026-12-18 for the split between the host log reader in
@@ -66,10 +68,9 @@ to VictoriaLogs. Grafana reads all three stores.
 
 ### The OTLP receiver
 
-- **Orphan client spans are dropped**: undici's instrumentation opens a root
-  span for every fetch outside a request context, so a polling loop was 99%
-  of everything reaching VictoriaTraces, one unreadable single-span trace per
-  call. Structural, not a denylist; client spans under a parent are kept.
+- **Keep all emitted spans.** Applications skip health routes. Manual
+  client spans also describe background work and failed attempts.
+  The collector filters attributes and events before local storage.
 - Component names use the underscore spellings (`k8s_attributes`,
   `otlp_http`, `prometheus_remote_write`, `file_log`), canonical since
   Collector 0.149; the old names still load as deprecated aliases.
@@ -111,9 +112,9 @@ to VictoriaLogs. Grafana reads all three stores.
   for VictoriaLogs), never `endpoint`, which would append `/v1/traces`.
   Grafana queries it through the Jaeger API at `/select/jaeger`, the
   documented, non-experimental surface.
-- **Retention is by age only**: 90d logs (enforced, ingestion outside it is
-  rejected), 30d traces, and no `-retention.maxDiskSpaceUsageBytes` on
-  metrics, since a 2GB cap would silently clip the window to about 7d.
+- **Trace retention** ends after 30 days or earlier under disk pressure.
+  The collector keeps chat content so the store has a separate byte budget.
+  Logs retain 90 days. Metrics have no byte cap.
 - **Each store mounts the PVC its `<name>-manifest` release creates**, by
   `existingClaim: <name>-data`; that makes the StatefulSet drop its
   volumeClaimTemplate. Unset, it provisions a fresh volume and starts empty.
@@ -127,6 +128,7 @@ to VictoriaLogs. Grafana reads all three stores.
 - **The datasource uids are `victoria-metrics`, `victoria-logs` and
   `victoria-traces`, and they are frozen**: every dashboard and every alert
   rule a unit ships references a datasource by uid.
+  The additional `victoria-spans` uid reads the trace store through LogsQL.
 - **Alert rules live with the unit that emits the metric**: the manifest chart
   renders each file of its `telemetry/alerts/` into a ConfigMap labelled
   `grafana_alert=1`, which a sidecar picks up from any namespace

@@ -34,10 +34,26 @@ Each signal has one pipeline.
 | --- | --- | --- | --- |
 | `metrics` | OTLP | VictoriaMetrics | every resource attribute becomes a label, so environments do not collide |
 | `logs` | OTLP | VictoriaLogs | batches |
-| `traces` | OTLP | VictoriaTraces | drops parentless client spans |
+| `traces` | OTLP | VictoriaTraces | keeps reviewed attributes and chat content |
 
 The collector is not the scraper: VictoriaMetrics discovers and scrapes `/metrics`
 endpoints itself. The collector only receives what is pushed.
+
+## Trace content
+
+All durations and errors reach the store. A closed list of attributes keeps
+route templates, database operations, model identity, usage and cost. Only
+chat spans carry model inputs and outputs. Events and status text are
+discarded before batching. Applications must use fixed operation names.
+
+### Model usage
+
+A reported cost takes precedence. For Claude Haiku 5.5, the collector
+estimates USD from the [API price list](https://platform.claude.com/docs/en/about-claude/pricing)
+checked on 19 December 2026. Input includes cache reads and writes. The
+estimate assumes five-minute writes and uses the long prompt tier above
+100,000 input tokens. It does not represent a subscription charge.
+Missing usage or an unknown model leaves cost absent.
 
 ## Boundaries
 
