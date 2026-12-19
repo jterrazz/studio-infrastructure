@@ -11,6 +11,8 @@ Revised 2026-12-18 for the Mac paths in ADR-045.
 
 Revised 2026-12-18 after verifying that the old SQLite copies are gone.
 
+Revised 2026-12-19 for the weekly restore on the backup Mac.
+
 ## Context
 
 The one backup was the weekly snapshot of
@@ -106,8 +108,8 @@ Revised 2026-12-18.
   temporary database copies outside the volume.
 - The exports sit on the Mac's disk, beside the data, as the snapshots do: the
   offsite copy stays the open half, and these files are what it ships.
-- The drill is run by hand, since it needs the private key; nothing alerts on
-  a drill nobody ran.
+- The backup Mac runs the drill weekly with its existing identity. Grafana
+  warns on failure or eight days without proof.
 - The rule `host-export-stale` reports `NoData` on a missing metric, apart
   from an overdue export: the host role and one export come before the
   release that carries the rule.

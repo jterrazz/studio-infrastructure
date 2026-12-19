@@ -50,9 +50,9 @@ A check is one of four types.
 
 Each check carries a `level`, a `severity` and a `for`.
 
-- **`level: service`** means the unit is down without it. Only these notify.
-- **`level: detail`** explains why. It is shown in Studio OS and never sent.
-- **`severity`** selects the channel of a service check
+- **`level: service`** means the unit is down without it.
+- **`level: detail`** explains why. It also notifies.
+- **`severity`** selects the channel for either level
   ([Alerting](alerting.md#severity-and-routing)).
 - **`for`** is how long it must fail before it counts, five minutes by
   default.
@@ -75,7 +75,7 @@ flowchart LR
 
 The prober needs no list of units. The chart turns each declaration into a
 Record. The prober lists Records and runs what they say. The one Grafana rule,
-shipped by the prober over its own metric, fires once per failing service
+shipped by the prober over its own metric, fires once per failing
 check, by its labels. A unit added yesterday is checked today.
 
 Some checks are written by nobody.

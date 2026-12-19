@@ -5,10 +5,12 @@ cd "$(dirname "$0")/.."
 image=$(yq -er '.runtime.cli-proxy-api.image' manifest.yaml)
 port=$(yq -er '.runtime.cli-proxy-api.port' manifest.yaml)
 yq -e '.runtime.cli-proxy-api.secrets | contains(["MANAGEMENT_PASSWORD"])' manifest.yaml >/dev/null
-id=$(docker run --network none --log-driver none --user 1000:1000 --tmpfs /data:uid=1000,gid=1000 \
-    -v "$PWD/upstream/config.yaml:/CLIProxyAPI/config.yaml:ro" \
-    -e MANAGEMENT_PASSWORD=ci-fixture -d "$image" /CLIProxyAPI/CLIProxyAPI -config /CLIProxyAPI/config.yaml)
+id=$(docker create --network none --log-driver none --user 1000:1000 --tmpfs /data:uid=1000,gid=1000 \
+    -e MANAGEMENT_PASSWORD=ci-fixture "$image" /CLIProxyAPI/CLIProxyAPI -config /CLIProxyAPI/config.yaml)
 trap 'docker container rm --force "$id" >/dev/null' EXIT
+# outside: a remote Docker daemon cannot bind the checkout.
+docker cp -q upstream/config.yaml "$id:/CLIProxyAPI/config.yaml"
+docker start "$id" >/dev/null
 # invariant: read only the status line. The image includes bash but no HTTP client.
 docker exec -i "$id" timeout 30 bash -s -- "$port" <<'PROBE'
 set -euo pipefail

@@ -7,6 +7,8 @@ Revised 2026-12-16 to record the founder’s external monitor coverage and relay
 
 Revised 2026-12-17 to allow an explicit Watch heartbeat test on main.
 
+Revised 2026-12-19 to notify on both levels while keeping public health scoped to service checks.
+
 ## Context
 
 A stopped Mac takes the probes, the rules and their delivery path down with
@@ -23,10 +25,8 @@ Grafana, the relay and Slack access. Watch renews **Infrastructure** only
 after both checks pass on the daily schedule or in an explicit heartbeat
 test on `main`. Ordinary dispatches and deploys leave the deadline alone. Email remains independent of Slack.
 
-Only service checks notify. Critical means current public harm or imminent
-irreversible loss. Internal tools and staging warn. Diagnostics retain
-severity in Records for readers. They neither notify nor decide public
-health. Send at every hour. Only the first critical post mentions the channel.
+Every firing check notifies. Critical means current public harm or imminent
+irreversible loss. Internal tools and staging warn. Details follow their declared severity and stay outside public health. Send at every hour. Only the first critical post mentions the channel.
 
 Keep incident identity stable across pod and copy changes. Separate missing
 data from evaluation errors and report the latter once per source per batch.

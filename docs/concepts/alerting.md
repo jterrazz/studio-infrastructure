@@ -41,7 +41,7 @@ One question sorts everything: what does the founder do when he reads it?
 | --- | --- | --- | --- |
 | Interruption, `critical` | an outside user is harmed now, or an irreversible loss lands within hours; a precise gesture exists; waiting makes it worse | when seen | `#alerts-critical`, the first post mentions the channel; the external monitor |
 | Ticket, `warning` | a drift, a degradation, an internal tool down, a shrinking margin; a gesture exists; tomorrow is soon enough | within the working day | `#alerts-warning`, never a mention |
-| Display, no notification | it explains a symptom, or calls for no gesture | when read | Studio OS (detail checks), Grafana dashboards |
+| Display, no notification | it explains a symptom, or calls for no gesture | when read | Grafana dashboards |
 
 There is no `info` level: what calls for no gesture is not an alert
 ([ADR-028](../decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
@@ -51,9 +51,8 @@ Two consequences follow, and the catalogue applies both.
   Paperclip, OpenKnowledge, Studio OS, Grafana, the MCP gateway, the registry.
   He finds out by using it. The alert saves him the diagnosis, not the
   discovery.
-- **A cause is never notified beside its symptom.** A database with no replica
-  and the API that fails without it are one outage, so one message. The cause
-  is a `detail` check, shown under the unit in Studio OS.
+- **Both levels notify.** A database failure and an API outage can share a
+  cause. Check the unit and correlate their onset before intervening.
 
 ### Symptom first, and four admitted causes
 
@@ -136,14 +135,14 @@ to Watch. Two readings of one metric are a duplicate, and one goes.
 
 ### Severity and routing
 
-`level` decides whether a check notifies; `severity` decides where
+Every check notifies. Its `severity` selects the channel
 ([ADR-044](../decisions/044-only-actionable-service-failures-notify.md)).
 
 | Value | Meaning | Channel | Counts in `/healthz` |
 | --- | --- | --- | --- |
 | `critical` | outside harm now, or irreversible within hours | `#alerts-critical`, one mention | yes, for a `service` check |
 | `warning` | drift, an internal tool, staging | `#alerts-warning` | no |
-| a `detail` check | diagnosis | Studio OS, never sent | no |
+| a `detail` check | diagnosis | by severity | no |
 
 Staging and internal tools always warn. Notifications leave at every hour:
 there are no quiet hours and no handling of presence, by the founder's

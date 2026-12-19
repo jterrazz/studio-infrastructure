@@ -51,8 +51,13 @@ flowchart TB
 
 Freeze changes first. Save the Record of each instance with its verified
 GitHub deployment, build digest and source revision while the receipts
-are available. An expired receipt, a moved ref or a missing environment
-blocks the repave. Keep the saved plan outside the VM.
+are available. Capture needs live receipts. The successful deployment job
+selects its receipt within its own execution window. A partial rerun can
+reuse the previous successful Build. Two matching receipts block capture.
+Store the reviewed plan outside the VM in protected storage. It includes
+the job, attempt, artifact ID and report for each step. After artifact
+expiry replay trusts that copy and still checks the current deployment,
+successful jobs, image and source ref. A moved ref blocks the whole batch.
 
 ```bash
 fleet="$HOME/fleet-$(date +%F).json"

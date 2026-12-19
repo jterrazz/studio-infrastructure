@@ -276,7 +276,7 @@ revision with the last deploy. Recovered when `/health` answers and a permitted
 
 ### config-synchronized
 
-Why: explains a gateway that answers but serves an old catalogue: the metric says whether the file on disk is the one loaded. A detail shown in Studio OS, it notifies nobody.
+Why: explains a gateway that answers but serves an old catalogue: the metric says whether the file on disk is the one loaded.
 
 Respond: restart the Deployment if the mount changed and the metric stays at zero; brief
 absences during a rollout are expected.

@@ -11,7 +11,7 @@ groups:
     labels:
       severity: warning
     annotations:
-      summary: 'The last successful monthly snapshot is over 36 days old: run make backup ARGS=--verify, and read the studio-snapshot unit''s journal.'
+      summary: 'The last successful monthly snapshot is over 36 days old: run make backup MODE=verify, and read the studio-snapshot unit''s journal.'
       value: '{{ humanize $values.B.Value }} days since the last snapshot (alert over 36)'
       __dashboardUid__: host-node
       __panelId__: '7'
@@ -54,7 +54,7 @@ groups:
     labels:
       severity: warning
     annotations:
-      summary: 'No nightly export has succeeded for every volume in over 30 hours, so a loss now costs more than a day: read the studio-export unit''s journal, then run make backup ARGS=--export.'
+      summary: 'No nightly export has succeeded for every volume in over 30 hours, so a loss now costs more than a day: read the studio-export unit''s journal, then run make backup MODE=export.'
       value: '{{ humanizeDuration $values.B.Value }} since the last complete export (limit 30h)'
       __dashboardUid__: host-node
       __panelId__: '16'
@@ -175,3 +175,46 @@ groups:
             type: gt
             params:
             - 93600
+  - uid: host-restore-unproven
+    title: Weekly restore unproven
+    condition: C
+    for: 0s
+    noDataState: NoData
+    execErrState: Error
+    labels:
+      severity: warning
+    annotations:
+      summary: The weekly restore failed or has no successful proof within eight days.
+      action: Check the Mac agent and repeat the complete restore.
+      value: '{{ humanizeDuration $values.B.Value }} since proof (zero timestamp on failure or absence)'
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-restore-unproven
+      __dashboardUid__: host-node
+      __panelId__: '33'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        expr: time() - (max(studio_restore_proof_timestamp_seconds) or vector(0))
+        instant: true
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 691200

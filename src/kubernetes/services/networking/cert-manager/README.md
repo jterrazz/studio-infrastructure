@@ -88,7 +88,7 @@ CertificateRequest, Order and Challenge. Recovered when it is Ready with a new e
 
 ### issuer-ready
 
-Why: explains a certificate that is not ready: the ACME account or its registration is refused. A detail shown in Studio OS, it notifies nobody.
+Why: explains a certificate that is not ready: the ACME account or its registration is refused.
 
 Respond: `kubectl describe clusterissuer letsencrypt-production` and read the ACME
 condition.

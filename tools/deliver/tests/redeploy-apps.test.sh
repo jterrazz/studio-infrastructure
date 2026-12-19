@@ -34,5 +34,64 @@ class Recovery(unittest.TestCase):
                     verify(changed, policy, False)
 
 
+    def test_partial_rerun(self):
+        import io
+        import json
+        import zipfile
+        resolve = verify.__globals__["resolve"]
+        sha, tag, digest = "b"*40, "sha-bbbbbbb", "sha256:" + "a"*64
+        jobs = [
+            dict(id=1, run_attempt=1, name="Build · "+tag, started_at="01", completed_at="02"),
+            dict(id=2, run_attempt=1, name="Deploy · prod", started_at="03", completed_at="04"),
+            dict(id=3, run_attempt=2, name="Deploy · prod", started_at="05", completed_at="06"),
+        ]
+        artifacts = [
+            dict(id=11, name="build-bbbbbbb", created_at="02"),
+            dict(id=12, name="deploy-prod", created_at="04"),
+            dict(id=13, name="deploy-prod", created_at="06"),
+        ]
+        reports = {
+            "11": dict(tag=tag, sha=sha, digest=digest, image=image),
+            "13": dict(env="prod", namespace="app-prod", outcome="success", tag=tag, digest=digest),
+        }
+        def read(*args):
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as archive:
+                archive.writestr("report.json", json.dumps(reports[args[-1].split("/")[-2]]))
+            return data.getvalue()
+
+        def api(repo, path):
+            if path.startswith("deployments?"):
+                return [dict(id=4, ref="main", sha=sha)]
+            if path.endswith("statuses"):
+                return [dict(state="success", log_url=f"https://github.com/{repo}/actions/runs/42/job/3")]
+            if "/jobs?" in path:
+                return dict(total_count=len(jobs), jobs=[dict(j, conclusion="success") for j in jobs])
+            if "/artifacts?" in path:
+                return dict(total_count=len(artifacts), artifacts=[dict(a, expired=False, size_in_bytes=100) for a in artifacts])
+            return dict(conclusion="success", head_sha=sha)
+
+        args = repo, "prod", "app-prod", image+"@"+digest
+        with patch.dict(verify.__globals__, api=api, read=read):
+            plan = resolve(*args)
+            self.assertEqual((plan["deploy"]["artifact"], plan["build"]["artifact"]), (13, 11))
+            artifacts.append(dict(artifacts[-1], id=14))
+            with self.assertRaises(ValueError):
+                resolve(*args)
+            artifacts.pop()
+            jobs.append(dict(jobs[0], id=4, run_attempt=2, started_at="03", completed_at="04"))
+            artifacts.append(dict(artifacts[0], id=15, created_at="04"))
+            reports["15"] = reports["11"]
+            plan = resolve(*args)
+            self.assertEqual(plan["build"]["artifact"], 15)
+            artifacts.clear()
+            with self.assertRaises(ValueError):
+                resolve(*args)
+            self.assertEqual(resolve(*args, plan), plan)
+            plan["deploy"]["report"]["digest"] = "wrong"
+            with self.assertRaises(ValueError):
+                resolve(*args, plan)
+
+
 unittest.main(argv=["recovery"])
 PY

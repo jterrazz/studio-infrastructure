@@ -2,7 +2,7 @@
 
 The unit of what no single service owns: the node, the cluster and the ingress, seen as
 one. It runs nothing. It carries the four global dashboards, the alert rules that name a
-culprit by a label, and one check. It is for whoever is told "something is wrong on the
+culprit by a label, and two checks. It is for whoever is told "something is wrong on the
 machine" and needs the first place to look. Its Grafana folder is `Host`, its namespace
 `host`, its Infisical folder `/host`: the same word at every level of the tree.
 
@@ -23,7 +23,7 @@ differ from the repository's. The host is a unit like any other instead: one fol
 The helmfile installs one release, `host`, in the namespace `host`, from the same
 `manifest` chart every unit renders through. The chart turns `telemetry/dashboards` and
 `telemetry/alerts` into ConfigMaps Grafana's sidecars load, and publishes a Record that
-holds the unit's one check.
+holds the unit's checks.
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ flowchart LR
   VM --> DASH["Dashboards<br/>cluster, ingress, node, workload"]
   RULES --> RELAY["studio-alerts"] --> SLACK["Slack"]
 
-  REC["Record host<br/>images-pullable"] --> PROBER["studio-prober"] --> VM
+  REC["Record host<br/>images-pullable and runner-inventory"] --> PROBER["studio-prober"] --> VM
 ```
 
 | File                             | Holds                                                              |
@@ -229,6 +229,12 @@ Why: a run can finish and still leave one volume unprotected. The age rule would
 Respond: inspect the failed rows of the night's index and retry the affected volume. A
 volume whose pod was terminating during the run is the usual case.
 
+### host-restore-unproven
+
+Why: an export can succeed while the private key, the archive or the restored counts are wrong. A failed drill clears the proof immediately. Eight days allow one day of delay.
+
+Respond: check the Mac LaunchAgent and run the [weekly drill](../../../docs/guides/back-up-and-restore.md#2-prove-a-night-restores). Confirm a new proof timestamp and a healthy rule.
+
 ### host-export-missed
 
 Why: no run at all in 26 hours means the timer or the process is broken, which the two other export rules cannot tell from a slow night.
@@ -259,6 +265,12 @@ Why: a missing request counter makes the budget rule silent, and silence reads a
 
 Respond: check Traefik's scrape target, then compare the route names the query expects
 with the rendered public routes. A renamed route is the usual cause.
+
+### runner-inventory
+
+Why: the offline rule can name a runner only while its series exists. A partial snapshot could otherwise leave every visible repository healthy.
+
+Respond: compare the repository labels on `studio_ci_runner_online` with the runner grants. Restore the missing registration or repair collection. Confirm that all expected names appear in a fresh snapshot.
 
 ### images-pullable
 
