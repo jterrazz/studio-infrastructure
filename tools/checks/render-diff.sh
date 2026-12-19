@@ -195,6 +195,7 @@ compare() {
         if [ "$old" = "$new" ]; then
             echo "= ${header#\#\# }"
         elif [ -z "$old" ]; then
+            changed=1
             echo "+ ${header#\#\# } (new)"
             echo "${new//$'\n'/$'\n'    }" | sed '1s/^/    /'
         elif [ -z "$new" ]; then

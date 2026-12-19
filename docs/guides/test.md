@@ -293,7 +293,7 @@ refusal on the live gateway would ban the shared proxy.
 
 - **That a deploy changes only what it should.** `make diff-live` previews it
   from a tailnet client and `make diff` compares renders; both are
-  habits before a deploy, not gates. `render-diff` does not compare
+  habits before a deploy. A new volume alone changes the verdict. `render-diff` does not compare
   `matchExpressions` selectors (`TODO.md`).
 - **That the checks a unit declares hold before the deploy.** The prober
   runs them on the live cluster; nothing runs them in CI.

@@ -6,6 +6,9 @@ or who reads a red run. How a change travels from a commit to the cluster is
 explained in [Delivery](../concepts/delivery.md); what each check proves is
 [Test](../guides/test.md).
 
+The required job **Platform checks** verifies every base job and the exact
+Upgrade test outcome. Only a change outside the platform permits a skip.
+
 Source: the seven files under `.github/workflows/`. An application's pipeline
 is not here: it lives in
 [studio-actions](https://github.com/jterrazz/studio-actions) and is described

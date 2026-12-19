@@ -195,3 +195,21 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           DISPATCH_BASE: ${{ inputs.base }}
         run: make ci-gates GATES="rehearse"
+
+  required:
+    name: Platform checks
+    if: always()
+    needs: [plan, scripts, docs, specs, ansible, kubernetes, secrets, upgrade]
+    runs-on: ubuntu-26.04-arm
+    permissions: {}
+    steps:
+      - name: Require every applicable check
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '
+            .plan.outputs.platform as $platform |
+            ([.plan, .scripts, .docs, .specs, .ansible, .kubernetes, .secrets] | all(.result == "success"))
+            and (($platform == "true" and .upgrade.result == "success")
+              or ($platform == "false" and .upgrade.result == "skipped"))
+          ' <<< "$RESULTS"
