@@ -84,6 +84,7 @@ its workload's. Input dict: unit, check (the name), target (the http or tcp bloc
 {{- end -}}
 {{- end -}}
 {{- if eq $type "mcp" -}}
+{{- with .requiredTools }}{{ $_ := set $resolved "requiredTools" . }}{{ end -}}
 {{- with .minTools }}{{ $_ := set $resolved "minTools" (int .) }}{{ end -}}
 {{- end -}}
 {{- end -}}

@@ -1093,6 +1093,14 @@
                     "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
                     "description": "An `exposes` entry of this unit."
                   },
+                  "requiredTools": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+                    "description": "Exact tool names which must all appear in the listing."
+                  },
                   "minTools": {
                     "type": "integer",
                     "minimum": 1,

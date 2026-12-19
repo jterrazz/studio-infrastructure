@@ -18,6 +18,7 @@ runtime:
     image: ghcr.io/paperclipai/paperclip:2026.1214.0@sha256:c02c4afdcd7557abb4c710fad5c0a8dd0c2d03fe5780e6444ba08775b93c13fc
     port: 3100
     env:
+      PAPERCLIP_ALLOWED_HOSTNAMES: paperclip.ai-paperclip.svc.cluster.local
       PAPERCLIP_PUBLIC_URL: "https://paperclip.internal.jterrazz.com"
       PAPERCLIP_DEPLOYMENT_MODE: "authenticated"
       PAPERCLIP_DEPLOYMENT_EXPOSURE: "private"

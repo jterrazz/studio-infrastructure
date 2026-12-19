@@ -1,0 +1,58 @@
+{
+  "description": "MCP availability and the time left on the rolling Kaneo session.",
+  "editable": false,
+  "schemaVersion": 41,
+  "refresh": "1m",
+  "time": {"from": "now-7d", "to": "now"},
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Kaneo session lifetime",
+      "description": "Remaining time from the hourly Kaneo session check. A successful renewal returns the curve to seven days. The warning starts at 48 hours.",
+      "gridPos": {"x": 0, "y": 0, "w": 16, "h": 9},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min(last_over_time(kaneo_mcp_session_remaining_seconds{namespace=\"ai-agentgateway\"}[1m]))",
+          "legendFormat": "Time remaining",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {"mode": "absolute", "steps": [{"value": null, "color": "orange"}, {"value": 172801, "color": "green"}]},
+          "custom": {"thresholdsStyle": {"mode": "line"}}
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Studio tools",
+      "description": "The last authenticated listing includes the required tools from all six targets. The prober never calls a tool.",
+      "gridPos": {"x": 16, "y": 0, "w": 8, "h": 9},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min(studio_check_success{namespace=\"ai-agentgateway\",check=\"studio-tools\"} and on(instance) (studio_prober_last_cycle_timestamp_seconds > time()-180))",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "No recent check",
+          "mappings": [{"type":"value","options":{"0":{"text":"Check failed","color":"orange"},"1":{"text":"Available","color":"green"}}}]
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

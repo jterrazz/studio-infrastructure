@@ -135,6 +135,5 @@ After the deploy:
 | The server answers 403 or "invalid host" to the gateway | it guards its `Host` | make it accept its Service name (step 1) |
 | A group answers 500 | it has no active server | keep the group in `inactive.yaml` until its first server is active |
 
-Known gap, in `TODO.md`: the prober does not yet list tools through the
-gateway with a token of its own, so a server behind a credential has no
-check and a dead upstream of a group is seen only by its direct check.
+Require one stable prefixed tool per target in the gateway's `studio-tools`
+check and verify the authenticated listing in Studio OS.

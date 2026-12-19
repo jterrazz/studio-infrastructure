@@ -1,0 +1,60 @@
+{{- range $app := index .Values.grants "checked-units" }}
+---
+# invariant: only the production check reader gets the gateway audience, independently
+# of the application chart version. Its API credential stays on the default mount.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: mcp-reader-{{ $app }}
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: Never
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ $app }}-prod
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: [CREATE]
+        resources: [pods]
+        scope: Namespaced
+  matchConditions:
+    - name: check-reader
+      expression: >-
+        object.spec.serviceAccountName == '{{ $app }}' &&
+        object.spec.containers[0].name == '{{ $app }}' &&
+        !object.spec.?volumes.orValue([]).exists(v, v.name == 'gateway-mcp')
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          [
+            JSONPatch{
+              op: "add", path: "/spec/volumes/-",
+              value: Object.spec.volumes{
+                name: "gateway-mcp",
+                projected: Object.spec.volumes.projected{
+                  sources: [Object.spec.volumes.projected.sources{
+                    serviceAccountToken: Object.spec.volumes.projected.sources.serviceAccountToken{
+                      audience: "gateway-mcp", expirationSeconds: 3600, path: "token"
+                    }
+                  }]
+                }
+              }
+            },
+            JSONPatch{
+              op: "add", path: "/spec/containers/0/volumeMounts/-",
+              value: Object.spec.containers.volumeMounts{
+                name: "gateway-mcp", readOnly: true, mountPath: "/var/run/secrets/gateway-mcp"
+              }
+            }
+          ]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: mcp-reader-{{ $app }}
+spec:
+  policyName: mcp-reader-{{ $app }}
+{{- end }}

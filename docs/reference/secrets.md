@@ -110,7 +110,9 @@ Infisical fails the pod loudly instead of arriving empty.
 | --- | --- | --- | --- |
 | [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | `/services/ai/agentgateway` | `BETTERSTACK_MCP_TOKEN` | file `/secrets/BETTERSTACK_MCP_TOKEN` in `agentgateway` |
 | [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | `/services/ai/agentgateway` | `CLOUDFLARE_MCP_TOKEN` | file `/secrets/CLOUDFLARE_MCP_TOKEN` in `agentgateway` |
+| [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | `/services/ai/agentgateway` | `KANEO_MCP_TOKEN` | file `/secrets/KANEO_MCP_TOKEN` in `agentgateway`<br/>file `/secrets/KANEO_MCP_TOKEN` in `renew` |
 | [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | `/services/ai/agentgateway` | `OPENPANEL_MCP_TOKEN` | file `/secrets/OPENPANEL_MCP_TOKEN` in `agentgateway` |
+| [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | `/services/ai/agentgateway` | `PAPERCLIP_MCP_OAUTH_JSON` | file `/secrets/PAPERCLIP_MCP_OAUTH_JSON` in `renew` |
 | [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md) | `/services/ai/agentgateway` | `UI_HTPASSWD` | file `/secrets/UI_HTPASSWD` in `agentgateway` |
 | [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md) | `/services/ai/cli-proxy-api` | `MANAGEMENT_PASSWORD` | env of `cli-proxy-api` |
 | [paperclip](../../src/kubernetes/services/ai/paperclip/README.md) | `/services/ai/paperclip` | `BETTER_AUTH_SECRET` | env of `paperclip` |

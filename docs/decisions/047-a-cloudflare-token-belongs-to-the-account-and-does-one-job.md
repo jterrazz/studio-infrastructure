@@ -5,7 +5,7 @@
 
 Accepted by the owner on 2026-12-18.
 
-Revised 2026-12-19: the tunnel and certificate keys follow the service each configures.
+Revised 2026-12-19: the tunnel and certificate keys follow the service each configures. The gateway has a separate read-only token.
 
 Written 2026-12-18 from the founder's console changes of 2026-12-17 and
 2026-12-18.
@@ -21,10 +21,11 @@ went.
 
 ## Decision
 
-Four account-owned tokens, each named `studio-<job>` and scoped to that job.
+Five account-owned tokens, each named `studio-<job>` and scoped to that job.
 
 | Token | Job | Stored as |
 | --- | --- | --- |
+| `studio-mcp` | the MCP gateway reads zone data | `/services/ai/agentgateway`, `CLOUDFLARE_MCP_TOKEN` |
 | `studio-tunnel` | the deploy edits the tunnel's configuration | `/services/networking/cloudflared`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` |
 | `studio-security` | the deploy applies the edge filters | `/host`, `CLOUDFLARE_SECURITY_TOKEN` |
 | `studio-dns` | external-dns and the deploy write records | `/services/networking/external-dns`, `CLOUDFLARE_RECORDS_TOKEN` |
@@ -39,12 +40,12 @@ Four account-owned tokens, each named `studio-<job>` and scoped to that job.
   and can change nothing.
 
 The permissions of each are in
-[Outside the repository](../concepts/outside.md#the-four-tokens).
+[Outside the repository](../concepts/outside.md#account-tokens).
 
 ## Consequences
 
 - Neither DNS token authorizes tunnel configuration or firewall edits.
-- Four values to rotate where there were two
+- Five values to rotate where there were two
   ([Rotate a credential](../guides/rotate-a-credential.md)).
 - A token is found in one list, under the account.
 - The DNS tokens cover all zones. A new zone needs no token change, and a

@@ -23,7 +23,10 @@ runtime:
       /app/config.yaml: generated/config.yaml
     # invariant: the UI's htpasswd, read as a file by the config; a server's credential joins it
     # here when the server is activated (upstream/inactive.yaml).
+    mounts:
+      access: /run/paperclip
     secretFiles:
+      /secrets/KANEO_MCP_TOKEN: KANEO_MCP_TOKEN
       /secrets/OPENPANEL_MCP_TOKEN: OPENPANEL_MCP_TOKEN
       /secrets/BETTERSTACK_MCP_TOKEN: BETTERSTACK_MCP_TOKEN
       /secrets/CLOUDFLARE_MCP_TOKEN: CLOUDFLARE_MCP_TOKEN
@@ -33,14 +36,55 @@ runtime:
       memory: 64Mi
       memoryLimit: 256Mi
 
+  renew:
+    securityContext: {readOnlyRootFilesystem: true}
+    image: python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+    port: 9090
+    command: ["python3", "-IB", "/app/renew.py"]
+    files:
+      /app/renew.py: upstream/renew.py
+    secretFiles:
+      /secrets/PAPERCLIP_MCP_OAUTH_JSON: PAPERCLIP_MCP_OAUTH_JSON
+      /secrets/KANEO_MCP_TOKEN: KANEO_MCP_TOKEN
+    mounts:
+      access: /run/paperclip
+      rotation: /state
+    resources:
+      cpu: 5m
+      memory: 24Mi
+      memoryLimit: 64Mi
+
+storage:
+  # hazard: a restored refresh token is a replay. Recover by consenting again.
+  rotation:
+    path: /srv/studio/volumes/services/ai/agentgateway/rotation
+    size: 1Mi
+    backup: none
+  access:
+    path: /srv/studio/volumes/services/ai/agentgateway/access
+    size: 1Mi
+    backup: none
+
 connections:
   exposes:
+    - name: expiry
+      workload: renew
+      kind: http
+      scrape: /metrics
+      to: [victoria-metrics]
+    - name: studio
+      kind: mcp
+      workload: agentgateway
+      path: /studio/mcp
+      to: [studio-prober]
     - name: web
+      workload: agentgateway
       kind: http
       host: agentgateway.internal.jterrazz.com
       to: [tailnet]
     # value: per group, server, tool and client: requests, refusals and their reason.
     - name: metrics
+      workload: agentgateway
       kind: http
       port: 15020
       scrape: /metrics
@@ -50,13 +94,33 @@ connections:
   clients: [mcp-client-founder, mcp-client-agents]
   # invariant: the servers the gateway dials, each consenting by its own `exposes ... to:
   # [agentgateway]`.
-  consumes: [openknowledge, openpanel, internet]
+  consumes:
+    - {name: openknowledge, workloads: [agentgateway]}
+    - {name: openpanel, workloads: [agentgateway]}
+    - {name: internet, workloads: [agentgateway]}
+    - kaneo
+    - paperclip
 
 health:
   probes:
     agentgateway:
       ready: /health
   checks:
+    - name: studio-tools
+      level: service
+      severity: warning
+      mcp:
+        connection: studio
+        requiredTools:
+          - openknowledge_search
+          - openpanel_get_analytics_overview
+          - cloudflare_search
+          - betterstack_monitors
+          - betterstack_acknowledge_incident
+          - betterstack_resolve_incident
+          - betterstack_create_incident_comment
+          - kaneo_get_task
+          - paperclip_paperclip_read_task
     # invariant: /health is a direct response of the gateway's own config: the listener is up and the config loaded.
     - name: gateway-answers
       level: service

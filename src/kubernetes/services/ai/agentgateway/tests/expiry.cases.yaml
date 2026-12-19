@@ -1,0 +1,8 @@
+agentgateway-kaneo-expiry:
+  series:
+    'kaneo_mcp_session_remaining_seconds{namespace="ai-agentgateway"}': '200000 172800 172799 600000'
+  expect:
+    0m: []
+    1m: [{}]
+    2m: [{}]
+    3m: []

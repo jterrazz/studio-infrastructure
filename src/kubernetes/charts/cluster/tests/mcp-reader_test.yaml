@@ -1,0 +1,22 @@
+suite: gateway audience
+templates: [templates/admission/mcp-reader.yaml]
+tests:
+  - it: leaves ordinary record readers alone
+    set:
+      grants.records: [example-reader]
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: scopes the projected token to the check reader and its namespace
+    set:
+      grants.checked-units: [example-reader]
+    documentSelector: {path: kind, value: MutatingAdmissionPolicy}
+    asserts:
+      - equal:
+          path: spec.matchConstraints.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]
+          value: example-reader-prod
+      - matchRegex:
+          path: spec.matchConditions[0].expression
+          pattern: "serviceAccountName == 'example-reader'"
+      - matchRegex:
+          path: spec.mutations[0].jsonPatch.expression
+          pattern: 'audience: "gateway-mcp", expirationSeconds: 3600'

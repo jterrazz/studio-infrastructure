@@ -179,7 +179,7 @@ default, or `critical`), a confirmation period `for` (`<n>s`, `m`, `h` or
 | --- | --- |
 | `http` | a target; `path`; `method` (`GET` or `HEAD`); `expect` (`"200,307"`, 200 by default); `contentType` (a prefix); `match` (field to value); `maxAge` (field to a duration) |
 | `tcp` | a target |
-| `mcp` | `connection` (required, a `kind: mcp` entry); `minTools` |
+| `mcp` | `connection` (required, a `kind: mcp` entry), `minTools`, `requiredTools` (all exact names must appear) |
 | `metric` | `query` (required); `below` or `above`; `absent` (`fail` by default, or `ok` for a failure counter that exists only after a failure) |
 
 A target is `connection` (an `exposes` entry of the unit), or `workload` and
@@ -328,6 +328,7 @@ a name the manifest chooses; `[]` for the items of a list.
 | `health.checks[].tcp.port` | integer | 1 to 65535 |  |  |
 | `health.checks[].mcp` | object |  |  |  |
 | `health.checks[].mcp.connection` | string | required |  | An `exposes` entry of this unit. |
+| `health.checks[].mcp.requiredTools` | array | at least 1 |  | Exact tool names which must all appear in the listing. |
 | `health.checks[].mcp.minTools` | integer | 1 or more |  | The fewest tools `tools/list` may return. |
 | `health.checks[].metric` | object |  |  |  |
 | `health.checks[].metric.query` | string | required |  |  |

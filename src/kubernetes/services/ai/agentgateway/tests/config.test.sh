@@ -191,13 +191,6 @@ openknowledge_rules=$(yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].
 check "agents get exactly the five approved OpenKnowledge 1.0.1 tools" equals "$openknowledge_rules" \
     "$SA"' == "mcp-client-agents" && mcp.tool.target == "openknowledge" && mcp.tool.name in ["exec", "properties", "search", "read_asset", "links"]'
 
-# invariant: a pending target must match its Service and mount the declared bearer on activation.
-pending=$(yq -r '.servers[] | select(.name == "kaneo") | "\(.unit) \(.target.mcp.host):\(.target.mcp.port)\(.target.mcp.path)"' "$INACTIVE")
-kaneo_address=$(grep '^workspace/kaneo ' <<<"$declared")
-check "Kaneo waits at its declared Service address" equals "$pending" "$kaneo_address"
-bearer=$(yq -r '.servers[] | select(.name == "kaneo") | .target.policies.backendAuth.key.file' "$INACTIVE")
-check "Kaneo uses the gateway bearer file" equals "$bearer" "/secrets/KANEO_MCP_TOKEN"
-# invariant: task editing never grants deletion, including while consent is pending.
 kaneo_rules=$(grep -F 'mcp.tool.target == "kaneo"' <<<"$call_rules" || true)
 check "agents get only the approved Kaneo reads and task writes" equals "$kaneo_rules" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
@@ -207,25 +200,23 @@ check "openpanel grants agents exactly the reviewed tools" equals \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openpanel" && mcp.tool.name in ["list_projects", "list_dashboards", "list_reports", "get_report_data", "list_event_names", "get_analytics_overview", "get_rolling_active_users", "get_top_pages", "get_page_performance", "get_page_conversions", "get_entry_exit_pages", "get_top_referrers", "get_country_breakdown", "get_device_breakdown", "get_funnel", "get_retention_cohort", "get_weekly_retention_series", "get_user_last_seen_distribution", "get_user_flow"]'
 check "betterstack grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "betterstack"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
-    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "heartbeats"]'
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack" && mcp.tool.name in ["incidents", "incident", "incident_timeline", "monitors", "monitor", "heartbeats", "acknowledge_incident", "resolve_incident", "create_incident_comment"]'
 check "cloudflare grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "cloudflare"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "cloudflare" && mcp.tool.name in ["search", "execute"]'
 check "paperclip grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "paperclip"' <<<"$call_rules" || true)" \
-    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_get_agent", "paperclip_add_comment"]'
+    'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_add_comment"]'
 
 # invariant: a probe must identify a permitted tool from its own target.
-for server in openpanel betterstack cloudflare paperclip; do
-    case "$server" in
-        paperclip) entry=$(yq -o=json '.servers[] | select(.name == "paperclip") | .target' "$INACTIVE") ;;
-        *) entry=$(yq -o=json ".mcp.endpoints[].targets[] | select(.name == \"$server\")" "$CONFIG") ;;
-    esac
+for server in openpanel betterstack cloudflare paperclip kaneo; do
+    entry=$(yq -o=json ".mcp.endpoints[].targets[] | select(.name == \"$server\")" "$CONFIG")
     bearer="/secrets/$(tr '[:lower:]' '[:upper:]' <<<"$server")_MCP_TOKEN"
     if [ "$server" = paperclip ]; then bearer=/run/paperclip/access-token; fi
     actual=$(jq -r '.policies.backendAuth.key.file' <<<"$entry")
     check "$server uses its own gateway bearer" equals "$actual" "$bearer"
     case "$server" in
+        kaneo) probe=get_task ;;
         openpanel) probe=get_analytics_overview ;;
         betterstack) probe=monitors ;;
         cloudflare) probe=search ;;
@@ -240,17 +231,27 @@ for server in betterstack cloudflare; do
     reads=$(grep -F "mcp.tool.target == \"$server\"" <<<"$call_rules")
     founder=$(grep -F mcp-client-founder <<<"$reads")
     agents=$(grep -F mcp-client-agents <<<"$reads")
-    check "$server gives both clients the same reads" equals "$founder" "${agents/mcp-client-agents/mcp-client-founder}"
+    check "$server gives both clients the same remote tools" equals "$founder" "${agents/mcp-client-agents/mcp-client-founder}"
 done
 
 remote=$(yq -r '.mcp.endpoints[].targets[] | select(.mcp.host | test("^https://")) | .mcp.host' "$CONFIG" | sorted)
 check "only the reviewed endpoints receive gateway credentials" equals "$remote" \
-    "https://mcp.betterstack.com/readonly https://mcp.cloudflare.com/mcp"
+    "https://mcp.betterstack.com/ https://mcp.cloudflare.com/mcp"
 check "remote servers have internet egress" grep -qw internet <<<"$consumes"
 
 read_files=$(grep -ohE '/secrets/[A-Z0-9_]+' "$CONFIG" | sorted)
 mounted=$(yq -r '.runtime["agentgateway"].secretFiles | keys | .[]' "$MANIFEST" | sorted)
 check "every file the config reads under /secrets/ is mounted from the unit's secrets" equals "$read_files" "$mounted"
+
+targets=$(yq -r '.mcp.endpoints[].targets[].name' "$CONFIG" | sorted)
+probes=$(yq -r '.health.checks[] | select(.name == "studio-tools") | .mcp.requiredTools[]' "$MANIFEST")
+observed=$(cut -d_ -f1 <<<"$probes" | sorted)
+check "one authenticated listing covers every active server" equals "$observed" "$targets"
+observed=$(yq -r '.runtime.agentgateway.mounts | keys | .[]' "$MANIFEST")
+check "the gateway never mounts the refresh state" equals "$observed" "access"
+observed=$(yq -r '.runtime | to_entries[] | select(.value.secretFiles[] == "PAPERCLIP_MCP_OAUTH_JSON") | .key' "$MANIFEST")
+check "only the renewer receives the grant" equals "$observed" "renew"
+python3 "$UNIT/tests/renew_test.py"
 
 echo "$checks checks, $failures failed"
 [ "$failures" = 0 ]
