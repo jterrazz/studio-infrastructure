@@ -21,7 +21,7 @@ fleet = {
 
 class Recovery(unittest.TestCase):
     def test_channels(self):
-        with patch.dict(verify.__globals__, api=lambda *_: {"sha": "b"*40}):
+        with patch.dict(verify.__globals__, api=lambda *_: {"sha": "b"*40}, resolve=lambda *_: {}):
             self.assertEqual(verify(fleet, policy, False), [(repo, "v1.0.0", "b"*40), (repo, "main", "b"*40)])
             for broken in ({}, {"app-prod": fleet["app-prod"]}):
                 with self.assertRaises(ValueError):
@@ -61,6 +61,8 @@ class Recovery(unittest.TestCase):
             return data.getvalue()
 
         def api(repo, path):
+            if path == "commits/main":
+                return {"sha":sha}
             if path.startswith("deployments?"):
                 return [dict(id=4, ref="main", sha=sha)]
             if path.endswith("statuses"):
@@ -88,9 +90,38 @@ class Recovery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 resolve(*args)
             self.assertEqual(resolve(*args, plan), plan)
+            self.replay_without_artifacts(plan, args)
             plan["deploy"]["report"]["digest"] = "wrong"
             with self.assertRaises(ValueError):
                 resolve(*args, plan)
+
+
+    def replay_without_artifacts(self, plan, args):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import Mock
+
+        repo, env, ns, deployed = args
+        row = dict(plan, repository=repo, environment=env, image=deployed)
+        policy = {ns:(repo, env, "push", image)}
+        dispatch = Mock()
+        with TemporaryDirectory() as work, patch.dict(verify.__globals__, expected=lambda:policy, read=dispatch):
+            saved = Path(work)/"fleet.json"
+            saved.write_text(json.dumps({ns:row}))
+            with patch.object(sys, "argv", ["recovery", "--from", str(saved)]) as argv:
+                main = verify.__globals__["main"]
+                main()
+                dispatch.assert_not_called()
+                argv.append("--apply")
+                main()
+                dispatch.assert_called_once_with("gh", "workflow", "run", "deploy.yaml", "--repo", repo, "--ref", "main")
+                for bad in [dict(row,run="41"), dict(row,build=dict(row["build"],attempt=1)),
+                            dict(row,deploy=dict(row["deploy"],artifact=None))]:
+                    saved.write_text(json.dumps({ns:bad}))
+                    with self.assertRaises(ValueError):
+                        main()
+                dispatch.assert_called_once()
 
 
 unittest.main(argv=["recovery"])

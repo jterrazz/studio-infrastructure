@@ -129,7 +129,7 @@ follow Main through Verify before reopening traffic.
 
 - The script ends on `every count identical (<n> tables)` and `writers
   started`.
-- The unit's checks pass in Studio OS, and `make verify` is green.
+- The unit's checks pass in Studio OS, and `make test VANTAGE=auto` is green.
 - The next night's export succeeds, and `make restore-test` loads it: the
   drill container now uses the new major's image.
 

@@ -20,11 +20,16 @@ the VM ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
 
 ### Deployment and drift
 
-The nightly Node drift job runs `playbooks/site.yml --check` with the
-pinned host key. Reproduce it from the controller with
-`make deploy LAYER=check`. The report lists changed tasks and a recap.
-It excludes file diffs because templates can hold credentials. The
-scheduled Watch and drift jobs join the tailnet without registry login.
+Watch runs `make deploy LAYER=check` daily on main. The job checks
+`host.yml` and `platform.yml` separately with Ansible and the pinned
+host key. Each must return one recap for the node with work done,
+zero changes and no failed, unreachable, rescued or ignored task.
+Only counts and task locations reach the log.
+
+Check mode reads live state for DNS, SSH, Tailscale, k3s and tool versions.
+Platform staging creates and removes a temporary tree. Check mode skips
+unsupported operations such as Helmfile apply. Use `make diff-live` to
+inspect releases. The next platform deploy leaves host configuration alone.
 
 The [k3s hardening guide](https://docs.k3s.io/security/hardening-guide)
 informs the settings in `node_k3s`. The role checks the four kubelet
@@ -35,7 +40,7 @@ tokens keep their requested lifetime. The controller removes terminated
 pods above 100. Kubernetes encrypts Secrets on disk. A successful
 `make rehearse` checks the synthetic issuer claims and the Debian SSH,
 storage, updates and backup roles. Check the real node separately with
-`make verify VANTAGE=node`.
+`make test VANTAGE=node`.
 
 The input guard drops unknown interfaces. The CI SSH key accepts
 tailnet IPv4 sources only. Keep the OrbStack console open through the
@@ -155,4 +160,4 @@ then, a line that mentions `orbctl`, `/mnt/mac` or `eth0` is correct.
 - The pinned versions of k3s and every tool: `versions.yaml`
   ([Versions](../reference/versions.md)).
 - What proves the node: the host contract in `specs/specs/node/`, run by
-  `make verify VANTAGE=node` and by every deploy.
+  `make test VANTAGE=node` and by every deploy.

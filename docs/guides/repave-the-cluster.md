@@ -56,8 +56,8 @@ selects its receipt within its own execution window. A partial rerun can
 reuse the previous successful Build. Two matching receipts block capture.
 Store the reviewed plan outside the VM in protected storage. It includes
 the job, attempt, artifact ID and report for each step. After artifact
-expiry replay trusts that copy and still checks the current deployment,
-successful jobs, image and source ref. A moved ref blocks the whole batch.
+expiry both preview and replay trust that copy and still check the
+current deployment, successful jobs, image and source ref. A moved ref blocks the whole batch.
 
 ```bash
 fleet="$HOME/fleet-$(date +%F).json"
@@ -134,8 +134,8 @@ compare all data counts before admitting traffic.
 
 ```bash
 helm list -A --failed          # empty
-make verify
-make verify VANTAGE=node
+make test VANTAGE=auto
+make test VANTAGE=node
 kubectl get pv                 # every volume Bound, Retain
 ```
 

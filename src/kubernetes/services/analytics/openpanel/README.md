@@ -16,7 +16,7 @@ makes this the one internal tool whose silent failure costs data.
 
 The dashboard and its API share one host. `CUSTOM_COOKIE_DOMAIN` keeps the session
 on that host. Without it OpenPanel takes the last two labels of the dashboard
-hostname and shares the session with every sibling. `make verify VANTAGE=tailnet`
+hostname and shares the session with every sibling. `make test VANTAGE=tailnet`
 checks the cookies an anonymous sign-out expires.
 
 ```mermaid

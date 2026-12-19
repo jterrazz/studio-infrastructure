@@ -83,7 +83,9 @@ def receipt(repo, name, artifacts, job, saved=None):
     ]
     if saved and (not matches or (len(matches) == 1 and matches[0]["expired"])):
         require(
-            all(saved[k] == v for k, v in proof.items())
+            type(saved["artifact"]) is int
+            and saved["artifact"] > 0
+            and all(saved[k] == v for k, v in proof.items())
             and (not matches or matches[0]["id"] == saved["artifact"]),
             "expired receipt changed",
         )
@@ -189,8 +191,14 @@ def verify(fleet, policy, capture):
             and re.fullmatch(re.escape(image) + r"@sha256:[0-9a-f]{64}", row["image"]),
             f"{ns} identity mismatch",
         )
+        current = resolve(repo, env, ns, row["image"], None if capture else row)
         if capture:
-            row.update(resolve(repo, env, ns, row["image"]))
+            row.update(current)
+        else:
+            require(
+                all(row[key] == value for key, value in current.items()),
+                f"{ns} receipt changed",
+            )
         ref, sha = row["ref"], row["sha"]
         require(
             (ref == "main" and event == "push")
@@ -217,12 +225,6 @@ def main():
     if not args.apply:
         print(json.dumps(fleet, indent=2, sort_keys=True))
         return
-    for ns, row in fleet.items():
-        current = resolve(row["repository"], row["environment"], ns, row["image"])
-        require(
-            all(row[key] == value for key, value in current.items()),
-            f"{ns} receipt changed",
-        )
     for index, (repo, ref, sha) in enumerate(dispatches):
         if index:
             time.sleep(20)

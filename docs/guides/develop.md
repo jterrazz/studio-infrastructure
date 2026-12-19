@@ -19,7 +19,7 @@ the estate has its own guide: [a service](add-a-service.md),
 
 ```mermaid
 flowchart LR
-  E["Edit the source<br/>(manifest, policy, template, role)"] --> G["make generate<br/>make generate"]
+  E["Edit the source<br/>(manifest, policy, template, role)"] --> G["make generate"]
   G --> R["make diff<br/>what the cluster would run"]
   R --> C["make check<br/>what CI runs on the tree"]
   C --> P["Pull request<br/>Check + upgrade test on k3d"]
@@ -27,11 +27,10 @@ flowchart LR
 ```
 
 1. **Edit the source, never a derived file.** Anything under a `generated/`
-   folder, any snapshot and any generated reference page is rewritten by its
+   folder and any snapshot is rewritten by its
    generator.
 2. **Regenerate**: `make generate` (the catalog, the grants, the gateway's
-   server list, both kubeconform schemas), `make generate` and
-   `make generate` (the generated pages of the manual).
+   server list, both kubeconform schemas and the Ansible inputs).
 3. **Read the render**: `make diff` compares what the tree renders
    with a git ref, with no cluster. Read it before any change that touches a
    name, a port or a volume: its first section is the volumes, and a line
@@ -247,18 +246,16 @@ dig +short analytics.jterrazz.com           # Cloudflare addresses
 
 ## Maintaining the manual
 
-The manual is checked like code, and part of it is generated.
+The manual is checked like code. Read derived views on demand.
 
 - **Layout.** `docs/` holds a map and four flat sections (`start/`,
   `guides/`, `concepts/`, `reference/`) beside `decisions/`. Every page is
   linked from `docs/README.md`; a page with no row fails the check.
-- **Generated pages.** A reference page whose source is a file is written
-  by a program: `make generate` renders the pages read off the names
-  grammar, the policy, the manifests and `versions.yaml`, and
-  `make generate` renders the alert catalogue from the rule files,
-  the Records and each unit README's `## Alerts` section. `make check`
-  fails when a committed page is behind its source. Edit the source, never
-  the page; a generated region sits between `GENERATED` markers.
+- **Reference views.** Run `make -s generate VIEW=alerts` to read the
+  catalogue. The other views are `hosts`, `services`, `secrets` and
+  `manifest`. Read simple constants at their source. Keep the procedures
+  and runbook anchors available offline. `make check-alerts` rejects orphan
+  entries, missing explanations and broken rule links.
 - **Prose gates** (`make check-docs`): no em dash, a paragraph of twelve
   lines at most, a fenced block that breathes within fifteen lines, a
   section over thirty lines broken by a subheading or a list, every

@@ -219,7 +219,7 @@ What the fixtures under `ci/` reach, and what each suite proves, is
 `helm unittest --strict .` runs ten suites grouped by promise. The identity
 suite snapshots the catalog fields. Scenarios assert each Record’s identity
 and runtime tests check the replica count independently.
-`tools/checks/render-diff.sh` shows what a change does to what the cluster runs.
+`tools/checks/render-diff.py` shows what a change does to what the cluster runs.
 
 ## HTTP routes
 

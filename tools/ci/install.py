@@ -13,8 +13,10 @@ repo = Path(__file__).resolve().parents[2]
 label = "com.jterrazz.studio-ci-metrics"
 domain = f"gui/{os.getuid()}"
 plist = Path.home() / "Library/LaunchAgents" / f"{label}.plist"
+if not (root / "export.py").is_file():
+    sys.exit("Install jterrazz/studio-ci first")
 shutil.copyfile(repo / "src/ansible/inventories/known_hosts", root / "metrics-hosts")
-shutil.copyfile(repo / "tools/ci/export.py", root / "export.py")
+
 plist.write_bytes(
     plistlib.dumps(
         {

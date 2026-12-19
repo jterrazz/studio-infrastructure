@@ -5,7 +5,7 @@ The numbers follow the [k3s CIS 2.0 assessment](https://docs.k3s.io/security/sel
 for k3s 1.34 through 1.37 and its [hardening guide](https://docs.k3s.io/security/hardening-guide).
 This is an inventory of enforcement and local exceptions. It gives no score.
 
-Run `make verify VANTAGE=node` on the cluster Mac. The [node checks](../../specs/specs/node/k3s/)
+Run `make test VANTAGE=node` on the cluster Mac. The [node checks](../../specs/specs/node/k3s/)
 read the current systemd invocation, file metadata, listeners, the live
 kubelet configuration and Kubernetes objects. Only control names leave the
 node on failure. The [admission probes](../../specs/specs/node/k3s/admission.py)

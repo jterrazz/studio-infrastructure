@@ -131,7 +131,7 @@ host grant. For a public host, also remove the DNS records by hand
 
 ## Prove it
 
-- After step 3: `curl` both hosts, both answer; `make verify` is green.
+- After step 3: `curl` both hosts, both answer; `make test VANTAGE=auto` is green.
 - After step 5: the last request time for the retiring host stops
   advancing.
 - After step 6: the old private host answers 404 or the public name stops resolving, `make diff` shows one

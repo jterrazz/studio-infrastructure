@@ -55,6 +55,7 @@
 
     - name: Validate the effective sshd configuration
       ansible.builtin.command: sshd -t
+      check_mode: false
       changed_when: false
   rescue:
     - name: Remove the rejected hardening drop-in

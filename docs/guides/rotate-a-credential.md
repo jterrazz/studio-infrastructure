@@ -136,7 +136,7 @@ while both accounts are live, and only then.
 ## Prove it
 
 - `kubectl get infisicalsecret -A`: every resource `Ready`.
-- `make verify` green, and the unit that reads the secret passes its checks.
+- `make test VANTAGE=auto` green, and the unit that reads the secret passes its checks.
 - For the registry: an application's Deploy pushes and the node pulls
   (`kubectl get pod -A | grep ImagePull` is empty).
 - The old credential is revoked at its issuer, not only removed here.

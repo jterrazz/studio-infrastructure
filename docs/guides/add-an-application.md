@@ -153,7 +153,7 @@ and installs it. Its Record appears in that namespace.
 - The application's Deploy run is green, its manifest gate included.
 - `kubectl get records -n <app>-<env>` shows its Record, and os shows the
   unit with its checks.
-- `make verify` probes its routes; a public host resolves within seconds
+- `make test VANTAGE=auto` probes its routes; a public host resolves within seconds
   (external-dns writes the record off the route).
 - Its dashboards sit in Grafana under `Applications/<app>`.
 

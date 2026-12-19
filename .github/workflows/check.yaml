@@ -43,20 +43,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
-        run: |
-          set -euo pipefail
-          base="${PR_BASE:-${PUSH_BEFORE:-}}"
-          if [ "$EVENT" = "workflow_dispatch" ] || [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "platform=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed=$(git diff --name-only "$base" HEAD)
-          if grep -qE '^(Makefile$|tools/|versions\.yaml$|src/ansible/|src/kubernetes/|specs/|\.github/workflows/(check|deploy|main|images|watch)\.yaml$)' <<< "$changed"; then
-            echo "platform=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "platform=false" >> "$GITHUB_OUTPUT"
-            echo "Nothing the platform deploys changed: no upgrade test, and Deploy applies nothing."
-          fi
+        run: python3 tools/checks/plan.py >> "$GITHUB_OUTPUT"
 
   scripts:
     name: Scripts
@@ -66,7 +53,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - run: make ci-gates GATES="check-versions"
+      - run: tools/checks/gates.sh make check-versions
       - run: make ci-tools TOOLS="shellcheck actionlint shfmt hadolint ruff zizmor helm"
 
       - name: Install export test dependencies
@@ -74,10 +61,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends age sqlite3 jq
 
-      - run: make ci-gates GATES="check-scripts check-workflows"
+      - run: tools/checks/gates.sh make check-scripts
         # hazard: the hosted runner's Docker Hub login can fail even for public test images.
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/public-images
+
+      - run: tools/checks/gates.sh make check-workflows
 
   docs:
     name: Docs
@@ -94,7 +83,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Content check
-        run: make ci-gates GATES="check-docs"
+        run: tools/checks/gates.sh make check-docs
 
   specs:
     name: Specs
@@ -109,7 +98,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - run: make ci-gates GATES="check-specs"
+      - run: tools/checks/gates.sh make check-specs
 
   ansible:
     name: Ansible
@@ -131,7 +120,8 @@ jobs:
         working-directory: src/ansible
         run: ansible-galaxy collection install -r generated/requirements.yml
 
-      - run: make ci-gates GATES="check-ansible check-yaml"
+      - run: tools/checks/gates.sh make check-ansible
+      - run: tools/checks/gates.sh make check-yaml
 
   kubernetes:
     name: Kubernetes
@@ -143,7 +133,9 @@ jobs:
 
       - run: make ci-tools TOOLS="helm helmfile helm-unittest kubeconform trivy"
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age sqlite3 jq
-      - run: make ci-gates GATES="check-charts check-alerts check-reference test"
+      - run: tools/checks/gates.sh make check-charts
+      - run: tools/checks/gates.sh make check-alerts
+      - run: tools/checks/gates.sh make test
         # hazard: the hosted runner's Docker Hub login can fail even for public test images.
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/public-images
@@ -157,7 +149,7 @@ jobs:
           persist-credentials: false
 
       - run: make ci-tools TOOLS="gitleaks"
-      - run: make ci-gates GATES="check-secrets"
+      - run: tools/checks/gates.sh make check-secrets
 
   # invariant: the real platform.yml on a throwaway k3d cluster, base tree then this one: it proves
   # releases apply, never that pods start; nothing leaves the runner (ADR-021).
@@ -194,7 +186,7 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           DISPATCH_BASE: ${{ inputs.base }}
-        run: make ci-gates GATES="rehearse"
+        run: tools/checks/gates.sh make rehearse
 
   required:
     name: Platform checks

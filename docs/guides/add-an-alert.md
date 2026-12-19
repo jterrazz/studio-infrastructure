@@ -135,8 +135,8 @@ incident that makes this worth a notification, never the threshold.
 ## Prove it
 
 ```bash
-make generate   # regenerate the catalogue with the new row
-make check-alerts       # replay every threshold; refuse a stale catalogue
+make -s generate VIEW=alerts
+make check-alerts       # replay thresholds and validate the runbooks
 make test  # load the rules in two Grafana releases, deliver to a local receiver
 ```
 

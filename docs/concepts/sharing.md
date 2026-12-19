@@ -33,7 +33,7 @@ they were editing, and therefore what a change to it meant
 | **Contract** | a shape two parties must read the same way | its producer, versioned | another repository or chart reads it | the manifest schema, the Record definition, `files/names.yaml`, the chart digests |
 | **Declaration** | what a unit says about itself | the unit's owner | lives in the unit's folder | `manifest.yaml`, `telemetry/`, `upstream/`, `versions.yaml` |
 | **Mechanism** | code that executes the three above | the platform | it names no unit; a unit's name in it is a defect | chart templates, the helmfile, admission rules, roles, scripts, workflows |
-| **Derived** | computed from the others, never edited | a mechanism | sits under `generated/`, has a `--check` in CI | the catalog, the grants projection, the MCP gateway's server list, generated reference pages |
+| **Derived** | computed from the others, never edited | a mechanism | sits under `generated/`, has a `--check` in CI | the catalog, the grants projection, the MCP gateway's server list |
 | **Proof** | what shows that one of the others holds | whoever owns what it proves | sits beside its target | each chart's `tests/`, each service's `tests/`, `specs/` for the live platform |
 
 ## The placement rule

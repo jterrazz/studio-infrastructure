@@ -138,7 +138,7 @@ restarts. How a dashboard is built is the `studio-telemetry` skill and
 
 - The Main run of your commit is green to the end of Verify, and the
   Deploy job's checkout line names your commit.
-- `helm list -A --failed` is empty, `make verify` is green from the Mac.
+- `helm list -A --failed` is empty, `make test VANTAGE=auto` is green from the Mac.
 - For a chart: `helm show chart oci://registry.internal.jterrazz.com/charts/manifest --version <version>`
   answers, and the tag `manifest-v<version>` exists.
 - For an application wave: every application release carries the new chart
@@ -154,7 +154,7 @@ restarts. How a dashboard is built is the `studio-telemetry` skill and
 | A release is `failed` and later deploys skip it | Helm diffs against the failed revision | fix the cause, then `helmfile sync -l name=<release>` ([Operate](operate.md#a-failed-release-stays-failed)) |
 | Publish fails on a digest mismatch | the chart changed without a version bump | bump the version and record its digest ([Develop](develop.md#before-you-commit)) |
 | Deploy fails at the registry login | the registry is down or mid-rotation | [Rotate a credential](rotate-a-credential.md#2-rotate-the-registry-accounts); if `zot` itself is gone, `make deploy LAYER=platform` from the Mac |
-| Verify is red on the tailnet job only | a namespace or route not there yet, or a runner glitch | `make verify` from the Mac with Tailscale up, then rerun |
+| Verify is red on the tailnet job only | a namespace or route not there yet, or a runner glitch | `make test VANTAGE=auto` from the Mac with Tailscale up, then rerun |
 | The deploy must be undone | | revert the commit and let Main deploy the revert; for data, never revert first: read [Back up and restore](back-up-and-restore.md) |
 
 A rollback of a change that tightened admission goes in reverse order: the

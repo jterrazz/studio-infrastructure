@@ -282,7 +282,7 @@ against.
 ## Prove it
 
 - A restored database answers its unit's checks: open the unit in os, or
-  `make verify`.
+  `make test VANTAGE=auto`.
 - Row counts match the night's `counts.tsv.age` (the drill prints them).
 - The next night's export succeeds: `studio_export_last_run_failed` is 0 and
   the night's `index.tsv` shows `ok` for eligible exports and `skipped` only for expected exclusions.

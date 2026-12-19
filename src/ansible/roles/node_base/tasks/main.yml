@@ -16,8 +16,9 @@
       # outside: OrbStack VMs ship without sshd.
       - openssh-server
     state: present
-    update_cache: true
-    cache_valid_time: 3600
+    # hazard: an expired package index alone would report drift on an unchanged node.
+    update_cache: "{{ not ansible_check_mode }}"
+    cache_valid_time: "{{ 0 if ansible_check_mode else 3600 }}"
 
 - name: Set the timezone
   community.general.timezone:

@@ -22,6 +22,7 @@
 - name: "Assert no Helm release is left pending or failed ({{ helmfile_pass | default('every release') }})"
   ansible.builtin.command:
     argv: [helm, list, --all-namespaces, --failed, --pending, --short]
+  check_mode: false
   register: platform_releases_helm_failed_releases
   changed_when: false
   failed_when: platform_releases_helm_failed_releases.rc != 0 or (platform_releases_helm_failed_releases.stdout | trim | length > 0)

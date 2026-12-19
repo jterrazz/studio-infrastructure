@@ -72,7 +72,7 @@ continues through a public outage adds a second fault to the first.
 
 ## Prove it
 
-- `make verify` passes with `VANTAGE=internet`, `VANTAGE=tailnet` and `VANTAGE=node`.
+- `make test VANTAGE=auto` passes with `VANTAGE=internet`, `VANTAGE=tailnet` and `VANTAGE=node`.
 - Every volume is bound, with the counts of step 1.3 equal or higher.
 - The export of the new state restores.
 - The probe log shows each cut and its length. Write them in the pull

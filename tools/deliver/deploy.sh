@@ -22,7 +22,12 @@ INVENTORY="$PROJECT_DIR/src/ansible/inventories/orbstack.yml"
 
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/../lib/studio-host.sh"
-load_studio_host
+if [[ -n ${CI_DEPLOY_KEY_FILE:-} ]]; then
+    INVENTORY="$PROJECT_DIR/src/ansible/inventories/tailnet.yml"
+    export ANSIBLE_PRIVATE_KEY_FILE="$CI_DEPLOY_KEY_FILE"
+else
+    load_studio_host
+fi
 
 # invariant: the VM's existence is the only provisioning state (ADR-004).
 vm_up() {
@@ -45,7 +50,11 @@ vm_up() {
 run_playbook() {
     # invariant: from src/ansible, whose ansible.cfg has a relative roles_path.
     cd "$PROJECT_DIR/src/ansible"
-    ansible-galaxy collection install -r requirements.yml
+    if [[ -z ${CI_DEPLOY_KEY_FILE:-} ]]; then ansible-galaxy collection install -r requirements.yml; fi
+    if [[ "$1" == --check ]]; then
+        python3 "$PROJECT_DIR/tools/checks/drift.py" "$INVENTORY"
+        return
+    fi
     ansible-playbook "playbooks/$1" -i "$INVENTORY" "${@:2}"
 }
 
@@ -55,7 +64,7 @@ case "${1:-}" in
         run_playbook site.yml
         ;;
     --check)
-        run_playbook site.yml --check
+        run_playbook --check
         ;;
     --platform)
         run_playbook platform.yml
