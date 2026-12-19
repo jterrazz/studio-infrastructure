@@ -1,9 +1,7 @@
 # OpenTelemetry Collector
 
-The provider of the `telemetry` contract: the one endpoint every application sends its
-logs, metrics and traces to. The [node agent](../../agents/node-logs/README.md) handles files. It writes
-the three Victoria stores, and one filtered stream of traces to Langfuse's cloud. It is
-for every unit that emits a signal; nobody opens it.
+Applications send OTLP logs, metrics and traces to the collector. It writes
+only to the three local Victoria stores. The [node agent](../../agents/node-logs/README.md) handles files.
 
 ## Why it is here
 
@@ -26,19 +24,17 @@ flowchart LR
   C -->|"remote write"| VM[("victoria-metrics")]
   C -->|"OTLP logs"| VL[("victoria-logs")]
   C -->|"OTLP traces"| VT[("victoria-traces")]
-  C -->|"prod chat spans only"| LF["Langfuse cloud"]
 
   VM -. "scrapes /metrics itself" .-> TARGETS["annotated pods"]
 ```
 
-Four pipelines, each with a reason:
+Each signal has one pipeline.
 
 | Pipeline | From | To | What it does on the way |
 | --- | --- | --- | --- |
 | `metrics` | OTLP | VictoriaMetrics | every resource attribute becomes a label, so environments do not collide |
 | `logs` | OTLP | VictoriaLogs | batches |
 | `traces` | OTLP | VictoriaTraces | drops parentless client spans |
-| `traces/langfuse` | OTLP | Langfuse | keeps the `chat` span of prod alone |
 
 The collector is not the scraper: VictoriaMetrics discovers and scrapes `/metrics`
 endpoints itself. The collector only receives what is pushed.
@@ -47,8 +43,7 @@ endpoints itself. The collector only receives what is pushed.
 
 - Ingest is open to every application namespace (`to: [applications]`) on the two OTLP
   ports alone. A service does not send here unless it is admitted.
-- It runs without root, host mounts or a Kubernetes reader role.
-- It writes the three stores and Langfuse.
+- It runs without internet access, root, host mounts or a Kubernetes reader role.
 - Its health endpoint says the process started, never that exports pass. Its checks
   read what actually reached the stores.
 
@@ -56,16 +51,11 @@ endpoints itself. The collector only receives what is pushed.
 
 - **Alloy, and a scraper inside the collector.** One shipper, and the store scrapes
   ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
-- **Every span to Langfuse.** It bills per span, so it receives prod's `chat` spans.
 
 ## What can go wrong
 
 If the collector cannot reach a store, its queues fill. Check the
 export counters before restarting a pod with queued data.
-
-## Not in code
-
-The Langfuse credential is provided by the secret operator.
 
 ## Alerts
 

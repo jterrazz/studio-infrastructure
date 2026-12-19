@@ -46,13 +46,6 @@ podAnnotations:
   prometheus.io/scrape: "true"
   prometheus.io/port: "8888"
 
-extraEnvs:
-  - name: LANGFUSE_BASIC_AUTH
-    valueFrom:
-      secretKeyRef:
-        name: otel-collector-secrets
-        key: LANGFUSE_BASIC_AUTH
-
 config:
   processors:
     memory_limiter:
@@ -70,14 +63,6 @@ config:
       traces:
         span:
           - 'kind == SPAN_KIND_CLIENT and IsRootSpan()'
-
-    # value: Langfuse bills per span, so it gets prod's `chat` span alone; a match DROPS (ADR-005).
-    filter/genai:
-      error_mode: ignore
-      traces:
-        span:
-          - 'resource.attributes["deployment.environment"] != "prod"'
-          - 'attributes["gen_ai.operation.name"] == nil or attributes["gen_ai.operation.name"] != "chat"'
 
   exporters:
     otlp_http/victoria-traces:
@@ -97,10 +82,6 @@ config:
       # collide into one series.
       resource_constant_labels:
         included: ["*"]
-    otlp_http/langfuse:
-      endpoint: https://cloud.langfuse.com/api/public/otel
-      headers:
-        Authorization: "Basic ${env:LANGFUSE_BASIC_AUTH}"
 
   service:
     # value: the chart's inline resource map is a format the collector deprecates; its own
@@ -115,10 +96,6 @@ config:
         receivers: [otlp]
         processors: [memory_limiter, filter/drop-orphan-client-spans, batch]
         exporters: [otlp_http/victoria-traces]
-      traces/langfuse:
-        receivers: [otlp]
-        processors: [memory_limiter, filter/genai, batch]
-        exporters: [otlp_http/langfuse]
       logs:
         receivers: [otlp]
         processors: [memory_limiter, batch]
