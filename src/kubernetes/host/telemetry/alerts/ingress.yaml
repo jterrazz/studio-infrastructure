@@ -110,3 +110,51 @@ groups:
             type: gt
             params:
             - 0
+  - uid: host-ingress-unavailable
+    title: Sustained service unavailable responses
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+    annotations:
+      summary: 'Readers of {{ $labels.site }} are receiving HTTP 503 responses.'
+      action: Compare origin and downstream statuses with the latest release and upstream errors.
+      value: '{{ humanize $values.B.Value }}% HTTP 503 (alert above 1% for 10 minutes)'
+      runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/host/README.md#host-ingress-unavailable
+      __dashboardUid__: host-ingress
+      __panelId__: '68'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: victoria-metrics
+      model:
+        refId: A
+        instant: true
+        expr: |-
+          WITH (
+            public = {router=~"(.+-web)-prod-.+-(web|www|apex|blog)-[0-9a-f]{20}@kubernetescrd"},
+            bySite(q) = sum by (site) (label_replace(q, "site", "$1-$2", "router", "(.+-web)-prod-.+-(web|www|apex|blog)-.*")),
+            total = bySite(increase(traefik_router_requests_total{public}[5m])),
+            failed = bySite(increase(traefik_router_requests_total{public,code="503"}[5m]))
+          ) 100 * (failed or 0 * total) / (total > 0)
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params: [1]

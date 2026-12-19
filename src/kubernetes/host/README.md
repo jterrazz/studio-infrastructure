@@ -244,6 +244,15 @@ Respond: compare the external monitor with the latest release of the named journ
 its failing paths and codes on Host > Ingress. Low traffic can hide a total outage: the
 external monitor decides.
 
+### host-ingress-unavailable
+
+Why: sustained 503 responses can stop readers opening articles while the home page still works.
+Each public web route has its own five-minute share. Ten minutes above one percent fires the alert.
+
+Respond: open Ingress and compare the origin and downstream status. For an origin 503, inspect
+the site's upstream error classes and the last release. With no origin, check ready endpoints.
+Confirm the share falls below one percent with traffic still flowing.
+
 ### host-ingress-series-missing
 
 Why: a missing request counter makes the budget rule silent, and silence reads as health. Never infer availability from an empty graph.

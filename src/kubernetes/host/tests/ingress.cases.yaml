@@ -31,3 +31,16 @@ host-ingress-series-missing:
     25m:
     - journey: jterrazz-web
     32m: []
+host-ingress-unavailable:
+  series:
+    traefik_router_requests_total{router="signews-web-prod-signews-web-web-0123456789abcdef0123@kubernetescrd",code="503"}: 0+2x14 28x12
+    traefik_router_requests_total{router="signews-web-prod-signews-web-web-0123456789abcdef0123@kubernetescrd",code="200"}: 0+98x26
+    traefik_router_requests_total{router="spwn-web-prod-spwn-web-web-0123456789abcdef0123@kubernetescrd",code="503"}: 0+1x26
+    traefik_router_requests_total{router="spwn-web-prod-spwn-web-web-0123456789abcdef0123@kubernetescrd",code="200"}: 0+99x26
+    traefik_router_requests_total{router="example-web-staging-example-web-web-0123456789abcdef0123@kubernetescrd",code="503"}: 0+8x26
+    traefik_router_requests_total{router="example-web-prod-example-web-web-0123456789abcdef0123@kubernetescrd",code="500"}: 0+8x26
+  expect:
+    10m: []
+    11m:
+      - site: signews-web-web
+    20m: []

@@ -16,7 +16,7 @@ applications:
       staging:
         websecure: [signews.staging.jterrazz.com]
   signews-web:
-    instances: {prod: push}
+    instances: {prod: release, staging: push}
     routes:
       prod:
         tunnel: [sig.news]
