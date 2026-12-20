@@ -15,5 +15,14 @@ test("an equal count can hide a missing tool and a broader grant", () => {
 
 test("unknown policy shapes require review", () => {
   expect(() => approvedTools([])).toThrow();
-  expect(() => approvedTools([{ allow: client }])).toThrow();
+  expect(() => approvedTools([{ allow }, { allow: client }])).toThrow();
+});
+
+test("the approved list passes and one extra tool fails for agents only", () => {
+  const approved = approvedTools([{ allow }]);
+  const actual = new Set(["test-one_list", "test-one_read"]);
+  expect(compare(actual, approved, true)).toEqual({ missing: 0, unexpected: 0 });
+  actual.add("other_read");
+  expect(compare(actual, approved, true)).toEqual({ missing: 0, unexpected: 1 });
+  expect(compare(actual, approved, false)).toEqual({ missing: 0, unexpected: 0 });
 });
