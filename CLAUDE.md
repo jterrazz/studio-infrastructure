@@ -74,15 +74,16 @@ a list that names one is stale, never a cue to bring it back.
 ## Gestures
 
 ```bash
-make check       # everything CI runs on the tree
-make diff # what the tree changes against a git ref, without a cluster
-make generate    # refresh the catalog, grants and schemas after editing a manifest
-make -s generate VIEW=alerts  # read the alert catalogue
-make deploy      # create the VM if absent, then Ansible site.yml
-make diff-live        # what a platform deploy would change, without changing it
-make test VANTAGE=auto       # the platform contract from this Mac
-make test        # isolated backup and alert delivery checks
-make test VANTAGE=node  # node contract
+make check                    # run the CI checks on the tree
+make diff                     # compare rendered releases with origin/main offline
+make generate                 # refresh generated files
+make -s generate VIEW=alerts  # print the alert catalogue
+make deploy                   # create the VM if absent and run the site playbook
+make diff-live                # compare the platform with the running cluster
+make test                     # run isolated service and database tests
+make test VANTAGE=auto        # select tailnet or internet from this Mac
+make test VANTAGE=tailnet     # check public and private routes, TLS and shared specs
+make test VANTAGE=node        # check the node contract
 ```
 
 What each one proves is [docs/guides/test.md](docs/guides/test.md); what a change
