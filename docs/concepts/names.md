@@ -146,7 +146,7 @@ Objects in a console follow the same idea: the name says the job
 The two Macs carry names that predate the rule. The tailnet policy already
 calls them by role (`cluster-host`, `agent-mac`). Their device names are
 decided (`studio-nucleus` for the cluster Mac, `studio-vm-linux` for the
-agents' Mac) and the rename is deferred work in [TODO.md](../../TODO.md).
+agents' Mac). Use their current device names until the rename takes effect.
 
 ## Renaming without breaking a client
 

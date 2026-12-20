@@ -103,9 +103,11 @@ if the line is touched.
 | `value:` | why this number | "seven nights: a loss costs a day" |
 
 One line where possible. History, measurements and alternatives belong in a
-decision record, which the comment names as `(ADR-NNN)`. A temporary hazard
-records its removal condition in `TODO.md`. Comments inside a file rendered
-onto the node (the k3s templates, the nftables guard, the systemd units) are
+decision record, which the comment names as `(ADR-NNN)`. For a temporary
+hazard, record the removal condition and the affected path in the private
+Infrastructure task in Kaneo. Keep the current constraint in the code.
+
+Comments inside a file rendered onto the node (the k3s templates, the nftables guard, the systemd units) are
 file content: editing one re-renders the file and fires its handler, a k3s
 restart for the k3s templates.
 

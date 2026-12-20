@@ -66,9 +66,10 @@ flowchart LR
 - **A missing folder fails quietly.** The staging folder of signews-api returned 404 from
   2026-12-13 to 2026-12-15 and only the daily Watch saw it. The rule below exists for
   that.
-- **Infisical is the only copy of every secret**, the backups' private key included.
-  Losing the account loses the key to every backup until secrets are exported offsite
-  (TODO.md).
+- **Recovery depends on Infisical.** It holds the only documented copy
+  of the backup decryption key. Without that account,
+  [recovery](../../../../../docs/guides/back-up-and-restore.md#what-exists)
+  can fail even with a verified encrypted export.
 - **The operator shares `studio-host` with the deploy.** It can read `/host` and
   the registry push account beside the pull pair it needs. The founder
   [accepts this risk](../../../../../docs/concepts/security.md#what-the-gates-do-not-cover).

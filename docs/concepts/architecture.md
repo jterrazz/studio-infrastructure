@@ -166,8 +166,8 @@ The full path of a change, from pull request to verified deploy, is
 - **The Mac stops.** Everything stops with it: on 15 December 2026 an
   under-voltage reset took the estate offline for about 22 minutes. Only an
   external monitor can report that ([Alerting](alerting.md)).
-- **The disk is shared.** Volumes and their backups sit on the same disk until
-  the offsite copy exists ([TODO.md](../../TODO.md)).
+- **The disk is shared.** Losing the disk can destroy both the volumes
+  and their scheduled backups. Check the [recovery limits](data.md#what-can-go-wrong).
 - **A provider and its consumer move apart.** During the cutover an
   application called a renamed service for three hours. Units that depend on
   each other switch in the same window

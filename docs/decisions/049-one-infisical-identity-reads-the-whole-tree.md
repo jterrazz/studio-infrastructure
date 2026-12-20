@@ -40,7 +40,8 @@ host's secrets cannot move to a project of their own.
   `~/.config/studio-infrastructure/.env`, this repository's Actions secrets
   and the operator's Secret.
 - The split returns with either of two changes: a paid plan with roles
-  scoped by path, or a free project slot. The work is pull request 38, to
-  prove again ([TODO.md](../../TODO.md)).
+  scoped by path, or a free project slot. Recheck the assumptions in
+  [pull request 38](https://github.com/jterrazz/studio-infrastructure/pull/38)
+  before applying the split.
 - Moving the backup key out of Infisical, with the offsite work, removes
   most of the risk whatever the plan.

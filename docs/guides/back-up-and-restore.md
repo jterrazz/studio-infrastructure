@@ -37,7 +37,6 @@ flowchart LR
 
   ED -->|"make restore-test"| P["Export loaded and compared"]
   SD -->|"make backup MODE=verify"| Q["Snapshot listing"]
-  ED -. "TODO: offsite copy" .-> O["Another provider"]
 ```
 
 | Copy | When | Holds | Stops | Kept |
@@ -84,11 +83,10 @@ it is empty and should stay so.
 | Queues and caches (OpenPanel's Redis) | rebuilt by their writers |
 | Staging volumes | staging data is reproducible |
 
-Two limits are known and deferred in `TODO.md`. Both copies sit on the same
-disk as the data, so a lost disk loses everything: the offsite copy
-(Backblaze B2) is not built yet. And Infisical is the only holder of
-`BACKUP_AGE_IDENTITY`: losing that account loses the key to every backup
-until the secrets are exported with the offsite step.
+Both scheduled copies share the disk with the data. A disk failure can
+destroy all three. Automated replication to Backblaze B2 remains deferred.
+Infisical holds the only documented copy of `BACKUP_AGE_IDENTITY`.
+Losing access to that account can prevent decryption even if an export survives.
 
 The encrypted 14 December 2026 copy is in the private `studio-backups`
 directory on the agents' Mac. Keep the quarantined raw exports on the

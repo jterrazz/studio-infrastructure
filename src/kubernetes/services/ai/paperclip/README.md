@@ -85,7 +85,7 @@ callback bridge.
   line, this unit's `agent-ssh` egress address, and the environment's host in the UI.
 - **One Unix account holds too much.** The agents run as `jterrazz.ops`, which can read
   the founder's MCP token and holds the ssh key of the cluster's Mac. A separate account
-  is deferred until the machine changes (TODO.md, security S1).
+  is deferred until the machine changes.
 - **Upstream bug #18557**: unset, the server verifies the Claude ACP engine against a
   path outside the root it allows, and every Claude agent fails its environment test.
   The two `PAPERCLIP_ACPX_PROVIDER_PACKAGE_*` variables work around it; drop them once
@@ -148,8 +148,9 @@ export GH_CONFIG_DIR=/Users/jterrazz.ops/.config/gh
 
 `gh` has the founder's full access for now; a narrower token is a later step. Each run
 prints `/proc/self/oom_score_adj: No such file or directory`, a Linux-only path in
-Paperclip's shell prefix, harmless on macOS. The machine is due to be renamed
-`studio-vm-linux`, a role a VM will take over; the rename is deferred (TODO.md).
+Paperclip's shell prefix, harmless on macOS. Keep the current environment
+host until the [deferred rename](../../../../../docs/concepts/names.md#names-outside-the-tree)
+has been verified.
 
 ### Working on the instance from outside
 

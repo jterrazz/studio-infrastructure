@@ -134,5 +134,6 @@ directories prepared. The VM can be created before secrets are validated.
 | facing an alert | [Respond to an alert](docs/guides/respond-to-an-alert.md) |
 | looking for anything else | [the map of the manual](docs/README.md) |
 
-Decisions are recorded in [docs/decisions/](docs/decisions/), and work
-deliberately left for later in [TODO.md](TODO.md).
+The [decision records](docs/decisions/) explain why the platform works this
+way. Track commitments, owners and progress in the private Infrastructure
+project in Kaneo. Link the relevant issue or pull request from the task.

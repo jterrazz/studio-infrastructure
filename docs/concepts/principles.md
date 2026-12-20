@@ -148,9 +148,6 @@ still meet in git history:
   contract's name, volumes moved to one derived root, PostgreSQL moved to 18, the two internal consoles merged into studio-os, and the alerts
   were redesigned around action.
 
-What remains open is in [TODO.md](../../TODO.md): the offsite backup, the move
-to a Spwn-managed server and the machine renames are the largest.
-
 ## What was rejected
 
 - **A managed cloud or a multi-node cluster.** It solves availability the

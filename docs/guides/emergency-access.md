@@ -30,7 +30,7 @@ consumers together before restoring their delivery jobs.
 - Without Infisical, preserve running workloads, disks and existing access.
   Suspend rotation and rebuilds until the founder recovers access. An
   encrypted export alone cannot recover the key. Independent key custody
-  and immutable offsite storage are still pending in [TODO](../../TODO.md).
+  and immutable offsite storage remain [outside the current recovery plan](back-up-and-restore.md#what-exists).
 - With a missing mount or uncertain data, stop. Follow
   [Back up and restore](back-up-and-restore.md) on an isolated target.
   Compare counts before restoring traffic. Never initialize replacement

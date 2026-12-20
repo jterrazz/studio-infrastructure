@@ -142,8 +142,8 @@ The proposed replacement is a Debian server provisioned by Spwn from
 a Machinefile in Studio Fleet. The 20 November 2026 rehearsal found three
 requirements before cutover. The resolver must exist before k3s starts,
 stateful workloads need writable volumes on the data disk and the firewall
-must follow the actual default route. The [acceptance criteria](../../TODO.md)
-keep OrbStack as the supported target until these hold in a full rehearsal.
+must follow the actual default route. OrbStack remains the supported target
+until a full rehearsal demonstrates these conditions and a safe rollback.
 
 ## What can go wrong
 
