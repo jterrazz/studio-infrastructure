@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+Revised 2026-12-20 to record how application deployments protect rollback images before pruning.
+
 Revised 2026-12-16: the htpasswd is written by the `bootstrap` role from the `REGISTRY_PUSH_*` and `REGISTRY_PULL_*` pairs.
 
 Revised 2026-12-15: the unit is `registry/zot`, and `charts/**` is read and create, never update: a published chart version is final ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
@@ -51,6 +53,13 @@ whose garbage collection and retention are built in, configured in
   which every namespace's pull secret is built. Anonymous gets nothing.
 - Probes are Zot's own `/readyz` and `/livez` (`/v2/` answers 401).
 
+Application image retention is in place.
+[studio-actions #46](https://github.com/jterrazz/studio-actions/pull/46)
+resolves tags to digests across all environments before pruning. It protects
+every digest referenced by a Deployment or ReplicaSet and the last two
+verified releases per environment. An incomplete inventory stops pruning.
+Zot handles the remaining untagged manifests on its own schedule.
+
 The move was a seeded swap: a throwaway Zot on the node, bound to 127.0.0.1,
 filled the new volume from distribution with `regctl image copy` (7
 repositories, 42 tags, 0 failures, every digest a running pod used present,
@@ -59,11 +68,10 @@ against distribution's 13G.
 
 ## Consequences
 
-- No CronJob, no alert, no cache flag, no dry-run ritual before a bump.
-- A digest that loses its tag lives 24h, then goes. Every deploy moves all of
-  an app's environments to the new digest in one run, so this only bites if a
-  deploy fails between two environments and a pod of the stale one restarts a
-  day later with the image gone from the node's cache: redeploy the app.
+- No separate registry garbage collection job is needed.
+- Staging and production can advance independently. If pruning warns,
+  check the rollback digests in Zot before attempting a rollback. A cached
+  image on the node does not prove that the registry still serves it.
 - distribution's store and its PV were deleted on 2026-10-25, a day after the
   move: there is no rollback to distribution.
 - A leaked pull secret (any app namespace's `registry-credentials`) can read

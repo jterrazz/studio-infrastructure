@@ -1,5 +1,9 @@
 # Manifest chart
 
+## 8.1.1
+
+Clarify why both OpenTelemetry environment attributes are set. Rendered workloads are unchanged.
+
 ## 8.1.0
 
 MCP checks can require exact tool names in a single listing.

@@ -81,7 +81,7 @@ Input dict: unit, workload, injected (the capabilities' env). */}}
 - name: OTEL_SERVICE_NAME
   value: {{ $w.name }}
 {{- end }}
-{{- /* invariant: the collector reads `deployment.environment`; Langfuse the semconv `.name`. */}}
+{{- /* invariant: keep the collector's legacy environment key in sync with the OpenTelemetry attribute. */}}
 {{- if not (hasKey $w.env "OTEL_RESOURCE_ATTRIBUTES") }}
 - name: OTEL_RESOURCE_ATTRIBUTES
   value: "deployment.environment={{ $unit.environment }},deployment.environment.name={{ $unit.environment }}"

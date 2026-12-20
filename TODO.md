@@ -19,11 +19,24 @@ renames, B2 offsite backups, GitHub Pro and the extra SLO work. Keep
   finer resolution if it recurs. Verify restarts and ingestion after any
   change.
 
-- **Give Claude and other agents access to GitGuardian.** Today a finding
-  waits on the founder, the only one who can open it. Allow agents to read
-  and resolve incidents through the API or an MCP server behind the gateway.
-  Verify the credential rotation for [PR #20](https://github.com/jterrazz/studio-infrastructure/pull/20)
-  and resolve its incident as revoked without exposing the finding.
+- **Enable dependency security alerts across the studio.** Inventory the
+  repositories covered by Dependabot or Renovate, enable alerts where
+  coverage is missing and verify that each alert reaches a maintainer.
+
+- **Recheck `prefer-optional-chain` in tsrs-lint.** The shared checker
+  already uses tsrs-lint. When a tsrs release includes the equivalent of
+  [tsgolint #1560](https://github.com/oxc-project/tsgolint/pull/1560),
+  rerun the optional boolean cases from
+  [#1385](https://github.com/oxc-project/tsgolint/issues/1385) with the
+  pinned checker. Check both diagnostics and fixes before updating tests.
+
+- **Capture the cause if tailnet TLS checks fail again.** The first
+  [attempt](https://github.com/jterrazz/studio-infrastructure/actions/runs/50561345354/attempts/1)
+  returned no TLS result for all 12 private hosts. The rerun passed at
+  the same commit. Before retrying, record the runner time, DNS results,
+  tailnet connectivity and TLS handshake errors. Compare with a second
+  tailnet client to isolate the failing step. The cause remains unknown.
+
 - **Protect the cluster from power cuts.** Plug the cluster Mac mini and
   the internet router into a UPS rated at about 700 VA. Connect the UPS
   to the Mac over USB, then configure macOS to shut down cleanly when the
