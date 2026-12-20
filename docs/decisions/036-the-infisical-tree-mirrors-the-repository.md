@@ -9,7 +9,7 @@ Revised 2026-12-16: the override table and its readers are gone, the deploy's li
 
 The owner accepted it on 2026-12-15 ("accept them all").
 
-Revised 2026-12-15: the folders are moved and the old ones deleted; the table is `{}`, and removing the code that reads it is in [TODO.md](../../TODO.md).
+The folder move on 2026-12-15 left the override table empty. Chart 3.0.0 removed its readers.
 
 ## Context
 

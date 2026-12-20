@@ -72,7 +72,6 @@ flowchart LR
   live[("Live volumes")] -- "every night 02:30,<br/>nothing stopped" --> exp["Nightly export<br/>7 good nights kept"]
   live -- "first Sunday 03:30,<br/>cluster stopped 2 to 4 min" --> snap["Monthly snapshot<br/>3 kept"]
   exp -- "make restore-test" --> drill["Restore drill:<br/>row counts compared"]
-  exp -. "planned" .-> off["Offsite copy"]
 ```
 
 | Copy | How | Why this way |
@@ -119,8 +118,8 @@ settings do not establish legal obligations.
 ## What can go wrong
 
 - **The disk dies.** Volumes and their backups share the Mac's disk. A copy
-  of a verified night is kept on the second Mac by hand; the automated
-  offsite copy is the largest item of [TODO.md](../../TODO.md).
+  of a verified night goes to the second Mac by hand. Automated offsite
+  replication is absent. See [what a restore requires](../guides/back-up-and-restore.md#what-exists).
 - **A night fails silently.** It cannot: freshness is a metric written only
   when every export of the night succeeded, and three rules watch it
   (`host-export-stale`, `host-export-failed`, `host-export-missed`).

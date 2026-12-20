@@ -126,7 +126,11 @@ After replacing it, review every caller before replaying a fleet.
 
 ## What is not covered
 
-- The only documented home for `BACKUP_AGE_IDENTITY` is Infisical. Losing the account loses the key to every backup. The nightly
-  export of the secrets waits on the offsite step (`TODO.md`).
-- `studio-host` serves the deploy and the operator, and the operator
-  can read the push account. Narrowing both is open work (`TODO.md`).
+- Infisical holds the only documented copy of `BACKUP_AGE_IDENTITY`.
+  [Recovery](../guides/back-up-and-restore.md#what-exists) depends on access
+  to that account. The nightly export omits the Infisical vault. Application
+  backups can contain credentials, including the key in
+  [Paperclip home](../guides/back-up-and-restore.md#3-restore-one-thing-from-an-export).
+- The deployment and the operator share `studio-host`. This lets the
+  operator read the registry push account
+  ([ADR-049](../decisions/049-one-infisical-identity-reads-the-whole-tree.md)).

@@ -223,7 +223,7 @@ The steps are [Connect alert monitors](../guides/connect-alert-monitors.md).
   control. A public ruleset lookup on 19 December 2026 returned no entries.
   A denied lookup cannot establish the state of a private repository.
 - **GitGuardian** scans the repositories. Agents cannot read or resolve its
-  incidents yet ([TODO.md](../../TODO.md)).
+  incidents with the current access.
 
 ### GitHub App
 
@@ -261,12 +261,12 @@ granting access.
   agents work. Their device names predate the naming rule and their rename
   is deferred ([Names](names.md#names-outside-the-tree)).
 - **Power is not protected.** On 2026-12-15 an undervoltage reset took the
-  cluster Mac down for 22 minutes with databases open. A UPS with a clean
-  shutdown is open work ([TODO.md](../../TODO.md)).
+  cluster Mac down for 22 minutes with databases open. A safe shutdown
+  requires battery power for both the Mac and the router, a signal from
+  the UPS to macOS and a verified shutdown before the battery runs out.
 - **Offsite backup is pending.** Local backups share the cluster disk.
   A verified export is copied by hand to the second Mac. Recovery still
-  depends on the decryption key in Infisical
-  ([Data](data.md), [TODO.md](../../TODO.md)).
+  depends on the [decryption key in Infisical](secrets.md#the-one-secret-that-cannot-be-regenerated).
 
 ## What was rejected
 
@@ -290,7 +290,7 @@ granting access.
 - **A token is recreated with a wider scope** because the narrow one failed.
   Compare with the table above before saving it.
 - **A superseded credential is left alive.** After proving the replacement,
-  revoke the old one. [TODO.md](../../TODO.md) lists pending revocations.
+  revoke the old one and [verify the result](../guides/rotate-a-credential.md#prove-it).
 - **The account itself is lost.** No file restores a Cloudflare account, a
   tailnet or an Infisical project; this page is what a rebuild reads.
 
@@ -299,4 +299,3 @@ granting access.
 - The edge policy and the redacted tailnet policy: `src/kubernetes/policy/`.
 - The keys the deploy reads: `src/ansible/inventories/group_vars/all/deploy-secrets.yml`.
 - Every key and its reader: [Secrets](../reference/secrets.md).
-- What is still to do outside: [TODO.md](../../TODO.md).

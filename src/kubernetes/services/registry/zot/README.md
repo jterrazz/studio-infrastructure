@@ -39,8 +39,8 @@ flowchart LR
 ## Boundaries
 
 - Anonymous gets nothing: `/v2/` answers 401, and containerd relies on that challenge.
-- It does not stop one repository pushing over another's image: one push account serves
-  them all (TODO.md, the founder's configuration).
+- All repositories share one push account. A publisher can overwrite an
+  image from another repository.
 - Its volume is `backup: none`: every image is rebuilt from its repository, and 3 GB of
   compressed layers a night would buy nothing. A lost volume means rebuilding every image
   and republishing the chart.

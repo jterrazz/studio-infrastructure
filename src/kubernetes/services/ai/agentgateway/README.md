@@ -99,9 +99,9 @@ flowchart LR
   expired token is a plain 401, with nothing to warn before.
 - **`failOpen` hides a dead upstream.** The prober requires a tool from
   each target in one authenticated listing. OpenKnowledge retains its direct check.
-- **One Unix user reads both tokens.** Every client runs on the agent workstation as
-  `jterrazz.ops`, so the split names who called what; it is not isolation (TODO.md, the
-  agents' own account).
+- **One Unix user reads both tokens.** Every client runs on the agent workstation
+  as `jterrazz.ops`. The two identities distinguish callers in logs. The
+  shared account can still access both credentials.
 - **A literal dollar sign must be doubled**: agentgateway expands environment variables
   across the whole file.
 

@@ -171,8 +171,8 @@ Why probes and checks are two things, and the role of each reader, is
 A fact is a check or an alert rule, never both: a rule that already names its culprit (a
 certificate, a scrape target, a crash loop) stays a rule. **The chart writes the Record;
 the prober is another unit and is not built here**, and ships the one generic alert rule
-over its own metric. [TODO.md](../../../../TODO.md) lists the checks that wait on code
-elsewhere.
+over its own metric. Declare a check only when its source exposes the
+[signal it needs](../../../../docs/concepts/health.md#how-it-works).
 
 ## Records
 

@@ -99,7 +99,7 @@ Admission limits the folders applications can request, but the free plan
 offers no path-scoped roles and both project slots are in use. The founder
 [accepts that risk](security.md#what-the-gates-do-not-cover) for now
 ([ADR-049](../decisions/049-one-infisical-identity-reads-the-whole-tree.md)).
-Moving the key out of Infisical as part of [offsite recovery](../../TODO.md)
+Moving the key out of Infisical as part of [offsite recovery](../guides/back-up-and-restore.md#what-exists)
 would protect past backups even if the operator credentials leaked.
 
 ## What was rejected
@@ -126,8 +126,10 @@ would protect past backups even if the operator credentials leaked.
 - **A managed Secret is deleted by hand.** The operator does not recreate it
   until its `InfisicalSecret` changes; the gesture is in
   [Rotate a credential](../guides/rotate-a-credential.md).
-- **The operator can read more than it needs.** `studio-host` can read the push account beside the pull account. Narrowing
-  it is open work ([TODO.md](../../TODO.md)).
+- **The operator can read more than it needs.** The shared `studio-host`
+  identity can read the registry push account alongside the pull account.
+  [ADR-049](../decisions/049-one-infisical-identity-reads-the-whole-tree.md)
+  records the conditions for separating those privileges.
 
 ## Where it lives
 

@@ -126,8 +126,8 @@ confused.
 - A workflow is one capitalised word, its file the same word in lowercase.
   Dependencies are expressed with `needs`, never by matching a display name.
 - A comment states a reason with a keyword: `invariant:`, `hazard:`,
-  `value:`, `outside:`. A temporary hazard records its removal condition in
-  `TODO.md`.
+  `value:`, `outside:`. For a temporary hazard, follow the
+  [removal rule](../guides/develop.md#comment-keywords).
 
 ## What was rejected
 

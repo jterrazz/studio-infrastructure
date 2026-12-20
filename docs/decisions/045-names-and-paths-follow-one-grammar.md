@@ -93,6 +93,6 @@ Revised 2026-12-18.
 - A token bound to a namespace dies with the namespace's name: the MCP
   clients' tokens were renewed in that window.
 - The machines keep their former names until the deferred rename
-  (`studio-nucleus`, `studio-vm-linux`), listed in `TODO.md`.
+  (`studio-nucleus`, `studio-vm-linux`).
 - ADR-023 and ADR-032 keep their context; where they differ from this record,
   this one states what holds.

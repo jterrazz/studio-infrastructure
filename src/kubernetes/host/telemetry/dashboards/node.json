@@ -619,8 +619,8 @@
           "targetBlank": false
         },
         {
-          "title": "Power plan",
-          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/TODO.md",
+          "title": "Power protection",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/docs/concepts/outside.md#the-machines",
           "targetBlank": false
         }
       ],

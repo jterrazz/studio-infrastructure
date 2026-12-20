@@ -97,15 +97,16 @@ ships what is specific to it and borrows the rest.
 
 ## Not in code
 
-- The Mac's disk is seen from the VM as the mount `/mnt/mac`, OrbStack's share. A move to
-  another machine changes that mount point in two rules and one dashboard (TODO.md,
-  the station server).
+- The VM sees the Mac's disk at `/mnt/mac`, OrbStack's share. When the
+  [host changes](../../../docs/concepts/node.md#what-is-planned), check that
+  mount point in both rules and the dashboard.
 - The backup metrics are written as textfiles by the node's own timers
   (`studio-export`, `studio-snapshot`), not by a pod: read their journal on the node.
-- The Mac has no battery behind it. A power cut stops the VM with its databases open
-  (2026-12-15, an undervoltage reset); a UPS with a clean shutdown is in TODO.md.
-- Local success says nothing about offsite recovery. The exports sit on the same disk as
-  the data until the offsite project lands (TODO.md).
+- A power cut can stop the VM with databases open. See
+  [power protection](../../../docs/concepts/outside.md#the-machines).
+- Scheduled exports share the data disk. Check the
+  [recovery limits](../../../docs/guides/back-up-and-restore.md#what-exists)
+  before relying on them after a disk failure.
 - The request budget is [the objectives](../../../docs/reference/slo.md): 99.5% of requests
   without a 5xx over 30 days, per public journey.
 
