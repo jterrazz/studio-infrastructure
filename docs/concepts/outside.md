@@ -244,7 +244,7 @@ the App console after an installation change.
 
 ### Mobile design kit
 
-The two mobile builds use the private `studio-design` action at a reviewed
+The two mobile builds use the private `package-design` action at a reviewed
 commit. GitHub gives the runner temporary read access to download the
 action. The action stages the kit for the mobile build. A mobile workflow
 has no reason to sign an installation token that could administer runners.
