@@ -86,8 +86,11 @@ applications:
 - **`hosts`**: the ownership policy admits a route only for a host granted
   to the application. Nothing else stops one application from answering for
   another's name.
-- **`grants`**: `records` (list every Record) and `checked-units` (dial
-  every checked unit) are given by name, to os and the prober only.
+- **`grants`** are given by application name. `records` lets the reader list
+  Records. `checked-units` gives the prober network access to checked units.
+  `gateway-mcp` projects a one-hour credential into the production reader.
+  A consumer must also declare the gateway connection. Its account and
+  permitted operations belong in the [MCP policy](../../src/kubernetes/services/ai/agentgateway/README.md).
 - **`repository`**: only when a repository deploys an application named
   apart from it.
 - **A Service it calls**: `consumes: [<service>]` renders only if that

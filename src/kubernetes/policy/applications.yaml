@@ -33,7 +33,7 @@ applications:
     routes:
       prod:
         websecure: [os.internal.jterrazz.com]
-    grants: [records]
+    grants: [records, gateway-mcp]
   studio-prober:
     instances: {prod: push}
-    grants: [records, checked-units]
+    grants: [records, checked-units, gateway-mcp]

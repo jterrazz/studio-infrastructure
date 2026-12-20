@@ -132,7 +132,7 @@ named=$(grep -oE '"mcp-client-[a-z0-9-]+"' "$CONFIG" "$INACTIVE" -h | tr -d '"' 
 check "the clients the rules name are the ServiceAccounts the manifest renders" equals "$named" "$clients"
 
 # invariant: who enters a group is a namespace and a ServiceAccount, both named in every rule: the
-# founder's and the agents' accounts in ai-agentgateway, the prober's in its own namespace, no other pair.
+# founder's and the agents' accounts in ai-agentgateway, each granted application in its production namespace, no other pair.
 # A rule without its namespace clause admits a same-named account of any namespace.
 SA='jwt["kubernetes.io"].serviceaccount.name'
 NS='jwt["kubernetes.io"].namespace'
@@ -156,10 +156,18 @@ while IFS= read -r rule; do
 done <<<"$entry_rules"
 check "every entry rule names one namespace and its ServiceAccounts, nothing else" equals "$malformed" ""
 reader=$(yq -er '."checked-units" | select(length == 1) | .[0]' "$GRANTS")
-expected_pairs="$reader-prod/$reader $(for client in $(yq -r '.connections.clients[]' "$MANIFEST"); do printf 'ai-agentgateway/%s ' "$client"; done)"
+clients=$(yq -er '."gateway-mcp"[]' "$GRANTS" | sorted)
+audiences=$(sorted <<<"$reader studio-os")
+admissions=$(yq -r '.connections.exposes[] | select(.name == "studio").to[]' "$MANIFEST" | sorted)
+check "only the prober and studio-os receive the gateway audience" equals "$clients" "$audiences"
+check "the Studio endpoint admits precisely those production applications" equals "$admissions" "$clients"
+accounts=$(yq -er '.connections.clients[]' "$MANIFEST" | sorted)
+expected_pairs=""
+for app in $clients; do expected_pairs+="$app-prod/$app "; done
+for client in $accounts; do expected_pairs+="ai-agentgateway/$client "; done
 expected=$(sorted <<<"$expected_pairs")
 observed=$(sorted <<<"$admitted")
-check "the accounts admitted are the manifest's clients in ai-agentgateway and the prober in its own namespace" equals \
+check "the accounts admitted are the manifest's clients in ai-agentgateway and the granted production accounts" equals \
     "${observed}" "${expected}"
 
 # invariant: what a client may call opens with who it is, and the agents' tools are an allow-list:
@@ -177,21 +185,31 @@ while IFS= read -r rule; do
     [ -n "$rule" ] || continue
     if [[ "$rule" =~ ^"$SA"\ ==\ \"([a-z0-9-]+)\"( \&\& .+)?$ ]]; then
         who="${BASH_REMATCH[1]}"
-        case " $(yq -r '.connections.clients[]' "$MANIFEST" | tr '\n' ' ') $reader " in *" $who "*) ;; *) anonymous+="[$rule] " ;; esac
+        case " $accounts $clients " in *" $who "*) ;; *) anonymous+="[$rule] " ;; esac
         [ "$who" != "$reader" ] || [ "$rule" = "$SA == \"$reader\" && mcp.methodName == \"tools/list\"" ] || prober+="[$rule] "
     else
         anonymous+="[$rule] "
     fi
     case "$rule" in *'!('* | *'!='*) denying+="[$rule] " ;; esac
 done <<<"$call_rules"
-check "every call rule opens with a client the manifest renders, or the prober" equals "$anonymous" ""
+check "every call rule opens with a client the manifest renders or a granted application" equals "$anonymous" ""
 check "no call rule is a deny-list (no negation): a new tool is refused until named" equals "$denying" ""
 check "the prober's rule is tools/list alone" equals "$prober" ""
+expected_os=$(cat <<'RULES'
+jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_tasks", "get_task_relations"]
+jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_list_agents"]
+RULES
+)
+check "studio-os has only the reviewed read operations" equals \
+    "$(grep -F '"studio-os"' <<<"$call_rules" || true)" "$expected_os"
+check "only the Studio group admits the production OS account" equals \
+    "$(grep -F '"studio-os"' <<<"$entry_rules" || true)" \
+    "$(yq -r '.mcp.endpoints[] | select(.path == "/studio/mcp").policies.authorization.rules[].allow' "$CONFIG" | grep -F '"studio-os"' || true)"
 openknowledge_rules=$(yq -r '.mcp.endpoints[].policies.mcpAuthorization.rules[].allow' "$CONFIG" | grep -F 'mcp.tool.target == "openknowledge"' | grep -F 'mcp-client-agents' || true)
 check "agents get exactly the five approved OpenKnowledge 1.0.1 tools" equals "$openknowledge_rules" \
     "$SA"' == "mcp-client-agents" && mcp.tool.target == "openknowledge" && mcp.tool.name in ["exec", "properties", "search", "read_asset", "links"]'
 
-kaneo_rules=$(grep -F 'mcp.tool.target == "kaneo"' <<<"$call_rules" || true)
+kaneo_rules=$(grep -F 'mcp.tool.target == "kaneo"' <<<"$call_rules" | grep -F mcp-client-agents || true)
 check "agents get only the approved Kaneo reads and task writes" equals "$kaneo_rules" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
 
@@ -205,7 +223,7 @@ check "cloudflare grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "cloudflare"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "cloudflare" && mcp.tool.name in ["search", "execute"]'
 check "paperclip grants agents exactly the reviewed tools" equals \
-    "$(grep -F 'mcp.tool.target == "paperclip"' <<<"$call_rules" || true)" \
+    "$(grep -F 'mcp.tool.target == "paperclip"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_add_comment"]'
 
 # invariant: a probe must identify a permitted tool from its own target.

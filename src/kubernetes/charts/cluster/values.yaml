@@ -7,5 +7,6 @@ repositoryApplications: {}
 grants:
   records: []
   checked-units: []
+  gateway-mcp: []
 operatorNamespace: ""
 quota: {}

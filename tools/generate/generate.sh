@@ -39,10 +39,11 @@ HEADER='# invariant: generated from the service manifests by make generate.'
 applications="$ROOT/src/kubernetes/policy/applications.yaml"
 grants="$CHART/files/generated/grants.yaml"
 # invariant: both charts consume the same grants. Refuse an unknown right before rendering.
-yq -e '[.applications[].grants[] | select(. != "records" and . != "checked-units")] | length == 0' "$applications" >/dev/null
+yq -e '[.applications[].grants[] | select(. != "records" and . != "checked-units" and . != "gateway-mcp")] | length == 0' "$applications" >/dev/null
 rights=$(yq '.applications | to_entries | {
   "records": (map(select(.value.grants[] == "records")) | map(.key) | sort | unique),
-  "checked-units": (map(select(.value.grants[] == "checked-units")) | map(.key) | sort | unique)
+  "checked-units": (map(select(.value.grants[] == "checked-units")) | map(.key) | sort | unique),
+  "gateway-mcp": (map(select(.value.grants[] == "gateway-mcp")) | map(.key) | sort | unique)
 }' "$applications")
 if [ "${1:-}" = "--check" ]; then
     diff -u "$grants" <(echo "$rights")
