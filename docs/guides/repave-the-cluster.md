@@ -69,10 +69,22 @@ chain in isolation before stopping the old node, verify the intended
 sources and recapture after delivery. Never edit a stored SHA to match.
 
 ```bash
-fleet="$HOME/fleet-$(date +%F).json"
-make -s redeploy-apps > "$fleet"
-make -s redeploy-apps FLEET="$fleet"
+set -eu
+umask 077
+capture="$HOME/.local/share/studio-infrastructure/replay/$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$(dirname "$capture")"
+mkdir "$capture"
+fleet="$capture/fleet.json"
+make -s redeploy-apps APPLY= FLEET= > "$fleet"
+make -s redeploy-apps APPLY= FLEET="$fleet" > "$capture/replay.json"
+cmp "$fleet" "$capture/replay.json"
 ```
+
+Both commands are previews with dispatch disabled. Stop on any difference.
+Record the first artifact expiry in UTC alongside the plan, indexed by
+environment, run, attempt, job, artifact, SHA and digest. Keep previous
+captures on the agents' Mac. Repeat after each delivery and each Sunday
+rebuild while the new receipts are available.
 
 ## 2. Verify recovery before the outage
 

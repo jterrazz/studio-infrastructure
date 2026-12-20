@@ -44,13 +44,14 @@ believed deployed was not. The single pipeline removed that class of error
 1. **Merge.** A merge commit to `main` starts Main. A change confined to
    the manual runs the tree checks and deploys nothing.
 2. **Follow that commit in the Main run**, to the end of Verify. In the
-   Deploy job, the checkout step prints `HEAD is now at <sha>`: that line,
-   not the run's title, says what is being deployed.
+   platform job, compare the checkout's full `git log -1 --format=%H`
+   result with the merge SHA. Ignore checkouts of dependencies. A skipped
+   job proves no rollout.
 3. **Do not deploy from the Mac while a Main run is in flight.** Two Helm
    upgrades of one release leave it in `pending-upgrade`
    ([If it goes wrong](#if-it-goes-wrong)).
-4. **Merge infra changes in series**, one deploy at a time. Application
-   repositories can deploy in parallel: each owns its namespaces.
+4. **Serialize coordinated deliveries.** Before merging, check active
+   GitHub runs and wait for the previous verification to finish.
 
 From the Mac, `make diff-live` previews a deploy and `make deploy LAYER=platform` runs
 one; a manual run of Main does the same through CI. The host layer is never
@@ -100,6 +101,17 @@ redeploys with the new pin.
    `v*` tag for one that deploys on release.
    `make redeploy-apps` saves the fleet and its exact releases to standard
    output. Replay is explicit in [Repave](repave-the-cluster.md).
+
+For each environment verify staging first where present. Match the Plan
+source to the intended SHA and the Build and Deploy digests to the image
+running in every ready pod. Check the probes and [recapture the receipts](repave-the-cluster.md#1-record-the-fleet).
+For a manual release promotion use `restore-release` with the latest tag,
+`@` and its verified full SHA. Verify tag runs explicitly.
+
+Check registry cleanup across all environments of the repository. Protect
+retained Kubernetes revisions and the last two verified references per
+environment. On a cleanup warning, read the registry again. A cached image
+cannot prove that a rollback can still pull the digest.
 
 A consumer and its provider switch in the same window. When the provider's
 side lands first and the consumer waits for a later step, the consumer

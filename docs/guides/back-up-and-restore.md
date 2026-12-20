@@ -90,6 +90,13 @@ disk as the data, so a lost disk loses everything: the offsite copy
 `BACKUP_AGE_IDENTITY`: losing that account loses the key to every backup
 until the secrets are exported with the offsite step.
 
+The encrypted 14 December 2026 copy is in the private `studio-backups`
+directory on the agents' Mac. Keep the quarantined raw exports on the
+cluster Mac until an independent restore succeeds. Neither location proves
+geographic separation. Monthly snapshots include local conversation traces.
+On disk loss, recreate the two empty gateway OAuth directories and have
+the owner [renew consent](../../src/kubernetes/services/ai/agentgateway/README.md#studio-targets).
+
 ### A night on disk
 
 ```text
@@ -165,12 +172,15 @@ the disposable containers. The existing studio-host identity stays on
 the Mac. A failure writes zero to the proof metric. Grafana warns on zero,
 absence or a proof older than eight days.
 
-From a persistent copy of this revision on the backup Mac, install the
-agent and run it once. Keep its working tree in place.
+The cluster Mac runs `com.jterrazz.studio-restore` from the independent
+`weekly/tools/data/weekly.py` copy under the studio-infrastructure data
+directory. Keep that tree in place. To reinstall, run these commands
+from the root of that persistent copy and verify the loaded job.
 
 ```bash
 python3 tools/data/weekly.py --install
 python3 tools/data/weekly.py
+launchctl print "gui/$(id -u)/com.jterrazz.studio-restore"
 ```
 
 Check the export count and the Restore proof panel on the Node dashboard.
