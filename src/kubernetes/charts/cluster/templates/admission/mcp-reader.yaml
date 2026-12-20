@@ -1,6 +1,6 @@
-{{- range $app := index .Values.grants "checked-units" }}
+{{- range $app := index .Values.grants "gateway-mcp" }}
 ---
-# invariant: only the production check reader gets the gateway audience, independently
+# invariant: only an explicitly granted production workload gets the gateway audience, independently
 # of the application chart version. Its API credential stays on the default mount.
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy
@@ -20,7 +20,7 @@ spec:
         resources: [pods]
         scope: Namespaced
   matchConditions:
-    - name: check-reader
+    - name: gateway-reader
       expression: >-
         object.spec.serviceAccountName == '{{ $app }}' &&
         object.spec.containers[0].name == '{{ $app }}' &&

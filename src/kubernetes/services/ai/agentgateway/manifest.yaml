@@ -79,7 +79,7 @@ connections:
       kind: mcp
       workload: agentgateway
       path: /studio/mcp
-      to: [studio-prober]
+      to: [studio-os, studio-prober]
     - name: web
       workload: agentgateway
       kind: http

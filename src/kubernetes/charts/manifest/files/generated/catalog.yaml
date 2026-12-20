@@ -22,6 +22,7 @@
           studio.jterrazz.com/unit: agentgateway
       - name: studio
         to:
+          - studio-os
           - studio-prober
         port: 8080
         selector:

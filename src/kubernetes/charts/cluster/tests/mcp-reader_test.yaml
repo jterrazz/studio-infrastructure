@@ -1,14 +1,15 @@
 suite: gateway audience
 templates: [templates/admission/mcp-reader.yaml]
 tests:
-  - it: leaves ordinary record readers alone
+  - it: does not infer gateway access from a records or probe grant
     set:
       grants.records: [example-reader]
+      grants.checked-units: [example-prober]
     asserts:
       - hasDocuments: {count: 0}
-  - it: scopes the projected token to the check reader and its namespace
+  - it: scopes the projected gateway token to one production workload
     set:
-      grants.checked-units: [example-reader]
+      grants.gateway-mcp: [example-reader]
     documentSelector: {path: kind, value: MutatingAdmissionPolicy}
     asserts:
       - equal:
@@ -20,3 +21,15 @@ tests:
       - matchRegex:
           path: spec.mutations[0].jsonPatch.expression
           pattern: 'audience: "gateway-mcp", expirationSeconds: 3600'
+      - matchRegex:
+          path: spec.matchConditions[0].expression
+          pattern: "containers\\[0\\].name == 'example-reader'"
+      - matchRegex:
+          path: spec.mutations[0].jsonPatch.expression
+          pattern: 'readOnly: true, mountPath: "/var/run/secrets/gateway-mcp"'
+  - it: emits a policy and a binding per application, irrespective of its other grants
+    set:
+      grants.gateway-mcp: [first, second]
+      grants.checked-units: [second]
+    asserts:
+      - hasDocuments: {count: 4}

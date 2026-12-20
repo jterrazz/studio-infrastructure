@@ -73,7 +73,7 @@ kind of decision.
 | Decision | The one place |
 | --- | --- |
 | which hostnames an application may route | `src/kubernetes/policy/applications.yaml` |
-| which rights it holds (`records`, `checked-units`) | the same file |
+| which rights it holds (`records`, `checked-units`, `gateway-mcp`) | the same file |
 | a repository deploying an application of another name | the same file |
 | a service consenting to an application as a client | that service's manifest, `exposes ... to:` |
 | who the MCP gateway admits to which tools | the gateway's `upstream/policy.yaml` |

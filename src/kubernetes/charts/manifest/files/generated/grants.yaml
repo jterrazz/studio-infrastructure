@@ -3,3 +3,6 @@ records:
   - studio-prober
 checked-units:
   - studio-prober
+gateway-mcp:
+  - studio-os
+  - studio-prober

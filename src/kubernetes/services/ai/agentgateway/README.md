@@ -26,6 +26,7 @@ The host follows the tool. A DNS change leaves the token audience intact
 flowchart LR
   F["Founder's Claude Code<br/>token of mcp-client-founder"] --> G
   A["Paperclip's agents, CLIs<br/>token of mcp-client-agents"] --> G
+  O["Studio OS<br/>tasks and roster"] --> G
   P["studio-prober<br/>tools/list only"] --> G
 
   G["agentgateway<br/>agentgateway.internal /studio/mcp"] --> OK["openknowledge"]
@@ -60,7 +61,22 @@ flowchart LR
 | -------------------- | ----------------------------------------------------------------------------- | ---------- |
 | `mcp-client-founder` | all internal tools within scope, same remote tools as agents | every tool |
 | `mcp-client-agents`  | OpenKnowledge 1.0.1, only `exec`, `properties`, `search`, `read_asset` and `links`. The virtual shell can move and remove files. OpenPanel analytics, Kaneo tasks, Paperclip task reads and comments without approvals or generic API access, Better Stack monitoring and incident reads plus acknowledge, resolve and comment, Cloudflare search and execute with read-only credentials. | none (403) |
+| `studio-os` | Kaneo task lists and relations, Paperclip connection identity and agent list | none (403) |
 | `studio-prober`      | `tools/list` alone                                                            | `tools/list` alone |
+
+Production readers receive a rotating token with the `gateway-mcp` audience
+from the [application policy](../../../policy/applications.yaml). The
+gateway checks the namespace and ServiceAccount before evaluating exact
+tool names. Project selection and field minimization happen in the private
+application. This role has no write, approval or invocation tools. The
+prober keeps a separate listing role.
+
+This policy takes effect in stages. The application must deploy with a
+chart that contains both sides of the network rule. Its next pod receives
+the token. A healthy gateway probe proves that listing works for the
+prober. Check each source in Studio OS to verify its own access.
+The connection response includes the user and permission context. The
+private reader selects only the company ID for the roster request.
 
 ## Boundaries
 

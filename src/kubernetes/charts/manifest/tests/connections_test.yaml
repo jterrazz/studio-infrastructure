@@ -355,11 +355,11 @@ tests:
         template: templates/network-policy.yaml
         documentSelector: { path: metadata.name, value: example-reader }
 
-  - it: gives os the Records and not the checked units
+  - it: gives os the Records and the Studio gateway without granting access to all checked units
     values: [../ci/shared-reader-values.yaml]
     set:
       identity.name: studio-os
-      connections.consumes: [records, victoria-metrics]
+      connections.consumes: [records, query, telemetry, agentgateway]
       context.environment: prod
       context.image: registry.internal.jterrazz.com/studio-os@sha256:0000000000000000000000000000000000000000000000000000000000000000
     release: { name: studio-os, namespace: studio-os }
@@ -378,6 +378,13 @@ tests:
               - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telemetry-victoria-metrics } }
                 podSelector: { matchLabels: { app.kubernetes.io/instance: victoria-metrics } }
             ports: [{ port: 8427 }]
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ai-agentgateway } }
+                podSelector: { matchLabels: { app.kubernetes.io/name: agentgateway, studio.jterrazz.com/unit: agentgateway } }
+            ports: [{ port: 8080 }]
       - notContains:
           path: spec.egress
           any: true

@@ -1,5 +1,10 @@
 # Manifest chart
 
+## 8.2.0
+
+Admit Studio OS on the Studio MCP endpoint. A separate production grant
+selects applications that receive a short-lived gateway credential.
+
 ## 8.1.1
 
 Clarify why both OpenTelemetry environment attributes are set. Rendered workloads are unchanged.
