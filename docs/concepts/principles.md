@@ -149,7 +149,7 @@ still meet in git history:
   were redesigned around action.
 
 What remains open is in [TODO.md](../../TODO.md): the offsite backup, the move
-to a station server and the machine renames are the largest.
+to a Spwn-managed server and the machine renames are the largest.
 
 ## What was rejected
 

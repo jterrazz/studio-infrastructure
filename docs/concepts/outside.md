@@ -217,8 +217,11 @@ The steps are [Connect alert monitors](../guides/connect-alert-monitors.md).
 - **OpenKnowledge's token** is a fine-grained personal access token limited
   to the contents of `jterrazz/studio-knowledge`
   ([its README](../../src/kubernetes/services/workspace/openknowledge/README.md)).
-- **`main` has no ruleset** in this repository. Deferred with the
-  GitHub plan ([TODO.md](../../TODO.md)).
+- **Classic branch protection** requires passing checks on `main` here,
+  in the shared Actions repository and in the alert relay. Inspect Settings
+  → Branches for required checks. Settings → Rules → Rulesets is a separate
+  control. A public ruleset lookup on 19 December 2026 returned no entries.
+  A denied lookup cannot establish the state of a private repository.
 - **GitGuardian** scans the repositories. Agents cannot read or resolve its
   incidents yet ([TODO.md](../../TODO.md)).
 
@@ -231,13 +234,26 @@ the account, repository visibility and a local switch before registration.
 
 - **Metadata** read discovers repositories. **Actions** read finds queued jobs.
   **Administration** read and write registers and removes disposable runners.
-- **Contents** read lets mobile workflows check out the private design kit.
-  Their Actions variable `STUDIO_CI_APP_ID` and secret `STUDIO_CI_APP_PRIVATE_KEY`
-  sign a request for a token scoped to that repository and permission.
-  Protect workflow edits as carefully as the full installation key.
 - **Plan** read uses **Enable Device Flow** and **Expire user authorization
   tokens** for [monthly usage](ci-runners.md#monthly-allowance).
   The agents' Mac polls GitHub and needs no webhook.
+
+The installation key stays on the agents' Mac. Neither registration nor
+billing needs Contents permission. Confirm the effective permissions in
+the App console after an installation change.
+
+### Mobile design kit
+
+The two mobile builds use the private `studio-design` action at a reviewed
+commit. GitHub gives the runner temporary read access to download the
+action. The action stages the kit for the mobile build. A mobile workflow
+has no reason to sign an installation token that could administer runners.
+
+[Private action sharing](https://docs.github.com/en/actions/how-tos/reuse-automations/share-across-private-repositories)
+extends to private repositories under the account. Review outside
+collaborators and access to workflow logs before adding a repository or
+a reader. If that boundary becomes too wide, restrict distribution before
+granting access.
 
 ## The machines
 

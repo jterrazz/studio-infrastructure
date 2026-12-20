@@ -134,16 +134,16 @@ differences that shaped the tree.
 - **GitOps on the node.** The node holds no repository and no deploy
   credential beyond what the operator syncs.
 - **Running the host play from CI.** See above; it becomes true only with the
-  station server.
+  future Spwn-managed server.
 
 ## What is planned
 
-The cluster is to move to a server built by `station`, the founder's own
-machine builder, on a new Mac mini: a real data disk, CI as the only
-deployer of both plays, and no OrbStack-specific line left. A rehearsal on
-20 November 2026 deployed the whole stack on a bare Debian node and broke in
-three places, each now a numbered lot in [TODO.md](../../TODO.md). Until
-then, a line that mentions `orbctl`, `/mnt/mac` or `eth0` is correct.
+The proposed replacement is a Debian server provisioned by Spwn from
+a Machinefile in Studio Fleet. The 20 November 2026 rehearsal found three
+requirements before cutover. The resolver must exist before k3s starts,
+stateful workloads need writable volumes on the data disk and the firewall
+must follow the actual default route. The [acceptance criteria](../../TODO.md)
+keep OrbStack as the supported target until these hold in a full rehearsal.
 
 ## What can go wrong
 

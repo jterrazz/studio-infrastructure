@@ -186,11 +186,20 @@ where a deploy alone does not do what the diff suggests.
 Zot collects on its own: every 6 h it removes manifests untagged for 24 h,
 with their referrers, and the blobs nothing references
 ([ADR-014](../decisions/014-the-registry-collects-its-own-garbage.md)).
-Applications deploy by digest, so a digest lives 24 h after its tag moves: a
-pod of an environment that a failed deploy left behind may later fail to
-pull, and redeploying the application fixes it. The node prunes its own image
-cache weekly (`image-prune.timer`), which frees the node's disk, not the
-registry's.
+Deployments select a digest. A successful Verify also records an environment
+tag for the run and attempt. The shared workflow keeps the last two verified
+references per environment, the current Deployment and all retained ReplicaSets.
+It checks every environment of the repository, even when only staging ships.
+A new build can otherwise displace the last working production image.
+
+If any inventory is incomplete the job skips deletion and warns. A failed
+delete reports how many manifests were already removed. Check Verify warnings
+even on a green run. Confirm both the current and previous verified digests
+by fetching their manifests and layers with an empty cache. A Helm revision
+or a warm node alone cannot establish that the image is retrievable.
+
+The node clears its local image cache weekly with `image-prune.timer`.
+That operation leaves the registry intact.
 
 ```bash
 regctl repo ls registry.internal.jterrazz.com
