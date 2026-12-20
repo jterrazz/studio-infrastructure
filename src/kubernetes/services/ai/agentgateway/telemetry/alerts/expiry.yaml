@@ -13,7 +13,7 @@ groups:
           severity: warning
         annotations:
           summary: The founder and agents will lose Kaneo task access within 48 hours.
-          action: infisical login --domain=https://eu.infisical.com/api && python3 ~/studio-migration/founder/kaneo-mcp.py 61b9a01b-5a69-4598-a37d-f7f3845fae4e
+          action: infisical login --domain=https://eu.infisical.com/api && python3 ~/codex/founder/kaneo-mcp.py "$INFISICAL_PROJECT_ID"
           runbook_url: https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/services/ai/agentgateway/README.md#agentgateway-kaneo-expiry
           value: '{{ humanizeDuration $values.B.Value }} remaining'
           __dashboardUid__: agentgateway-service

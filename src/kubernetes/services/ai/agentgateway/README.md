@@ -193,6 +193,28 @@ and task context, create tasks and update tasks or their status. The
 Even listing needs a session. The prober checks for `kaneo_get_task`
 through the gateway and never holds the Kaneo session.
 
+For either renewal, only the founder runs the private helpers on the agents'
+Mac. Set `INFISICAL_PROJECT_ID` to the infrastructure project ID from the
+Infisical console. Sign in to Infisical Europe first. Never share a login
+code or approve a connection on someone else's behalf.
+
+### Check the studio catalogue
+
+The service check verifies a subset. From the infrastructure root on the
+tailnet, point `STUDIO_PROBER_ROOT` at a trusted, current Studio Prober clone.
+The local probe uses its MCP handshake and listing code with both client
+identities. It calls no tools. Keep the environment file private.
+
+```bash
+unit=src/kubernetes/services/ai/agentgateway
+bun test "$unit/tests/catalogue.test.ts"
+bun --env-file="$HOME/.config/studio-mcp/keys.env" "$unit/tests/catalogue.ts"
+```
+
+Require success for both clients. Check the per-target counts against the
+previous listing. The founder must see every required tool. The agent list
+must also match the generated allow-list exactly, even when totals agree.
+
 ### Studio targets
 
 [OpenPanel 2.3.0](https://github.com/Openpanel-dev/openpanel/blob/v2.3.0/apps/public/content/docs/mcp/index.mdx)
@@ -224,7 +246,7 @@ access file is shared with the gateway. Both directories are private and
 excluded from backup because restoring a spent token revokes the grant.
 
 After a lost response or disk loss, issue a new client by running
-`python3 ~/studio-migration/founder/paperclip-mcp.py 61b9a01b-5a69-4598-a37d-f7f3845fae4e`
+`python3 ~/codex/founder/paperclip-mcp.py "$INFISICAL_PROJECT_ID"`
 after signing in to Infisical Europe. A comment runs as the connected
 person and may wake an agent. The agent rule excludes generic API calls,
 connection management and approvals.
@@ -302,4 +324,4 @@ Respond: compare the founder and agent listings with the policy, then check the 
 
 Why: the Kaneo session has at most 48 hours left or the renewer stopped reporting.
 
-Respond: check the renewer and Kaneo availability. If the session no longer rolls, run `infisical login --domain=https://eu.infisical.com/api && python3 ~/studio-migration/founder/kaneo-mcp.py 61b9a01b-5a69-4598-a37d-f7f3845fae4e` on the Mac and confirm the expiry moves forward.
+Respond: check the renewer and Kaneo availability. If the session no longer rolls, run `infisical login --domain=https://eu.infisical.com/api && python3 ~/codex/founder/kaneo-mcp.py "$INFISICAL_PROJECT_ID"` on the Mac and confirm the expiry moves forward.
