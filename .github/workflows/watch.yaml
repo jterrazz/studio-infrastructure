@@ -63,6 +63,22 @@ jobs:
       - name: Routes, certificates, cluster invariants, health
         run: make test VANTAGE=tailnet CLUSTER_KUBECTL=
 
+      - name: Diagnose tailnet connectivity
+        if: failure()
+        continue-on-error: true
+        run: |
+          date -u
+          # hazard: these logs are public. Never print the peers, their addresses or their owners.
+          timeout -s KILL 3s tailscale status --json | jq '{BackendState, healthWarnings: (.Health // [] | length), peersOnline: ([.Peer[]? | select(.Online)] | length)}' || true
+          timeout -s KILL 7s tailscale netcheck 2>&1 | grep -E 'UDP|DERP|Nearest' || true
+          grep -c '^nameserver 100\.100\.100\.100' /etc/resolv.conf || true
+          for host in grafana.internal.jterrazz.com registry.internal.jterrazz.com; do
+            echo "DNS for $host"
+            timeout -s KILL 3s dig +noall +comments +tries=1 "$host" || true
+            echo "TLS for $host:443"
+            timeout -s KILL 6s openssl s_client -brief -connect "$host:443" -servername "$host" -verify_hostname "$host" </dev/null 2>&1 | sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/[address]/g' || true
+          done
+
   smoke-internet:
     name: Smoke · internet
     runs-on: ubuntu-26.04-arm

@@ -290,6 +290,6 @@ refusal on the live gateway would ban the shared proxy.
 | --- | --- |
 | a tree-side job | run the same `make` target locally; the output is identical |
 | Upgrade test | the failing release in `helm list -A` at the end of the job; an immutable field or an admission denial is the usual cause |
-| Smoke · tailnet right after a deploy | whether a runner glitch: rerun; the routes are probed from the Mac with `make test VANTAGE=auto` |
+| Smoke · tailnet right after a deploy | compare the assertion’s connection error with the runner’s Tailscale state, DNS status and TLS output in **Diagnose tailnet connectivity** |
 | Smoke · internet on the boundary | a private host exposed `to: [internet]` by mistake |
 | Host contract | the named spec under `specs/specs/node/`, then the role that owns it |
