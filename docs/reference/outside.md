@@ -195,8 +195,8 @@ token with it.
 
 ## The machines
 
-- **Two Macs.** One hosts the cluster, the other the agents and the CI
-  runners. The tailnet policy calls them `cluster-host` and `agent-mac`.
+- **Two Macs.** One hosts the cluster, the other the CI runners and the VM where
+  the agents run. The tailnet policy calls them `cluster-host` and `agent-mac`.
 - **Power is not protected.** An undervoltage on 15 December 2026 stopped
   everything for 22 minutes, databases open. A UPS must also power the router
   and tell macOS to shut down in time.

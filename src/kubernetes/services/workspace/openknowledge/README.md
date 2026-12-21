@@ -42,7 +42,11 @@ missing:
   and maps `/mcp` to OpenKnowledge's `/brain-mcp`.
 - `upstream/sync.sh` runs 30 seconds after the previous pass ends. It fetches
   `main`, commits local edits, fast-forwards and pushes. If the two sides have
-  diverged, it stops and keeps both. The editor goes on working.
+  diverged, it stops and keeps both. The editor goes on working. Git's automatic
+  maintenance runs inside the pass, never detached.
+
+The container's main process is `tini`. It reaps the processes whose parent has
+exited, and forwards SIGTERM to `server.mjs`.
 
 OpenKnowledge itself never receives the GitHub token.
 
@@ -99,6 +103,12 @@ roll back:
   start. It fails closed.
 - **Ready does not mean synced.** `/readyz` ignores GitHub on purpose, so a failed
   sync does not take the editor away. `github-sync` watches it.
+- **Zombie processes stop every sync** while the editor still answers. The log
+  says `a process could not start`, and an `exec` into the container can fail too.
+  Until image `1.0.1-2`, Node was the main process and never reaped git's detached
+  maintenance. To recognise it, on the node, compare `pids.current` with
+  `pids.max` in the pod's cgroup, and look for `git` processes in state `Z`.
+  Restarting the pod clears them. If they return, check that process 1 is `tini`.
 - **A dollar sign must be doubled** in the front door's configuration, where
   environment variables are expanded.
 - **A new password has no effect** until the front door restarts.
@@ -137,9 +147,12 @@ opens in the editor.
 
 Why: new edits exist only in this volume, and agents may read an old copy. The last sync is over 15 minutes old, or it failed.
 
-Respond: in the clone, run `git status` and compare `HEAD` with `origin/main`
-before reconciling anything. Then check that the token still works. Recovered
-when `/api/sync/status` says `synced: true` with a recent `lastPullOkUtc`.
+Respond: read the reason in the log of `openknowledge-server` first. `a process
+could not start` points at the pod's process limit, not at GitHub
+([What can go wrong](#what-can-go-wrong)). Otherwise, in the clone, run `git status`
+and compare `HEAD` with `origin/main` before reconciling anything. Then check that
+the token still works. Recovered when `/api/sync/status` says `synced: true` with a
+recent `lastPullOkUtc`.
 
 ### mcp
 

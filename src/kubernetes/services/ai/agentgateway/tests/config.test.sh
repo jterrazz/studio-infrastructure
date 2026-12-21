@@ -197,11 +197,34 @@ check "no call rule is a deny-list (no negation): a new tool is refused until na
 check "the prober's rule is tools/list alone" equals "$prober" ""
 expected_os=$(cat <<'RULES'
 jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_tasks", "get_task_relations"]
-jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_list_agents"]
+jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_list_projects"]
 RULES
 )
 check "studio-os has only the reviewed read operations" equals \
     "$(grep -F '"studio-os"' <<<"$call_rules" || true)" "$expected_os"
+# invariant: a plain HTTP route never widens in silence. It waits in inactive.yaml or serves from
+# config.yaml, whole, with the one rule reviewed here and the clients' own token policy.
+served=$(yq -o=json '[.routes[] | select(.name != "health")]' "$CONFIG")
+waiting=$(yq -o=json '[.routes[].route]' "$INACTIVE")
+route=$(jq -s 'add' <<<"$served$waiting")
+observed=$(jq -r '[.[].name] | join(" ")' <<<"$route")
+check "github-rest is the one proxied route, active or waiting, never both" equals "$observed" "github-rest"
+expected_github=$(cat <<'RULE'
+jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path.matches("^/github/repos/jterrazz/[A-Za-z0-9_-][A-Za-z0-9._-]*/(actions/runs(/[0-9]+(/jobs)?)?|actions/workflows/[A-Za-z0-9_-][A-Za-z0-9._-]*/runs|actions/jobs/[0-9]+|deployments(/[0-9]+(/statuses)?)?|commits(/[A-Za-z0-9_-][A-Za-z0-9._-]*(/pulls)?)?)$$")
+RULE
+)
+observed=$(jq -r '.[].policies.authorization.rules[] | to_entries[] | select(.key == "allow").value' <<<"$route")
+check "github-rest admits studio-os alone, for the reviewed GET paths" equals \
+    "$observed" "$expected_github"
+observed=$(jq -r '.[] | [.policies.backendAuth.key.file, (.backends[] | .host, (.policies.backendTLS | tojson))] | join(" ")' <<<"$route")
+check "github-rest sends its own read token to GitHub over TLS, nowhere else" equals \
+    "$observed" "/secrets/GITHUB_READ_TOKEN api.github.com:443 {}"
+door=$(yq -o=json '.mcp.policies.jwtAuth' "$CONFIG")
+observed=$(jq -c --argjson door "$door" '[.[] | select(.policies.jwtAuth != $door) | .name]' <<<"$served")
+check "an active route judges the same tokens as the MCP door" equals "$observed" "[]"
+observed=$(yq -r '.routes[] | select((.credential.key // "") == "" or (.credential.folder // "") == "" or (.credential.create // "") == "" or (.credential.scope // "") == "") | .route.name' "$INACTIVE")
+check "a waiting route names its credential: key, Infisical folder, where to create it, its scope" equals \
+    "$observed" ""
 check "only the Studio group admits the production OS account" equals \
     "$(grep -F '"studio-os"' <<<"$entry_rules" || true)" \
     "$(yq -r '.mcp.endpoints[] | select(.path == "/studio/mcp").policies.authorization.rules[].allow' "$CONFIG" | grep -F '"studio-os"' || true)"
