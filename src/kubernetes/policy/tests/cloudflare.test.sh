@@ -10,8 +10,12 @@ schema='
       .access == {default:"deny",publish:false,require:["identity","mfa"],
                   domains:["*.internal.jterrazz.com","*.staging.jterrazz.com"]} and
       (.rulesets | keys == ["http_ratelimit","http_request_firewall_custom"]) and
-      all(.rulesets[]; length == 1 and .[0].action == "block" and .[0].enabled == true
-          and (.[0].ref | type == "string" and length > 0)) and
+      (.rulesets | map_values(map([.ref, .action, .enabled]))) ==
+        {http_request_firewall_custom: [["private_hosts","block",true],
+                                        ["signews_crawlers","managed_challenge",true]],
+         http_ratelimit: [["request_burst","block",true]]} and
+      .rulesets.http_request_firewall_custom[1].expression ==
+        "(http.host eq \"sig.news\" and ip.src.asnum eq 132203 and not cf.client.bot)" and
       .rulesets.http_request_firewall_custom[0].expression ==
       ("(" + (.access.domains | map("ends_with(http.host, " + (.[1:]|tojson) + ")") | join(" or ")) + ")") and
       (.rulesets.http_ratelimit[0] |
@@ -22,6 +26,8 @@ schema='
 jq -e "$schema" <<<"$policy" >/dev/null
 for mutation in '.ipAccess.allow += ["192.0.2.1"]' '.access.publish = true' \
     '.rulesets.http_request_firewall_custom[0].expression = "false"' \
+    '.rulesets.http_request_firewall_custom[1].action = "block"' \
+    '.rulesets.http_request_firewall_custom[1].expression = "(ip.src.asnum eq 132203)"' \
     '.rulesets.http_ratelimit |= . + .' '.rulesets.http_ratelimit[0].ratelimit.period = 60'; do
     changed=$(jq "$mutation" <<<"$policy")
     if jq -e "$schema" <<<"$changed" >/dev/null; then

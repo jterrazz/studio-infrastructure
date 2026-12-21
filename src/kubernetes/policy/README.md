@@ -8,7 +8,7 @@ permission.
 | [`applications.yaml`](applications.yaml) | what each application may do |
 | [`cluster.yaml`](cluster.yaml) | budgets, exceptions to pod security, extra rights inside the cluster |
 | [`private-routes.yaml`](private-routes.yaml) | what each private route answers to someone without access |
-| [`cloudflare.yaml`](cloudflare.yaml) | what the edge blocks |
+| [`cloudflare.yaml`](cloudflare.yaml) | what the edge blocks or challenges |
 | [`tailscale.json`](tailscale.json) | a redacted copy of the private network's policy |
 
 ## The platform and its applications
@@ -77,6 +77,11 @@ any rule or account exemption that is not in the file**. An edit in the console 
 
 The Free plan sets the limits: one rate rule per zone, counted over ten seconds, with a ten-second block. People behind one shared address
 share the allowance, so a low threshold can block a whole office.
+
+**`signews_crawlers` challenges one hosting network, on `sig.news` only.** Browsers run from Tencent's cloud, AS132203, open single pages
+and count as readers. In the week to 21 December 2026 they sent about 97% of the audience events the collector accepted. A person on that
+network, through a VPN for example, sees Cloudflare's check, usually without a puzzle, then the page. Verified crawlers skip the rule, and
+every other network is untouched. A browser that passes the check is still counted, so compare the audience after a change.
 
 1. **Edit the file** on a branch, then run `make check`.
 2. **Preview**, on a machine that holds the deploy's identity, and read every deletion:
