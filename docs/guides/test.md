@@ -153,6 +153,6 @@ A change is proved when four things are green:
 | --- | --- |
 | A job on the tree | the same `make` target, locally: identical output |
 | Upgrade test | the failing release at the end of the log. Usually an immutable field or an admission refusal |
-| Smoke · tailnet | run `make test VANTAGE=auto` from a Mac. If it passes, the runner lost its connection: rerun |
+| Smoke · tailnet | compare the assertion's connection error with the run's **Diagnose tailnet connectivity** step: Tailscale, DNS and TLS as the runner saw them. Then run `make test VANTAGE=auto` from a Mac. If it passes, the fault is on the runner's side |
 | Smoke · internet, on the boundary | a private host exposed `to: [internet]` |
 | Host contract | the named spec in `specs/specs/node/`, then its role |

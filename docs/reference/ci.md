@@ -45,7 +45,7 @@ Run by hand, Deploy does not wait for Check. Prefer running Main.
 
 | Job | Stands | Proves |
 | --- | --- | --- |
-| **Smoke · tailnet** | on the private network | routes, certificates, permissions and health. It also records the list of routes for the next job |
+| **Smoke · tailnet** | on the private network | routes, certificates, permissions and health. It also records the list of routes for the next job. When it fails, it prints its tailnet, DNS and TLS state, without addresses, since the logs are public |
 | **Smoke · internet** | outside | public sites answer, private ones do not |
 | **Site drift** | on the private network | the machine and the platform still match this repository |
 
@@ -62,6 +62,6 @@ daily run that was missed.
 | Deploy cannot join the network | its GitHub identity changed | the job must have no `environment:`, which would change it |
 | Images refuses a tag | the tag does not start with the version installed, or a critical flaw has a fix | raise the revision, or justify the exception in the unit's `.trivyignore.yaml` |
 | The chart is refused | its content changed, its version did not | raise it ([Develop](../guides/develop.md#before-you-commit)) |
-| Only the tailnet job is red | a route, certificate or workload is wrong, or the runner lost its connection | run `make test VANTAGE=auto` from a Mac. If it passes, rerun |
+| Only the tailnet job is red | a route, certificate or workload is wrong, or the runner lost its connection | read the run's **Diagnose tailnet connectivity** step, then run `make test VANTAGE=auto` from a Mac. If it passes, the fault is on the runner's side |
 
 Never deploy from the Mac while a Deploy runs: the two would leave a release stuck.

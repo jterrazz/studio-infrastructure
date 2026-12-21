@@ -91,7 +91,7 @@ Keep a rule's `uid` across edits: it is its identity.
 | A release is `failed`, later deploys skip it | Helm compares with the failed revision | [fix it, then sync](operate.md#a-failed-release-stays-failed) |
 | Publish fails on the digest | the chart changed, its version did not | bump it ([Develop](develop.md#before-you-commit)) |
 | Deploy fails at the registry login | the registry is down, or its password is changing | [Rotate a credential](rotate-a-credential.md#2-rotate-the-registry-accounts). If `zot` is gone, `make deploy LAYER=platform` from the Mac |
-| Only Verify's tailnet job is red | the runner lost its connection, or a route is late | `make test VANTAGE=auto` from the Mac, then rerun |
+| Only Verify's tailnet job is red | the runner lost its connection, or a route is late | read the run's **Diagnose tailnet connectivity** step, then run `make test VANTAGE=auto` from the Mac ([Test](test.md#if-it-goes-wrong)) |
 
 **To undo a deploy**, revert the commit and let Main deploy it. Two exceptions:
 
