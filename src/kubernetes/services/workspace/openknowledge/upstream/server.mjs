@@ -44,13 +44,10 @@ if (import.meta.main) {
       '/bin/sh',
       ['/opt/openknowledge/sync.sh'],
       { timeout: 90000 },
-      (error) => {
+      (error, stdout, stderr) => {
         synced = !error
         if (synced) lastPullOkUtc = new Date().toISOString()
-        else
-          console.error(
-            'Git sync failed. Check branch divergence and GitHub access.',
-          )
+        else console.error(syncFailure(error, stderr))
         setTimeout(sync, 30000)
       },
     )
@@ -58,6 +55,33 @@ if (import.meta.main) {
   sync()
 
   createAdapter(port, process.env.EDITOR_ORIGIN).listen(8080)
+}
+
+// Say why a sync failed. error.message and stderr can hold a URL, a path or a
+// credential. Read stderr to classify the failure and never print either.
+export function syncFailure(error, stderr) {
+  const reason =
+    typeof error.code === 'number' ? 'exit ' + error.code : error.code
+  if (
+    error.syscall?.startsWith('spawn') ||
+    /(cannot|can't|unable to) (fork|create (async |thread|process))|thread failed to start/i.test(
+      stderr,
+    )
+  )
+    return (
+      'Git sync failed: a process could not start (' +
+      reason +
+      '). Check the number of processes in the container.'
+    )
+  if (error.signal)
+    return (
+      'Git sync failed: stopped by ' + error.signal + ' before it finished.'
+    )
+  return (
+    'Git sync failed (' +
+    reason +
+    '). Check branch divergence and GitHub access.'
+  )
 }
 
 export function createAdapter(port, editorOrigin) {
