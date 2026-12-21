@@ -26,6 +26,23 @@ flowchart LR
 4. **`make check`** runs what CI runs on the tree.
 5. **Open a pull request.** Merging it deploys ([Release](release.md)).
 
+### Read a rename
+
+`make diff` prints `> Kind old -> new (renamed)` when a removed and an added object
+are each other's only match. The cluster still deletes the old object and creates
+the new one.
+
+- **What matches**: objects 85% alike once their own names are masked, on the whole
+  object and on the fields that no other object of the kind has. A volume or a claim
+  matches only on the same directory.
+- **What never does**: a Namespace, a StatefulSet or a CustomResourceDefinition.
+  These, and anything less certain, stay one `-` and one `+`.
+- **`follows the name`** lists the fields that changed only with the name, a hostname
+  included. **`differs`** lists the other changes.
+
+Read the old name on each `>` line: two objects identical but for their names cannot
+be told from a rename.
+
 ## Before you commit
 
 Beyond a green check, a change owes:
@@ -185,5 +202,5 @@ request's Check passes, upgrade test included.
 | `check-generated` fails | a derived file is behind its source | `make generate`, commit |
 | `check-chart` fails on the digest | the chart changed without a new version | bump `Chart.yaml`, then append the new digest |
 | A snapshot fails | the render changed | read the diff; if intended, `helm unittest -u` |
-| `make diff` shows one object removed and one added | a rename | read the two halves as one change |
+| `make diff` shows one object removed and one added | a real deletion, or a rename it could not prove | compare the two ([Read a rename](#read-a-rename)) |
 | A render fails with "does not admit" | the provider's consent is missing | add the consumer to its `to`, regenerate |
