@@ -51,6 +51,8 @@ one thing, and none can declare it for another
 - **The agents have a list of exact tool names.** A tool added by an update stays invisible until someone admits
   it.
 - **Nothing goes around the door.** A tool's own web route leaves its MCP path out.
+- **One route is not MCP.** Studio OS has no internet access, so it will read GitHub through the gateway
+  ([The GitHub route](agentgateway/README.md#the-github-route)). The route waits for its token.
 
 To give the agents a new tool:
 [Expose an MCP server](agentgateway/README.md#expose-an-mcp-server).

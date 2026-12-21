@@ -69,7 +69,7 @@ and never passes the client's token on to a tool server.
 | --- | --- |
 | `mcp-client-founder` | every tool of the four cluster servers, and the same remote tools as the agents |
 | `mcp-client-agents` | an allow list by exact tool name, below |
-| `studio-os` | read Kaneo task lists and relations, the Paperclip connection and the agent list |
+| `studio-os` | read Kaneo task lists and relations, and in Paperclip the connection, pending approvals and tasks |
 | `studio-prober` | list the tools, and call none |
 
 The agents' list, exact in [the policy](upstream/policy.yaml), covers:
@@ -98,6 +98,39 @@ After such a grant changes, the application must deploy with a chart that opens
 its side of the network, and its next pod receives the token. A green prober
 check proves only the prober's access. Check each source in Studio OS to prove
 its own.
+
+Paperclip's connection response includes the user and their permissions. Studio
+OS keeps only the company ID, for its approval and task requests.
+
+### The GitHub route
+
+Studio OS follows a run to its deployment and pull requests, and has no internet
+access. `/github` is a plain HTTP route to `api.github.com`, not an MCP server.
+It waits in `upstream/inactive.yaml` until its token exists, and until then the
+gateway serves nothing there.
+
+- **The caller** sends the token it already uses for `/studio/mcp`. Only
+  `studio-os` of `studio-os-prod` is admitted. The founder, the agents and the
+  prober get 403; a missing or invalid token gets 401.
+- **The gateway** drops that token and sends `GITHUB_READ_TOKEN`, which the
+  caller never sees.
+- **Only `GET` passes**, under `/github/repos/jterrazz/<repository>/`, with any
+  query. Any other method or path gets 403 and never reaches GitHub.
+
+| Path after the repository | Reads |
+| --- | --- |
+| `actions/runs`, `actions/runs/<id>`, `actions/runs/<id>/jobs` | runs and their jobs |
+| `actions/workflows/<file>/runs` | the runs of one workflow |
+| `actions/jobs/<id>` | one job, without its log |
+| `deployments`, `deployments/<id>`, `deployments/<id>/statuses` | deployments and their statuses |
+| `commits`, `commits/<ref>`, `commits/<ref>/pulls` | commits and their pull requests |
+
+- **Some names are refused**: a repository or ref that starts with a dot, and a
+  ref that holds a slash.
+- **Page with `page=`.** GitHub's `Link` headers, and its redirect for a renamed
+  repository, name `api.github.com`, which the caller cannot reach.
+- **A commit includes its diff.** The token's repository list therefore decides
+  whose code Studio OS can see.
 
 ## Boundaries
 
@@ -217,6 +250,7 @@ and nothing mounts that file.
 | cloudflare | `CLOUDFLARE_MCP_TOKEN` | an account token, zone reads only |
 | paperclip | `PAPERCLIP_MCP_OAUTH_JSON` | a device grant for one company; only `renew` mounts it |
 | kaneo | `KANEO_MCP_TOKEN` | the session of a project member who may edit tasks |
+| github-rest, a route | `GITHUB_READ_TOKEN` | a fine-grained token on the repositories Studio OS lists: read on Actions, Contents, Deployments and Pull requests |
 | github | `GITHUB_MCP_TOKEN` | a fine-grained token on chosen repositories: read, plus write on issues and pull requests |
 | grafana | `GRAFANA_SERVICE_ACCOUNT_TOKEN` | a service account `mcp-grafana`, role Viewer; its server also runs `--disable-write` |
 | gmail, calendar, drive | `GOOGLE_ADC_JSON` | an `authorized_user` file with read-only scopes |
@@ -300,8 +334,18 @@ Infisical, open a single pull request:
 6. Delete its entry from `upstream/inactive.yaml`.
 7. Run `make generate`, then `make check`.
 
+A plain HTTP route follows the steps written above `routes` in that file. It joins
+`routes` in the policy with the door's `jwtAuth`, and its key joins `secretFiles`.
+
 The three Google servers were proven against a fake token endpoint only. Try one
 real call by hand before creating their key.
+
+### Check who may do what
+
+`tests/authorization.py` calls every client's tools and the GitHub route, waiting
+or active. It starts the pinned image with the committed rules, a disposable
+signing key and fake upstreams, without a network. It needs Docker and runs under
+`make test`.
 
 ### Check the studio catalogue
 
