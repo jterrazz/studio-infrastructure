@@ -3,13 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
-Revised 2026-12-16: PostgreSQL is 18, pinned by digest, after a verified dump and restore; the stores are fenced by their unit's `connections`.
-Revised 2026-12-17. Reviewers now enforce the datastore version limits by hand.
-
-Written 2026-10-24 from the comments in `src/kubernetes/services/openpanel/`
-(commit 9f49d38 for ClickHouse; the PostgreSQL move of 2026-09-19) that this
-record replaces.
-
 ## Context
 
 OpenPanel's self-hosting compose pins its datastores and documents no other
@@ -65,3 +58,12 @@ database.
 - The former update rules held ClickHouse to 26.3 and Redis below 8
   and excluded PostgreSQL. For a PostgreSQL major upgrade, follow the
   [datastore procedure](../guides/upgrade-a-datastore.md).
+
+## Revisions
+
+Revised 2026-12-16: PostgreSQL is 18, pinned by digest, after a verified dump and restore; the stores are fenced by their unit's `connections`.
+Revised 2026-12-17. Reviewers now enforce the datastore version limits by hand.
+
+Written 2026-10-24 from the comments in `src/kubernetes/services/openpanel/`
+(commit 9f49d38 for ClickHouse; the PostgreSQL move of 2026-09-19) that this
+record replaces.

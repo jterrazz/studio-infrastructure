@@ -7,12 +7,12 @@ volumes and its startup task declared in `.infrastructure/manifest.yaml`
 ([the manifest reference](manifest.md)). An image that follows the rules
 below needs nothing else from the chart.
 
-Why the image only starts the application, and the chart runs everything
-around it, is
+Why the image only starts the application, and the chart runs everything around
+it, is
 [ADR-030](../decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md).
-This page is part of [the deploy contract](deploy-contract.md). For an image built
-here, see the unit's `image/` folder and README. OpenKnowledge needs
-git and a shell for its startup script ([CI](ci.md#deploy)).
+This page is part of [the deploy contract](deploy-contract.md). For an image
+built here, see the unit's `image/` folder and README. OpenKnowledge needs git
+and a shell for its startup script ([CI](ci.md#deploy)).
 
 ## The rules
 

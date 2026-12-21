@@ -3,11 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-18
 
-Accepted by the owner on 2026-12-18.
-
-Written 2026-12-18 from the founder's decision of that day, which closed
-[pull request 38](https://github.com/jterrazz/studio-infrastructure/pull/38).
-
 ## Context
 
 The deploy and the in-cluster operator authenticate to Infisical as one
@@ -45,3 +40,10 @@ host's secrets cannot move to a project of their own.
   before applying the split.
 - Moving the backup key out of Infisical, with the offsite work, removes
   most of the risk whatever the plan.
+
+## Revisions
+
+Accepted by the owner on 2026-12-18.
+
+Written 2026-12-18 from the founder's decision of that day, which closed
+[pull request 38](https://github.com/jterrazz/studio-infrastructure/pull/38).

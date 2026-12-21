@@ -4,16 +4,6 @@
 **Date:** 2026-10-24
 Revised 2026-12-16: the tool pins now live in `versions.yaml`; the smoke annotations and the repository stamp are spelled as the chart writes them today, and the node's name comes from the tailnet inventory.
 
-Revised 2026-10-27: the smoke annotations are `studio.jterrazz.com/smoke-*` and the
-repository stamp `studio.jterrazz.com/repository` ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
-
-Written 2026-10-24 from the comments in the charts, `group_vars`,
-`validate.yaml` and the `Makefile` that this record replaces (discovery
-landed on 2026-08-30 in c64340d and 74a0144; `assert-sync.py` was deleted
-on 2026-10-24 in 52aa825, -1,150 lines).
-
-Revised 2026-12-15: the smoke annotations are stamped by `charts/manifest` (`templates/routes.yaml`), and an application pins the chart's version instead of pulling it unversioned ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-
 ## Context
 
 Facts written down twice drift. This tree used to hold many such pairs (a
@@ -50,7 +40,7 @@ derive it from the cluster.
   `context.repository`, stamped as `studio.jterrazz.com/repository`; an app
   whose CI predates it is reported missing, never guessed.
 - **What remains doubled is a named list**, each with its checker or an
-  admission that it has none: [External pairs](../reference/external-pairs.md).
+  admission that it has none: [Pairs to keep equal](../reference/outside.md#pairs-to-keep-equal).
 
 ## Consequences
 
@@ -58,3 +48,15 @@ derive it from the cluster.
 - A repave leaves nothing to discover, so the fleet is snapshotted before
   (`--dry-run > file`) and replayed after (`--from file`).
 - A new pair is a design smell to remove, not a row to add to a checker.
+
+## Revisions
+
+Revised 2026-10-27: the smoke annotations are `studio.jterrazz.com/smoke-*` and the
+repository stamp `studio.jterrazz.com/repository` ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
+
+Revised 2026-12-15: the smoke annotations are stamped by `charts/manifest` (`templates/routes.yaml`), and an application pins the chart's version instead of pulling it unversioned ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
+Written 2026-10-24 from the comments in the charts, `group_vars`,
+`validate.yaml` and the `Makefile` that this record replaces (discovery
+landed on 2026-08-30 in c64340d and 74a0144; `assert-sync.py` was deleted
+on 2026-10-24 in 52aa825, -1,150 lines).

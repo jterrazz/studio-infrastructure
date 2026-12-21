@@ -3,21 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-07-26
 
-Revised 2026-12-19. Bound trace storage and retain all instrumented operations.
-
-Revised 2026-12-19. [ADR-051](051-traces-stay-local.md) replaces the cloud export.
-
-Revised 2026-12-18 for the split between the host log reader in
-`agents-node-logs` and the OTLP receiver in `telemetry-otel-collector`.
-
-Revised 2026-12-15: each store's volume is its unit's `storage`, rendered by `<name>-manifest` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-
-Written 2026-10-24 from the comments in `src/kubernetes/services/{otel-collector,
-victoria-*,grafana,kube-state-metrics}/` (commit 5093096 and its follow-ups
-30c461e and 61be749) that this record replaces.
-
-Revised 2026-10-25: the control plane's series are no longer scraped.
-
 ## Context
 
 The first telemetry stack (2026-03-08) was Grafana with Prometheus, Loki and
@@ -151,3 +136,20 @@ to VictoriaLogs. Grafana reads all three stores.
 - Node CPU is a ratio of summed mode rates, never `avg` over CPUs: OrbStack's
   hot-plugged vCPUs advance less than a second per second, so the average read
   38% busy when the node used 0.7 cores, about 10% (2026-10-25).
+
+## Revisions
+
+Revised 2026-12-19. Bound trace storage and retain all instrumented operations.
+
+Revised 2026-12-19. [ADR-051](051-traces-stay-local.md) replaces the cloud export.
+
+Revised 2026-12-18 for the split between the host log reader in
+`agents-node-logs` and the OTLP receiver in `telemetry-otel-collector`.
+
+Revised 2026-12-15: each store's volume is its unit's `storage`, rendered by `<name>-manifest` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
+Revised 2026-10-25: the control plane's series are no longer scraped.
+
+Written 2026-10-24 from the comments in `src/kubernetes/services/{otel-collector,
+victoria-*,grafana,kube-state-metrics}/` (commit 5093096 and its follow-ups
+30c461e and 61be749) that this record replaces.

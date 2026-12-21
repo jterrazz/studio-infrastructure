@@ -4,11 +4,6 @@
 **Date:** 2026-10-24
 Revised 2026-12-16: the tool pins now live in `versions.yaml`; local and hosted checks use the same required make targets; one `main.yaml` pipeline runs Check, then Deploy, for a push to main; `.gitleaks.toml` exists, for two ignored report directories alone.
 
-Revised 2026-12-15: the vendored schemas sit with the chart they judge, with the Record's generated from its CRD ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-
-Written 2026-10-24 from the comments in `.github/workflows/validate.yaml`,
-`deploy-platform.yaml` and the `Makefile` that this record replaces.
-
 ## Context
 
 A push to main can deploy (`deploy.yaml`), so whatever reaches main
@@ -86,3 +81,10 @@ the Ansible collection cache.
   first and a reviewed change second.
 - Credentials already in history stay there; rotation, not scanning, is what
   neutralised them.
+
+## Revisions
+
+Revised 2026-12-15: the vendored schemas sit with the chart they judge, with the Record's generated from its CRD ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
+Written 2026-10-24 from the comments in `.github/workflows/validate.yaml`,
+`deploy-platform.yaml` and the `Makefile` that this record replaces.

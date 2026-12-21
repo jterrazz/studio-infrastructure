@@ -2,14 +2,6 @@
 
 **Status:** Accepted
 **Date:** 2026-07-26
-Revised 2026-12-16: the tool pins now live in `versions.yaml`.
-Revised 2026-12-15: kubelet's `resolv-conf` is the role's own file ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)).
-
-Written 2026-10-24 from the comments in `src/ansible/roles/node_k3s/` and
-`group_vars` (the single-target restructure, dfc3c78, and 1d3e207, which
-disabled local-path) that this record summarises. The k3s templates keep
-their own comments: they are rendered onto the node, and editing them
-restarts k3s.
 
 ## Context
 
@@ -57,3 +49,15 @@ costs something and buys nothing, and some are traps.
 deploy`, which is why those comments stay where they are.
 - Security-related server flags (secrets encryption, audit log, OIDC,
   Pod Security) are their own records.
+
+## Revisions
+
+Revised 2026-12-16: the tool pins now live in `versions.yaml`.
+
+Revised 2026-12-15: kubelet's `resolv-conf` is the role's own file ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)).
+
+Written 2026-10-24 from the comments in `src/ansible/roles/node_k3s/` and
+`group_vars` (the single-target restructure, dfc3c78, and 1d3e207, which
+disabled local-path) that this record summarises. The k3s templates keep
+their own comments: they are rendered onto the node, and editing them
+restarts k3s.

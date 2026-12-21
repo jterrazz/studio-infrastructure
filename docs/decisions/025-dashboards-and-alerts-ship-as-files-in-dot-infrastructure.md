@@ -3,9 +3,6 @@
 **Status:** Superseded by [ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)
 **Date:** 2026-10-25
 
-Revised 2026-10-25: a file is named by its kind and the chart derives each
-dashboard's identity ([ADR-027](027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
-
 ## Context
 
 Apps shipped dashboards as `.infrastructure/dashboards/*.json`, but alerts
@@ -44,3 +41,8 @@ LogQL against the `loki` uid, and every one failed to parse.
   (app chart README).
 - The play stages `src/kubernetes` and `.infrastructure` with the repository's
   own layout, so the helmfile's relative paths hold on the node.
+
+## Revisions
+
+Revised 2026-10-25: a file is named by its kind and the chart derives each
+dashboard's identity ([ADR-027](027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).

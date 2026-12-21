@@ -1,9 +1,8 @@
 # Secrets
 
-Secrets the platform deploy and service manifests reference, where it lives and who reads it. For someone
-who must create, find or rotate one. No secret is in this repository:
-the inventory lists names and readers only. Why the tree is cut this way and how a value travels to a pod is
-[Secrets](../concepts/secrets.md) and
+Every secret the platform uses: its name, where it lives and who reads it. No
+value is in this repository. Why the tree is cut this way and how a value
+travels to a pod is [Secrets](../concepts/secrets.md) and
 [ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md);
 rotating one is [Rotate a credential](../guides/rotate-a-credential.md).
 
@@ -56,12 +55,14 @@ missing key before anything deploys
 ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
 It fetches only what the cluster's own operator cannot provide.
 
-Read the [folder and key names](../../src/ansible/inventories/group_vars/all/deploy-secrets.yml) for the deploy.
+Read the [folder and key
+names](../../src/ansible/inventories/group_vars/all/deploy-secrets.yml) for the
+deploy.
 
 | Key | What it is for |
 | --- | --- |
 | `CLOUDFLARE_DNS01_TOKEN` | cert-manager's DNS-01 challenge. The deploy writes it into the Secret `cloudflare-api-token`, since cert-manager is installed before the operator |
-| `CLOUDFLARE_SECURITY_TOKEN` | [Edge security](../concepts/edge-security.md) on the controller alone |
+| `CLOUDFLARE_SECURITY_TOKEN` | the [edge rules](../concepts/networking.md#what-the-edge-filters) on the controller alone |
 | `CLOUDFLARE_RECORDS_TOKEN` | DNS only, shared by controller_dns and external-dns |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | the controller converges the tunnel alias and configuration |
 | `CLOUDFLARE_TUNNEL_TOKEN` | cloudflared alone, through its operator-managed Secret |
@@ -89,13 +90,13 @@ Infisical fails the pod loudly instead of arriving empty.
 Run `make -s generate VIEW=secrets` to join folder and key names with consumers.
 Template references are inferred from the source and may be incomplete.
 
-What the table cannot say:
+What the view cannot say:
 
 - **grafana** uses the literal admin user `admin`. Both contact points
   send requests to the relay.
-- **agentgateway** uses `UI_HTPASSWD`. Its clear UI password stays on the
-  [agent workstation](../../src/kubernetes/services/ai/agentgateway/README.md#the-ui). Each
-  waiting server is written whole in its `upstream/inactive.yaml`: the key,
+- **agentgateway** uses `UI_HTPASSWD`. Its clear UI password stays on the [agent
+  workstation](../../src/kubernetes/services/ai/agentgateway/README.md#the-ui).
+  Each waiting server is written whole in its `upstream/inactive.yaml`: the key,
   its folder and its narrowest scope.
 - **zot** mounts `registry-auth`, which the deploy writes from the two
   registry accounts above. It is not synced by the operator.
@@ -127,10 +128,10 @@ After replacing it, review every caller before replaying a fleet.
 ## What is not covered
 
 - Infisical holds the only documented copy of `BACKUP_AGE_IDENTITY`.
-  [Recovery](../guides/back-up-and-restore.md#what-exists) depends on access
-  to that account. The nightly export omits the Infisical vault. Application
-  backups can contain credentials, including the key in
-  [Paperclip home](../guides/back-up-and-restore.md#3-restore-one-thing-from-an-export).
+  [Recovery](../guides/back-up-and-restore.md#what-exists) depends on access to
+  that account. The nightly export omits the Infisical vault. Application
+  backups can contain credentials, including the key in [Paperclip
+  home](../guides/back-up-and-restore.md#3-restore-one-thing-from-an-export).
 - The deployment and the operator share `studio-host`. This lets the
   operator read the registry push account
   ([ADR-049](../decisions/049-one-infisical-identity-reads-the-whole-tree.md)).

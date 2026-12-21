@@ -1,59 +1,46 @@
 # Operating
 
-What to type when something is down: how to reach the cluster, which symptom
-points at which cause, and the few objects that need a gesture by hand. The
-larger procedures have their own guides, listed at the end of this page.
+What to type when the cluster is broken or surprising: how to reach it, which
+symptom points at which cause, and the few objects that need a gesture by hand.
 
-> **For:** whoever is in front of a broken or surprising cluster.
-> **Before:** [Architecture](../concepts/architecture.md), [Node](../concepts/node.md).
-> **Next:** [Respond to an alert](respond-to-an-alert.md), [Back up and restore](back-up-and-restore.md).
-
-## When to use this
-
-Something does not answer, a deploy went red, or an alert named a symptom and
-you need the cause. If the alert has a runbook link, start there: each unit's
-README owns its own failures. This page owns what belongs to no single unit:
-access, the node, DNS, Helm and the registry.
+> An alert named the problem? Start with its runbook, through
+> [Respond to an alert](respond-to-an-alert.md). This page owns what belongs to
+> no single unit: access, the node, DNS, Helm, the registry, the CI runners.
 
 ## 1. Reach the cluster
 
-There are three ways in, and the first always works from the cluster's Mac
-because it needs neither the tailnet nor a kubeconfig.
+From the cluster's Mac, this always works. It needs neither the tailnet nor a
+kubeconfig.
 
 ```bash
-orb -m studio-infrastructure -u root kubectl get pod -A   # from the Mac, always
-ssh root@studio-infrastructure@orb                        # OrbStack's SSH proxy
+orb -m studio-infrastructure -u root kubectl get pod -A
+ssh root@studio-infrastructure@orb        # a shell, through OrbStack
 ```
 
-The administrator credential stays on the node. CI uses short-lived OIDC.
-For a local diff set `KUBECONFIG` to an independently provisioned client
-file. Verify the pinned SSH host key against the node console after a
-rebuild and refresh the public API CA in studio-actions before moving the
-workflow pins. The `orb`The `orb` SSH alias lives in `~/.orbstack/ssh/config`, which
-is why `src/ansible/inventories/orbstack.yml` passes that file explicitly.
+The administrator credential stays on the node, and CI uses short-lived
+identities. `make diff-live` and `tools/deliver/helmfile.sh` need `KUBECONFIG`
+set to a client file of your own, on this Mac too, and the helm-diff plugin. The
+`orb` SSH alias is defined in `~/.orbstack/ssh/config`, which the inventory
+names explicitly.
 
 ## 2. Take the three readings
 
-Before guessing, read what the cluster says of itself, then what the outside
-sees, then what the next deploy would change.
+What the cluster says of itself, what a client sees, what a deploy would
+change.
 
 ```bash
 kubectl get pod -A | grep -v Running ; helm list -A --failed
 kubectl get certificate.cert-manager.io -A
-make test VANTAGE=auto                                      # the platform contract, from this Mac
-make diff-live                                       # what the next platform deploy changes (tailnet)
-./tools/deliver/helmfile.sh diff -l name=grafana  # one release
+make test VANTAGE=auto                            # the platform contract, from this Mac
+make diff-live                                    # what the next platform deploy changes (tailnet)
+./tools/deliver/helmfile.sh diff -l name=grafana   # one release
 ```
-
-`make test VANTAGE=auto` picks its vantage from the Mac's Tailscale: up, it probes the
-private routes; down, it probes the public ones and the boundary
-([Test](test.md#3-read-the-live-platform)).
 
 ## 3. Match the symptom
 
 | Symptom | Likely cause | First gesture |
 | --- | --- | --- |
-| Public sites answer 530, the tailnet shows the node offline | the Mac or the VM is down (the power incident of 2026-12-15 was a hardware reset) | bring the Mac back; nothing in the cluster can report its own death, only a configured external monitor can ([Alerting](../concepts/alerting.md)) |
+| Public sites answer 530, the tailnet shows the node offline | the Mac or the VM is down | bring the Mac back, then check [the node's identity](#tailscale-identity-collision) |
 | Public sites up, every tailnet client and CI refused | a broken `kube-system` policy or a masquerading tailscaled | [probe from a peer](#test-the-tailnet-path-from-a-peer) |
 | A public host does not resolve | external-dns has not written its record | `kubectl logs -n networking-external-dns deploy/external-dns --tail=20` |
 | A public host answers 404 from Cloudflare's tunnel | the route left its manifest, the record stayed | [remove the record](#remove-a-public-route) |
@@ -86,7 +73,7 @@ fields are `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` and
 
 Helm keeps the failed revision as its reference, so the next apply finds no
 difference and skips the release. The deploy refuses to end on one: each
-helmfile pass finishes with `helm list --failed`
+helmfile pass finishes with `helm list --failed --pending`
 ([ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md)).
 Read `helm history <release> -n <namespace>`, fix the cause, then run
 `helmfile sync -l name=<release>` on the node, which does not diff.
@@ -122,14 +109,14 @@ ts-postrouting` must list no MASQUERADE (`--snat-subnet-routes=false`,
 
 ## DNS on the node
 
-Three resolvers exist on the node, and confusing them cost a day on
-2026-12-15, when roughly one notification in three failed.
+The node has three resolvers, easy to confuse.
 
-- **OrbStack's DHCP resolver** (`0.250.250.200`) drops queries; the `resolved`
-  role removes it ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
+- **OrbStack's DHCP resolver** (`0.250.250.200`) drops queries; the
+  `node_resolved` role removes it
+  ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
 - **The node's own stub** is systemd-resolved: `/etc/resolv.conf` always
   shows `127.0.0.53`.
-- **The cluster's file** is `/etc/rancher/k3s/resolv.conf`, which the `k3s`
+- **The cluster's file** is `/etc/rancher/k3s/resolv.conf`, which the `node_k3s`
   role renders from `dns_upstreams` with no search domain; kubelet hands it to
   CoreDNS and every pod
   ([ADR-040](../decisions/040-the-cluster-resolves-through-its-own-resolv-conf.md)).
@@ -137,7 +124,7 @@ Three resolvers exist on the node, and confusing them cost a day on
 ```bash
 orb -m studio-infrastructure -u root cat /etc/rancher/k3s/resolv.conf   # dns_upstreams, no search line
 orb -m studio-infrastructure -u root resolvectl status eth0             # no "DNS Servers:" line
-make test VANTAGE=node                                                          # each upstream and CoreDNS answer
+make test VANTAGE=node                                                  # each upstream and CoreDNS answer
 ```
 
 A pod's `EAI_AGAIN` that the node does not see is an upstream refusing the
@@ -154,8 +141,7 @@ curl -s localhost:9153/metrics | grep 'coredns_proxy_request_duration_seconds_co
 
 ## Objects that need a gesture before they move
 
-Helm and Kubernetes refuse some changes on purpose. Each of these is a place
-where a deploy alone does not do what the diff suggests.
+For these, a deploy alone does not do what the diff suggests.
 
 - **Use fully qualified CRD names** with kubectl: `certificate.cert-manager.io`,
   `ingressroute.traefik.io`. A short name can resolve to another group.
@@ -244,9 +230,9 @@ tail events.log
 launchctl kickstart -k "$service"
 ```
 
-3. To rebuild the guest from the retained image and seed, unload the
-   idle service. Check the [App](../concepts/outside.md#github-app) key has mode 600 without reading
-   it. Keep the network filter and the seed beside the disk.
+3. To rebuild the guest from the retained image and seed, unload the idle
+   service. Check the [App](../reference/outside.md#the-github-app) key has mode
+   600 without reading it. Keep the network filter and the seed beside the disk.
 
 ```bash
 cd ~/.config/studio-ci-runner
@@ -268,7 +254,7 @@ public verdict agrees:
 
 ```bash
 helm list -A --failed                               # empty
-make test VANTAGE=auto                                          # green
+make test VANTAGE=auto                              # green
 curl -s -o /dev/null -w '%{http_code}\n' https://health.jterrazz.com/healthz   # 200
 ```
 

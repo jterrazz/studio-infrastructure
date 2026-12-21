@@ -3,16 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
-Revised 2026-12-20 to record how application deployments protect rollback images before pruning.
-
-Revised 2026-12-16: the htpasswd is written by the `bootstrap` role from the `REGISTRY_PUSH_*` and `REGISTRY_PULL_*` pairs.
-
-Revised 2026-12-15: the unit is `registry/zot`, and `charts/**` is read and create, never update: a published chart version is final ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-
-Rewritten on 2026-10-24 when Zot replaced distribution. The distribution-era
-record (a weekly `registry-gc` CronJob, the blob-descriptor cache turned off,
-a boot panic on the read-only key) is in git history before commit 26ff18c.
-
 ## Context
 
 The private registry (`registry.internal.jterrazz.com`, hostPath storage) is
@@ -76,3 +66,15 @@ against distribution's 13G.
   move: there is no rollback to distribution.
 - A leaked pull secret (any app namespace's `registry-credentials`) can read
   images, never push or delete one.
+
+## Revisions
+
+Revised 2026-12-20 to record how application deployments protect rollback images before pruning.
+
+Revised 2026-12-16: the htpasswd is written by the `bootstrap` role from the `REGISTRY_PUSH_*` and `REGISTRY_PULL_*` pairs.
+
+Revised 2026-12-15: the unit is `registry/zot`, and `charts/**` is read and create, never update: a published chart version is final ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
+Rewritten on 2026-10-24 when Zot replaced distribution. The distribution-era
+record (a weekly `registry-gc` CronJob, the blob-descriptor cache turned off,
+a boot panic on the read-only key) is in git history before commit 26ff18c.

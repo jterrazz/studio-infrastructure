@@ -4,15 +4,15 @@ How a new fact becomes a notification: choosing the layer that should see it,
 writing it as a check or a rule, proving its threshold, and giving it a reason
 and a response in the catalogue.
 
-> **For:** whoever owns a unit and wants to be told when it breaks.
-> **Before:** [Alerting](../concepts/alerting.md), [Health](../concepts/health.md).
-> **Next:** [Add a check](add-a-check.md), [the catalogue](../reference/alerts.md).
+> Before: [Alerting](../concepts/alerting.md), [Health](../concepts/health.md).
+> Next: [Add a check](add-a-check.md), [the catalogue](../reference/alerts.md).
 
 ## When to use this
 
 Use it when a failure would otherwise be found by a user, or too late. Do not
-use it for a fact that calls for no gesture: that is a dashboard panel. Before writing anything, answer three questions in one sentence
-each. If one has no answer, there is no alert yet.
+use it for a fact that calls for no gesture: that is a dashboard panel. Before
+writing anything, answer three questions in one sentence each. If one has no
+answer, there is no alert yet.
 
 - **Who is harmed, and when?**
 - **What is the first gesture?**

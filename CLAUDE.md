@@ -45,31 +45,39 @@ a list that names one is stale, never a cue to bring it back.
 
 ## Where to read
 
-| Question                                                  | Page                                                             |
-| --------------------------------------------------------- | ---------------------------------------------------------------- |
-| What is this, and why is it built this way?               | [docs/concepts/principles.md](docs/concepts/principles.md), [docs/concepts/architecture.md](docs/concepts/architecture.md) |
-| What is a unit? What does the chart derive?               | [docs/concepts/units.md](docs/concepts/units.md)                 |
-| How is something named? Which exceptions are kept?        | [docs/concepts/names.md](docs/concepts/names.md)                 |
-| Where does a new shared file or constant go?              | [docs/concepts/sharing.md](docs/concepts/sharing.md)             |
-| May this repository name an application here?             | [docs/concepts/boundary.md](docs/concepts/boundary.md)           |
-| Who may talk to whom?                                     | [docs/concepts/connections.md](docs/concepts/connections.md)     |
-| What keeps a request out, and what proves it?             | [docs/concepts/security.md](docs/concepts/security.md)           |
-| Where is the data, and what is backed up?                 | [docs/concepts/data.md](docs/concepts/data.md)                   |
-| How is health judged? Who gets which alert, and why?      | [docs/concepts/health.md](docs/concepts/health.md), [docs/concepts/alerting.md](docs/concepts/alerting.md) |
-| How do applications reach models and agents reach tools?  | [docs/concepts/gateways.md](docs/concepts/gateways.md)           |
-| I am editing a manifest, values file, template or role    | [docs/guides/develop.md](docs/guides/develop.md)                 |
-| What does a `manifest.yaml` key mean?                     | [docs/reference/manifest.md](docs/reference/manifest.md)         |
-| What does the manifest chart render from it?              | [src/kubernetes/charts/manifest/README.md](src/kubernetes/charts/manifest/README.md) |
-| What proves this change? What does a deploy prove?        | [docs/guides/test.md](docs/guides/test.md)                       |
-| How does a change reach the cluster?                      | [docs/concepts/delivery.md](docs/concepts/delivery.md), [docs/guides/release.md](docs/guides/release.md) |
-| Something is broken                                       | [docs/guides/respond-to-an-alert.md](docs/guides/respond-to-an-alert.md), [docs/guides/operate.md](docs/guides/operate.md) |
-| Backup, restore, upgrade a database, rotate, repave       | the guides of [docs/README.md](docs/README.md#guides)            |
-| What runs on the cluster? What is one service for?        | [docs/reference/services.md](docs/reference/services.md), then its folder's README |
-| Where does a secret live, and who reads it?               | [docs/reference/secrets.md](docs/reference/secrets.md)           |
-| What is configured in a console, under which name, and why? | [docs/concepts/outside.md](docs/concepts/outside.md)           |
-| I am deploying or configuring an application              | [docs/reference/deploy-contract.md](docs/reference/deploy-contract.md) |
-| I am building a dashboard or an alert rule                | the `studio-grafana` skill, [docs/guides/add-an-alert.md](docs/guides/add-an-alert.md) |
-| Why was a choice made?                                    | [docs/decisions/](docs/decisions/)                               |
+| Question | Page |
+| --- | --- |
+| **The whole** | |
+| What is this, and why this way? | [Principles](docs/concepts/principles.md), [Architecture](docs/concepts/architecture.md) |
+| What does this word mean? | [Glossary](docs/reference/glossary.md) |
+| Why was a choice made? | [docs/decisions/](docs/decisions/) |
+| **Run** | |
+| What is a unit, and what does the chart derive? | [Units](docs/concepts/units.md), [the chart](src/kubernetes/charts/manifest/README.md) |
+| What does a `manifest.yaml` key mean? | [Manifest](docs/reference/manifest.md) |
+| How is it named? Which exceptions stay? | [Names](docs/concepts/names.md) |
+| What runs, and what is one service for? | [Architecture](docs/concepts/architecture.md#what-runs), then its folder's README |
+| **Reach** | |
+| Who may talk to whom? | [Connections](docs/concepts/connections.md) |
+| How do applications reach models, and agents tools? | [Gateways](docs/concepts/gateways.md) |
+| **Protect** | |
+| What keeps a request out, and what proves it? | [Security](docs/concepts/security.md) |
+| Where does a secret live, and who reads it? | [Secrets](docs/reference/secrets.md) |
+| Where is the data, and what is backed up? | [Data](docs/concepts/data.md) |
+| What is set in a console, under which name? | [Outside the repository](docs/reference/outside.md) |
+| **Change** | |
+| I am editing a manifest, template, role or page | [Develop](docs/guides/develop.md) |
+| What proves this change? | [Test](docs/guides/test.md) |
+| How does it reach the cluster? | [Delivery](docs/concepts/delivery.md), [Release](docs/guides/release.md) |
+| May this repository name an application here? | [The boundary](docs/concepts/boundary.md) |
+| Where does a shared file or constant go? | [Sharing](docs/concepts/sharing.md) |
+| I am deploying an application | [Deploy contract](docs/reference/deploy-contract.md) |
+| **Observe** | |
+| How is health judged, and who gets which alert? | [Health](docs/concepts/health.md), [Alerting](docs/concepts/alerting.md) |
+| I am building a dashboard or a rule | the `studio-grafana` skill, [Add an alert](docs/guides/add-an-alert.md) |
+| Something is broken | [Respond to an alert](docs/guides/respond-to-an-alert.md), [Operate](docs/guides/operate.md) |
+
+Every other procedure (backup, restore, upgrade, rotation, repave) is in
+[the map](docs/README.md).
 
 ## Gestures
 

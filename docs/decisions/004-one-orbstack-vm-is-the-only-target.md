@@ -3,17 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-05-11
 
-Revised 2026-12-16: the tailnet inventory is `tailnet.yml`, and the data root is `/srv/studio/volumes`, linked to `~/.local/share/studio-infrastructure/volumes` on the Mac.
-
-Revised 2026-12-15: the upstreams are `dns_upstreams` (1.1.1.1, 8.8.8.8); Quad9 refuses this network ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)).
-
-Written 2026-10-24 from the comments in `src/ansible/` (inventories, `site.yml`,
-roles base, resolved and tailscale) that this record replaces. The Hetzner
-target was destroyed on 2026-05-11 (a23066f, b29f250); Pulumi, which had
-created the VM since, was deleted on 2026-08-30 (ab4917d).
-
-Revised 2026-12-18 for the Mac paths in ADR-045.
-
 ## Context
 
 The cluster used to run on a rented Hetzner host, provisioned by Terraform,
@@ -86,3 +75,16 @@ no provisioning state and no `target` branch anywhere.
   require a new decision and a tested recovery plan.
 - Every OrbStack image change is a review of the base and resolved roles,
   whose asserts fail loudly rather than leave a repair inert.
+
+## Revisions
+
+Revised 2026-12-16: the tailnet inventory is `tailnet.yml`, and the data root is `/srv/studio/volumes`, linked to `~/.local/share/studio-infrastructure/volumes` on the Mac.
+
+Revised 2026-12-15: the upstreams are `dns_upstreams` (1.1.1.1, 8.8.8.8); Quad9 refuses this network ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)).
+
+Revised 2026-12-18 for the Mac paths in ADR-045.
+
+Written 2026-10-24 from the comments in `src/ansible/` (inventories, `site.yml`,
+roles base, resolved and tailscale) that this record replaces. The Hetzner
+target was destroyed on 2026-05-11 (a23066f, b29f250); Pulumi, which had
+created the VM since, was deleted on 2026-08-30 (ab4917d).

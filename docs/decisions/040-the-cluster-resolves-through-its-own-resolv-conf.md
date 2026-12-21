@@ -3,10 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-16: the fix is applied on the node, and the spec's path is `specs/specs/host/dns/`.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
 ## Context
 
 From 2026-11-25, studio-alerts failed to relay about one Grafana alert in
@@ -70,3 +66,9 @@ The k3s role renders kubelet's `resolv-conf` itself,
 - The k3s role restarts k3s and CoreDNS when the file changes; a pod takes
   the new search list at its next rollout.
 - The node itself still resolves `*.ts.net` through MagicDNS, untouched.
+
+## Revisions
+
+Revised 2026-12-16: the fix is applied on the node, and the spec's path is `specs/specs/host/dns/`.
+
+The owner accepted it on 2026-12-15 ("accept them all").

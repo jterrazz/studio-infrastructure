@@ -3,18 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-08-30
 
-Revised 2026-12-16: the baseline is default-deny in both directions for every derived namespace, with no same-namespace allowance; every flow is a consented `connections` entry.
-
-Written 2026-10-24 from the comments in `src/kubernetes/cluster/network-policies/`,
-the charts' `network:` blocks and the service values that this record
-replaces (the per-service split landed in 1814709).
-
-Revised 2026-10-25: the baselines are rendered from values by the `cluster` chart.
-
-Revised 2026-12-15: a unit declares its flows in the `connections` block of its manifest, rendered by `charts/manifest`, and an application's namespace gets the same default-deny baseline ([ADR-034](034-a-flow-exists-when-both-sides-consent.md)).
-
-Revised 2026-12-17 for one namespace per service (ADR-045).
-
 ## Context
 
 k3s enforces NetworkPolicy, and several stores authenticate nothing:
@@ -82,3 +70,17 @@ The rules carry the traps already paid for:
   manifest consumes nothing, so it has no egress but DNS.
 - Narrowing the collector's ingest means replacing `applications` in its
   `to:` with the applications it serves.
+
+## Revisions
+
+Revised 2026-12-16: the baseline is default-deny in both directions for every derived namespace, with no same-namespace allowance; every flow is a consented `connections` entry.
+
+Revised 2026-10-25: the baselines are rendered from values by the `cluster` chart.
+
+Revised 2026-12-15: a unit declares its flows in the `connections` block of its manifest, rendered by `charts/manifest`, and an application's namespace gets the same default-deny baseline ([ADR-034](034-a-flow-exists-when-both-sides-consent.md)).
+
+Revised 2026-12-17 for one namespace per service (ADR-045).
+
+Written 2026-10-24 from the comments in `src/kubernetes/cluster/network-policies/`,
+the charts' `network:` blocks and the service values that this record
+replaces (the per-service split landed in 1814709).

@@ -164,7 +164,7 @@ Recovery is `ready: true` and events arriving again.
 ### dashboard-answers
 
 Why: the UI is how the founder reads the data. It is an internal tool, so a warning:
-he would notice by using it, the alert spares him the diagnosis.
+they would notice by using it, the alert spares them the diagnosis.
 
 Respond: check the dashboard's pod events and the API's Service. Avoid raw dashboard logs, which can contain secrets.
 

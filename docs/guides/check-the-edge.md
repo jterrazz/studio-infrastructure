@@ -1,17 +1,18 @@
 # Check the edge
 
-For the operator changing [edge security](../concepts/edge-security.md)
-or investigating a blocked request. Read the
-[policy](../../src/kubernetes/policy/cloudflare.yaml) before editing a rule.
+For the operator changing [edge
+security](../concepts/networking.md#what-the-edge-filters) or investigating a
+blocked request. Read the [policy](../../src/kubernetes/policy/cloudflare.yaml)
+before editing a rule.
 
 ## Prepare the account
 
 The founder stores the account token `studio-security` as
-`CLOUDFLARE_SECURITY_TOKEN` in the infrastructure project's production
-host folder. Limit Zone Read, Zone WAF Edit and Zone Firewall Services Edit
-to the listed zones. The controller uses it only for the edge. A forbidden
-account operation needs a founder review of the
-[IP Access Rules permissions](https://developers.cloudflare.com/api/firewall/access-rules/methods/delete/).
+`CLOUDFLARE_SECURITY_TOKEN` in the infrastructure project's production host
+folder. Limit Zone Read, Zone WAF Edit and Zone Firewall Services Edit to the
+listed zones. The controller uses it only for the edge. A forbidden account
+operation needs a founder review of the [IP Access Rules
+permissions](https://developers.cloudflare.com/api/firewall/access-rules/methods/delete/).
 Never substitute a DNS token.
 
 The founder keeps Access default deny. Before considering a private edge

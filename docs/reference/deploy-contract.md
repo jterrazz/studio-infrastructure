@@ -41,16 +41,16 @@ sequenceDiagram
   `release` deploys on a `v*` tag, with the image built for that tag. An
   environment that names neither fails the schema, so nothing deploys by
   default.
-- **An image that starts the application and nothing else**: distroless,
-  `USER 1000:1000`, an exec-form `ENTRYPOINT`, its migration declared as the
+- **An image that starts the application and nothing else**: distroless, `USER
+  1000:1000`, an exec-form `ENTRYPOINT`, its migration declared as the
   workload's `migrate` ([the Dockerfile standard](dockerfile.md),
   [ADR-030](../decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md)).
 - **One CI interface**: `make build`, `make lint`, `make test`, whatever the
   toolchain.
 - **Its telemetry in Grafana's format**, under `.infrastructure/telemetry/`:
-  `dashboards/<kind>.json` named by audience, and `alerts/<name>.yaml`, one
-  rule group per file. The chart derives the uid, title, tags, folder and
-  links, so a dashboard holds panels only
+  `dashboards/<kind>.json` named by audience, and `alerts/<name>.yaml`, one rule
+  group per file. The chart derives the uid, title, tags, folder and links, so a
+  dashboard holds panels only
   ([ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md),
   [ADR-041](../decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 - **No name twice**: a rule's title says the problem, never the
@@ -62,27 +62,28 @@ sequenceDiagram
 
 ## What the platform must grant first
 
-One line in `src/kubernetes/policy/applications.yaml`, in this repository:
-the application name, its instances, routes by environment and entrypoint, and its grants if it reads
-Records ([Policy](policy.md)). An application without a host grant cannot publish a route. The repository
-identity itself determines its default namespace rights. The founder also creates its Infisical folder,
+One line in `src/kubernetes/policy/applications.yaml`, in this repository: the
+application name, its instances, routes by environment and entrypoint, and its
+grants if it reads Records ([Policy](policy.md)). An application without a host
+grant cannot publish a route. The repository identity itself determines its
+default namespace rights. The founder also creates its Infisical folder,
 `/applications/<app>`, if it reads a secret.
 
 ## How a deploy authenticates
 
 With nothing stored. The deploy job's GitHub OIDC token, audience
-`studio-infrastructure`, is accepted by the API server for the SHA-pinned shared Deploy called by the Deploy workflow of a
-`jterrazz` repository running on `main` or on a `v*` tag, as the user
-`github:jterrazz/<repo>`
-([the issuer rules](../../src/ansible/roles/node_k3s/templates/authentication.yaml.j2),
+`studio-infrastructure`, is accepted by the API server for the SHA-pinned shared
+Deploy called by the Deploy workflow of a `jterrazz` repository running on
+`main` or on a `v*` tag, as the user `github:jterrazz/<repo>` ([the issuer
+rules](../../src/ansible/roles/node_k3s/templates/authentication.yaml.j2),
 [ADR-017](../decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md)).
 The rules hold the account's id as well as its name, so a renamed or
 re-registered account mints nothing the API server accepts.
 
-What that identity may do is in
-[the role bindings](../../src/kubernetes/charts/cluster/templates/rbac/app-deployers.yaml)
-and
-[the ownership policy](../../src/kubernetes/charts/cluster/templates/admission/app-deployer-ownership.yaml),
+What that identity may do is in [the role
+bindings](../../src/kubernetes/charts/cluster/templates/rbac/app-deployers.yaml)
+and [the ownership
+policy](../../src/kubernetes/charts/cluster/templates/admission/app-deployer-ownership.yaml),
 which list no application. The rule is
 [ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md):
 an application writes only what its own manifest renders. A repository:
@@ -119,9 +120,9 @@ entrypoint. A tailnet grant cannot publish through the tunnel.
 - **Health by declaration.** Its routes are probed from their smoke
   contract, its checks run by the prober, its Record shown by Studio OS, with
   nothing listed here ([Health](../concepts/health.md)).
-- **Its data kept.** Production volumes are exported nightly unless explicitly excluded
-  ([Data](../concepts/data.md)), and restored by
-  [Back up and restore](../guides/back-up-and-restore.md).
+- **Its data kept.** Production volumes are exported nightly unless explicitly
+  excluded ([Data](../concepts/data.md)), and restored by [Back up and
+  restore](../guides/back-up-and-restore.md).
 - **The same chart as the platform's own services**, proved here on
   synthetic scenarios. Its own CI renders its manifest against the pinned
   chart before anything builds, so it learns what the chart refuses from its
@@ -132,7 +133,8 @@ entrypoint. A tailnet grant cannot publish through the tunnel.
 - **A volume's directory must exist before the first deploy.** A volume is a
   hostPath of type `Directory`: a missing directory stops the pod instead of
   starting the application on an empty one. The deployer has no access to the
-  node, so the operator runs [the first install](../guides/add-an-application.md#4-its-data-if-any) on the Mac.
+  node, so the operator runs [the first
+  install](../guides/add-an-application.md#4-its-data-if-any) on the Mac.
 - **Renaming an application creates a second release** in a new namespace,
   and the old one keeps running until it is uninstalled and its namespace
   deleted. Its data directory is moved to the new name by hand before the

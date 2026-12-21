@@ -1,16 +1,19 @@
 # k3s controls
 
-For an operator reviewing the single node or upgrading its pinned binary.
-The numbers follow the [k3s CIS 2.0 assessment](https://docs.k3s.io/security/self-assessment-2.0)
-for k3s 1.34 through 1.37 and its [hardening guide](https://docs.k3s.io/security/hardening-guide).
-This is an inventory of enforcement and local exceptions. It gives no score.
+For an operator reviewing the single node or upgrading its pinned binary. The
+numbers follow the [k3s CIS 2.0
+assessment](https://docs.k3s.io/security/self-assessment-2.0) for k3s 1.34
+through 1.37 and its [hardening
+guide](https://docs.k3s.io/security/hardening-guide). This is an inventory of
+enforcement and local exceptions. It gives no score.
 
-Run `make test VANTAGE=node` on the cluster Mac. The [node checks](../../specs/specs/node/k3s/)
-read the current systemd invocation, file metadata, listeners, the live
-kubelet configuration and Kubernetes objects. Only control names leave the
-node on failure. The [admission probes](../../specs/specs/node/k3s/admission.py)
-submit a valid control and a single change with server dry run. The wider
-[policy suite](../../specs/specs/policy/) runs from the tailnet.
+Run `make test VANTAGE=node` on the cluster Mac. The [node
+checks](../../specs/specs/node/k3s/) read the current systemd invocation, file
+metadata, listeners, the live kubelet configuration and Kubernetes objects. Only
+control names leave the node on failure. The [admission
+probes](../../specs/specs/node/k3s/admission.py) submit a valid control and a
+single change with server dry run. The wider [policy
+suite](../../specs/specs/policy/) runs from the tailnet.
 [Testing](../guides/test.md) describes the disposable cluster.
 
 ## Server and datastore
@@ -34,11 +37,11 @@ submit a valid control and a single change with server dry run. The wider
 
 ## Identity and node
 
-The k3s assessment skips section 3. The estate covers authentication and
-audit separately. A temporary issuer exercises the workflow constraints
-in k3d. The [audit policy](../../src/ansible/roles/node_k3s/templates/audit-policy.yaml.j2)
-records Secret reads and admission decisions as metadata. The forwarder
-projects them to the Mac and VictoriaLogs. Both share the Mac's failure domain.
+The k3s assessment skips section 3. The estate covers authentication and audit
+separately. A temporary issuer exercises the workflow constraints in k3d. The
+[audit policy](../../src/ansible/roles/node_k3s/templates/audit-policy.yaml.j2)
+records Secret reads and admission decisions as metadata. The forwarder projects
+them to the Mac and VictoriaLogs. Both share the Mac's failure domain.
 
 | Controls | Implementation and evidence |
 | --- | --- |

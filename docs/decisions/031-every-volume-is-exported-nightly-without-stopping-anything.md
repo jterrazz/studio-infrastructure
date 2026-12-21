@@ -3,16 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-14
 
-Revised 2026-12-16: a night is `~/.local/share/studio-infrastructure/exports/<stamp>/`; a database with no pod fails its export, scaled to zero included; a missing metric reads `NoData`.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
-Revised 2026-12-18 for the Mac paths in ADR-045.
-
-Revised 2026-12-18 after verifying that the old SQLite copies are gone.
-
-Revised 2026-12-19 for the weekly restore on the backup Mac.
-
 ## Context
 
 The one backup was the weekly snapshot of
@@ -115,3 +105,15 @@ Revised 2026-12-18.
 - The rule `host-export-stale` reports `NoData` on a missing metric, apart
   from an overdue export: the host role and one export come before the
   release that carries the rule.
+
+## Revisions
+
+Revised 2026-12-16: a night is `~/.local/share/studio-infrastructure/exports/<stamp>/`; a database with no pod fails its export, scaled to zero included; a missing metric reads `NoData`.
+
+Revised 2026-12-18 for the Mac paths in ADR-045.
+
+Revised 2026-12-18 after verifying that the old SQLite copies are gone.
+
+Revised 2026-12-19 for the weekly restore on the backup Mac.
+
+The owner accepted it on 2026-12-15 ("accept them all").

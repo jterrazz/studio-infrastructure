@@ -3,17 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-05-10
 
-Revised 2026-12-15: paths and releases follow the unit folders ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-
-Written 2026-10-24 from the comments in
-`src/kubernetes/services/networking/cert-manager/upstream/issuers.yaml` and the network policies that
-this record replaces. DNS-01 itself dates from the first cert-manager setup
-(2025-12-30, 587d6df); it became the only possible answer when public 80/443
-closed (6dc3915).
-
-Revised 2026-10-25: two wildcards and the default TLSStore replace every per-host
-certificate; the staging issuer and the zone list went.
-
 ## Context
 
 Every route, public or private, terminates TLS at Traefik with a certificate
@@ -50,3 +39,16 @@ default TLSStore serves them by SNI to every private route, which writes
 - The Cloudflare API token can write DNS records in the zone; it is an
   Infisical secret, fetched by the deploy.
 - Every ACME TXT record is cert-manager's; none belongs in `dns_records`.
+
+## Revisions
+
+Revised 2026-12-15: paths and releases follow the unit folders ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
+Revised 2026-10-25: two wildcards and the default TLSStore replace every per-host
+certificate; the staging issuer and the zone list went.
+
+Written 2026-10-24 from the comments in
+`src/kubernetes/services/networking/cert-manager/upstream/issuers.yaml` and the network policies that
+this record replaces. DNS-01 itself dates from the first cert-manager setup
+(2025-12-30, 587d6df); it became the only possible answer when public 80/443
+closed (6dc3915).

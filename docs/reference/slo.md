@@ -3,9 +3,8 @@
 The request budget of each public journey: its target, how it is measured at
 the ingress, what warns, and what the measure cannot see.
 
-> **For:** whoever reads the `Host`, `Ingress` dashboard or received
-> `host-ingress-errors-burning`. **Before:** [Alerting](../concepts/alerting.md).
-> **Next:** [the catalogue](alerts.md), [Respond to an alert](../guides/respond-to-an-alert.md).
+> Before: [Alerting](../concepts/alerting.md). Next: [the catalogue](alerts.md),
+> [Respond to an alert](../guides/respond-to-an-alert.md).
 
 ## The objective
 
@@ -65,7 +64,8 @@ same reason: a threshold is the right shape at this volume.
 
 - **Low traffic hides a total outage.** With no request there is no ratio.
   Better Stack checks the [monitored URLs](../guides/connect-alert-monitors.md)
-  every three minutes. The retiring `signews-mobile` journey has no external monitor.
+  every three minutes. The retiring `signews-mobile` journey has no external
+  monitor.
 - **A machine that is off serves no 5xx.** Downtime before Traefik (the Mac,
   the tunnel, Cloudflare) is invisible here, and so are Cloudflare cache hits.
 - **A 4xx counts as an answer**, even when the user cannot finish a journey.

@@ -16,7 +16,7 @@ The gateway keeps the provider login. It runs upstream's own image
 ([CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), so it is a Service:
 nothing of its code is the founder's
 ([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
-The concept is [Gateways](../../../../../docs/concepts/gateways.md#the-model-gateway).
+The concept is [Gateways](../../../../../docs/concepts/gateways.md#the-model-door).
 
 ## How it works
 

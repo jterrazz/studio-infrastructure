@@ -59,7 +59,7 @@ other path of the host answers 404, every other method 405.
 ## What was rejected
 
 - **`status.jterrazz.com`.** The old status page name is
-  [outside the platform](../../../../../docs/concepts/outside.md#what-the-founder-owns).
+  [outside the platform](../../../../../docs/reference/outside.md#slack-and-better-stack).
   Use `health.jterrazz.com/healthz` for the public verdict.
 - **A public route on the prober itself.** It would put an application that lists every
   Record behind a public hostname. A relay with no rights costs 16Mi.

@@ -3,10 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-16: the contract is `cli-proxy-api`, the catalog and grants are under `files/generated/`, the grants' source is `policy/applications.yaml`, and an Application's Service no longer answers on 80.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
 ## Context
 
 Who could talk to whom was written four ways: an app's `ingress`, its `uses`
@@ -61,3 +57,9 @@ One block, `connections`, the same for a Service and an Application:
   repositories change for one new host.
 - `except: [/prefix]` keeps a path off a route, so a listener behind it (an
   MCP server) is reached only by whom another entry admits.
+
+## Revisions
+
+Revised 2026-12-16: the contract is `cli-proxy-api`, the catalog and grants are under `files/generated/`, the grants' source is `policy/applications.yaml`, and an Application's Service no longer answers on 80.
+
+The owner accepted it on 2026-12-15 ("accept them all").

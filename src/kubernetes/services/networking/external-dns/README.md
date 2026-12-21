@@ -46,7 +46,7 @@ DNS has three owners, and this is one of them:
 - The hosts an application may route are granted in `src/kubernetes/policy/applications.yaml`;
   the admission policy refuses a route for a host the application was not granted.
 - `status.jterrazz.com` has no route here. See the
-  [status page history](../../../../../docs/concepts/outside.md#what-the-founder-owns).
+  [status page history](../../../../../docs/reference/outside.md#slack-and-better-stack).
 
 ## What was rejected
 
@@ -66,7 +66,7 @@ DNS has three owners, and this is one of them:
   `external-dns.kubernetes.io/` prefix. The routes still carry the `alpha` one, so
   `--enable-legacy-annotation-prefix` is on (rehearsal of 2026-12-15: 9 endpoints with
   it, 0 without). Move the routes to the new prefix before upstream removes the flag.
-- **A new public zone** needs [edge policy](../../../../../docs/concepts/edge-security.md) coverage.
+- **A new public zone** needs [edge policy](../../../../../docs/concepts/networking.md#what-the-edge-filters) coverage.
   The DNS token covers all zones in the account.
 - **It has no check.** Its unavailability is seen by `host-deployment-unavailable`, and a
   missing record by the external monitor of the host concerned.

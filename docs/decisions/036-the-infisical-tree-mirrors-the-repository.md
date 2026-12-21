@@ -3,14 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-19: a Service selects its workload keys so deploy and founder credentials stay out of Kubernetes.
-
-Revised 2026-12-16: the override table and its readers are gone, the deploy's list is `deploy-secrets.yml`, and the operator syncs a unit's whole folder.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
-The folder move on 2026-12-15 left the override table empty. Chart 3.0.0 removed its readers.
-
 ## Context
 
 The Infisical project `studio-infrastructure` grew by accretion:
@@ -59,3 +51,13 @@ reader lives in this repository:
   the Mac.
 - One key sits outside the tree by design: the registry pairs of `studio-ci`,
   a project of their own.
+
+## Revisions
+
+Revised 2026-12-19: a Service selects its workload keys so deploy and founder credentials stay out of Kubernetes.
+
+Revised 2026-12-16: the override table and its readers are gone, the deploy's list is `deploy-secrets.yml`, and the operator syncs a unit's whole folder.
+
+The owner accepted it on 2026-12-15 ("accept them all").
+
+The folder move on 2026-12-15 left the override table empty. Chart 3.0.0 removed its readers.

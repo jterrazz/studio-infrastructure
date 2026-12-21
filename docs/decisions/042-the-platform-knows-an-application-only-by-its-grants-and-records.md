@@ -3,8 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 
-Revised 2026-12-16: the three policy homes are one table, `src/kubernetes/policy/applications.yaml`, and the second Record reader is studio-os.
-
 ## Context
 
 `charts/manifest/ci/applications/` held hand copies of seven applications'
@@ -50,3 +48,7 @@ chart, on every pull request and before every build (studio-actions,
   check, before its image builds, instead of this repository's.
 - Renaming an application (studio-console and studio-portal into studio-os,
   2026-12-16) touches the grants alone, in the file above.
+
+## Revisions
+
+Revised 2026-12-16: the three policy homes are one table, `src/kubernetes/policy/applications.yaml`, and the second Record reader is studio-os.

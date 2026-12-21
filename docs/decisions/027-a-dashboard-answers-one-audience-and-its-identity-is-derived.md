@@ -3,18 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
-Revised 2026-12-16: the owner is the unit and the shared dashboards are the `host` unit's (uids `host-<kind>`); a title is the kind alone, since the folder names the unit.
-
-Revised 2026-10-26: what this repository runs is owned by `studio-infrastructure`, the
-repository's name, like every app's (studio-os ADR-012); its uids are
-`studio-infrastructure-<kind>`.
-
-Revised 2026-12-15: the owner is the unit, a platform service's included, and the files are `telemetry/dashboards/<kind>.json` of each unit; the shared dashboards are the unit `telemetry/platform`, uids `platform-*` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-
-Revised 2026-12-15: the folder is nested and mirrors the tree ([ADR-041](041-grafana-folders-mirror-the-tree-and-are-derived.md)).
-
-Revised 2026-12-19. The founder approved filtered Ingress links in place of HTTP copies.
-
 ## Context
 
 Five dashboards existed, written by hand with no shared rule: titles
@@ -89,3 +77,17 @@ nothing else.
   nor the tokens. That waits on its usage API or the callers' traces.
 - Renaming a file renames the uid, and a link or alert that named the old uid
   breaks; the platform contract does not yet check them.
+
+## Revisions
+
+Revised 2026-12-16: the owner is the unit and the shared dashboards are the `host` unit's (uids `host-<kind>`); a title is the kind alone, since the folder names the unit.
+
+Revised 2026-10-26: what this repository runs is owned by `studio-infrastructure`, the
+repository's name, like every app's (studio-os ADR-012); its uids are
+`studio-infrastructure-<kind>`.
+
+Revised 2026-12-15: the owner is the unit, a platform service's included, and the files are `telemetry/dashboards/<kind>.json` of each unit; the shared dashboards are the unit `telemetry/platform`, uids `platform-*` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
+Revised 2026-12-15: the folder is nested and mirrors the tree ([ADR-041](041-grafana-folders-mirror-the-tree-and-are-derived.md)).
+
+Revised 2026-12-19. The founder approved filtered Ingress links in place of HTTP copies.

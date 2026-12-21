@@ -3,10 +3,6 @@
 **Status:** Superseded by [ADR-045](045-names-and-paths-follow-one-grammar.md)
 **Date:** 2026-12-15
 
-Revised 2026-12-16: the namespace is `services-<capability>` (it was `platform-<capability>`), no application is shared, the host level is a unit, volumes follow the same words.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
 ## Context
 
 The platform had eleven namespaces cut by history rather than by purpose:
@@ -68,3 +64,9 @@ every service that provides it. There are seven: `networking`, `secrets`,
   folder's capability: `cli-proxy-api` is provided by `ai/cli-proxy-api`. The
   folder's word is the capability; the consumed word is a contract, named
   like the host its clients configure.
+
+## Revisions
+
+Revised 2026-12-16: the namespace is `services-<capability>` (it was `platform-<capability>`), no application is shared, the host level is a unit, volumes follow the same words.
+
+The owner accepted it on 2026-12-15 ("accept them all").

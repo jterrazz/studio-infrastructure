@@ -3,13 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-18
 
-Accepted by the owner on 2026-12-18.
-
-Revised 2026-12-19: the tunnel and certificate keys follow the service each configures. The gateway has a separate read-only token.
-
-Written 2026-12-18 from the founder's console changes of 2026-12-17 and
-2026-12-18.
-
 ## Context
 
 Two user tokens did everything. One edited DNS on the public zones and the
@@ -40,7 +33,7 @@ Five account-owned tokens, each named `studio-<job>` and scoped to that job.
   and can change nothing.
 
 The permissions of each are in
-[Outside the repository](../concepts/outside.md#account-tokens).
+[Outside the repository](../reference/outside.md#cloudflare).
 
 ## Consequences
 
@@ -50,3 +43,12 @@ The permissions of each are in
 - A token is found in one list, under the account.
 - The DNS tokens cover all zones. A new zone needs no token change, and a
   zone added to the account is writable by both from its first minute.
+
+## Revisions
+
+Revised 2026-12-19: the tunnel and certificate keys follow the service each configures. The gateway has a separate read-only token.
+
+Accepted by the owner on 2026-12-18.
+
+Written 2026-12-18 from the founder's console changes of 2026-12-17 and
+2026-12-18.

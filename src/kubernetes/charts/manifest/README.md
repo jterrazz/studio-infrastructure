@@ -172,7 +172,7 @@ A fact is a check or an alert rule, never both: a rule that already names its cu
 certificate, a scrape target, a crash loop) stays a rule. **The chart writes the Record;
 the prober is another unit and is not built here**, and ships the one generic alert rule
 over its own metric. Declare a check only when its source exposes the
-[signal it needs](../../../../docs/concepts/health.md#how-it-works).
+[signal it needs](../../../../docs/concepts/health.md#what-a-check-can-prove).
 
 ## Records
 
@@ -215,7 +215,7 @@ breaks an application's build.
 ## Fixtures and tests
 
 What the fixtures under `ci/` reach, and what each suite proves, is
-[Test](../../../../docs/guides/test.md#the-fixtures-are-the-validation-contract).
+[Test](../../../../docs/guides/test.md#1-run-the-tree-side-checks).
 `helm unittest --strict .` runs ten suites grouped by promise. The identity
 suite snapshots the catalog fields. Scenarios assert each Record’s identity
 and runtime tests check the replica count independently.

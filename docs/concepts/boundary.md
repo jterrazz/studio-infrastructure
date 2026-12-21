@@ -1,127 +1,88 @@
 # The boundary
 
-The platform and the applications are separate things with one narrow
-contact surface. The platform knows an application only by what it grants it
-and by what the application publishes about itself. It never holds a copy of
-an application's manifest, and no test, fixture or script here is keyed on a
-real application. This page explains that line and why crossing it is a
-defect.
+The platform knows an application in two ways only: what it grants it, and
+what the application publishes about itself. It never holds a copy of an
+application's files.
 
-> **For:** anyone tempted to add an application's name to this repository,
-> and anyone starting a new application. **Before:** [Units](units.md),
-> [Sharing](sharing.md). **Next:**
-> [the deploy contract](../reference/deploy-contract.md),
-> [Policy](../reference/policy.md),
-> [Add an application](../guides/add-an-application.md).
+> **Change** · [Delivery](delivery.md) · **The boundary** ·
+> [Sharing](sharing.md)
 
-## Why it exists
+## Why the line exists
 
-During the restructure the chart's test folder accumulated copies of every
-application's manifest, "to make sure the chart still renders them". Within
-a day the copies were stale, tests were named after applications, and a
-change in an application's repository could turn this repository red. The
-founder called it what it was: a boundary fault. Applications had leaked
-into the infrastructure.
+This repository once kept a copy of every application's manifest, to check that
+the chart still rendered them. Within a day the copies were stale, tests carried
+applications' names, and a change in someone else's repository could turn this
+one red. A copy has two owners, and therefore none
+([ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
 
-A copy has two owners and therefore none. The rule that replaced it is
-short ([ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
-
-## The rule
+## What crosses it
 
 ```mermaid
 flowchart LR
   subgraph platform["This repository"]
-    policy["Policy<br/>policy/applications.yaml"]
+    policy["Grants<br/>policy/applications.yaml"]
     chart["The published chart"]
   end
-
   subgraph app["An application's repository"]
-    manifest[".infrastructure/manifest.yaml"]
-    ci["Its own CI"]
+    manifest["Its manifest, tests,<br/>dashboards and rules"]
   end
-
   subgraph cluster["The cluster"]
     adm["Admission"]
     record["The application's Record"]
   end
 
-  policy -- "grants: hosts, rights" --> adm
-  chart -- "pinned version" --> ci
-  manifest --> ci
-  ci -- "deploys as itself" --> adm
+  chart -- "a version it chooses" --> manifest
+  policy -- "what it may do" --> adm
+  manifest -- "deploys as itself" --> adm
   adm --> record
-  record -- "listed, live" --> readers["prober, studio-os"]
 ```
 
-**Downward, the platform gives two things.** A chart, published and
-versioned, that any application renders itself against. And grants, written
-in one policy file: the hostnames an application may route, the rights it
-holds (reading Records, probing units), and a repository pairing when an
-application is not named after its repository.
+- **Down: a chart**, versioned, that any application renders itself with.
+- **Down: grants.** Its instances, the hostnames it may answer for, its share
+  of memory, and any special right, such as listing Records.
+- **Up: a Record**, live in the cluster, stating what it is, what it uses and
+  how to check it.
 
-**Upward, the application gives one thing.** Its Record, written by the
-chart at deploy time, live in the cluster. Studio OS reads Records and metrics. Route tests also read smoke
-annotations on the IngressRoutes. Nothing else crosses. An application's manifest, tests, dashboards and
-rules stay in its repository, and its own CI validates the manifest against
-the chart version it pins before anything builds.
+The application's own CI validates its manifest, on its own pull request, where
+its author is looking.
 
-## Where an application's name may appear here
+## Where an application may be named here
 
-Only where the name is the platform's own decision, and in one place per
-kind of decision.
+Only where its name is the platform's own decision.
 
-| Decision | The one place |
+| Decision | Its one place |
 | --- | --- |
-| which hostnames an application may route | `src/kubernetes/policy/applications.yaml` |
-| which rights it holds (`records`, `checked-units`, `gateway-mcp`) | the same file |
-| a repository deploying an application of another name | the same file |
-| a service consenting to an application as a client | that service's manifest, `exposes ... to:` |
-| who the MCP gateway admits to which tools | the gateway's `upstream/policy.yaml` |
+| what an application may do | `src/kubernetes/policy/applications.yaml` |
+| a service accepts it as a client | that service's manifest, `exposes[].to` |
+| which tools it may call | the MCP gateway's `upstream/policy.yaml` |
+| what a private route answers without access | `src/kubernetes/policy/private-routes.yaml` |
+| who carries the alerts, who gives the public verdict | the config of `grafana` and of `health`, which call the relay and the prober |
 
-An application absent from the policy file can deploy nothing that routes.
-Every line there is a grant, and reviewing that file is reviewing what
-applications may do. The generated view is [Policy](../reference/policy.md).
+Anywhere else is a defect. In a template, a script or a test, ask: is this name
+the platform's decision, and is it in one of these files?
 
-## How the chart is proved without applications
-
-The chart is exercised on synthetic manifests, each named for the shape it
-tests: a public web unit, an API with storage, a shared reader, a service
-with an upstream chart. Admission is exercised with invented identities
-(`contract-probe-*`). A test names a real application only when that name
-is itself the policy under test.
-
-An application learns what the chart refuses from its own pipeline, on its
-own pull request, which is where the author is.
+So the chart is tested on invented manifests, each named for a shape: a public
+site, an API with storage, a relay. A test names a real application only when
+that name is the policy under test.
 
 ## What was rejected
 
-- **Copies of application manifests as fixtures.** Stale within a day, and
-  a coupling in the wrong direction.
-- **Grants spread by mechanism**: hostnames in one chart's values, the
-  repository pairing inside an admission expression, rights in another
-  chart's files. Three homes for one subject became one table per
-  application.
-- **Platform-run validation of every application on each chart change.** It
-  would make this repository's pipeline depend on seven others. Each
-  application pins a chart version and moves its pin when it chooses.
+- **Validating every application when the chart changes.** This pipeline
+  would depend on seven others.
+- **Grants spread over the files that enforce them.** There used to be three
+  homes for one subject. Reviewing one table is reviewing what applications
+  may do.
 
 ## What can go wrong
 
-- **A chart change breaks an application at its next pin bump.** That is the
-  intended place for the failure: in the application's pull request, with
-  the changelog of the chart in hand. A breaking change is a major version.
-- **A grant is forgotten.** A new public hostname without its line in the
-  policy file is refused at admission, with a message naming `applicationHosts`, the derived map.
-- **Someone adds an application name to a template "just this once".** The
-  check that compares the tree with the grammar does not catch every case;
-  review does. The test of any such line: is this name the platform's
-  decision, and is it in the policy file?
+- **A hostname is not granted.** The application's pipeline reads the grants on
+  `main` here and stops before it builds anything; admission would refuse it
+  anyway. Add the line, deploy the platform, then the application.
+- **A special right is missing**, such as `records`. The render fails. These
+  rights travel in the chart, so it takes a new chart version and a new pin.
+- **A new chart breaks an application.** It happens in its pull request, when
+  it moves its pin. That is the intended place.
 
-## Where it lives
-
-- The policy: `src/kubernetes/policy/applications.yaml` and `cluster.yaml`.
-- Its enforcement: the `cluster` chart's RBAC and admission templates,
-  proved by `specs/specs/admission/app-deployer-ownership/`.
-- The synthetic manifests: `src/kubernetes/charts/manifest/ci/`.
-- The shared workflows an application calls:
-  [jterrazz/studio-actions](https://github.com/jterrazz/studio-actions).
+Each grant is explained in [Policy](../reference/policy.md). To cross the
+boundary for the first time:
+[Add an application](../guides/add-an-application.md).

@@ -4,7 +4,7 @@ The one place the estate is looked at and the one engine that alerts on it:
 `https://grafana.internal.jterrazz.com`, on the tailnet. It reads the three Victoria
 stores, shows every unit's dashboards and evaluates every unit's alert rules, then hands
 each notification to the relay `studio-alerts`, which posts to Slack. It is for the
-founder and his agents; no application calls it.
+founder and their agents; no application calls it.
 
 ## Why it is here
 
@@ -110,7 +110,7 @@ flowchart LR
   `grafana-secrets` from `/services/telemetry/grafana`, never by Helm, so no release
   stores a credential.
 - Both contact points use the relay. One handles incidents, the other only
-  the watchdog ([rollout status](../../../../../docs/guides/connect-alert-monitors.md#rollout-status)).
+  the watchdog ([rollout status](../../../../../docs/guides/connect-alert-monitors.md#what-is-connected)).
 - `tests/engine.py` (`make test`) provisions the real rule files into a
   real Grafana in a container and checks evaluation and webhook delivery against
   `tests/receiver.py`. `tests/grafana-folders.test.sh` proves the cleanup hook.

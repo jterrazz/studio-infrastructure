@@ -3,16 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
-Revised 2026-12-18 to keep `studio-host` outside the checkout.
-
-Revised 2026-12-16: the list is `group_vars/all/deploy-secrets.yml`, read by the `controller_secrets` role, and the registry has a push pair and a pull pair.
-
-Written 2026-10-24 from the comments in `group_vars`, `src/ansible/roles/secrets`,
-`roles/platform` and the app chart's registry pull-secret tests (commits
-52aa825 and c711e12) that this record replaces.
-
-Revised 2026-12-15: every folder is derived (`/host`, `/services/<capability>/<service>`, `/applications/<app>`), and a unit's keys sync into `<unit>-secrets` ([ADR-036](036-the-infisical-tree-mirrors-the-repository.md)).
-
 ## Context
 
 Every secret lives in Infisical (project `studio-infrastructure`, environment `prod`). Two
@@ -69,3 +59,15 @@ release Secrets and `helm get values`.
 - Rotating a deploy secret is an Infisical edit plus a deploy; rotating the
   registry password is the overlap procedure in
   [Rotate a credential](../guides/rotate-a-credential.md).
+
+## Revisions
+
+Revised 2026-12-18 to keep `studio-host` outside the checkout.
+
+Revised 2026-12-16: the list is `group_vars/all/deploy-secrets.yml`, read by the `controller_secrets` role, and the registry has a push pair and a pull pair.
+
+Revised 2026-12-15: every folder is derived (`/host`, `/services/<capability>/<service>`, `/applications/<app>`), and a unit's keys sync into `<unit>-secrets` ([ADR-036](036-the-infisical-tree-mirrors-the-repository.md)).
+
+Written 2026-10-24 from the comments in `group_vars`, `src/ansible/roles/secrets`,
+`roles/platform` and the app chart's registry pull-secret tests (commits
+52aa825 and c711e12) that this record replaces.

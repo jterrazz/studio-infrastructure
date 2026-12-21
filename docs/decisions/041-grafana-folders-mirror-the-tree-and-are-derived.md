@@ -3,12 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-16: the host unit is of kind `Host`, named `host` in the namespace `host` with uids `host-*`; the cleanup is the Grafana unit's hook; a written folder or group name fails the render.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
-Revised 2026-12-19. The prober now publishes Checks. HTTP-only units link to Ingress.
-
 ## Context
 
 Dashboards landed in one flat folder per unit, named by the chart, while each
@@ -94,3 +88,11 @@ therefore land in the same nested folders, by title, with no folder uid written.
 - spwn-web rendered through the frozen `app` chart, its dashboard in the
   top-level folder `spwn-web`, until it moved to `charts/manifest`
   (2026-12-15): `Applications/spwn-web`.
+
+## Revisions
+
+Revised 2026-12-16: the host unit is of kind `Host`, named `host` in the namespace `host` with uids `host-*`; the cleanup is the Grafana unit's hook; a written folder or group name fails the render.
+
+Revised 2026-12-19. The prober now publishes Checks. HTTP-only units link to Ingress.
+
+The owner accepted it on 2026-12-15 ("accept them all").

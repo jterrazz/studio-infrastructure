@@ -1,295 +1,155 @@
 # Testing
 
-What proves a change here, in which order, and what nothing proves. The
-evidence comes in four kinds, each seeing what the others cannot: checks on
-the tree, alert tests on synthetic series, the real deploy on a throwaway
-cluster, and a contract read from the live platform from two vantages.
+What proves a change, in which order, and what nothing proves. Four kinds of
+evidence exist, and each sees what the others cannot.
 
-> **For:** anyone who must decide whether a change is safe, or why a job is red.
-> **Before:** [Develop](develop.md), [Delivery](../concepts/delivery.md).
-> **Next:** [Release](release.md); the workflows are [CI](../reference/ci.md).
+> Before: [Develop](develop.md). Next: [Release](release.md). Every job is in
+> [CI](../reference/ci.md).
 
-## When to use this
-
-Before a commit (step 1), when a pull request's Check is red (steps 1 and
-2), after a deploy (step 3), and when writing a new test, to know where it
-lives.
-
-## The proof pyramid
-
-| Command | Where it runs | Limit |
-| --- | --- | --- |
-| `make generate`, then `make check` | checkout and local tools | no installation |
-| `make test` | isolated containers in CI or on the Mac | synthetic inputs |
-| `make rehearse` | disposable Linux arm64 runner | dummy credentials |
-| `make deploy LAYER=platform` | controller with node access | leaves host roles alone |
-| `make test VANTAGE=tailnet` | Watch or a connected Mac | private access hides the boundary |
-| `make test VANTAGE=internet` | outside the tailnet | CI reads a route snapshot |
-| `make test VANTAGE=node` | after deployment or via OrbStack | reads the current node |
-| `make backup MODE=restore-test` | backup Mac | tests one export |
-
-## Where a test lives
-
-A test lives beside what it proves and belongs to the owner of the thing
-under test ([ADR-043](../decisions/043-sharing.md)). A platform test that
-needs an application's manifest is testing the wrong thing: the chart's
-behaviour is proved on synthetic values, and the application's use of it in
-the application's own CI
-([ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
-
-| What is proved | Location | Tool |
-| --- | --- | --- |
-| a chart's behaviour | `charts/<chart>/tests/*_test.yaml` | helm-unittest, synthetic values only |
-| a chart's test inputs | `charts/manifest/ci/<scenario>-values.yaml` | the Helm `ci/` convention, kubeconform |
-| the contract the chart offers | `charts/manifest/values.schema.json` | the schema, enforced at every render |
-| a unit's own config or rules | `<unit>/tests/` (`*.test.sh`, `*.cases.yaml`) | bash, the alert replayer |
-| a script | the owning tool’s `tests/` folder | bash, synthetic inputs |
-| an Ansible role | `src/ansible/roles/<role>/tests/` | ansible-playbook on synthetic inputs, bash |
-| the helmfile's ordering | `src/kubernetes/tests/helmfile-passes.test.sh` | bash |
-| the live platform | `specs/specs/` | vitest on `@jterrazz/test` |
-| an application's manifest and behaviour | the application's repository | studio-actions' manifest gate, its own `make test` |
-
-The names of real applications appear in a test only where they are the
-policy under test: a grant in `src/kubernetes/policy/applications.yaml`, or
-a Service's consent to its client.
+| Evidence | Command | Runs on | Cannot see |
+| --- | --- | --- | --- |
+| **The tree** | `make check` | your checkout | an installation |
+| **Real engines** | `make test` | isolated containers | the real platform |
+| **A rehearsed deploy** | `make rehearse` | a disposable CI runner | real secrets, real data |
+| **The live platform** | `make test VANTAGE=…` | CI after a deploy, or a Mac | what breaks tomorrow |
 
 ## 1. Run the tree-side checks
 
-`make check` is the local form of the Check workflow's
-tree-side jobs. CI also runs the isolated Grafana engine and, on platform
-changes, the upgrade test.
+`make check` runs them all, and `make doctor` lists the tools they need.
 
 | Target | Proves |
 | --- | --- |
-| `make check-versions` | the generated pip and Galaxy requirements match `versions.yaml` |
-| `make check-alerts` | every metric rule's threshold and pending period on synthetic series, plus Record, rule and runbook consistency |
-| `make check-scripts` | ShellCheck on every script and shell proof, then the offline script and role tests, the nightly export against a fake cluster included |
-| `make check-ansible` | ansible-lint, registry accounts and edge convergence on synthetic input, and a syntax check of each playbook with its inventory |
-| `make check-charts` | generated files fresh, names against the grammar, the chart's digest, `helm lint`, strict unit tests for both charts and catalog snapshots, every unit's own shell proof, release ordering |
-| `make check-workflows` | actionlint and zizmor on the workflows |
-| `make check-secrets` | gitleaks on the working tree |
-| `make check-docs` | the manual's layout, Markdown, prose gates, comment keywords, names, credentials |
-| `make check-specs` | types, lint, format and test conventions of the specs project |
+| `check-versions` | derived tool requirements match `versions.yaml` |
+| `check-alerts` | each metric rule stays silent, fires and clears on invented data; every alert has a runbook |
+| `check-scripts` | ShellCheck, then the scripts' own tests, the nightly export included, on fakes |
+| `check-yaml` | YAML style and structure |
+| `check-ansible` | lint, syntax, and roles run on invented input |
+| `check-charts` | derived files are fresh, names follow the grammar, both charts pass their tests, every release renders |
+| `check-workflows` | the workflows are valid and safe |
+| `check-secrets` | no credential in the tree |
+| `check-docs` | the manual's layout, prose and links |
+| `check-specs` | the live suite compiles and lints |
 
-`make doctor` lists common dependencies. The PostgreSQL test in
-`make check-scripts` also needs a running Docker engine with free space. The chart
-checks need the network for upstream charts and schema catalogs.
-
-### The fixtures are the validation contract
-
-The chart renders nothing with default values, so CI exercises only what its
-fixtures reach, under `src/kubernetes/charts/manifest/ci/`:
-
-| Fixture | Reaches |
-| --- | --- |
-| `test-values.yaml` | an Application, every key, in `prod` and `staging` |
-| `application-shared-values.yaml` | a production-only Application |
-| `api-with-storage-values.yaml` | an API in two environments that differ: startup task, secrets, a volume, an `mcp` entry |
-| `web-public-values.yaml` | a public site with redirects, at the heap-cap threshold |
-| `web-tailnet-with-storage-values.yaml` | a tailnet-only application with a database and two checks |
-| `shared-relay-values.yaml` | a relay only a platform service calls, with a tailnet status page |
-| `shared-reader-values.yaml` | the shape of a platform reader, rendered under the granted names |
-| `service-workloads-values.yaml` | a Service of several workloads and volumes |
-| `service-chart-values.yaml` | a Service beside an upstream chart |
-| `service-bundled-values.yaml` | a Service k3s bundles |
-
-Every fixture is synthetic and named after the scenario it reaches, never
-after an application. Every Service of the tree is rendered too, by the
-helmfile render. Nothing can tell that a new template branch went without a
-fixture: adding a branch means adding the values that reach it, in the same
-change.
-
-### What the render checks cover
-
-- **kubeconform** over the `cluster` chart and over `manifest` rendered
-  with each fixture in each environment it declares, with the Record's and
-  the InfisicalSecret's schemas (both generated and checked by
-  `make check-generated`). Never `-ignore-missing-schemas`; the one kind
-  skipped by name is `CustomResourceDefinition`
-  ([ADR-020](../decisions/020-validation-gates-fail-loudly-and-pin-what-they-run.md)).
-- **`helmfile template`** over every release: a bad chart version, a moved
-  values file or a dangling `needs:` fails here, not in the middle of a
-  deploy.
+**The chart renders nothing by default**, so CI only exercises what its
+fixtures reach, in `src/kubernetes/charts/manifest/ci/`. Each is invented and
+named for a shape: a public site, an API with storage, a relay. Nothing can
+detect a template branch without a fixture, so add the values that reach yours
+in the same change. Every real service is rendered as well.
 
 ## 2. Test an alert
 
-An alert without a test is a hypothesis: on the day of the cutover, two
-false critical alerts came from an inverted comparison and a wrong JSON
-index. Two tools exist
-([ADR-044](../decisions/044-only-actionable-service-failures-notify.md)):
+An untested alert is a hypothesis. `make check-alerts` replays each metric rule
+on the series written beside it, in `<unit>/tests/<group>.cases.yaml`.
+`make test` then starts a real Grafana in containers and follows a
+notification to a test receiver. Writing the cases is
+[Add an alert](add-an-alert.md).
 
-- **`make check-alerts`** replays each metric rule on synthetic time series
-  written beside it (`<unit>/tests/<group>.cases.yaml`): when it must stay
-  silent, when it must fire, when it must clear. It needs no cluster.
-- **`make test`** starts real engines in isolated containers
-  and exercises provisioning, evaluation and webhook delivery to a test
-  receiver. CI runs it with the chart checks.
+## The rehearsed deploy
 
-Writing the cases is [Add an alert](add-an-alert.md).
-
-## The upgrade test runs the deploy itself
-
-On a disposable Linux arm64 runner, `DISPOSABLE_RUNNER=yes make rehearse`
-creates its own k3d cluster and kubeconfig. Never point it at a workstation
-or a production node. The Ansible inventory uses the runner as localhost.
-
-After the upgrade the runner verifies every original volume binding. For a
-service removed from both the tree and catalog, it then uninstalls the old
-release and deletes its dedicated namespace in k3d. Every original data
-directory must still hold its marker. Production retirement is manual and
-requires a verified export before the uninstall.
-
-Six temporary pods first reach each other across three namespaces on
-two ports. The rendered policy then admits a named client on one port
-and allows egress to a different peer. Five forbidden connections must
-fail inside wget. The runner kills its k3d server and verifies the same
-namespace, a new serving container, DNS, Service routing and both packet
-matrices. It repeats the node's admission dry runs. Real services need
-their own credentials and their own data.
-
-After the cold start, a local issuer serves discovery and a public key
-on the private Docker network. The API server loads the rendered claim
-rules with the fixture issuer and CA. Four signed identities must reach
-their own user and group. Nine rejected identities must return HTTP 401,
-including a wrong audience, a different workflow and a topic branch.
-A timeout or a missing API permission fails the test.
-
-The Upgrade test is a job of the Check workflow. It creates a k3d cluster at
-the production k3s version and runs the real `platform.yml` twice: from the
-base tree (the pull request's base, the commit before a push, or a
-dispatched `base`), then from this one
+When a change can move the platform, Check deploys it for real, on a throwaway
+cluster at production's k3s version: first the base tree, then yours on top
 ([ADR-021](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md)).
 
-- It proves every release applies on top of the previous tree: schemas, Pod
-  Security, the admission policies, immutable fields, a task that breaks on
-  a second run. Each helmfile pass ends on `helm list --failed`.
-- It then runs `specs/specs/policy` and `specs/specs/admission` against the
-  cluster as admin (`make rehearse`), never `specs/specs/health`.
-- It does not prove pods start: with dummy secrets most cannot, nothing
-  syncs and no certificate issues, so `platform_helm_wait: false` keeps Helm
-  from waiting.
+It proves that:
 
-It runs only when the change can move the platform (`Makefile`, `tools/`, `versions.yaml`,
-`src/ansible/`, `src/kubernetes/`, `specs/`, the workflows); a manual run
-always runs it.
+- every release upgrades from the previous tree: schemas, Pod Security,
+  admission, immutable fields;
+- every volume keeps its binding, and every data directory its content;
+- the network policies block and admit what they should, also after the cluster
+  is killed and restarted;
+- the API server accepts the right GitHub identities and refuses the wrong
+  ones;
+- the admission rules refuse what an application may not write.
+
+It does **not** prove that pods start. Its secrets are dummies, so most
+cannot.
+
+`make rehearse` runs only on a disposable Linux arm64 machine: GitHub's, or one
+that says so with `DISPOSABLE_RUNNER=yes`. Never point it at a workstation or
+the node.
 
 ## 3. Read the live platform
 
-A green playbook is not "the site loads". An apply can succeed and leave a
-service unreachable, or leave a door open that nothing reached for. The
-platform contract closes both gaps, read from the live objects rather than
-from a list
-([ADR-022](../decisions/022-the-platform-contract-is-a-typescript-suite-run-from-two-vantages.md)):
-every IngressRoute carries its expectations as `studio.jterrazz.com/smoke-*`
-annotations, stamped by the chart, so a route an application added yesterday
-is probed today with no edit here.
-
-### The two vantages
-
-One vantage cannot prove both halves: a machine on the tailnet reaches the
-private hosts, so it can never prove the internet cannot. The tailnet job
-reads the cluster as `github:jterrazz/studio-infrastructure` through the
-read-only `platform-reader` role and hands a snapshot of the routes to the
-internet job. The Watch workflow runs both as every deploy's Verify, every
-day at 07:17 UTC, and on demand. The node's own specs run from the Deploy
-job after the play, over its SSH connection.
-
-### The suite, file by file
-
-`specs/` is a TypeScript project of its own, its suite under `specs/specs/`:
-
-| Specs | Proves | Runs from |
-| --- | --- | --- |
-| `api/routes/public.spec.ts` | every public route answers its contract through the tunnel, including HSTS and any redirect location | either vantage |
-| `api/routes/private.spec.ts` | every tailnet-only route answers its contract with HSTS | the tailnet |
-| `api/routes/access.spec.ts` | protected operations refuse missing credentials or redirect to login | the tailnet |
-| `api/certificates/` | each host negotiates TLS 1.2 or newer and presents a trusted certificate that covers it, more than 21 days from expiry | the host's vantage |
-| `api/boundary/internet.spec.ts` | a private host never answers, and a public host refuses a request naming a private one | the internet only |
-| `delivery/images/` | application controllers and startup tasks reference the digest in the Record | the API server |
-| `secrets/folders/` | the operator reports a successful sync for each declared folder | the API server |
-| `policy/schema/` | strict Ajv compilation and an invalid manifest | local and CI |
-| `policy/rbac/` | exactly the allow-listed service accounts may list Secrets; the application deployers neither list Secrets nor exec | the API server |
-| `policy/traefik/` | no Service holds a nodePort, Traefik admits `100.64.0.0/10` alone, every route sits on `tunnel` or `websecure`, no private host on the tunnel | the API server |
-| `policy/namespaces/ownership.test.ts` | every namespace states its tier; a service lives in `<capability>-<service>`, an application in `<app>-<env>` with its repository | the API server |
-| `policy/network-policies/` | every NetworkPolicy selects pods some controller creates, and every peer it names exists | the API server |
-| `policy/agentgateway/jwks.test.ts` | the gateway's key set is the cluster's signing key | the API server |
-| `health/` | workloads ready, Services with endpoints, Certificates Ready, volumes Bound and `Retain` | the API server |
-| `admission/app-deployer-ownership/` | the ownership policy and `record-identity`, admitted and denied, as an application's identity | k3d, in the upgrade test |
-| `admission/host-access/policy.test.ts` | only kube-system and the two named telemetry agents may touch the host | k3d, in the upgrade test |
-| `node/` | sshd takes keys alone, the nft guard, no wildcard listener but sshd's, unattended upgrades, Secret encryption, the Pod Security default, the resolvers, the data modes, telemetry coverage, kernel settings, audit activity and Helm release state | the node, as root |
-
-A status outside the annotated set fails (a 502, a 503 and `unreachable`
-never are in it), and so does a certificate within 21 days of expiry:
-cert-manager renews at 30, so 21 leaves nine days for renewal.
-
-### Running it from the Mac
+A green deploy is not a working site. The suite in `specs/` reads the live
+objects and checks them. Each route carries its own expectations, stamped by the
+chart, so a route added yesterday is tested today
+([ADR-022](../decisions/022-the-platform-contract-is-a-typescript-suite-run-from-two-vantages.md)).
 
 ```bash
-make test VANTAGE=auto      # choose tailnet or internet from Tailscale status
-make test VANTAGE=node      # the node through OrbStack
+make test VANTAGE=auto      # tailnet or internet, from this Mac's Tailscale
+make test VANTAGE=node      # the machine itself, through OrbStack
 ```
 
-`make test VANTAGE=auto CLUSTER_KUBECTL=` reads `$KUBECONFIG`, then the kubectl default,
-instead of `orb`; `cd specs && npx vitest --run <path>` runs any subset. The
-admission specs impersonate application identities and create namespaces,
-so supply a
-disposable cluster only. The Makefile checks that `KUBECONFIG` is set.
-It cannot verify that the cluster is disposable.
+**Two vantages are needed.** A machine on the tailnet reaches the private hosts,
+so it can never prove that the internet cannot. CI runs both after each deploy
+and every day at 07:17 UTC.
+
+| Folder in `specs/specs/` | Proves |
+| --- | --- |
+| `api/routes/` | public and private routes answer as declared; protected ones refuse without credentials |
+| `api/certificates/` | valid certificates, more than 21 days from expiry |
+| `api/boundary/` | from the internet, a private host is refused |
+| `policy/` | who may read Secrets, which entrance each route uses, namespaces, network policies, the MCP gateway's key |
+| `delivery/`, `secrets/`, `health/` | the running image is the declared one, secrets sync, workloads and volumes are ready |
+| `node/` | sshd, firewall, encryption, resolvers, file modes, kernel settings |
+| `admission/` | what an application is refused. On the throwaway cluster only |
+
+**Every private route has one entry** in
+`src/kubernetes/policy/private-routes.yaml`, with the refusal it owes to someone
+without access. The suite fails if the file and the live routes differ. From the
+internet it asks two things: the private host never answers directly, and its
+name sent to a public address gets a 403.
+
+Never repeat a failed login on the live model gateway: it would ban the proxy
+that every client shares. An isolated test covers that refusal.
+
+Run a subset with `cd specs && npx vitest --run <path>`. With
+`CLUSTER_KUBECTL=` empty, the suite uses your kubeconfig instead of `orb`.
 
 ## 4. Test the backups for real
 
-`make test` runs the recovery tests in CI and locally.
-With docker, it starts the PostgreSQL and ClickHouse images the cluster
-runs, puts a kubectl shim in front of them, runs the node's export, then the
-restore drill on what it wrote, and checks the drill fails on a falsified
-count. It also runs the PostgreSQL major script's own test. It touches no
-cluster.
+`make test` starts the PostgreSQL and ClickHouse versions the cluster runs,
+exports them with the node's own script, restores the result, and checks that a
+falsified row count is refused. The proof on real data is weekly
+([Back up and restore](back-up-and-restore.md#2-prove-a-night-restores)).
+
+## Where a test lives
+
+Beside what it proves ([Sharing](../concepts/sharing.md)).
+
+| What it proves | Location |
+| --- | --- |
+| a chart | `charts/<chart>/tests/`, fixtures in `charts/manifest/ci/` |
+| a unit's config or rules | `<unit>/tests/` |
+| a script or a role | its own `tests/` folder |
+| the order of releases | `src/kubernetes/tests/` |
+| the live platform | `specs/specs/` |
+| an application's manifest | that application's repository |
+
+A real application's name appears in a test only when it is the policy under
+test.
 
 ## Prove it
 
-A change is proved when, in order: `make check` is green; the pull request's
-Check is green, upgrade test included; after the merge the Main run ends on
-a green Verify from both vantages; and the checks of the units you touched
-are green in os.
-
-### Private access
-
-Every private route, including a health probe opt-out, must match one
-entry in `src/kubernetes/policy/private-routes.yaml`. The internet job
-asks each public edge for the private host and path and requires HTTP 403.
-DNS failure alone cannot satisfy that test. The tailnet job checks each
-additional login gate without a cookie or token. A tailnet entry exercises the network gate.
-The model gateway also challenges management requests. Its [isolated
-test](../../src/kubernetes/services/ai/cli-proxy-api/tests/management.sh)
-checks a refusal and a successful login with a fixture. Repeating the
-refusal on the live gateway would ban the shared proxy.
+A change is proved when `make check` is green, the pull request's Check is
+green, the run on `main` ends with a green Verify from both vantages, and the
+checks of the units you touched are green in Studio OS.
 
 ## What nothing proves
 
-- **That a deploy changes only what it should.** `make diff-live` previews it
-  from a tailnet client and `make diff` compares renders; both are
-  habits before a deploy. The comparison covers every rendered object,
-  including selector expressions. It prints identities and storage details only.
-- **That the checks a unit declares hold before the deploy.** The prober
-  runs them on the live cluster; nothing runs them in CI.
-- **That last night's export restores.** The alert proves a night was
-  written; the weekly `make backup MODE=restore-test` proves that one export
-  loads ([Back up and restore](back-up-and-restore.md#2-prove-a-night-restores)).
-- **Every admission case in production.** The node checks each policy with
-  server dry runs. Cases that create fixture namespaces run on k3d alone.
-- **A template branch no fixture reaches.**
-- **A stale vendored InfisicalSecret schema** still validates
-  ([External pairs](../reference/external-pairs.md)).
-- **End-to-end alert delivery in production.** The engine test proves the
-  chain in containers. Verify **Alerting** and **Infrastructure** separately
-  ([Connect alert monitors](connect-alert-monitors.md)).
+- **That a deploy changes only what it should.** Read `make diff`, and
+  `make diff-live` from the tailnet.
+- **That a new check holds**, before the prober runs it on the live unit.
+- **That a template branch without a fixture works.**
+- **That an alert reaches Slack in production.** Test both heartbeats
+  separately ([Connect alert monitors](connect-alert-monitors.md)).
 
 ## If it goes wrong
 
 | Red job | Read first |
 | --- | --- |
-| a tree-side job | run the same `make` target locally; the output is identical |
-| Upgrade test | the failing release in `helm list -A` at the end of the job; an immutable field or an admission denial is the usual cause |
-| Smoke · tailnet right after a deploy | whether a runner glitch: rerun; the routes are probed from the Mac with `make test VANTAGE=auto` |
-| Smoke · internet on the boundary | a private host exposed `to: [internet]` by mistake |
-| Host contract | the named spec under `specs/specs/node/`, then the role that owns it |
+| A job on the tree | the same `make` target, locally: identical output |
+| Upgrade test | the failing release at the end of the log. Usually an immutable field or an admission refusal |
+| Smoke · tailnet | run `make test VANTAGE=auto` from a Mac. If it passes, the runner lost its connection: rerun |
+| Smoke · internet, on the boundary | a private host exposed `to: [internet]` |
+| Host contract | the named spec in `specs/specs/node/`, then its role |

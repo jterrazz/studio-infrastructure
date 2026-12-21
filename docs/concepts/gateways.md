@@ -1,143 +1,95 @@
 # Gateways
 
-Agents and applications reach AI through two doors, and only two. The model
-gateway is the one address applications call for a language model. The MCP
-gateway is the one address agents call for tools. Each door holds the
-credentials so that no caller does, and each is named for its contract, not
-for the software behind it. This page explains both and why nothing goes
-around them.
+AI goes through two doors. Applications call `cli-proxy-api` for a language
+model. Agents call `agentgateway` for tools, over MCP (the Model Context
+Protocol). Each door holds the credentials, so no caller does.
 
-> **For:** anyone wiring an application to a model, giving an agent a tool,
-> or reviewing what an agent can reach. **Before:**
-> [Connections](connections.md), [Names](names.md). **Next:**
-> [Expose an MCP](../guides/expose-an-mcp.md), and the READMEs of
-> [cli-proxy-api](../../src/kubernetes/services/ai/cli-proxy-api/README.md)
-> and [agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md).
+> **Reach** · [Networking](networking.md) · [Connections](connections.md) ·
+> **Gateways** · next: [Security](security.md)
 
-## Why two doors exist
+## Why doors
 
-The studio runs on agents: coding agents, Paperclip's agents, the founder's
-own assistant. Without a door, every one of them would hold a provider key,
-and every MCP server would be configured in every client. A key copied into
-seven places is rotated in none. A door gives one place that holds the
-credential, one place that says who may call what, and one name clients
-configure.
+The studio runs on agents. Without a door, each would hold a provider key and
+a configuration for every tool. A key copied into seven places is rotated in
+none. A door gives one place that holds the credential, one that says who may
+do what, and one address to configure.
 
 ```mermaid
 flowchart LR
-  apps["Applications<br/>consumes: cli-proxy-api"] --> ai["cli-proxy-api"]
+  apps["Applications"] --> ai["cli-proxy-api"]
   ai --> providers["Model providers"]
 
-  clients["Agents and the founder<br/>two client identities"] --> mcp["agentgateway"]
-  mcp --> ok["OpenKnowledge"]
-  mcp -. "waiting on a credential" .-> more["GitHub, Grafana, Google"]
+  clients["The founder's client<br/>The agents' client"] --> mcp["agentgateway"]
+  mcp --> inside["Tools in the cluster"]
+  mcp --> outside["Remote tools"]
 ```
 
-## The model gateway
+## The model door
 
-`cli-proxy-api` is an OpenAI-compatible API in front of the estate's one model
-subscription. An application writes `consumes: [cli-proxy-api]`, receives
-`OPENAI_BASE_URL` with the full cluster base through `/v1` and
-`OPENAI_API_KEY` with a public placeholder. The login stays on the gateway.
-The [local configuration](outside.md#model-clients) uses the tailnet route.
+`cli-proxy-api` puts an OpenAI-compatible API in front of the studio's model
+subscription. An application writes `consumes: [cli-proxy-api]` and receives
+`OPENAI_BASE_URL` and `OPENAI_API_KEY`. The key is a placeholder that SDKs
+insist on.
 
-- **Its boundary is the network.** The gateway takes no client key on
-  purpose. The applications its manifest names and the tailnet route are its
-  whole perimeter, so adding a caller is one reviewed line in its `to`.
-- **Its login is data.** The subscription login lives in the unit's volume
-  and is renewed by the gateway itself. When the provider refuses the
-  renewal, callers keep working for about four hours on the token already
-  issued; a log-based rule uses that margin to warn first.
+- **The network is its boundary.** It checks no client key. Adding a caller is
+  one reviewed line in its manifest's `to`.
+- **Its login is data.** The subscription login is in the unit's volume and the
+  gateway renews it. If the provider refuses a renewal, callers keep working
+  for about four hours, and an alert uses that margin.
 
-The gateway's checks and log rules are warnings. Signews owns the
-production pipeline alert that measures the impact on readers
-([Alerting](alerting.md)).
+On a laptop connected to the tailnet, use the same two variables:
 
-## The MCP door
-
-`agentgateway.internal.jterrazz.com/<group>/mcp` is the address agents use for
-studio tools ([ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)).
-Three parties each declare one thing, and none can declare for another.
-
-```mermaid
-sequenceDiagram
-  participant A as Agent
-  participant G as agentgateway
-  participant S as MCP server (a unit)
-
-  A->>G: request with a ServiceAccount token for the configured audience
-  Note over G: validates the token offline against the cluster's public keys
-  Note over G: looks up the client's groups and allowed tools
-  G->>S: forwards inside the cluster
-  S-->>G: tools or a result
-  G-->>A: only what this client may see
+```sh
+export OPENAI_BASE_URL=https://cli-proxy-api.internal.jterrazz.com/v1
+export OPENAI_API_KEY=gateway-noauth
 ```
 
-- **A unit declares that it serves MCP**: an `exposes` entry of kind `mcp`
-  with `to: [agentgateway]`. That is all the unit knows.
-- **The gateway declares the policy**: which servers form which group
-  (`studio`, `home`), which client reaches which group, which tools a client
-  may call. The list of servers is generated from the catalog; the policy is
-  written by hand, because admission is a decision
-  ([Sharing](sharing.md)).
-- **A client is an identity, not a shared password.** Each client is a
-  Kubernetes ServiceAccount of the gateway's unit. Its token is validated
-  offline against the public signing keys. Today
-  `mcp-client-founder` reaches every tool and `mcp-client-agents` a subset;
-  the tokens last one year.
+## The tool door
 
-### Which endpoints the door protects
+Agents have one address:
+`https://agentgateway.internal.jterrazz.com/<group>/mcp`. Three parties each
+declare one thing, and none can declare it for another
+([ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)).
 
-OpenKnowledge's route excludes `/mcp`. Its tools can write and delete.
-The gateway filters agent calls, and the prober checks the authenticated catalogue as well as this direct endpoint.
-NetworkPolicy restricts ports, not paths on a shared listener. Signews publishes its
-own product MCP endpoint, outside the agents' tool catalogue.
+| Who | Declares | Where |
+| --- | --- | --- |
+| the unit | "I serve MCP, to the gateway" | its manifest: `kind: mcp`, `to: [agentgateway]` |
+| the platform | which client enters which group and calls which tool | the gateway's `upstream/policy.yaml`, by hand |
+| the generator | the addresses of the servers | `generated/config.yaml`, from the catalog |
 
-### Servers that wait
+**A client is an identity, not a shared password.** Each is a Kubernetes
+ServiceAccount whose token the gateway verifies offline. The founder's client
+reaches every tool served from the cluster. The agents' client has an allow
+list by exact tool name, so a tool added by an update stays invisible until
+someone admits it. Studio OS reads tasks and the agent roster, and the prober
+may only list tools.
 
-Servers waiting on credentials are listed in the gateway's `upstream/inactive.yaml`:
-the key it needs, the Infisical folder, the narrowest scope. Activating one
-is a pull request, not a design. The `home` group (mail, calendar, drive) is
-written and not served: all its servers wait on one Google credential.
+**No server of the catalogue has a way around the door.** Its own web route
+leaves the MCP path out. Signews publishes an MCP endpoint of its own, a product
+feature that is not one of the agents' tools. A server that still waits for its
+credential is described in `upstream/inactive.yaml` and is not served.
 
 ## What was rejected
 
-- **ToolHive.** Trialled on 14 December 2026 in an isolated namespace, then
-  uninstalled. It could not reach a server that answers only to its own
-  hostname without a fragile workaround, and it brought an operator and
-  fourteen custom resource definitions. Its good idea, a client identified by
-  a ServiceAccount token, was adopted in agentgateway. The only reason left
-  to keep it, hosting stdio servers, has no user today.
-- **Hashed static keys in a config file**, the gateway's first design.
-  Something to store, rotate by hand and leak.
-- **A hostname per MCP server.** Each would need a route, a certificate
-  path and a client configuration; a path under one door needs none.
-- **Redirecting the former hostnames.** Model and MCP clients POST with an
-  authorization header and do not follow redirects; the old names were
-  served beside the new until no request arrived
-  ([Rename a host](../guides/rename-a-host.md)).
-- **claude.ai's web connectors.** They call from the internet; every client
-  of the door is on the tailnet.
+- **ToolHive.** Tried, then removed: it added an operator and fourteen resource
+  types, and needed a fragile workaround to reach a server that answers only to
+  its own hostname. Its best idea, a client identified by a ServiceAccount, was
+  kept.
+- **Static keys in a file.** Something to store, rotate and leak.
+- **A hostname per server.** Each would need a route and a configuration in
+  every client.
+- **Access from claude.ai's web connectors.** They call from the internet;
+  this door is on the tailnet.
 
 ## What can go wrong
 
-- **The subscription login is refused.** The gateway answers 503 once the
-  last token expires. Two rules of the `cli-proxy-api` unit give the warning;
-  its README has the login procedure.
-- **An upstream dies silently.** The gateway drops a dead server from its
-  group without an error, so the gateway check requires a known tool from each server.
-- **A token expires or its namespace is renamed.** The clients' tokens name
-  the gateway's namespace and were reissued on 16 December 2026 for one year. Renewal is in
-  [Rotate a credential](../guides/rotate-a-credential.md).
-- **A missing projection prevents listing.** The cluster admission policy mounts
-  a separate one-hour token for the production check reader at pod creation.
-  The gateway gives this identity only `tools/list`.
+- **The provider refuses the login.** The gateway then answers 503. Its
+  [README](../../src/kubernetes/services/ai/cli-proxy-api/README.md) has the
+  login procedure.
+- **A tool disappears silently.** The gateway drops a dead server from its
+  group without an error. A check therefore requires one known tool from each.
+- **Every client gets 401.** Its token expired after a year, its namespace was
+  renamed, or the cluster was rebuilt with a new signing key
+  ([agentgateway](../../src/kubernetes/services/ai/agentgateway/README.md)).
 
-## Where it lives
-
-- The two units and Paperclip, the agents' control plane:
-  `src/kubernetes/services/ai/`.
-- The gateway's policy and generated config: `upstream/policy.yaml` and
-  `generated/config.yaml` in its folder, held together by
-  `src/kubernetes/services/ai/agentgateway/tests/config.test.sh`.
-- The live proof that tokens validate: `specs/specs/policy/agentgateway/jwks.test.ts`.
+To add a server: [Expose an MCP server](../guides/expose-an-mcp.md).

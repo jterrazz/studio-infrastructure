@@ -6,9 +6,8 @@ directory kept as the rollback. The three PostgreSQL servers of the estate
 moved from 17 to 18.7 this way on 2026-12-16, and that run is the worked
 example below.
 
-> **For:** whoever merges a pull request that moves a datastore's major version.
-> **Before:** [Data](../concepts/data.md), [Back up and restore](back-up-and-restore.md).
-> **Next:** [Release](release.md).
+> Before: [Data](../concepts/data.md),
+> [Back up and restore](back-up-and-restore.md). Next: [Release](release.md).
 
 ## When to use this
 
@@ -58,8 +57,8 @@ sequenceDiagram
 
 ## 1. Check the preconditions
 
-- Last night's export is proved: `make restore-test`
-  ([Back up and restore](back-up-and-restore.md#2-prove-a-night-restores)).
+- Last night's export is proved: `make restore-test` ([Back up and
+  restore](back-up-and-restore.md#2-prove-a-night-restores)).
 - No Main run is in progress: a deploy between the two halves would start
   the writers on an empty database at the wrong moment.
 - The pull request changes the image and nothing else. `PGDATA` stays

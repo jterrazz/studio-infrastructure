@@ -3,12 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
-Revised 2026-12-18 for the restricted default and two host agents.
-
-Written 2026-10-24 from the comments in `src/kubernetes/cluster/namespaces.yaml`,
-the app chart's hardening tests and the k3s Pod Security template (commit 4584007) that this record summarises; the template keeps its comments, since
-it is rendered onto the node.
-
 ## Context
 
 Platform namespaces labelled themselves with Pod Security levels in
@@ -45,3 +39,11 @@ namespaces. Without a cluster default their pods escaped admission checks.
   and the workload policy. Adding an agent requires reviewing both.
 - The upgrade test catches admission failures before a production rollout.
   The host access cases live in `specs/specs/admission/host-access/`.
+
+## Revisions
+
+Revised 2026-12-18 for the restricted default and two host agents.
+
+Written 2026-10-24 from the comments in `src/kubernetes/cluster/namespaces.yaml`,
+the app chart's hardening tests and the k3s Pod Security template (commit 4584007) that this record summarises; the template keeps its comments, since
+it is rendered onto the node.

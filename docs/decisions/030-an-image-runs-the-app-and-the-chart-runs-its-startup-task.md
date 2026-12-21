@@ -3,10 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-29
 
-Revised 2026-12-16: the key is `runtime.<workload>.migrate` of the manifest ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)); it was `spec.migrate` of the app chart.
-
-The owner accepted it on 2026-11-01 ("ok").
-
 ## Context
 
 The apps with a database migrated it from their image's start command:
@@ -43,3 +39,9 @@ runtime, which has no shell, cannot run either form.
 - An image whose runtime lacks a library a prebuilt engine links copies it
   from a build stage of the same Debian release; Prisma 6's engines are the
   one case today.
+
+## Revisions
+
+Revised 2026-12-16: the key is `runtime.<workload>.migrate` of the manifest ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)); it was `spec.migrate` of the app chart.
+
+The owner accepted it on 2026-11-01 ("ok").

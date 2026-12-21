@@ -3,28 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-07-26
 
-Revised 2026-12-18 to use the host alias from the redacted policy.
-
-Revised 2026-12-16: the rotation procedure has its own guide.
-
-Written 2026-10-24 from the comments in `src/ansible/roles/{security,tailscale}`
-and the k3s templates (commit 2885ec2, extended by the 2026-10-24 audit) that
-this record replaces.
-
-Revised 2026-10-25: the guard no longer names port 2000, which nothing on the
-host binds since cloudflared left the host network.
-Revised 2026-10-25: the guard is the node's one firewall, a default deny on the
-tailnet and the bridge; UFW is gone, OpenSSH's own algorithms are kept.
-Revised 2026-11-25, a proposal awaiting the owner's word: nothing on the node
-listens on a wildcard address but sshd, since OrbStack published the API
-server, the kubelet and node-exporter on every interface of the Mac.
-
-Revised 2026-12-13: the node initiates one tailnet connection, ssh to
-`agent-mac`, where Paperclip's SSH environment runs the
-agents. The tailnet policy grants `tag:cluster` that host on tcp:22 alone, with
-tests, and the Paperclip pod's egress names the same address and port
-(`ip:` peer); every other pod keeps `internet`, which excludes the tailnet.
-
 ## Context
 
 Nothing on the host faces the internet: public traffic arrives through the
@@ -106,3 +84,27 @@ answered a neighbouring machine.
   ([Operate](../guides/operate.md#test-the-tailnet-path-from-a-peer)).
 - Comments inside the rendered host files (nftables, k3s config) are file
   content: editing them re-renders the file and fires its handler.
+
+## Revisions
+
+Revised 2026-12-18 to use the host alias from the redacted policy.
+
+Revised 2026-12-16: the rotation procedure has its own guide.
+
+Revised 2026-10-25: the guard no longer names port 2000, which nothing on the
+host binds since cloudflared left the host network.
+Revised 2026-10-25: the guard is the node's one firewall, a default deny on the
+tailnet and the bridge; UFW is gone, OpenSSH's own algorithms are kept.
+Revised 2026-11-25, a proposal awaiting the owner's word: nothing on the node
+listens on a wildcard address but sshd, since OrbStack published the API
+server, the kubelet and node-exporter on every interface of the Mac.
+
+Revised 2026-12-13: the node initiates one tailnet connection, ssh to
+`agent-mac`, where Paperclip's SSH environment runs the
+agents. The tailnet policy grants `tag:cluster` that host on tcp:22 alone, with
+tests, and the Paperclip pod's egress names the same address and port
+(`ip:` peer); every other pod keeps `internet`, which excludes the tailnet.
+
+Written 2026-10-24 from the comments in `src/ansible/roles/{security,tailscale}`
+and the k3s templates (commit 2885ec2, extended by the 2026-10-24 audit) that
+this record replaces.

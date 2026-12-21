@@ -3,11 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-18
 
-Accepted by the owner on 2026-12-18.
-
-Written 2026-12-18 from the founder's decisions of 2026-12-17 and 2026-12-18
-and from the roles that implement them.
-
 ## Context
 
 The Cloudflare account held rules nobody could review. The tunnel's
@@ -26,7 +21,7 @@ already says what exists.
 
 - **The founder manages identity and trust** in each console, including
   accounts, zones, members, tokens, the tailnet policy and Access.
-  [Outside the repository](../concepts/outside.md) lists manual exceptions.
+  [Outside the repository](../reference/outside.md) lists manual exceptions.
 - **The platform deploy reconciles Cloudflare settings.** The existing Ansible controller
   reads the vendor's API, compares with the file and writes the difference:
   the wildcards from `dns.yml`, the tunnel alias and catch-all from
@@ -40,7 +35,7 @@ already says what exists.
   machine. Pulumi's tools and local state were removed from both Macs on
   2026-12-18.
 - **What stays outside is written** in
-  [Outside the repository](../concepts/outside.md), with its name and its
+  [Outside the repository](../reference/outside.md), with its name and its
   reason.
 
 ## Consequences
@@ -55,3 +50,10 @@ already says what exists.
   Reverting the file and deploying is the rollback.
 - The tailnet policy and Access are not converged. Both decide who may reach
   the deploy itself, and stay the founder's.
+
+## Revisions
+
+Accepted by the owner on 2026-12-18.
+
+Written 2026-12-18 from the founder's decisions of 2026-12-17 and 2026-12-18
+and from the roles that implement them.

@@ -3,18 +3,6 @@
 **Status:** Superseded by [ADR-045](045-names-and-paths-follow-one-grammar.md)
 **Date:** 2026-10-25
 
-Revised 2026-12-16: namespaces are `services-<capability>`, `host` and `<app>-<env>` for every application; labels are `studio.jterrazz.com/tier: service | application`; paths and folders follow `files/names.yaml`; private host rules are now in ADR-045.
-
-Revised 2026-12-18: [ADR-050](050-gateway-variables-follow-the-client.md) owns gateway variables.
-Revised 2026-10-26: the substrate brand is `studio` (studio-os ADR-012), so
-`jterrazz-intelligence` is `studio-intelligence`, the alert relay is
-`studio-alerts`, and `os` is `studio-console`; the variable keeps its name.
-Revised 2026-10-27: every label is under `studio.jterrazz.com/`, an app every environment
-calls lives in one namespace `<app>` (`scope: shared`), and an app is named after its
-repository unless the ownership policy pairs them ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
-
-Revised 2026-12-15: a platform service is named after its capability: folder, namespace `platform-<capability>` and Infisical folder ([ADR-032](032-a-capability-is-the-one-name-of-a-platform-service.md)).
-
 ## Context
 
 Names had drifted: app namespaces were `<env>-<app>` (`prod-signews-api`)
@@ -65,3 +53,17 @@ name has to say who owns it.
   new namespace and bound the same data.
 - The model contract supplies the client settings for signews-api.
 - A new app needs no entry here: the rules above decide all its names.
+
+## Revisions
+
+Revised 2026-12-16: namespaces are `services-<capability>`, `host` and `<app>-<env>` for every application; labels are `studio.jterrazz.com/tier: service | application`; paths and folders follow `files/names.yaml`; private host rules are now in ADR-045.
+
+Revised 2026-12-18: [ADR-050](050-gateway-variables-follow-the-client.md) owns gateway variables.
+Revised 2026-10-26: the substrate brand is `studio` (studio-os ADR-012), so
+`jterrazz-intelligence` is `studio-intelligence`, the alert relay is
+`studio-alerts`, and `os` is `studio-console`; the variable keeps its name.
+Revised 2026-10-27: every label is under `studio.jterrazz.com/`, an app every environment
+calls lives in one namespace `<app>` (`scope: shared`), and an app is named after its
+repository unless the ownership policy pairs them ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
+
+Revised 2026-12-15: a platform service is named after its capability: folder, namespace `platform-<capability>` and Infisical folder ([ADR-032](032-a-capability-is-the-one-name-of-a-platform-service.md)).

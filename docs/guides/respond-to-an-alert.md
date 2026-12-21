@@ -4,9 +4,7 @@ What to do, in order, when a notification arrives: decide where the failure
 is, make the first gesture, and confirm recovery from the place that first saw
 it.
 
-> **For:** whoever received a Slack message, an email from the external
-> monitor, or a red workflow. **Before:** nothing; start here.
-> **Next:** [the catalogue](../reference/alerts.md) for the alert's own entry,
+> Next: [the catalogue](../reference/alerts.md) for the alert's own entry,
 > [Operate](operate.md) for the commands.
 
 ## When to use this
@@ -41,10 +39,10 @@ reverse: trust the layer that saw the failure, not the one that did not.
 ## 2. Several journeys fail together
 
 Start from the outside in: the Mac is on and on the network, the VM runs,
-`cloudflared` holds its tunnel, Traefik answers. `https://health.jterrazz.com/healthz`
-tells which: no answer or an edge error is the machine or the tunnel; a 503
-with a null timestamp is the prober; `failing` is a unit, so continue at
-step 3. [Operate](operate.md) has the commands.
+`cloudflared` holds its tunnel, Traefik answers.
+`https://health.jterrazz.com/healthz` tells which: no answer or an edge error is
+the machine or the tunnel; a 503 with a null timestamp is the prober; `failing`
+is a unit, so continue at step 3. [Operate](operate.md) has the commands.
 
 ## 3. One unit fails
 
@@ -114,9 +112,9 @@ remedy and the evidence, without credentials or webhook bodies.
 - **The message never resolves.** The rule's identity changed while it was
   open (a renamed uid, a changed label). Confirm the fact is healthy, then
   close the orphan by hand.
-- **The same incident arrives twice.** A cause is notifying beside its
-  symptom: make the cause a `detail` check
-  ([Add an alert](add-an-alert.md#1-find-its-one-home)).
+- **The same incident arrives twice.** A cause is notifying beside its symptom:
+  make the cause a `detail` check ([Add an
+  alert](add-an-alert.md#1-find-its-one-home)).
 - **Nothing arrived at all, and something was down.** That is a finding of
   its own: note which layer should have seen it, and add the missing alert or
   the missing witness.

@@ -1,54 +1,53 @@
-# Names
+# Names and hosts
 
-Every name the estate derives, and the pattern it is derived from. For someone
-who has a unit in hand and needs its namespace, its secrets folder, its data
-directory or its Grafana folder, or the reverse. Why the grammar is cut this
-way, and which names are kept as exceptions, is
-[Names](../concepts/names.md); the decision is
-[ADR-045](../decisions/045-names-and-paths-follow-one-grammar.md).
+Find what belongs to a unit, or which unit a name belongs to. Why names have
+this shape, and which exceptions stay, is [Names](../concepts/names.md).
 
-Source: `src/kubernetes/charts/manifest/files/names.yaml`.
+Source: `src/kubernetes/charts/manifest/files/names.yaml`. For the exact
+patterns, run `yq ".service, .application, .host"` on it.
 
-## Who reads the grammar
+## From a unit to its names
 
-The file ships inside the published manifest chart, so one copy reaches every
-reader. Nobody spells a name a second time:
-
-| Reader | Reads it to |
-| --- | --- |
-| `charts/manifest` (`templates/_names.tpl`) | derive a unit's namespace, secrets folder, volume root and Grafana folder |
-| the helmfile | name each service namespace, and hand the cluster chart its namespaces and policy |
-| Ansible, `roles/node_k3s` | write the API server's issuer rules: the account, its id, the audience |
-| `tools/deliver/chart.sh`, `generate.sh` | find the registry, the chart repository and the namespace pattern |
-| `tools/checks/rules.sh` | compare the service tree and its Records with the grammar (`make check-names`) |
-| studio-actions | deploy an application with the chart it pins, which carries this file |
-
-Changing a value here is a chart version: an application sees it at the
-version it pins ([Release](../guides/release.md)).
-
-## The constants
-
-Read the [shared constants](../../src/kubernetes/charts/manifest/files/names.yaml) at the revision you deploy.
-
-## The patterns
-
-A `%s` takes, in order, the capability then the service for a Service, and the
-application then the environment for an Application. The host level takes
-nothing: it is one unit.
-
-Inspect `yq ".service, .application, .host" src/kubernetes/charts/manifest/files/names.yaml`.
-
-What the patterns do not cover is derived by the chart from the same parts:
-
-| Name | Form | Example |
+| Name | Service, for `kaneo` | Application, for `signews-api` in `prod` |
 | --- | --- | --- |
-| Release, Record, unit | the unit's `identity.name` | `grafana`, `signews-api` |
-| Synced Secret | `<unit>-secrets` | `kaneo-secrets` |
-| PersistentVolume | `<service>-<volume>`, or `<app>-<environment>-<volume>` | `kaneo-postgres`, `signews-api-prod-data` |
+| Folder | `src/kubernetes/services/workspace/kaneo/` | `.infrastructure/` in its repository |
+| Namespace | `workspace-kaneo` | `signews-api-prod` |
+| Infisical folder | `/services/workspace/kaneo` | `/applications/signews-api` |
+| Grafana folder | `Services/workspace/kaneo` | `Applications/signews-api` |
+| Data directory | `/srv/studio/volumes/services/workspace/kaneo/` | `/srv/studio/volumes/applications/signews-api/prod/` |
+| Release, Record | `kaneo` | `signews-api` |
+| Synced Secret | `kaneo-secrets` | `signews-api-secrets` |
+| Volume | `kaneo-postgres` | `signews-api-prod-data` |
 | Claim | `<unit>-<volume>` | `signews-api-data` |
-| Dashboard uid | `<unit>-<kind>`, the file's name | `host-node`, `signews-api-business` |
-| Rule group | the rules file's name | `backups` |
-| Beside an upstream chart | release `<service>`, and `<service>-manifest` for what this chart adds | `grafana`, `grafana-manifest` |
+| Dashboard uid | `<unit>-<file name>` | `signews-api-business` |
 
-A hostname is not in the grammar: it is declared by the unit that answers it.
-Every one is listed in [Hosts](hosts.md).
+A service installed from a vendor's chart has two releases: `grafana`, and
+`grafana-manifest` for what this repository adds.
+
+## Hosts
+
+| Zone | Reached from |
+| --- | --- |
+| `<name>.internal.jterrazz.com` | the tailnet |
+| `<product>.staging.jterrazz.com` | the tailnet |
+| any other | the internet |
+
+Run `make -s generate VIEW=hosts` for every hostname, its unit and its
+audience. For an application, the view shows what the platform grants; what it
+serves is in its Record.
+
+An MCP server has no hostname of its own. It is a path of
+`agentgateway.internal.jterrazz.com`.
+
+## Who reads the patterns
+
+| Reader | For |
+| --- | --- |
+| the manifest chart | every name in the table above |
+| the helmfile | the namespace of each service |
+| Ansible, role `node_k3s` | which GitHub identities the API accepts |
+| `tools/deliver/chart.sh`, `tools/generate/generate.sh` | the registry and the chart's address |
+| `make check-names` | comparing the tree with the patterns |
+| studio-actions | deploying an application, through the chart it pins |
+
+A change to the file is therefore a new chart version.

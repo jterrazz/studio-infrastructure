@@ -1,9 +1,9 @@
 # Records
 
-The Record is what a unit publishes about itself: what it is, what it runs,
-what it exposes and consumes, and its checks, already resolved. For someone
-writing a reader of the estate, or debugging why the prober or Studio OS sees
-a unit the way it does. Why a custom resource, and why it is only listed, is
+The Record is what a unit publishes about itself: what it is, what it runs, what
+it exposes and consumes, and its checks, already resolved. For someone writing a
+reader of the estate, or debugging why the prober or Studio OS sees a unit the
+way it does. Why a custom resource, and why it is only listed, is
 [Health](../concepts/health.md) and
 [ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md).
 

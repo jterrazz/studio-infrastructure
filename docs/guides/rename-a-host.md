@@ -4,9 +4,9 @@ How to move a hostname that clients already call without breaking one of
 them: serve the old name beside the new one, count the calls it still
 receives, and remove it as soon as the clients have switched.
 
-> **For:** whoever changes the hostname of a route, or the name of a contract a consumer injects.
-> **Before:** [Names](../concepts/names.md), [Connections](../concepts/connections.md).
-> **Next:** [Release](release.md), [Operate](operate.md#remove-a-public-route).
+> Before: [Names](../concepts/names.md),
+> [Connections](../concepts/connections.md). Next: [Release](release.md),
+> [Operate](operate.md#remove-a-public-route).
 
 ## When to use this
 
@@ -134,9 +134,9 @@ host grant. For a public host, also remove the DNS records by hand
 - After step 3: `curl` both hosts, both answer; `make test VANTAGE=auto` is green.
 - After step 5: the last request time for the retiring host stops
   advancing.
-- After step 6: the old private host answers 404 or the public name stops resolving, `make diff` shows one
-  route removed and nothing else, and no rule or dashboard names the old
-  host (`grep` the tree).
+- After step 6: the old private host answers 404 or the public name stops
+  resolving, `make diff` shows one route removed and nothing else, and no rule
+  or dashboard names the old host (`grep` the tree).
 
 ## If it goes wrong
 

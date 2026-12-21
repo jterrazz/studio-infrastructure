@@ -3,22 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 
-Revised 2026-12-18. [ADR-050](050-gateway-variables-follow-the-client.md) defines gateway environment variables.
-
-Written 2026-12-16 from the founder's decisions of 2026-12-15 and 2026-12-16
-and from the tree that implements them (manifest chart 3.0.x). It supersedes
-[ADR-023](023-names-follow-the-owner-and-one-name-runs-through-everything.md)
-and [ADR-032](032-a-capability-is-the-one-name-of-a-platform-service.md)
-and extends their rules to hostnames, paths and the exceptions.
-
-Revised 2026-12-16 to retire old hostnames at client cutover.
-
-Revised 2026-12-17 for one namespace per service (ADR-045).
-
-Revised 2026-12-18 to follow XDG on the cluster Mac.
-
-Revised 2026-12-18 to name both gateways after their tools for consistency with every other internal host.
-
 ## Context
 
 ADR-023 had been revised five times, each revision one more name. Three
@@ -96,3 +80,21 @@ Revised 2026-12-18.
   (`studio-nucleus`, `studio-vm-linux`).
 - ADR-023 and ADR-032 keep their context; where they differ from this record,
   this one states what holds.
+
+## Revisions
+
+Revised 2026-12-18. [ADR-050](050-gateway-variables-follow-the-client.md) defines gateway environment variables.
+
+Revised 2026-12-16 to retire old hostnames at client cutover.
+
+Revised 2026-12-17 for one namespace per service (ADR-045).
+
+Revised 2026-12-18 to follow XDG on the cluster Mac.
+
+Revised 2026-12-18 to name both gateways after their tools for consistency with every other internal host.
+
+Written 2026-12-16 from the founder's decisions of 2026-12-15 and 2026-12-16
+and from the tree that implements them (manifest chart 3.0.x). It supersedes
+[ADR-023](023-names-follow-the-owner-and-one-name-runs-through-everything.md)
+and [ADR-032](032-a-capability-is-the-one-name-of-a-platform-service.md)
+and extends their rules to hostnames, paths and the exceptions.

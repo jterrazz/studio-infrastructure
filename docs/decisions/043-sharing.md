@@ -3,8 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 
-Revised 2026-12-16: what the record announced is in the tree (chart 3.0.0): the grammar and the context collector ship in the chart, `Host` is a kind, the catalog is a list of Records, the gateway's servers are generated, and `main.yaml` is the one pipeline.
-
 ## Context
 
 [ADR-016](016-every-fact-has-one-home.md) gives each fact one home. A
@@ -48,3 +46,7 @@ for a single commit. It calls the same make targets as a contributor.
 - The [application boundary](042-the-platform-knows-an-application-only-by-its-grants-and-records.md)
   still applies. A platform test can exercise a contract without importing
   a consumer's manifest.
+
+## Revisions
+
+Revised 2026-12-16: what the record announced is in the tree (chart 3.0.0): the grammar and the context collector ship in the chart, `Host` is a kind, the catalog is a list of Records, the gateway's servers are generated, and `main.yaml` is the one pipeline.

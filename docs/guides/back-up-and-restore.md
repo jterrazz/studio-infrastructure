@@ -4,9 +4,9 @@ How the data is saved, how to prove a night restores, and how to bring back
 one database, one volume or the whole tree. The rule behind every choice
 here is the founder's: an outage is acceptable, a loss of data is not.
 
-> **For:** whoever must restore something, or wants to trust a backup before a risky change.
-> **Before:** [Data](../concepts/data.md), [Operate](operate.md).
-> **Next:** [Upgrade a datastore](upgrade-a-datastore.md), [Repave the cluster](repave-the-cluster.md).
+> Before: [Data](../concepts/data.md), [Operate](operate.md). Next:
+> [Upgrade a datastore](upgrade-a-datastore.md),
+> [Repave the cluster](repave-the-cluster.md).
 
 ## When to use this
 
@@ -18,10 +18,10 @@ here is the founder's: an outage is acceptable, a loss of data is not.
 
 ## What exists
 
-Two copies, both taken by the node itself (the `backup` role), both encrypted
-with [age](https://age-encryption.org) to one public key. The node holds no
-secret: The private half, `BACKUP_AGE_IDENTITY`, is in Infisical `/host` and
-is needed only to restore
+Two copies, both taken by the node itself (the `node_backup` role), both
+encrypted with [age](https://age-encryption.org) to one public key. The node
+holds no secret. The private half, `BACKUP_AGE_IDENTITY`, is in Infisical
+`/host` and is needed only to restore
 ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)).
 
 ```mermaid
@@ -44,11 +44,12 @@ flowchart LR
 | export | every night at 02:30 | each volume the way its content asks, one folder per night | nothing | seven nights |
 | snapshot | the first Sunday of the month at 03:30 | a tar of Mac volumes except registry and OAuth state | every workload, two to four minutes | three |
 
-Both folders sit on the Mac, beside the data, under `~/.local/share/studio-infrastructure/` (mode 0700).
-The node reaches them through the same share as the volumes:
-`/srv/studio/volumes` is a symlink to `~/.local/share/studio-infrastructure/volumes`, and the scripts
-write next to its target. One lock serves both units, so a snapshot never
-stops k3s under an export in flight.
+Both folders sit on the Mac, beside the data, under
+`~/.local/share/studio-infrastructure/` (mode 0700). The node reaches them
+through the same share as the volumes: `/srv/studio/volumes` is a symlink to
+`~/.local/share/studio-infrastructure/volumes`, and the scripts write next to
+its target. One lock serves both units, so a snapshot never stops k3s under an
+export in flight.
 
 ### How the export decides
 
@@ -88,12 +89,12 @@ destroy all three. Automated replication to Backblaze B2 remains deferred.
 Infisical holds the only documented copy of `BACKUP_AGE_IDENTITY`.
 Losing access to that account can prevent decryption even if an export survives.
 
-The encrypted 14 December 2026 copy is in the private `studio-backups`
-directory on the agents' Mac. Keep the quarantined raw exports on the
-cluster Mac until an independent restore succeeds. Neither location proves
-geographic separation. Monthly snapshots include local conversation traces.
-On disk loss, recreate the two empty gateway OAuth directories and have
-the owner [renew consent](../../src/kubernetes/services/ai/agentgateway/README.md#studio-targets).
+The encrypted 14 December 2026 copy is in the private `studio-backups` directory
+on the agents' Mac. Keep the quarantined raw exports on the cluster Mac until an
+independent restore succeeds. Neither location proves geographic separation.
+Monthly snapshots include local conversation traces. On disk loss, recreate the
+two empty gateway OAuth directories and have the owner [renew
+consent](../../src/kubernetes/services/ai/agentgateway/README.md#studio-targets).
 
 ### A night on disk
 
@@ -129,14 +130,14 @@ discards the partial archive. Only a ready node and API allow publication.
 | `make backup MODE=snapshot` | a snapshot now: every workload stops for two to four minutes |
 | `make backup MODE=verify` | decrypts the newest snapshot with `BACKUP_AGE_IDENTITY` and requires a complete tar listing with a nonempty volume inventory |
 
-Treat `--verify` as a listing. The remote shell reports the last command
+Treat `MODE=verify` as a listing. The remote shell reports the last command
 of a pipeline, so its success alone cannot prove decryption. Check the
 archive separately with `pipefail` before depending on it
 ([Repave](repave-the-cluster.md#2-verify-recovery-before-the-outage)).
 
-The scripts read the private key from the environment, else from Infisical
-with `studio-host` credentials in `~/.config/studio-infrastructure/.env`; it travels on stdin and never in an argument,
-where `ps` would show it.
+The scripts read the private key from the environment, else from Infisical with
+`studio-host` credentials in `~/.config/studio-infrastructure/.env`; it travels
+on stdin and never in an argument, where `ps` would show it.
 
 ## 2. Prove a night restores
 
@@ -151,23 +152,23 @@ make restore-test ARGS="--night 20261215T023000Z"
 make restore-test ARGS="--only postgres,sqlite"    # the ClickHouse container takes 1.5 GB
 ```
 
-The index must cover the encrypted archives and every counted file.
-The ClickHouse drill [restores the schema first](https://clickhouse.com/docs/concepts/features/backup-restore/overview).
+The index must cover the encrypted archives and every counted file. The
+ClickHouse drill [restores the schema
+first](https://clickhouse.com/docs/concepts/features/backup-restore/overview).
 It stops background merges on the empty tables before loading their parts.
-Replacing and aggregating engines can combine rows as soon as the parts
-arrive. Even the inner tables of materialized views must exist when the
-drill stops merges. The source server continues to run normally.
+Replacing and aggregating engines can combine rows as soon as the parts arrive.
+Even the inner tables of materialized views must exist when the drill stops
+merges. The source server continues to run normally.
 
-Each table must occur once and its row count must match exactly. A live
-write between count and dump can cause a discrepancy. Investigate it
-and repeat the export before relying on that night.
-Run the drill after any change to the export and before trusting a
-night for a migration: an alert proves a night was written, only the drill
-proves it loads. The Mac LaunchAgent runs on Wednesdays at 08:15 local time.
-It requires an export under 24 hours old, reconciles each volume and skip
-reason with live PVs and runs the full drill with networking disabled in
-the disposable containers. The existing studio-host identity stays on
-the Mac. A failure writes zero to the proof metric. Grafana warns on zero,
+Each table must occur once and its row count must match exactly. A live write
+between count and dump can cause a discrepancy. Investigate it and repeat the
+export before relying on that night. Run the drill after any change to the
+export and before trusting a night for a migration: an alert proves a night was
+written, only the drill proves it loads. The Mac LaunchAgent runs on Wednesdays
+at 08:15 local time. It requires an export under 24 hours old, reconciles each
+volume and skip reason with live PVs and runs the full drill with networking
+disabled in the disposable containers. The existing studio-host identity stays
+on the Mac. A failure writes zero to the proof metric. Grafana warns on zero,
 absence or a proof older than eight days.
 
 The cluster Mac runs `com.jterrazz.studio-restore` from the independent
@@ -187,11 +188,12 @@ A partial manual drill cannot renew this timestamp.
 ## 3. Restore one thing from an export
 
 Use an isolated restore target and a verified night. Stop the consumers,
-preserve their original data and check the archive names in `index.tsv`.
-Run the examples from the night's directory with `IDENTITY_FILE` pointing
-at an operator-controlled age identity. Keep it off the node. The examples use the Mac share for file access.
-Verify that `kubectl` targets the isolated cluster before loading data. Use Bash with `set -euo pipefail`
-and `umask 077`. Start consumers only after verification.
+preserve their original data and check the archive names in `index.tsv`. Run the
+examples from the night's directory with `IDENTITY_FILE` pointing at an
+operator-controlled age identity. Keep it off the node. The examples use the Mac
+share for file access. Verify that `kubectl` targets the isolated cluster before
+loading data. Use Bash with `set -euo pipefail` and `umask 077`. Start consumers
+only after verification.
 
 ### PostgreSQL
 
@@ -213,9 +215,9 @@ and the dump then sets the role's password and fills the database. Any other
 
 ### ClickHouse
 
-The file is `<volume>.clickhouse.tar.age`. Put the archive back where
-ClickHouse reads backups, with read access for its user, and restore into a server that does
-not hold the databases. Keep the original volume intact.
+The file is `<volume>.clickhouse.tar.age`. Put the archive back where ClickHouse
+reads backups, with read access for its user, and restore into a server that
+does not hold the databases. Keep the original volume intact.
 
 ```bash
 backups=$HOME/.local/share/studio-infrastructure/volumes/services/analytics/openpanel/clickhouse/backups
@@ -251,9 +253,9 @@ repave resets it and the export is its only way back.
 
 ### Files
 
-The file is `<volume>.files.tar.gz.age`: Paperclip's
-home, and what sits beside a SQLite database. It holds the volume's directory
-without its live SQLite databases, so restore those from their own export:
+The file is `<volume>.files.tar.gz.age`: Paperclip's home, and what sits beside
+a SQLite database. It holds the volume's directory without its live SQLite
+databases, so restore those from their own export:
 
 ```bash
 age -d -i "$IDENTITY_FILE" paperclip-home.files.tar.gz.age \
@@ -305,11 +307,12 @@ A VM repave keeps the Mac disk and cannot prove that sequence.
 
 ## Prove it
 
-- A restored database answers its unit's checks: open the unit in os, or
+- A restored database answers its unit's checks: open the unit in Studio OS, or
   `make test VANTAGE=auto`.
 - Row counts match the night's `counts.tsv.age` (the drill prints them).
-- The next night's export succeeds: `studio_export_last_run_failed` is 0 and
-  the night's `index.tsv` shows `ok` for eligible exports and `skipped` only for expected exclusions.
+- The next night's export succeeds: `studio_export_last_run_failed` is 0 and the
+  night's `index.tsv` shows `ok` for eligible exports and `skipped` only for
+  expected exclusions.
 
 ## If it goes wrong
 

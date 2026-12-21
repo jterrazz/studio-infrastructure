@@ -62,7 +62,7 @@ flowchart LR
   without a password. The gateway checks client identities. The prober
   also dials the front door directly. NetworkPolicy allows traffic by
   port, so the route exclusion matters even for callers on the tailnet
-  ([Gateways](../../../../../docs/concepts/gateways.md#the-mcp-door)).
+  ([Gateways](../../../../../docs/concepts/gateways.md#the-tool-door)).
 - The server uses `internet` to sync with GitHub. Its egress rule does
   not limit connections to one domain.
 

@@ -3,13 +3,6 @@
 **Status:** Superseded by [ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)
 **Date:** 2026-10-27
 
-Revised 2026-10-27: `branch` (`main`, `next`, or an image tag a dispatch pins) is
-`deploy`, `push` or `release`; no app pinned an image tag, so that form went.
-
-Revised 2026-12-15: the allowlist moved out of the policy's CEL into
-`repositoryApplications`, `charts/cluster/values.yaml`, beside the host grants
-([ADR-042](042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
-
 ## Context
 
 App chart 5.x accepted any key an `application.yaml` wrote and ignored the
@@ -95,3 +88,12 @@ the namespace's name.
   allowlist, and that entry is a grant: it is reviewed like RBAC.
 - A typo, a retired key or a cross-environment read is now a failed deploy,
   never a silent one.
+
+## Revisions
+
+Revised 2026-10-27: `branch` (`main`, `next`, or an image tag a dispatch pins) is
+`deploy`, `push` or `release`; no app pinned an image tag, so that form went.
+
+Revised 2026-12-15: the allowlist moved out of the policy's CEL into
+`repositoryApplications`, `charts/cluster/values.yaml`, beside the host grants
+([ADR-042](042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).

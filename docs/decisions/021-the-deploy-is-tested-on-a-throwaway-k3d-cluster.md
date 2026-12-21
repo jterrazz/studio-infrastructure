@@ -3,13 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
-Revised 2026-12-16: the test is a job of `check.yaml`, reads the k3s pin from `versions.yaml`, runs the admission specs, and gates Deploy through `needs` in `main.yaml`.
-
-Written 2026-10-24 from the comments in `.github/workflows/upgrade-test.yaml`
-(commits c0d1f87 and eabdd15) that this record replaces.
-
-Revised 2026-10-25: the deploy waits for this test and Validate.
-
 ## Context
 
 Every tree-side check reads the deploy code; none runs it. On 2026-10-24 a
@@ -53,4 +46,13 @@ tree. Each pass ends on the play's own `helm list --failed` assertion.
 - About one k3d cluster's worth of runner time per change to `src/ansible/` or
   `src/kubernetes/`.
 - What it cannot see (a pod that crash-loops, a route that no longer
-  answers) stays with smoke; see [Test](../guides/test.md#the-upgrade-test-runs-the-deploy-itself).
+  answers) stays with smoke; see [Test](../guides/test.md#the-rehearsed-deploy).
+
+## Revisions
+
+Revised 2026-12-16: the test is a job of `check.yaml`, reads the k3s pin from `versions.yaml`, runs the admission specs, and gates Deploy through `needs` in `main.yaml`.
+
+Revised 2026-10-25: the deploy waits for this test and Validate.
+
+Written 2026-10-24 from the comments in `.github/workflows/upgrade-test.yaml`
+(commits c0d1f87 and eabdd15) that this record replaces.

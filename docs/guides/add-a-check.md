@@ -4,9 +4,8 @@ How a unit declares one more thing that must be true about it, so that the
 prober verifies it every minute, Studio OS shows it, and a failure reaches the
 right channel.
 
-> **For:** the owner of a unit, a service here or an application in its own
-> repository. **Before:** [Health](../concepts/health.md).
-> **Next:** [Add an alert](add-an-alert.md),
+> Before: [Health](../concepts/health.md). Next:
+> [Add an alert](add-an-alert.md),
 > [the manifest reference](../reference/manifest.md#health).
 
 ## When to use this
@@ -51,7 +50,7 @@ holds.
 | `for` | how long it must fail before it counts: `5m` by default, `0m` for a fact that is never a blip |
 
 Internal tools and staging always warn
-([Alerting](../concepts/alerting.md#three-destinations-for-a-fact)).
+([Alerting](../concepts/alerting.md#what-deserves-a-message)).
 
 ```yaml
 health:

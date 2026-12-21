@@ -3,10 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-18. Namespaces are `<capability>-<service>` and `<app>-<env>`, no application is shared, studio-os replaced the console and the portal, and a build context is `image/`.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
 ## Context
 
 Two third-party tools were deployed as if they were the founder's code: the
@@ -57,3 +53,9 @@ Where a thing lives follows who wrote its code:
 - This repository now builds an image, so it needs the registry's push
   account in CI, and scans with studio-actions' own action at the commit the
   workflow pins.
+
+## Revisions
+
+Revised 2026-12-18. Namespaces are `<capability>-<service>` and `<app>-<env>`, no application is shared, studio-os replaced the console and the portal, and a build context is `image/`.
+
+The owner accepted it on 2026-12-15 ("accept them all").

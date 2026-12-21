@@ -3,16 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
-Revised 2026-12-16: the snapshot reads `/srv/studio/volumes` and writes `snapshot-<stamp>.tar.gz.age` under `backups/` beside the volumes.
-
-Revised 2026-12-14: the snapshot is monthly with three kept, and the nightly
-exports of [ADR-031](031-every-volume-is-exported-nightly-without-stopping-anything.md)
-carry the day-to-day.
-Revised 2026-12-15: renamed from "Backups are weekly, consistent, and encrypted
-to a public key" (`024-backups-are-weekly-…`): the record decides the snapshot,
-which has been monthly since the 14th, and the exports are ADR-031's. The
-private key's home is `/host` ([ADR-036](036-the-infisical-tree-mirrors-the-repository.md)).
-
 ## Context
 
 The one backup was a manual `make backup MODE=snapshot` run 36 days earlier: 14.7 GB of
@@ -51,3 +41,15 @@ Revised 2026-12-19
   snapshot; it is a key to keep, not to rotate.
 - The last archive the openssl script made was deleted on 2026-10-25, so
   `BACKUP_ENCRYPTION_KEY` decrypts nothing any more.
+
+## Revisions
+
+Revised 2026-12-16: the snapshot reads `/srv/studio/volumes` and writes `snapshot-<stamp>.tar.gz.age` under `backups/` beside the volumes.
+
+Revised 2026-12-14: the snapshot is monthly with three kept, and the nightly
+exports of [ADR-031](031-every-volume-is-exported-nightly-without-stopping-anything.md)
+carry the day-to-day.
+Revised 2026-12-15: renamed from "Backups are weekly, consistent, and encrypted
+to a public key" (`024-backups-are-weekly-…`): the record decides the snapshot,
+which has been monthly since the 14th, and the exports are ADR-031's. The
+private key's home is `/host` ([ADR-036](036-the-infisical-tree-mirrors-the-repository.md)).

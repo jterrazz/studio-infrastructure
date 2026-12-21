@@ -1,21 +1,49 @@
-# Node logs
+# node-logs
 
-One reader per node follows the files in `/var/log/pods`. The process
-has no Langfuse credential, application listener or internet egress.
-It reads pod metadata from Kubernetes, filters environment dumps,
-parses Traefik access records and writes to VictoriaLogs.
+The reader of every pod's output. It follows the files Kubernetes writes under
+`/var/log/pods` and sends each line to VictoriaLogs, so a unit's logs are kept
+without a line of code in that unit.
+
+## Why it is here
+
+Reading other pods' files takes access to the machine: a host path, and root to
+open it. The OpenTelemetry receiver, which every application may call, needs
+neither. They used to be one process. They are two so that the one with access
+to the machine listens to no application, and the one that does cannot touch
+the machine ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
+
+That is also what the `agents` capability is: the only two namespaces, this one
+and `node-exporter`'s, where a pod may touch the host
+([ADR-018](../../../../../docs/decisions/018-pod-security-baseline-is-enforced-by-default.md)).
+
+## How it works
+
+```mermaid
+flowchart LR
+  F["/var/log/pods"] --> R["node-logs"]
+  K["Kubernetes API<br/>pod names and labels"] --> R
+  R --> V[("victoria-logs")]
+  R --- O[("read offsets,<br/>on the VM's disk")]
+```
+
+It adds each pod's identity, parses Traefik's access log and drops lines that
+dump an environment.
 
 ## Boundaries
 
-The read-only log mount and the writable offset directory are its only
-host paths. The receiver name and offset directory must survive upgrades.
-The Recreate strategy lets one writer hold the offset database at a time.
-On an empty cluster the collector starts at the beginning of each file.
+- Its two host paths are the logs, read-only, and the directory of its read
+  offsets.
+- It has no application port and no way out to the internet.
+- One process at a time holds the offsets, so it stops before its successor
+  starts.
 
 ## What can go wrong
 
-If exports stop, inspect the node-logs pod, its offset lock and access
-to VictoriaLogs. Keep the offset directory intact to avoid replays.
+- **Logs stop.** Look at the pod, then at `permission denied` in its own log,
+  then at its access to VictoriaLogs. Keep the offsets: without them it reads
+  every file again from the start.
+- **A second node would lose its logs silently.** This is one Deployment for one
+  node. It would have to become a DaemonSet first.
 
 ## Alerts
 

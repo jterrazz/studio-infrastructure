@@ -3,10 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-16: the prober runs in `studio-prober-prod`, studio-os is the second reader, the grants' source is `policy/applications.yaml`, and the readers query VictoriaMetrics through its read-only port.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
 ## Context
 
 What "healthy" meant lived in three places: the kubelet's probes, the smoke
@@ -98,3 +94,9 @@ while it runs. Verify coverage on restart and after changing a Record.
 
 The [alerting policy](../concepts/alerting.md) also covers independent rules,
 external monitors and the limits of a heartbeat.
+
+## Revisions
+
+Revised 2026-12-16: the prober runs in `studio-prober-prod`, studio-os is the second reader, the grants' source is `policy/applications.yaml`, and the readers query VictoriaMetrics through its read-only port.
+
+The owner accepted it on 2026-12-15 ("accept them all").

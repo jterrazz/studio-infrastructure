@@ -30,8 +30,8 @@ flowchart LR
 
 ## Boundaries
 
-- Host network, host PID and host paths are admitted for its ServiceAccount and the collector’s in `telemetry-victoria-metrics` by the
-  `host-access` policy
+- Host network, host PID and host paths are admitted for its ServiceAccount by the
+  `host-access` policy, which names one other, `node-logs`
   ([ADR-018](../../../../../docs/decisions/018-pod-security-baseline-is-enforced-by-default.md)).
 - No NetworkPolicy selects a host-network pod. It listens on the node's address only,
   never on every interface.
@@ -62,7 +62,7 @@ flowchart LR
 
 - The textfile directory is created and written by `roles/node_backup`.
 - The scrape uses OrbStack's node address. Check the target when the
-  [host changes](../../../../../docs/concepts/node.md#what-is-planned).
+  [host changes](../../../../../docs/concepts/node.md#what-was-rejected).
 
 ## Alerts
 

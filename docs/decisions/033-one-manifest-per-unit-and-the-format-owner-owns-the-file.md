@@ -3,10 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-16: `Host` is a third kind, the `observability/` refusal and the frozen `app` chart for spwn-web are gone, and applications pin 3.0.x.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
 ## Context
 
 A platform service was spread over a `service.yaml` for `charts/platform`, one
@@ -69,3 +65,9 @@ matter: that tool owns their schema.
   2026-12-15; the `app` chart is gone from the registry too.
 - studio-actions and every application repository say `telemetry/` and pin a
   published version of this chart.
+
+## Revisions
+
+Revised 2026-12-16: `Host` is a third kind, the `observability/` refusal and the frozen `app` chart for spwn-web are gone, and applications pin 3.0.x.
+
+The owner accepted it on 2026-12-15 ("accept them all").

@@ -1,148 +1,91 @@
 # The manual
 
-Everything this repository knows about itself: one cluster on one machine,
-the services it runs, the contract applications deploy through, and what to
-do when something breaks. Each page owns one subject and nothing is written
-twice. What the project is and why it exists is the README at the root of
-the repository.
+The repository's README says what this project is. This map says where
+everything else is written. Each subject has one page, and each page has
+one row below.
 
-## How the manual is organised
+**New here?** Read [the tour](start/tour.md), then
+[Principles](concepts/principles.md) and
+[Architecture](concepts/architecture.md). The concepts then read in order,
+like a book: every page links the next.
 
-Four kinds of page, each answering a different need (the Diátaxis
-framework), plus the decision records.
-
-| Section | You want to | The page gives you |
-| --- | --- | --- |
-| [Start](#start) | learn, by doing | a guided path with a result at the end |
-| [Concepts](#concepts) | understand | the why: forces, trade-offs, what was rejected, what can go wrong |
-| [Guides](#guides) | get a task done | numbered steps and a proof at the end |
-| [Reference](#reference) | look something up | dry, complete tables, generated from the tree where a source exists |
-| [Decisions](decisions/) | know why a choice was made | one record per decision, revised in place |
-
-Every service also has a README in its own folder, under
-`src/kubernetes/services/<capability>/<service>/`: what the tool is, why it
-is here, where it stops, and the reason for each of its alerts.
-[Services](reference/services.md) lists them.
-
-## Reading paths
-
-- **New here.** [A tour of the estate](start/tour.md), then
-  [Principles](concepts/principles.md) and
-  [Architecture](concepts/architecture.md), then
-  [Your first change](start/first-change.md).
-- **Shipping an application.** [The boundary](concepts/boundary.md),
-  [Add an application](guides/add-an-application.md),
-  [the deploy contract](reference/deploy-contract.md),
-  [the manifest](reference/manifest.md).
-- **Changing the platform.** [Units](concepts/units.md),
-  [Sharing](concepts/sharing.md), [Develop](guides/develop.md),
-  [Test](guides/test.md), [Release](guides/release.md).
-- **Something is broken.** [Respond to an alert](guides/respond-to-an-alert.md),
-  [Operate](guides/operate.md), the [alert catalogue](reference/alerts.md),
-  then the README of the unit named in the alert.
-
-## By domain
-
-The same pages, grouped by the part of the system they describe.
-
-| Domain | Understand | Do | Look up |
-| --- | --- | --- | --- |
-| The whole | [Principles](concepts/principles.md), [Architecture](concepts/architecture.md) | [Tour](start/tour.md), [First change](start/first-change.md) | [Glossary](reference/glossary.md) |
-| Units and the contract | [Units](concepts/units.md), [The boundary](concepts/boundary.md), [Sharing](concepts/sharing.md) | [Add a service](guides/add-a-service.md), [Add an application](guides/add-an-application.md) | [Manifest](reference/manifest.md), [Records](reference/records.md), [Deploy contract](reference/deploy-contract.md), [Dockerfile](reference/dockerfile.md), [Policy](reference/policy.md), [Services](reference/services.md) |
-| Names | [Names](concepts/names.md) | [Rename a host](guides/rename-a-host.md) | [Names](reference/names.md), [Hosts](reference/hosts.md) |
-| The machine | [The node](concepts/node.md) | [Operate](guides/operate.md), [Repave the cluster](guides/repave-the-cluster.md), [Run a migration window](guides/run-a-migration-window.md), [Emergency access](guides/emergency-access.md) | [Versions](reference/versions.md) |
-| Traffic and protection | [Networking](concepts/networking.md), [Connections](concepts/connections.md), [Security](concepts/security.md) | [Rename a host](guides/rename-a-host.md) | [Hosts](reference/hosts.md), [Policy](reference/policy.md) |
-| Secrets | [Secrets](concepts/secrets.md) | [Rotate a credential](guides/rotate-a-credential.md) | [Secrets](reference/secrets.md) |
-| Data | [Data](concepts/data.md) | [Back up and restore](guides/back-up-and-restore.md), [Upgrade a datastore](guides/upgrade-a-datastore.md) | [Services](reference/services.md) |
-| Delivery | [Delivery](concepts/delivery.md) | [Develop](guides/develop.md), [Test](guides/test.md), [Release](guides/release.md) | [CI](reference/ci.md), [Versions](reference/versions.md), [External pairs](reference/external-pairs.md) |
-| Telemetry and health | [Telemetry](concepts/telemetry.md), [Health](concepts/health.md) | [Add a check](guides/add-a-check.md) | [Records](reference/records.md), [Objectives](reference/slo.md) |
-| Alerts | [Alerting](concepts/alerting.md) | [Add an alert](guides/add-an-alert.md), [Respond to an alert](guides/respond-to-an-alert.md), [Connect alert monitors](guides/connect-alert-monitors.md) | [Alert catalogue](reference/alerts.md), [Objectives](reference/slo.md) |
-| AI doors | [Gateways](concepts/gateways.md) | [Expose an MCP](guides/expose-an-mcp.md) | [Hosts](reference/hosts.md) |
-| Consoles and accounts | [Outside the repository](concepts/outside.md) | [Rotate a credential](guides/rotate-a-credential.md), [Connect alert monitors](guides/connect-alert-monitors.md) | [External pairs](reference/external-pairs.md), [Secrets](reference/secrets.md) |
+**Kinds of page.** A *concept* explains how a thing works and why. A *guide*
+is a procedure that ends on a proof. A *reference* is for looking something
+up. A [*decision*](decisions/) records one choice and its reason. What one
+tool is for, and what to do about its alerts, is the README in its own folder
+under `src/kubernetes/services/`.
 
 ## Start
 
 | Page | You end up with |
 | --- | --- |
-| [A tour of the estate](start/tour.md) | A mental model: one request, one deploy and one alert followed end to end |
-| [Your first change](start/first-change.md) | The working loop: edit a manifest, run the gates, read what it would change |
+| [A tour of the estate](start/tour.md) | A request, a deploy and a failure, each followed end to end |
+| [Your first change](start/first-change.md) | The working loop, practised without a cluster |
 
-## Concepts
+## The whole
 
-| Page | Explains |
+| Page | Answers |
 | --- | --- |
-| [Principles](concepts/principles.md) | The situation, the ten rules that follow from it, how decisions are made |
-| [Architecture](concepts/architecture.md) | The whole in one picture: three levels, seven capabilities, four layers |
-| [Units](concepts/units.md) | One folder, one manifest, one chart: the contract everything runs through |
-| [Names](concepts/names.md) | The grammar, the hostname rule, and the exceptions kept on purpose |
-| [Sharing](concepts/sharing.md) | The six families of shared files and the rule that places a new one |
-| [The boundary](concepts/boundary.md) | What the platform may know of an application: grants down, Records up |
-| [The node](concepts/node.md) | The machine: a VM on a Mac, how it is configured, what that costs |
-| [Networking](concepts/networking.md) | The two ways in, the zones, who owns each DNS record and certificate |
-| [Connections](concepts/connections.md) | Flows by two-sided consent, contracts, the catalog, routes |
-| [Edge security](concepts/edge-security.md) | Which requests Cloudflare can block before the tunnel |
-| [Security](concepts/security.md) | Each gate, where it is enforced, what proves it, what it does not cover |
-| [Secrets](concepts/secrets.md) | The Infisical tree, the three ways a secret travels, the one irreplaceable key |
-| [Data](concepts/data.md) | Where the bytes are, how they outlive the cluster, what is disposable |
-| [Delivery](concepts/delivery.md) | The two roads to production and what a chart version means |
-| [Telemetry](concepts/telemetry.md) | The path of a signal, dashboards as files, one audience per dashboard |
-| [CI runners](concepts/ci-runners.md) | Private job capacity, Actions allowance and the CI snapshot |
-| [Health](concepts/health.md) | Probes and checks, Records, the prober, the public verdict |
-| [Alerting](concepts/alerting.md) | The philosophy, the four layers, severity, routing, who watches the watcher |
-| [Gateways](concepts/gateways.md) | The model gateway and the MCP door, and why nothing goes around them |
-| [Outside the repository](concepts/outside.md) | Each console: what is configured there, under which name, and why |
+| [Principles](concepts/principles.md) | Which situation forced these choices, and the ten rules that follow |
+| [Architecture](concepts/architecture.md) | What exists, how it fits together, which repository owns what |
+| [Glossary](reference/glossary.md) | What a word means here |
 
-## Guides
+## Run
 
-| Page | The task |
+*What runs, where, and under which name?*
+
+| | |
 | --- | --- |
-| [Develop](guides/develop.md) | Make a change: the loop, what it owes, the conventions, the docs gates |
-| [Test](guides/test.md) | Prove a change: tree-side checks, the upgrade test, the platform contract |
-| [Release](guides/release.md) | Get a change to the cluster: the pipeline, the chart, images |
-| [Check the edge](guides/check-the-edge.md) | Preview a Cloudflare policy change and prove it live |
-| [Operate](guides/operate.md) | Reach the cluster and find the cause of a symptom |
-| [Add a service](guides/add-a-service.md) | Bring a third-party tool onto the platform |
-| [Add an application](guides/add-an-application.md) | Bring the founder's code onto the cluster |
-| [Add a check](guides/add-a-check.md) | Declare one more fact the prober verifies |
-| [Add an alert](guides/add-an-alert.md) | Choose the layer, write the rule or check, test it, document its why |
-| [Respond to an alert](guides/respond-to-an-alert.md) | Triage, act, confirm recovery |
-| [Connect alert monitors](guides/connect-alert-monitors.md) | The founder's setup of external monitors, heartbeats and channels |
-| [Expose an MCP](guides/expose-an-mcp.md) | Make a server a tool agents reach through the gateway |
-| [Rename a host](guides/rename-a-host.md) | Change a hostname without breaking a client |
-| [Back up and restore](guides/back-up-and-restore.md) | Snapshots, nightly exports, the drill, restoring each engine |
-| [Upgrade a datastore](guides/upgrade-a-datastore.md) | Move a database across a major version by dump and restore |
-| [Rotate a credential](guides/rotate-a-credential.md) | Replace a secret, a token or the registry password |
-| [Repave the cluster](guides/repave-the-cluster.md) | Destroy the VM and rebuild it around the data |
-| [Emergency access](guides/emergency-access.md) | Recover access during a network, GitHub or Infisical outage |
-| [Run a migration window](guides/run-a-migration-window.md) | Move what every unit names at once, with the way in kept up |
+| **Understand** | [The node](concepts/node.md): the machine · [Units](concepts/units.md): the one shape of everything that runs · [Names](concepts/names.md): how every name is derived |
+| **Do** | [Add a service](guides/add-a-service.md) · [Add an application](guides/add-an-application.md) · [Repave the cluster](guides/repave-the-cluster.md) |
+| **Look up** | [Manifest](reference/manifest.md): every key · [Dockerfile](reference/dockerfile.md): what an image owes · [Names and hosts](reference/names.md): every pattern |
+| **Decided in** | [One machine](decisions/004-one-orbstack-vm-is-the-only-target.md) · [k3s on SQLite](decisions/007-k3s-runs-single-node-on-sqlite.md) · [One manifest per unit](decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md) · [Service or application](decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md) · [Names](decisions/045-names-and-paths-follow-one-grammar.md) |
 
-## Reference
+## Reach
 
-| Page | Lists | Source |
-| --- | --- | --- |
-| [Glossary](reference/glossary.md) | The fixed vocabulary, one word one meaning | written |
-| [Manifest](reference/manifest.md) | Every key of a `manifest.yaml` | the chart's schema |
-| [Names](reference/names.md) | Every naming pattern with a worked example | `names.yaml` |
-| [Hosts](reference/hosts.md) | Every hostname, its zone, its unit | the manifests and the policy |
-| [k3s controls](reference/k3s-controls.md) | CIS controls and exceptions on the single node | Node and policy specs |
-| [Policy](reference/policy.md) | What each application is granted | `policy/` |
-| [Services](reference/services.md) | What runs, by capability | the manifests |
-| [Secrets](reference/secrets.md) | Every secret, where it lives, who reads it | the manifests and the deploy list |
-| [Versions](reference/versions.md) | Every pinned tool | `versions.yaml` |
-| [Alert catalogue](reference/alerts.md) | Every rule and check, with its why | the rules, the Records, the unit READMEs |
-| [Objectives](reference/slo.md) | The public journeys and their request budgets | written |
-| [Records](reference/records.md) | The Record: its shape, its writer, its readers | written |
-| [Deploy contract](reference/deploy-contract.md) | What an application's repository owes and receives | written |
-| [Dockerfile](reference/dockerfile.md) | The image an application ships | written |
-| [CI](reference/ci.md) | The workflows and what triggers each | written |
-| [External pairs](reference/external-pairs.md) | The few facts half outside the repository | written |
+*Who can talk to what?*
 
-Generated pages are rewritten by `make generate` and
-`make generate`, and `make check` fails when one is behind its
-source.
+| | |
+| --- | --- |
+| **Understand** | [Networking](concepts/networking.md): the two ways in · [Connections](concepts/connections.md): flows by consent · [Gateways](concepts/gateways.md): the doors to models and tools |
+| **Do** | [Expose an MCP server](guides/expose-an-mcp.md) · [Rename a host](guides/rename-a-host.md) · [Check the edge](guides/check-the-edge.md) |
+| **Look up** | [Policy](reference/policy.md): what the platform grants |
+| **Decided in** | [The tunnel](decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md) · [The tailnet gate](decisions/003-traefiks-service-is-the-tailnet-gate.md) · [Default deny](decisions/011-every-namespace-is-default-deny.md) · [Two-sided consent](decisions/034-a-flow-exists-when-both-sides-consent.md) · [One MCP door](decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md) |
 
-## Decisions
+## Protect
 
-The records are in [decisions/](decisions/), numbered in the order they were
-taken, beside their mold. A record states what holds today and is revised in
-place with a dated line; one that was replaced says by which.
+*What must never leak, and what must never be lost?*
+
+| | |
+| --- | --- |
+| **Understand** | [Security](concepts/security.md): every gate, its proof, its limits · [Secrets](concepts/secrets.md): who can read what · [Data](concepts/data.md): where the bytes are and how they survive |
+| **Do** | [Back up and restore](guides/back-up-and-restore.md) · [Rotate a credential](guides/rotate-a-credential.md) · [Upgrade a datastore](guides/upgrade-a-datastore.md) · [Emergency access](guides/emergency-access.md) |
+| **Look up** | [Secrets](reference/secrets.md): every key and its reader · [Outside the repository](reference/outside.md): what is set in a console · [k3s controls](reference/k3s-controls.md): the CIS assessment |
+| **Decided in** | [No public inbound path](decisions/006-the-host-has-no-public-inbound-path.md) · [Nightly exports](decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md) · [The Infisical tree](decisions/036-the-infisical-tree-mirrors-the-repository.md) · [What an application may write](decisions/039-an-application-writes-only-what-its-own-manifest-renders.md) · [One identity, a risk accepted](decisions/049-one-infisical-identity-reads-the-whole-tree.md) |
+
+## Change
+
+*How does a change reach production?*
+
+| | |
+| --- | --- |
+| **Understand** | [Delivery](concepts/delivery.md): the two roads · [The boundary](concepts/boundary.md): what the platform may know of an application · [Sharing](concepts/sharing.md): where a shared fact goes |
+| **Do** | [Develop](guides/develop.md) · [Test](guides/test.md) · [Release](guides/release.md) · [Run a migration window](guides/run-a-migration-window.md) |
+| **Look up** | [Deploy contract](reference/deploy-contract.md): what an application owes and gets · [CI](reference/ci.md): every workflow · [CI runners](reference/ci-runners.md): private job capacity · [Versions](reference/versions.md): every pin |
+| **Decided in** | [One helmfile](decisions/009-one-helmfile-declares-every-platform-release.md) · [Deploying by identity](decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md) · [The rehearsal](decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md) · [Grants and Records](decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md) · [Six families of files](decisions/043-sharing.md) |
+
+## Observe
+
+*How do we know it works?*
+
+| | |
+| --- | --- |
+| **Understand** | [Telemetry](concepts/telemetry.md): the path of a signal · [Health](concepts/health.md): what healthy means and who checks · [Alerting](concepts/alerting.md): what deserves a message |
+| **Do** | [Respond to an alert](guides/respond-to-an-alert.md) · [Operate](guides/operate.md) · [Add a check](guides/add-a-check.md) · [Add an alert](guides/add-an-alert.md) · [Connect alert monitors](guides/connect-alert-monitors.md) |
+| **Look up** | [Alerts](reference/alerts.md): the catalogue · [Records](reference/records.md): what a unit publishes · [Objectives](reference/slo.md): the public request budgets |
+| **Decided in** | [The VictoriaMetrics family](decisions/005-telemetry-runs-on-the-victoriametrics-family.md) · [One audience per dashboard](decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md) · [One prober](decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md) · [Only what calls for action](decisions/044-only-actionable-service-failures-notify.md) |
+
+## Work in progress
+
+Open work, owners and deadlines live in the private Infrastructure project in
+Kaneo, never here. The manual describes what is true today.

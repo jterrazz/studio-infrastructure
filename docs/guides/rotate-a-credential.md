@@ -4,9 +4,7 @@ How to replace a secret without an outage, and the two traps that make a
 rotation look done when it is not. Where each secret lives and who reads it
 is [the secrets reference](../reference/secrets.md).
 
-> **For:** the founder, who owns every credential, and an operator helping without seeing a value.
-> **Before:** [Secrets](../concepts/secrets.md).
-> **Next:** [Operate](operate.md).
+> Before: [Secrets](../concepts/secrets.md). Next: [Operate](operate.md).
 
 ## When to use this
 
@@ -14,25 +12,11 @@ A credential leaked, expired, or reached its rotation date. An agent never
 reads a secret's value: it compares hashes, checks key names and runs the
 gestures; the founder creates and stores the value.
 
-## How a secret travels
+## Which gesture it needs
 
-Knowing the path tells you which gesture a rotation needs.
-
-```mermaid
-flowchart LR
-  I[("Infisical")]
-  I -->|"operator, every 5 min"| S["Secret &lt;unit&gt;-secrets"]
-  S -->|"env, read at start"| P["Pod"]
-  I -->|"fetched once per deploy"| A["Ansible"]
-  A --> B["Secrets no operator can provide<br/>(cloudflare-api-token, registry-auth)"]
-```
-
-- **A secret a unit reads** is synced by the Infisical operator from the
-  unit's own folder. A pod reads it as environment at start, so a new value
-  needs a rollout restart.
-- **A secret the deploy reads** is fetched once by the play's first role
-  ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)),
-  so a new value needs a platform deploy.
+A pod reads a secret when it starts, so a new value needs a **restart**. The
+deploy reads its own once per run, so a new value needs a **platform deploy**
+([the three ways](../concepts/secrets.md#three-ways-a-secret-travels)).
 
 ## 1. Rotate by kind
 
@@ -50,34 +34,24 @@ flowchart LR
 
 ### Cloudflare account tokens
 
-All five API tokens belong to the Cloudflare account. Store them in the
-`studio-infrastructure` project in Infisical, environment `prod`.
-
-| Account token | Folder | Key | Use |
-| --- | --- | --- | --- |
-| `studio-mcp` | `/services/ai/agentgateway` | `CLOUDFLARE_MCP_TOKEN` | The gateway reads zones |
-| `studio-tunnel` | `/services/networking/cloudflared` | `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | Ansible edits the tunnel configuration |
-| `studio-security` | `/host` | `CLOUDFLARE_SECURITY_TOKEN` | Edge security rules |
-| `studio-dns` | `/services/networking/external-dns` | `CLOUDFLARE_RECORDS_TOKEN` | external-dns and Ansible maintain DNS records |
-| `studio-certificates` | `/services/networking/cert-manager` | `CLOUDFLARE_DNS01_TOKEN` | cert-manager solves DNS-01 challenges |
-
-Both DNS tokens grant DNS Edit and Zone Read on all zones. They rotate
-independently. The cloudflared connector has its own credential.
-Before revoking a previous token, check that the replacement returns
-`active` from `GET /accounts/{id}/tokens/verify` and prove its consumer works.
+The five tokens, their rights and their folders are listed in [Outside the
+repository](../reference/outside.md#cloudflare). The two DNS tokens rotate
+independently. Before revoking a previous token, check that the replacement
+returns `active` from `GET /accounts/{id}/tokens/verify` and prove its consumer
+works.
 
 ### Tunnel administration
 
 Keep the connector token in cloudflared's folder. The controller reads
 `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID` and
-`CLOUDFLARE_TUNNEL_ADMIN_TOKEN` from `/services/networking/cloudflared`. It writes the alias with
-`studio-dns` and reconciles the catch-all with `studio-tunnel`.
-Check public and private routes after rotating either token.
+`CLOUDFLARE_TUNNEL_ADMIN_TOKEN` from `/services/networking/cloudflared`. It
+writes the alias with `studio-dns` and reconciles the catch-all with
+`studio-tunnel`. Check public and private routes after rotating either token.
 
 ### Credentials kept in a console
 
 The founder manages each credential. Check replacement scopes in
-[Outside the repository](../concepts/outside.md).
+[Outside the repository](../reference/outside.md).
 
 | What | Where it is made | Then |
 | --- | --- | --- |
@@ -136,7 +110,8 @@ while both accounts are live, and only then.
 ## Prove it
 
 - `kubectl get infisicalsecret -A`: every resource `Ready`.
-- `make test VANTAGE=auto` green, and the unit that reads the secret passes its checks.
+- `make test VANTAGE=auto` green, and the unit that reads the secret passes its
+  checks.
 - For the registry: an application's Deploy pushes and the node pulls
   (`kubectl get pod -A | grep ImagePull` is empty).
 - The old credential is revoked at its issuer, not only removed here.

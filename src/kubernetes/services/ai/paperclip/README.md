@@ -1,6 +1,6 @@
 # Paperclip
 
-The control plane the founder runs his AI agents from ([paperclip.ing](https://paperclip.ing),
+The control plane the founder runs their AI agents from ([paperclip.ing](https://paperclip.ing),
 MIT): one place that holds the agents' company, their tasks, their schedules and their
 credentials. It is for whoever asks where the agents live and how they reach a machine.
 Private on the tailnet at `https://paperclip.internal.jterrazz.com`, in its
@@ -149,7 +149,7 @@ export GH_CONFIG_DIR=/Users/jterrazz.ops/.config/gh
 `gh` has the founder's full access for now; a narrower token is a later step. Each run
 prints `/proc/self/oom_score_adj: No such file or directory`, a Linux-only path in
 Paperclip's shell prefix, harmless on macOS. Keep the current environment
-host until the [deferred rename](../../../../../docs/concepts/names.md#names-outside-the-tree)
+host until the [deferred rename](../../../../../docs/concepts/names.md#two-roots-for-data)
 has been verified.
 
 ### Working on the instance from outside
@@ -193,7 +193,7 @@ kubectl exec -n ai-paperclip deploy/paperclip -- curl -fsS http://127.0.0.1:3100
 
 ## Alerts
 
-An internal tool: its only users are the founder and his agents, so nothing here is
+An internal tool: its only users are the founder and their agents, so nothing here is
 critical. Leave pending approvals alone while responding.
 
 ### api-healthy

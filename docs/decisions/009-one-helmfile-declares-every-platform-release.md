@@ -1,21 +1,7 @@
-# ADR-009: One helmfile declares every platform release, applied in three passes
+# ADR-009: One helmfile declares every platform release, applied in four passes
 
 **Status:** Accepted
 **Date:** 2026-08-30
-Revised 2026-12-18. The tool pins live in `versions.yaml`; a service's namespace is `<capability>-<service>`, the host unit is derived beside the services, the namespaces come from the tree and `policy/cluster.yaml`, and the helmfile reads no secret from the environment.
-Revised 2026-12-17. A human or agent now updates chart pins directly in each manifest.
-
-Written 2026-10-24 from the comments in `src/kubernetes/helmfile.yaml.gotmpl`,
-`src/ansible/roles/platform/` and `group_vars` (commit 4b69385, and the Helm 4
-move of 2026-09-19) that this record replaces.
-
-Revised 2026-10-25: the passes are selected by `pass: operators | claims`, no
-longer `tier:`, which names the namespace label alone. Later that day a
-`pass: cluster` went first: the `cluster` release owns the namespaces, and the
-bootstrap Secrets need them to exist on a repave.
-Revised 2026-12-15: the helmfile derives every release from the folders
-`services/<capability>/<service>/manifest.yaml` and names none; the `claims`
-pass applies the `<service>-manifest` releases ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 
 ## Context
 
@@ -88,3 +74,21 @@ fact; it applies the file on the node, and `make diff-live` reads it from the Ma
   `needs:` fails before a deploy rather than halfway through one.
 - `deploy.yaml` runs the same play, so it never assumes the host
   layer ran in the same invocation.
+
+## Revisions
+
+Revised 2026-12-18. The tool pins live in `versions.yaml`; a service's namespace is `<capability>-<service>`, the host unit is derived beside the services, the namespaces come from the tree and `policy/cluster.yaml`, and the helmfile reads no secret from the environment.
+
+Revised 2026-12-17. A human or agent now updates chart pins directly in each manifest.
+
+Revised 2026-10-25: the passes are selected by `pass: operators | claims`, no
+longer `tier:`, which names the namespace label alone. Later that day a
+`pass: cluster` went first: the `cluster` release owns the namespaces, and the
+bootstrap Secrets need them to exist on a repave.
+Revised 2026-12-15: the helmfile derives every release from the folders
+`services/<capability>/<service>/manifest.yaml` and names none; the `claims`
+pass applies the `<service>-manifest` releases ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
+Written 2026-10-24 from the comments in `src/kubernetes/helmfile.yaml.gotmpl`,
+`src/ansible/roles/platform/` and `group_vars` (commit 4b69385, and the Helm 4
+move of 2026-09-19) that this record replaces.

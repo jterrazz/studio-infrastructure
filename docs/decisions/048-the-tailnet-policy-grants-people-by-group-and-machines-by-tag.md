@@ -3,13 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-18
 
-Accepted by the owner on 2026-12-18.
-
-Revised 2026-12-18 for the transition to a narrower environment credential.
-
-Written 2026-12-18 from the tailnet policy the founder saved on 2026-12-18
-and from the trust credentials CI joins with.
-
 ## Context
 
 Every CI job that joined the tailnet carried `tag:ci`, which reaches the
@@ -49,3 +42,12 @@ the least constrained job.
   to `studio-ci-deploy`. The client ID and audience stayed the same.
 - Restoring the policy needs the private login and device addresses
   omitted from the public record.
+
+## Revisions
+
+Revised 2026-12-18 for the transition to a narrower environment credential.
+
+Accepted by the owner on 2026-12-18.
+
+Written 2026-12-18 from the tailnet policy the founder saved on 2026-12-18
+and from the trust credentials CI joins with.

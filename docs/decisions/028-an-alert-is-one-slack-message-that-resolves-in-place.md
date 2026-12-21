@@ -3,8 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
-Revised 2026-12-16: the Infisical folders follow the tree, the relay's namespace is `studio-alerts-prod`, and ADR-044 defines severity and independent monitoring.
-
 ## Context
 
 Grafana sent alerts to Slack through an incoming webhook with its default
@@ -57,3 +55,7 @@ every link it sent pointed at `http://localhost:3000`.
   relay needs monitoring from outside the cluster.
 - The relay's message format is its repository's to change; this record fixes
   only what each element is for.
+
+## Revisions
+
+Revised 2026-12-16: the Infisical folders follow the tree, the relay's namespace is `studio-alerts-prod`, and ADR-044 defines severity and independent monitoring.

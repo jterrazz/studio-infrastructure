@@ -1,137 +1,116 @@
 # Networking
 
-There are two ways into the cluster and neither is an open port. The public
-reaches three products through a tunnel the cluster dials out. Everything
-else (the consoles, staging, the API server, ssh) is reachable from the
-tailnet alone. This page follows both paths and explains who owns each DNS
-record and each certificate.
+There are two ways into the cluster, and neither is an open port. The public
+arrives through a tunnel the cluster dials out. Everyone else comes over a
+private network, the tailnet.
 
-> **For:** anyone exposing a unit or debugging a request that does not
-> arrive. **Before:** [Architecture](architecture.md). **Next:**
-> [Connections](connections.md) for flows inside the cluster,
-> [Security](security.md) for the gates, [Hosts](../reference/hosts.md) for
-> the list.
+> **Reach** · **Networking** · [Connections](connections.md) ·
+> [Gateways](gateways.md)
 
-## Why it exists in this form
+## Why no open port
 
-The node sits behind a home connection, on a Mac. Opening a port on a router
-would publish that address and make the Mac an internet-facing server. The
-two paths avoid it completely: the node has no public inbound path at all
+The machine sits behind a home connection. Opening a port would publish that
+address and make a Mac an internet-facing server. With no inbound path at all,
+there is no firewall rule to get wrong
 ([ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md)).
 
 ## The two paths
 
 ```mermaid
 flowchart LR
-  visitor(["Visitor"]) --> edge["Cloudflare edge<br/>TLS ends here"]
+  visitor(["Visitor"]) --> edge["Cloudflare edge<br/>filters, ends TLS"]
   edge == "tunnel" ==> cfd["cloudflared"]
-  cfd --> tun["Traefik :tunnel"]
+  cfd --> tun["Traefik<br/>entrypoint: tunnel"]
+  tun --> pub["Public routes"]
 
-  peer(["Tailnet peer:<br/>founder, agent, CI"]) --> lb["Traefik LoadBalancer<br/>admits 100.64.0.0/10"]
-  lb --> web["Traefik :websecure<br/>wildcard certificate"]
-
-  tun --> pub["public routes"]
-  web --> priv["private routes"]
+  peer(["Founder, agent, CI<br/>on the tailnet"]) --> web["Traefik<br/>entrypoint: websecure"]
+  web --> priv["Private routes"]
 ```
 
-**The public path.** `cloudflared` runs in the cluster and keeps an outbound
-connection to the Cloudflare edge. A visitor's request ends its TLS at the
-edge, travels down the tunnel, and enters Traefik on an entrypoint named
-`tunnel` that only cloudflared's pods may reach
+**Public.** `cloudflared`, a pod, keeps a connection open to Cloudflare from the
+inside. Requests come down it and enter Traefik on an entrypoint only
+`cloudflared` can reach
 ([ADR-002](../decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md)).
 
-**The private path.** A tailnet peer resolves a private hostname to the
-node's tailnet address and reaches Traefik's `websecure` entrypoint. Traefik's
-Service admits the tailnet's address range and nothing else, and the node's
-firewall drops the rest
+**Private.** A device on the tailnet resolves a private hostname to the node's
+tailnet address and enters Traefik on the other entrypoint, which admits the
+tailnet's address range alone
 ([ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md)).
 
-**The split is the boundary.** A route is on one entrypoint or the other,
-chosen by one word in the unit's manifest: `to: [internet]` or
-`to: [tailnet]`. The tunnel cannot reach `websecure`, and the tailnet range
-cannot reach `tunnel`. A private route cannot leak by a DNS mistake, because
-the entrypoint it sits on is unreachable from the edge.
+**The split is the boundary.** One word in a unit's manifest picks the side:
+`to: [internet]` or `to: [tailnet]`. Neither path can reach the other's
+entrypoint, so a DNS mistake cannot publish a private route.
 
 ## Zones
 
-| Zone | Example | Reachable from | Certificate |
-| --- | --- | --- | --- |
-| public | `sig.news`, `jterrazz.com`, `health.jterrazz.com` | the internet | Cloudflare's, at the edge |
-| `internal.jterrazz.com` | `grafana.internal.jterrazz.com` | the tailnet | one wildcard, issued here |
-| `staging.jterrazz.com` | `signews.staging.jterrazz.com` | the tailnet | one wildcard, issued here |
+| Zone | Reachable from | Certificate |
+| --- | --- | --- |
+| `*.internal.jterrazz.com` | the tailnet | one wildcard, issued here |
+| `*.staging.jterrazz.com` | the tailnet | one wildcard, issued here |
+| any other host | the internet | Cloudflare's, at the edge |
 
-The staging wildcard points at the tailnet. The route still needs
-`to: [tailnet]`. Inspect its entrypoint before deploying. A DNS suffix
-alone cannot enforce privacy.
+A name alone protects nothing. A staging host exposed `to: [internet]` would sit
+on the public entrance, with only the edge's rule left to stop it. The
+platform's tests look for exactly that.
 
-## DNS has three owners
+## Who writes each DNS record
 
-Each record has exactly one writer, so nobody has to wonder who will
-overwrite a manual edit.
+Each record has one writer, so nobody wonders who will overwrite an edit.
 
-```mermaid
-flowchart TB
-  route["A unit's public route"] --> extdns["external-dns"]
-  extdns --> cname["CNAME host -> tunnel.jterrazz.com<br/>proxied"]
+| Record | Writer | When |
+| --- | --- | --- |
+| a public host | external-dns, from the unit's route | seconds after the route exists |
+| the two private wildcards, the tunnel's alias | Ansible | every platform deploy |
+| certificate challenges | cert-manager | at each issue or renewal |
 
-  ansible["Ansible, role cloudflare"] --> wild["*.internal, *.staging -> the node's tailnet name"]
-  ansible --> alias["tunnel -> the tunnel's own address"]
+A new private host therefore needs no DNS change: the wildcard already covers
+it. A removed public host does need one, because external-dns never deletes a
+record: a controller that can delete could empty a zone on one bad render
+([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
 
-  cm["cert-manager"] --> acme["_acme-challenge records"]
-```
+Inside the cluster, CoreDNS answers both private zones itself, by pattern
+([ADR-012](../decisions/012-private-hostnames-are-wildcard-zones.md)).
 
-- **external-dns** publishes a public host the moment its route exists, but
-  leaves the record behind when the route is removed
-  ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
-- **Ansible** writes the three records no unit owns: the two private
-  wildcards and the tunnel's alias
-  ([ADR-012](../decisions/012-private-hostnames-are-wildcard-zones.md)).
-- **cert-manager** writes the temporary records that prove ownership of the
-  two private zones.
+## What the edge filters
 
-Inside the cluster, pods cannot follow the private wildcard out to the
-tailnet's DNS. CoreDNS answers both private zones itself with the node's
-tailnet address, by pattern, so no hostname is listed anywhere.
+Cloudflare sees a public request before the cluster does. Three rules apply
+there, from one file, `src/kubernetes/policy/cloudflare.yaml`:
+
+- a request for a private hostname sent to a public address is blocked;
+- a burst from one address is rate limited, counted per Cloudflare location,
+  pages and assets included. Clients behind a shared address
+  share the allowance;
+- an account-wide allow list may bypass both, so any entry absent from the
+  file is removed.
+
+Each platform deploy rewrites these rules. An edit made in the console
+disappears at the next one. Cloudflare's default protection is left alone.
 
 ## Certificates
 
-Two wildcard certificates cover the private routes: one wildcard per private zone, issued by Let's
-Encrypt over DNS-01 and served by Traefik to every private route
-([ADR-001](../decisions/001-certificates-are-issued-over-dns-01.md)). DNS-01
-is the only challenge that works for a host the internet cannot reach. Public
-routes have none here: their TLS ends at Cloudflare's edge.
+The two wildcards are issued by Let's Encrypt over DNS, the only challenge
+that works for a host the internet cannot reach
+([ADR-001](../decisions/001-certificates-are-issued-over-dns-01.md)).
 
 ## What was rejected
 
-- **A public IP with a firewall.** One mistake in a rule exposes everything;
-  with no inbound path there is no rule to get wrong.
-- **One certificate per host.** It published every private hostname in the
-  certificate transparency logs and left a gap while each one issued.
-- **Per-service DNS records for private hosts.** A wildcard per zone means a
-  new private host needs no DNS change at all.
-- **TLS between the tunnel and Traefik.** The tunnel's own connection is
-  already encrypted, and a certificate on that last hop inside the cluster was
-  checked by nobody.
+- **A public address behind a firewall.** One wrong rule exposes everything.
+- **One certificate per host.** It published every private hostname in public
+  certificate logs.
+- **TLS between the tunnel and Traefik.** That hop is inside the cluster, and
+  nothing checked the certificate.
 
 ## What can go wrong
 
 | Symptom | Likely cause |
 | --- | --- |
-| A public site answers 530 or 502 | the tunnel is down, or the node is; `cloudflared`'s check is the first to say |
+| Public sites answer 530 or 502 | the tunnel or the machine is down |
 | A new public host does not resolve | its route does not exist yet, or external-dns cannot reach Cloudflare |
-| A private host is unreachable from a laptop | the laptop is not on the tailnet, or its tailnet DNS is off |
-| A private host shows a certificate error | the wildcard was not renewed; the `host-certificate-expiring` rule fires first |
-| Pods fail to resolve public names | an upstream resolver refuses the cluster ([The node](node.md)) |
-
-A renamed hostname is a special case with its own procedure, because clients
-outside the cluster hold the old name:
-[Rename a host](../guides/rename-a-host.md).
+| A private host is unreachable from a laptop | the laptop is off the tailnet, or its tailnet DNS is off |
+| Pods fail to resolve public names | an upstream resolver refuses the cluster ([Operate](../guides/operate.md#dns-on-the-node)) |
 
 ## Where it lives
 
-- The four services: the READMEs under
-  `src/kubernetes/services/networking/`.
-- The records Ansible owns and the resolvers:
-  `src/ansible/inventories/group_vars/all/dns.yml`.
-- The proof, from two vantages (a tailnet runner and a plain internet
-  runner): `specs/specs/api/`, explained in [Test](../guides/test.md).
+The four tools are under `src/kubernetes/services/networking/`. The proof is
+`specs/specs/api/`, run once from the tailnet and once from the internet.
+To change an edge rule: [Check the edge](../guides/check-the-edge.md).

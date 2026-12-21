@@ -4,9 +4,6 @@ The fixed vocabulary of this repository: one word, one meaning. For a reader
 who meets a term in a page, a manifest or a commit and wants its exact sense.
 Each entry links to the page that explains it.
 
-The first table is the part people confuse most. These words were used
-loosely before the 2026-12 restructure and are now held to one sense each.
-
 ## Levels and places
 
 | Word | The one meaning | Not to be used for |
@@ -19,11 +16,13 @@ loosely before the 2026-12 restructure and are now held to one sense each.
 | **unit** | one folder, one `manifest.yaml`, one identity: a `Host`, a `Service` or an `Application` ([Units](../concepts/units.md)) | a pod or a workload |
 | **service** | a unit that runs a third-party tool, in this repository | a Kubernetes Service; write Service of Kubernetes when that is meant |
 | **application** | a unit that runs the founder's code, in its own repository | "app" in a key, a file name or a policy |
-| **capability** | the folder above a service, which names its namespace and secrets folder: `networking`, `secrets`, `registry`, `telemetry`, `analytics`, `workspace`, `ai` | the name a consumer asks for; that is a contract |
+| **capability** | the folder above a service, which names its namespace and secrets folder: `networking`, `secrets`, `registry`, `telemetry`, `agents`, `analytics`, `workspace`, `ai` ([Architecture](../concepts/architecture.md#what-runs)) | the name a consumer asks for; that is a contract |
 | **contract** | what a consumer asks for by name and a provider answers: `cli-proxy-api`, `telemetry`; also any shape two parties must read alike ([Sharing](../concepts/sharing.md)) | the software that provides it |
 | **instance** | an application in one environment: `signews-api-prod` | |
 | **environment** | `prod` or `staging`, a closed list ([Policy](policy.md)) | |
-| **hostname** | a DNS name a route answers at ([Hosts](hosts.md)) | |
+| **hostname** | a DNS name a route answers at ([Names and hosts](names.md#hosts)) | |
+| **agent** | an AI agent. The `agents` capability is the exception: it holds node agents, which read the machine | |
+| **founder** | the one person who owns and runs the studio | |
 
 ## The contract between units
 
@@ -39,7 +38,7 @@ loosely before the 2026-12 restructure and are now held to one sense each.
 | **catalog** | the Records of every Service, frozen in the published chart so a render needs no cluster |
 | **context** | what the deployer hands the chart beside the manifest: environment, image digest, files |
 | **probe** | the kubelet's question about a container: restart it, send it traffic ([Health](../concepts/health.md)) |
-| **check** | the prober's question about a unit: should someone be told. `service` when the unit is down without it, `detail` when it explains why |
+| **check** | the prober's question about a unit: should someone be told. `service` when the unit is down without it, `detail` when it explains why. Both notify |
 | **rule** | a Grafana alert rule, a file of a unit's `telemetry/alerts/` ([Alerting](../concepts/alerting.md)) |
 | **verdict** | the public answer of `health.jterrazz.com/healthz`: every critical service check holds, on fresh data |
 

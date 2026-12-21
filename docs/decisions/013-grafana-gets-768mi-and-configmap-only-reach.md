@@ -3,12 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-09-19
 
-Revised 2026-12-18 for the Grafana namespace and the relay contact point.
-
-Written 2026-10-24 from the comments in `src/kubernetes/services/grafana/`
-(commit d91f722 for the memory limit, a43327c for the RBAC) that this record
-replaces.
-
 ## Context
 
 Grafana kept falling into a recurring "spiral": pegged at its CPU cap,
@@ -71,3 +65,11 @@ Two neighbouring facts were found the same way:
   2026-10-24. The upgrade test now catches that class before the real cluster.
 - Grafana installs the VictoriaLogs plugin at every pod start, so it keeps
   egress to grafana.com.
+
+## Revisions
+
+Revised 2026-12-18 for the Grafana namespace and the relay contact point.
+
+Written 2026-10-24 from the comments in `src/kubernetes/services/grafana/`
+(commit d91f722 for the memory limit, a43327c for the RBAC) that this record
+replaces.

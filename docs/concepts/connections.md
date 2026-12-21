@@ -1,172 +1,116 @@
 # Connections
 
-Who may talk to whom is declared in two manifests, never one. The provider
-says who it serves, the consumer says what it depends on, and a flow exists
-only when both agree. This page explains that rule, the words it uses, and
-how a manifest rendered on a laptop knows what the cluster offers.
+A flow between two units exists only when both declare it. The provider says
+whom it serves, the consumer says what it uses, and everything else is closed.
 
-> **For:** anyone opening a flow between two units or exposing a route.
-> **Before:** [Units](units.md), [Networking](networking.md). **Next:**
-> [the manifest reference](../reference/manifest.md#connections),
-> [Security](security.md).
+> **Reach** · [Networking](networking.md) · **Connections** ·
+> [Gateways](gateways.md)
 
-## Why it exists
+## Why two signatures
 
-Several stores here authenticate nothing by design: VictoriaMetrics,
-VictoriaLogs, ClickHouse, Redis. The model gateway takes no client key. For
+Several stores here check no password by design: VictoriaMetrics,
+VictoriaLogs, ClickHouse, Redis. The model gateway takes no key either. For
 them the network is the only boundary, and a boundary the caller can open for
-itself is none. So every namespace denies everything by default
-([ADR-011](../decisions/011-every-namespace-is-default-deny.md)), and a flow
-needs two signatures
+itself is not one. So every namespace refuses everything by default, and a
+flow needs both ends
 ([ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md)).
 
-The second benefit is documentation that cannot lie. The `consumes` list describes declared dependencies. DNS, traffic
-inside a unit and probes also have rules. A policy filters ports, so two
-paths sharing a listener need their own HTTP controls. studio-os draws the estate from it.
+It also gives documentation that cannot lie: Studio OS draws the map of the
+estate from these declarations.
 
-## How consent works
-
-A unit's `connections` has two halves.
-
-- **`exposes`**: what it offers. Each entry has a `name`, a `kind` (`http`,
-  `mcp`, `tcp`) and `to`, the list of who may reach it.
-- **`consumes`**: what it uses, by name.
-
-```mermaid
-sequenceDiagram
-  participant P as Provider manifest
-  participant C as Chart
-  participant K as Consumer manifest
-
-  P->>C: exposes mcp, to agentgateway
-  K->>C: consumes openknowledge
-  Note over C: both name each other
-
-  C-->>P: ingress policy half on the provider's pods
-  C-->>K: egress policy half on the consumer's pods
-```
-
-The chart renders the ingress half of the network policy on the provider and
-the egress half on the consumer. Neither side can open a flow alone. For a
-catalogued Service, an unapproved consumer fails its render at review time
-instead of timing out in production.
+## How it reads
 
 ```yaml
-# openknowledge: the editor is the tailnet's, the MCP server the gateway's alone
+# openknowledge: the site is for the tailnet, its MCP server for the gateway alone
 connections:
   exposes:
     - { name: web, kind: http, host: openknowledge.internal.jterrazz.com, to: [tailnet] }
     - { name: mcp, kind: mcp, path: /mcp, to: [agentgateway] }
 ---
-# agentgateway: the other signature of the second flow
+# agentgateway: the second signature
 connections:
   consumes: [openknowledge]
 ```
 
+```mermaid
+flowchart LR
+  P["Provider<br/>exposes, to: consumer"] --> I["opens its own<br/>incoming side"]
+  C["Consumer<br/>consumes: provider"] --> E["opens its own<br/>outgoing side"]
+  I --> F{{"Both: the flow exists"}}
+  E --> F
+```
+
+A consumer that a service does not admit fails at review, when its manifest is
+rendered, rather than timing out in production.
+
 ## The words
 
-What a provider may write in `to`:
-
-| Word | Means |
+| In `to`, who may reach me | Means |
 | --- | --- |
-| `internet` | the tunnel entrypoint, and a public DNS record |
-| `tailnet` | the private entrypoint |
-| `applications` | every application namespace (the telemetry collector's intake) |
-| `apiserver` | the Kubernetes API server (a webhook) |
-| a unit's name | that unit's pods |
+| `internet` | the public, through the tunnel |
+| `tailnet` | devices on the private network |
+| `applications` | every application |
+| `apiserver` | the Kubernetes API, for a webhook |
+| a unit's name | that unit |
 
-What a consumer may write in `consumes`:
+| In `consumes`, what I use | Means |
+| --- | --- |
+| a service's name | that service |
+| a contract: `telemetry`, `cli-proxy-api` | its provider, and the variables it injects |
+| `{ application: <name> }` | an application |
+| `internet` | any public address, private ranges excluded |
+| `records`, `checked-units` | a right the platform grants by name ([The boundary](boundary.md)) |
+| `apiserver`, `anywhere`, an address | for services only |
 
-| Word | Means | Who may write it |
-| --- | --- | --- |
-| a service's name | that service, resolved through the catalog | anyone |
-| a contract, such as `telemetry` or `cli-proxy-api` | its provider, plus the variables it injects | anyone |
-| `{ application: <name> }` | an application, which no catalog lists | anyone |
-| `internet` | the public internet, private ranges excluded | anyone |
-| `records`, `checked-units` | a grant of the platform ([The boundary](boundary.md)) | the applications the policy names |
-| `apiserver`, `anywhere`, an address | the API server, any address, one address and its ports | a service only |
+**A contract injects its own address.** `consumes: [telemetry]` opens the flow
+to the collector and sets `OTEL_EXPORTER_OTLP_ENDPOINT`. An application never
+writes a cluster hostname, so a renamed service does not break it.
 
-## Contracts inject their own address
-
-An `exposes` entry that carries a `capability` block becomes a named contract
-others consume. Writing `consumes: [telemetry]` gives a workload
-`OTEL_EXPORTER_OTLP_ENDPOINT` and egress to the collector. Writing
-`consumes: [cli-proxy-api]` gives `OPENAI_BASE_URL`, `OPENAI_API_KEY` and
-egress to the [model gateway](gateways.md#the-model-gateway). The chart resolves the contract named by the application
-([Names](names.md)).
+**A route needs a third signature.** An application asks for a hostname in its
+manifest, and the platform grants it in `policy/applications.yaml`. Without
+that grant, one application could answer for another's name.
 
 ## The catalog
 
-A manifest is rendered in many places that cannot see the cluster: a unit
-test, `make diff`, an application's own CI. Yet resolving
-`consumes: [openknowledge]` needs that service's namespace, labels and ports.
+Rendering `consumes: [openknowledge]` requires that service's namespace, labels
+and port. A test, `make diff` or an application's CI cannot ask the cluster.
+So `make generate` writes the Record of every service into the chart: the
+catalog. Every render, anywhere, sees the same thing.
 
-The answer is the catalog: the Record of every service, generated from the
-tree into the chart (`files/generated/catalog.yaml`) by `make generate`, and
-refused by `make check` when stale. Every renderer sees exactly what a deploy
-sees. The price is latency: a change to what a service exposes reaches an
-application only at the chart version it pins.
+| | Catalog | Records |
+| --- | --- | --- |
+| Holds | every service | every unit, applications included |
+| Lives | in a chart version, frozen | in the cluster, live |
+| Read by | whoever renders a manifest | the prober, Studio OS |
 
-```mermaid
-flowchart LR
-  tree["service manifests"] -- "make generate" --> catalog["catalog.yaml<br/>in the chart"]
-  catalog --> render["any render:<br/>tests, render-diff, app CI, deploy"]
-  tree -- "deploy" --> records["Records in the cluster"]
-  records --> readers["prober, studio-os"]
-```
+The cost is delay: an application sees a changed service only when it moves to
+a newer chart.
 
-The catalog and the Records have the same shape and different readers: the
-catalog is frozen with a chart version for offline renders, the Records are
-live for what runs.
+## Good to know
 
-## Routes
-
-An `http` or `mcp` entry with a `host` is a Traefik route, and its `to` picks
-the entrypoint. Options shape it: `path`, `stripPrefix`, `redirectTo`,
-`except` (a prefix left off the route, so what listens there is reachable in
-the cluster alone). A host under a private zone uses that zone's wildcard
-certificate; a public host gets its DNS record from the route itself.
-
-An application's host must also be granted to it by the platform, in
-`src/kubernetes/policy/applications.yaml`. Consent again: the application
-asks for a route, the platform grants the name, and nothing else stops one
-application from answering for another's hostname.
-
-## Inside a namespace
-
-Two units in the same capability do not reach each other unless
-one exposes to the other. The workloads of one unit do. Ports are pod ports
-everywhere: the cluster's network plugin judges a policy after address
-translation, so the Service, the route and the policy all carry the number
-the container listens on.
-
-A scrape is consent too. `scrape: /metrics` on an entry whose `to` names
-`victoria-metrics` annotates the pods that VictoriaMetrics then discovers.
+- Workloads of one unit reach each other. Two units never do without consent,
+  even in the same capability.
+- Ports are always the port the container listens on: the network plugin
+  judges a packet after address translation.
+- A policy filters ports, not paths. Two paths on one port need their own
+  control in HTTP.
+- Being scraped for metrics is consent too: `scrape: /metrics` on an entry
+  whose `to` names `victoria-metrics`.
 
 ## What was rejected
 
-- **One-sided policies**, written by the consumer or by a central file. The
-  first lets a caller grant itself access; the second is a list of units in a
-  mechanism, which rule 7 of [Principles](principles.md) forbids.
-- **Resolving against the live cluster** with Helm's `lookup`: invisible to
-  every offline render.
-- **Addresses in application manifests.** A hostname in a manifest breaks at
-  the first rename; a contract word does not.
+- **Policies written by one side**: the caller could admit itself.
+- **One central list of flows**: a mechanism that names every unit.
 
 ## What can go wrong
 
-- **A provider and its consumer switch apart.** During the cutover an
-  application kept calling a service under its former name for three hours.
-  Both ends of a flow move in the same window.
-- **Egress is narrowed, not closed.** A unit that consumes `internet` can
-  dial any public address.
-- **A stale chart pin.** An application on an older chart renders against an
-  older catalog and may miss a new consumer entry until it moves its pin.
+- **The two ends move apart.** On 15 December 2026 an application called a
+  renamed service for three hours. Both ends of a flow change in one window.
+- **`internet` is broad.** A unit that consumes it can call any public
+  address.
 
 ## Where it lives
 
-- The templates: `src/kubernetes/charts/manifest/templates/_flows.tpl` and
-  `network-policy.yaml`, proved by the chart's `connections_test.yaml` suite.
-- The baselines of every platform namespace: `src/kubernetes/charts/cluster/`.
-- The live proof that selectors match real pods:
-  `specs/specs/policy/network-policies/selectors.test.ts`.
+The chart renders the policies from
+`src/kubernetes/charts/manifest/templates/_flows.tpl`. Every option of an
+entry is in [the manifest reference](../reference/manifest.md#connections).

@@ -1,9 +1,9 @@
 # CI
 
 Read [Delivery](../concepts/delivery.md) for the application path and
-[Test](../guides/test.md) for the local checks. The [workflows](../../.github/workflows/)
-define the jobs. Application pipelines live in
-[studio-actions](https://github.com/jterrazz/studio-actions).
+[Test](../guides/test.md) for the local checks. The
+[workflows](../../.github/workflows/) define the jobs. Application pipelines
+live in [studio-actions](https://github.com/jterrazz/studio-actions).
 
 ## One pipeline for one commit
 
@@ -13,10 +13,11 @@ runs on main in Slack through the [warning webhook](secrets.md#read-by-warn).
 
 ## Check
 
-Run `make check` and `make test` locally. CI runs those targets in
-parts. The required **Platform checks** job expects every base job to
-succeed. A platform change also requires [an upgrade on k3d](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md)
-with `make rehearse`. Otherwise the upgrade must be skipped.
+Run `make check` and `make test` locally. CI runs those targets in parts. The
+required **Platform checks** job expects every base job to succeed. A platform
+change also requires [an upgrade on
+k3d](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md) with
+`make rehearse`. Otherwise the upgrade must be skipped.
 
 [Plan](../../tools/checks/plan.py) checks both sides of renames. A unit's
 own README sits outside the chart package and image build context.
@@ -31,8 +32,8 @@ inspect the live state before retrying. No rollback runs automatically.
 
 ## Deploy
 
-Main waits for Check through `needs`. A standalone manual Deploy
-has no such dependency. Its four stages run in order, one deploy at a time (the concurrency
+Main waits for Check through `needs`. A standalone manual Deploy has no such
+dependency. Its four stages run in order, one deploy at a time (the concurrency
 group `platform` also covers drift).
 
 1. **Images.** Each service folder that holds `image/Dockerfile` names its
@@ -45,8 +46,8 @@ group `platform` also covers drift).
 3. **Publish manifest.** `tools/deliver/chart.sh publish` pushes the chart
    version if the registry lacks it, and refuses one whose digest is not the
    line of `manifest.digests`.
-4. **Verify.** The Watch jobs: a deploy is green only once the platform
-   answers as its contract says
+4. **Verify.** The Watch jobs: a deploy is green only once the platform answers
+   as its contract says
    ([ADR-022](../decisions/022-the-platform-contract-is-a-typescript-suite-run-from-two-vantages.md)).
 
 The host layer (`host.yml`: the VM, k3s, the firewall, the backups) is not
@@ -54,17 +55,18 @@ deployed by CI. It runs from the Mac, with `make deploy`.
 
 ## Watch
 
-At 07:17 UTC, on demand and after deployment, the tailnet job checks routes, certificates, cluster
-invariants and health, and snapshots the IngressRoutes. The internet job,
-never on the tailnet, stands where an outsider does: public routes answer,
-private hosts do not. It reads the snapshot, since it cannot reach the API
-server.
+At 07:17 UTC, on demand and after deployment, the tailnet job checks routes,
+certificates, cluster invariants and health, and snapshots the IngressRoutes.
+The internet job, never on the tailnet, stands where an outsider does: public
+routes answer, private hosts do not. It reads the snapshot, since it cannot
+reach the API server.
 
-On main, scheduled and manual Watch runs also check [drift](../concepts/node.md#deployment-and-drift)
-in a separate job. Only this job receives the SSH key. The daily
-Infrastructure heartbeat requires all three results. Dispatch with
-`renew_heartbeat` only when replacing a missed daily run. Deploy
-already holds the platform lock and calls just the two smoke tests.
+On main, scheduled and manual Watch runs also check
+[drift](../concepts/node.md#two-playbooks-two-owners) in a separate job. Only
+this job receives the SSH key. The daily Infrastructure heartbeat requires all
+three results. Dispatch with `renew_heartbeat` only when replacing a missed
+daily run. Deploy already holds the platform lock and calls just the two smoke
+tests.
 
 ## Why one pipeline
 

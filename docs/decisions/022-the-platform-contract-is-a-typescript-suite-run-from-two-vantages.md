@@ -3,11 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
-Revised 2026-10-25: `specs/specs/health` joined the suite, and the
-`private_hostnames` inventory left with the list.
-Revised 2026-10-27: the annotations it reads are `studio.jterrazz.com/smoke-*` ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
-Revised 2026-12-17. A human or agent now updates npm dependencies and the lockfile together.
-
 ## Context
 
 What the deployed platform promises was checked by `tools/smoke.sh`, 419
@@ -36,7 +31,7 @@ each claim needs.
 
 - **Routes, certificates and the boundary are HTTP specs** (`specs/specs/api/`):
   each discovered route answers its annotated contract, each host presents
-  a trusted certificate that covers it with 15 days or more left, and from
+  a trusted certificate that covers it with more than 21 days left, and from
   the internet every private host never answers while every public host
   refuses a request that names a private one.
 - **What the API server holds is a repository suite** (`specs/specs/cluster/`,
@@ -82,3 +77,12 @@ each claim needs.
 - `specs/` sits outside the content gate's reach and is judged by its own
   `typescript check` (`make check-specs`, `check.yaml`); a content root
   that could hold a suite member would fold the two gates back into one.
+
+## Revisions
+
+Revised 2026-12-21: the certificate margin is 21 days, as the suite checks.
+
+Revised 2026-10-25: `specs/specs/health` joined the suite, and the
+`private_hostnames` inventory left with the list.
+Revised 2026-10-27: the annotations it reads are `studio.jterrazz.com/smoke-*` ([ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md)).
+Revised 2026-12-17. A human or agent now updates npm dependencies and the lockfile together.

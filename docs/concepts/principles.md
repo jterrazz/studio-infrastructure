@@ -1,160 +1,119 @@
 # Principles
 
-Ten rules explain almost every file of this repository. Each one answers a
-constraint of the situation: one founder, one machine, a handful of small
-public products, and agents doing most of the work. Read this page once and
-the rest of the manual becomes predictable.
+This infrastructure has one goal: **one person can understand it, and agents
+can operate it without relying on that person's memory.** Ten rules follow
+from that goal and from the situation below. Know them and the rest of the
+repository becomes predictable.
 
-> **For:** anyone discovering the estate, and any agent about to propose a
-> change. **Before:** the [README](../../README.md). **Next:**
-> [Architecture](architecture.md), then the concept your change touches.
+> **The whole** · **Principles** · [Architecture](architecture.md)
 
-## The situation that forces the rules
+## The situation
 
-- **One human.** There is no on-call rotation and no second reviewer. Every
-  notification costs the founder's whole attention, and every convention has
-  to be checkable by a machine, because nobody else will check it.
-- **One machine.** The cluster, its telemetry and its alerting run on the same
-  Mac. They die together, so nothing that runs on it can announce its own
-  death, and a second target would double the work for no user.
-- **Small public products.** Signews, the portfolio and spwn serve real
-  visitors, but none needs more than one node. A cloud bill and a control
-  plane to babysit would cost more than the outage they prevent.
-- **Agents operate.** Most changes are written by coding agents and reviewed
-  by the founder. A rule that lives in someone's memory is lost at the next
-  session, so rules live in schemas, admission policies and checks.
-- **Downtime is acceptable, data loss is not.** A few minutes of outage in a
-  planned window is a fair price for a simpler system. A lost row is not.
+- **One human.** No rotation, no second reviewer. Each notification costs the
+  founder's whole attention.
+- **Agents do most of the work.** What lives in someone's memory is lost at
+  the next session, so a rule has to live in a schema, a policy or a check.
+- **One machine.** The products, their telemetry and their alerting run on the
+  same Mac and die together.
+- **Small public products.** Signews, the portfolio and spwn have real
+  visitors, and none needs a second node.
+- **Downtime is acceptable, data loss is not.** A few minutes of outage is a
+  fair price for a simpler system. A lost row is not.
 
 ## The rules
 
-| # | Rule | Decision |
-| --- | --- | --- |
-| 1 | One machine is the only target | [ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md) |
-| 2 | Downtime is acceptable, data loss is not | [ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md) |
-| 3 | Every fact has one home | [ADR-016](../decisions/016-every-fact-has-one-home.md), [ADR-043](../decisions/043-sharing.md) |
-| 4 | A name says who owns the thing, and one tree runs everywhere | [ADR-045](../decisions/045-names-and-paths-follow-one-grammar.md) |
-| 5 | Whoever owns a format owns its file | [ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md) |
-| 6 | A boundary is enforced by construction, then proved | [ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md), [ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md) |
-| 7 | A mechanism names no unit | [ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md), [ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md) |
-| 8 | Nothing stays for compatibility | this page |
-| 9 | A proof lives beside what it proves, and fails loudly | [ADR-020](../decisions/020-validation-gates-fail-loudly-and-pin-what-they-run.md) |
-| 10 | An alert is a request for action | [ADR-044](../decisions/044-only-actionable-service-failures-notify.md) |
-
 ### 1. One machine is the only target
 
-The cluster is single-node k3s on one OrbStack VM. There is no provisioning
-state: the VM exists or it does not. There is no GitOps controller: a deploy
-is `helmfile apply`, run by CI. There is no `target` switch anywhere, because
-a branch for a second target is code nobody runs until the day it is wrong.
-The machine itself is described in [The node](node.md).
+There is one k3s node, in one virtual machine. Its existence is the only
+provisioning state. There is no `target` switch: a branch for a second
+target is code nobody runs until the day it is wrong
+([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
 
-### 2. Downtime is acceptable, data loss is not
+### 2. Choose downtime over risk to data
 
-This asymmetry decides many small things. A workload that mounts a volume is
-replaced with `Recreate`, a short outage, instead of risking two writers. The
-monthly snapshot stops the cluster to be consistent. A rename of live data is
-rehearsed, then done in one window. The `storage` section of a manifest is the
-only place where a typo can lose data, so it is the one place where nothing is
-derived silently. See [Data](data.md).
+A workload that writes to a volume stops before its successor starts, so a file
+never has two writers. A missing data directory blocks a pod instead of letting a
+database start empty. A move of live data is rehearsed, then done in one
+window ([Data](data.md)).
 
 ### 3. Every fact has one home
 
-A value written by hand in two files will diverge. So a fact is written once,
-and every other reader derives it or receives a generated copy with a drift
-check. The six families of [Sharing](sharing.md) say where a new fact belongs.
-The only deliberate repetition is consent: two parties each sign the same
-flow, and neither signature can be generated from the other.
+A value written by hand in two files will diverge. Each fact is written once
+and everything else derives it. The one deliberate repetition is consent: two
+parties sign the same flow, and neither signature can be generated from the
+other ([Sharing](sharing.md)).
 
-### 4. A name says who owns the thing
+### 4. One name finds everything
 
-One word finds a service's folder, namespace, secrets, dashboards and data.
-The same tree, `services/<capability>/<service>` and `applications/<app>`,
-runs through the repository, Kubernetes, Infisical, Grafana and the disk. A
-private hostname names the tool or product. The grammar and its few exceptions are in [Names](names.md).
+A unit's place in the repository is also its namespace, its secrets folder,
+its dashboards folder and its data directory
+([Names](names.md)).
 
 ### 5. Whoever owns a format owns its file
 
-What is written in the estate's vocabulary is one strict file per unit,
-`manifest.yaml`. What is written in another tool's vocabulary keeps that
-tool's file: a Grafana dashboard is Grafana's JSON, a Helm values file is the
-upstream chart's. Nothing is translated twice. See [Units](units.md).
+What we define is written in one strict `manifest.yaml`. What another tool
+defines stays in that tool's format: a dashboard is Grafana's JSON, chart
+values are the upstream chart's. Nothing is translated
+([Units](units.md)).
 
-### 6. A boundary is enforced by construction, then proved
+### 6. A boundary is enforced, then proved
 
-A rule that depends on good behaviour is not a boundary. A flow needs the
-consent of both ends. Admission checks ownership and object shape. The API server never
-reads the application repository. Every namespace denies by
-default. Each gate has one place that enforces it and one check that proves
-it, listed in [Security](security.md).
+A rule that depends on good behaviour is not a boundary. Each gate has one
+place that enforces it and one check that shows it still holds
+([Security](security.md)).
 
 ### 7. A mechanism names no unit
 
-The helmfile, the charts, the admission policies, the prober and the generic
-alert rule contain no list of services and no application name. Adding a unit
-is adding a folder. The platform knows an application only through what it
-grants it and what the application publishes about itself: see
-[The boundary](boundary.md).
+The helmfile, the charts, the prober and the alert rule for checks contain no
+list of services. Adding a unit is adding a folder ([The
+boundary](boundary.md)).
 
 ### 8. Nothing stays for compatibility
 
-There is no support for a former format and no alias kept "just in case". A
-transition is allowed to exist, with a written end: a renamed hostname is
-served beside its successor until a counter shows no caller, then removed.
-Perfection is asked of the final state, not of the path to it. The names that
-stay different on purpose are written down as exceptions in
-[Names](names.md#the-exceptions).
+No former format, no alias kept just in case. A transition may exist with a
+written end. The estate is small enough to move at once, in a rehearsed
+window. Names that differ on purpose are
+[listed as exceptions](names.md#the-exceptions).
 
-### 9. A proof lives beside what it proves
+### 9. A proof sits beside what it proves, and fails loudly
 
-A chart's tests sit in the chart, a service's in its folder, a role's in the
-role, and the live platform is proved by one suite run from two vantages. A
-gate that cannot run fails instead of passing empty. See
-[Test](../guides/test.md).
+A chart's tests are in the chart, a tool's in its folder. A gate that cannot run
+fails; it never passes empty
+([ADR-020](../decisions/020-validation-gates-fail-loudly-and-pin-what-they-run.md)).
 
 ### 10. An alert is a request for action
 
-Critical alerts cover outside harm or imminent loss. Warnings reach a
-separate channel at any hour. Detail checks explain the symptom in Studio OS.
-See [Alerting](alerting.md).
+If nobody has anything to do, it is a panel, not a message
+([Alerting](alerting.md)).
 
-## How a decision is made here
+## How a decision is made
 
-The founder decides. Agents propose, and a second agent of another model
-challenges the proposal before anything is executed. The pattern that produced
-this tree was always the same: an inventory read from the live system, a
-design, a counter-review, a rehearsal on a throwaway cluster, then one window.
+The founder decides. Agents propose, and a second agent, of another model
+where possible, challenges the proposal with evidence before anything runs.
+Large changes follow one sequence: inventory of the live system, design,
+counter-review, rehearsal on a throwaway cluster, one window.
 
-A decision that shapes the tree becomes a record in
-[decisions/](../decisions/). An agent writes it `Proposed`; only the founder
-writes `Accepted`. A record states what holds today: when the tree changes it,
-the record is revised in place with a dated line, and git keeps the former
-wording.
+A choice that shapes the tree becomes a [decision record](../decisions/). An
+agent writes it `Proposed`; only the founder writes `Accepted`. When it
+matters again, the record gives the reason, and the concept page gives the
+current state.
 
 ## How it got here
 
-The estate did not start in this shape. Three moves explain what a reader may
-still meet in git history:
-
-- **Autumn 2026: from a rented server to one Mac.** The cluster left Hetzner
-  for an OrbStack VM, and the telemetry stack moved to the VictoriaMetrics
-  family ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md),
-  [ADR-005](../decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
-- **14 and 15 December 2026: the restructure.** Two charts and several file
-  formats became one manifest per unit and one chart. Services were filed by
-  capability. Secrets, dashboards and namespaces took the same tree. The
-  cutover was rehearsed four times, then run step by step with no row lost.
-- **15 and 16 December 2026: names, paths and alerts.** Hostnames took the
-  contract's name, volumes moved to one derived root, PostgreSQL moved to 18, the two internal consoles merged into studio-os, and the alerts
-  were redesigned around action.
+| When | What changed | Why |
+| --- | --- | --- |
+| 2025 | k3s on a rented server, deployed by Argo CD | a first cluster, built like a large one |
+| February 2026 | Argo CD removed, CI deploys | an always-on controller to replace one command |
+| May 2026 | the server leaves for a virtual machine on the Mac, behind a tunnel | no rent, no public address, data on a disk the founder owns |
+| July 2026 | the VictoriaMetrics family; every platform namespace denies by default | fewer moving parts; an audit had found that any pod could delete the metrics |
+| October 2026 | applications deploy as their GitHub identity | no cluster credential stored in seven repositories |
+| December 2026 | one manifest per unit, one tree of names, consent, Records, alerts redesigned | the same fact lived in up to five files, and they had drifted |
 
 ## What was rejected
 
-- **A managed cloud or a multi-node cluster.** It solves availability the
-  products do not need and adds state the founder would have to operate.
-- **A GitOps controller.** It would be one more always-on component holding
-  credentials, to replace a deploy that is already one command run by CI.
-- **Compatibility layers.** Supporting two formats doubles every test. The
-  estate is small enough to move everything at once, in a rehearsed window.
-- **Conventions without a gate.** A naming rule nobody checks had drifted five
-  times before it was encoded in the chart and the admission policy.
+- **A managed cloud, or several nodes.** They buy availability the products do
+  not need with state the founder would have to operate.
+- **GitOps (Argo CD, Flux).** With one cluster there is no fleet to
+  reconcile. CI runs one command, and a daily check looks for drift.
+- **Conventions without a gate.** The record on names had been revised five times,
+  each time for one more exception, before a check held them.

@@ -3,15 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-08-23
 
-Revised 2026-12-16: the persistent root is `/srv/studio/volumes`, the node-local root `/var/lib/studio`, and every PV is of type `Directory`, rendered by the one manifest chart.
-
-Written 2026-10-24 from the comments in `roles/node_base`,
-`src/kubernetes/charts/cluster/templates/storage-class.yaml` and the Victoria, OpenPanel, Grafana
-and collector values (commits 3a94b34, 61be749, 00c90a2) that this record
-replaces.
-
-Revised 2026-10-25: ownership on the share is not enforced; the chown init containers went.
-
 ## Context
 
 OrbStack honours a guest `fsync()` with a real durable barrier on the Mac: a
@@ -79,3 +70,14 @@ fsyncs on each path with the lever that path has.
   than a tuning.
 - Every new store on virtiofs owes a look at how often it fsyncs.
 - `findmnt` on the symlink prints nothing; `readlink -f` first.
+
+## Revisions
+
+Revised 2026-12-16: the persistent root is `/srv/studio/volumes`, the node-local root `/var/lib/studio`, and every PV is of type `Directory`, rendered by the one manifest chart.
+
+Revised 2026-10-25: ownership on the share is not enforced; the chown init containers went.
+
+Written 2026-10-24 from the comments in `roles/node_base`,
+`src/kubernetes/charts/cluster/templates/storage-class.yaml` and the Victoria, OpenPanel, Grafana
+and collector values (commits 3a94b34, 61be749, 00c90a2) that this record
+replaces.

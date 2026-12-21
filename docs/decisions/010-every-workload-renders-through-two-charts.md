@@ -3,18 +3,6 @@
 **Status:** Superseded by [ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)
 **Date:** 2026-08-30
 
-Revised 2026-10-27: the `platform-service` chart is named `platform` (5.0.0), one word beside
-`app`, `cluster` and `common`.
-
-Written 2026-10-24 from the comments in `src/kubernetes/charts/`,
-`src/kubernetes/services/openpanel/` and `roles/platform/tasks/publish-app-chart.yml`
-that this record replaces (the platform rename, 076bc79; app chart
-2.11, which absorbed OpenPanel and the registry; OpenPanel's in-cluster SSR
-on 2026-09-19).
-
-Revised 2026-10-25: cloudflared became an app-chart release; no workload is a
-raw manifest; the op-* images run as non-root; no init container chowns a volume.
-
 ## Context
 
 Apps deploy from their own repositories; the platform deploys from this one.
@@ -119,3 +107,17 @@ Its operating rules, adding a user among them, are in the
 - The op-* images run as the `node` user (uid 1000) their image ships, like
   every app; openpanel-api's enrichment egress cannot be narrowed until someone
   enumerates what it dials.
+
+## Revisions
+
+Revised 2026-10-27: the `platform-service` chart is named `platform` (5.0.0), one word beside
+`app`, `cluster` and `common`.
+
+Revised 2026-10-25: cloudflared became an app-chart release; no workload is a
+raw manifest; the op-* images run as non-root; no init container chowns a volume.
+
+Written 2026-10-24 from the comments in `src/kubernetes/charts/`,
+`src/kubernetes/services/openpanel/` and `roles/platform/tasks/publish-app-chart.yml`
+that this record replaces (the platform rename, 076bc79; app chart
+2.11, which absorbed OpenPanel and the registry; OpenPanel's in-cluster SSR
+on 2026-09-19).

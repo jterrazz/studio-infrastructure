@@ -5,9 +5,7 @@ without risk: you edit a manifest, watch the gates judge it, and read
 exactly what it would do to production. By the end you will know the loop
 every change here goes through. It takes about thirty minutes.
 
-> **For:** a newcomer with the repository cloned. **Before:**
-> [A tour of the estate](tour.md). **Next:** [Develop](../guides/develop.md)
-> for the full rules, [Test](../guides/test.md) for what each gate proves.
+> Before: [A tour of the estate](tour.md). Next: [Develop](../guides/develop.md).
 
 ## What you need
 
@@ -24,10 +22,9 @@ space for PostgreSQL, the Helm unittest plugin and the Ansible collections
 Run the tutorial from the repository root on a clean checkout of `main`.
 Run `git status --short` first and keep unrelated edits out of this checkout.
 
-`orbctl` is only needed to create the
-virtual machine, which this tutorial never does. Install anything else that
-is missing before continuing; the exact versions CI uses are in
-[Versions](../reference/versions.md).
+`orbctl` is only needed to create the virtual machine, which this tutorial never
+does. Install anything else that is missing before continuing; the exact
+versions CI uses are in [Versions](../reference/versions.md).
 
 ## 1. Run the gates on a clean tree
 
@@ -36,11 +33,10 @@ make check
 ```
 
 This runs what CI runs on a pull request, except for the upgrade rehearsal and
-the containerised alert engine: linters, the charts' unit tests, the alert rule tests,
-the drift checks of every generated file, a secret scan and the
-documentation gates. It should end green. If it does not on a fresh clone,
-stop and fix your tools: nothing else in this tutorial will make sense on a
-red tree.
+the containerised alert engine: linters, the charts' unit tests, the alert rule
+tests, the drift checks of every generated file, a secret scan and the
+documentation gates. It should end green. If it does not on a fresh clone, stop
+and fix your tools: nothing else in this tutorial will make sense on a red tree.
 
 ## 2. See what the cluster would run
 
@@ -112,13 +108,12 @@ $EDITOR src/kubernetes/services/workspace/openknowledge/manifest.yaml \
 ```
 
 In the first, find the `exposes` entry of kind `mcp` and its `to`. In the
-second, find `consumes`. Each names the other: a flow needs both
-signatures. Replace the MCP entry's `to: [agentgateway]`
-in OpenKnowledge with `to: [kaneo]`. Run `make check-generated`. The generator
-stops at `empty or duplicate gateway target`. The MCP gateway has no
-remaining target for that endpoint. Restore the line and rerun the check.
-Removing a consumer alone would only narrow egress. It need not make a
-render fail.
+second, find `consumes`. Each names the other: a flow needs both signatures.
+Replace the MCP entry's `to: [agentgateway]` in OpenKnowledge with `to:
+[kaneo]`. Run `make check-generated`. The generator stops at `empty or duplicate
+gateway target`. The MCP gateway has no remaining target for that endpoint.
+Restore the line and rerun the check. Removing a consumer alone would only
+narrow egress. It need not make a render fail.
 
 ## 6. Leave the tree as you found it
 

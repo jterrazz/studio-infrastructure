@@ -3,12 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 
-Revised 2026-12-16 to record the founder’s external monitor coverage and relay-only routing.
-
-Revised 2026-12-17 to allow an explicit Watch heartbeat test on main.
-
-Revised 2026-12-19 to notify on both levels while keeping public health scoped to service checks.
-
 ## Context
 
 A stopped Mac takes the probes, the rules and their delivery path down with
@@ -44,3 +38,11 @@ interval, including resolutions. There is no durable delivery guarantee.
 - Keep existing rule identifiers where possible. One loss of state history
   during migration is acceptable. Resolve active incidents before a change
   in identity or channel.
+
+## Revisions
+
+Revised 2026-12-16 to record the founder’s external monitor coverage and relay-only routing.
+
+Revised 2026-12-17 to allow an explicit Watch heartbeat test on main.
+
+Revised 2026-12-19 to notify on both levels while keeping public health scoped to service checks.

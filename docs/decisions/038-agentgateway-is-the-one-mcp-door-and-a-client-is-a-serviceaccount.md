@@ -3,10 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-18. The unit is `agentgateway` in `ai-agentgateway`, the host is `agentgateway` and the audience stays independent of DNS, the `studio` group's servers are generated from the catalog, and a spec compares the committed JWKS with the live one.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
 ## Context
 
 agentgateway (one Rust binary, one YAML file, no database) was chosen on
@@ -87,3 +83,9 @@ Revised 2026-12-18.
 - A server that answers no one without a credential has no `mcp` check
   of its own (`smoke: false`): the prober holds no credential, and listing it
   through the gateway waits on a projected token the chart cannot mount yet.
+
+## Revisions
+
+Revised 2026-12-18. The unit is `agentgateway` in `ai-agentgateway`, the host is `agentgateway` and the audience stays independent of DNS, the `studio` group's servers are generated from the catalog, and a spec compares the committed JWKS with the live one.
+
+The owner accepted it on 2026-12-15 ("accept them all").

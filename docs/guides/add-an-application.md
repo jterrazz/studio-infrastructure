@@ -2,18 +2,12 @@
 
 How the founder's code joins the cluster. An application lives in its own
 repository and deploys itself, as its GitHub identity, through the
-`manifest` chart published here. The platform holds no copy of its
-manifest: it knows an application only by the grants it gives it and the
-Records the application publishes.
+`manifest` chart published here. A third-party tool is a
+service instead ([Add a service](add-a-service.md)).
 
-> **For:** whoever ships a new application of the founder's onto the cluster.
-> **Before:** [Boundary](../concepts/boundary.md), [Units](../concepts/units.md), [the deploy contract](../reference/deploy-contract.md).
-> **Next:** [Add a check](add-a-check.md), [Release](release.md).
-
-## When to use this
-
-A repository of the founder's must run on the cluster. A third-party tool is
-a Service instead ([Add a service](add-a-service.md)).
+> Before: [Boundary](../concepts/boundary.md), [Units](../concepts/units.md),
+> [the deploy contract](../reference/deploy-contract.md). Next:
+> [Add a check](add-a-check.md), [Release](release.md).
 
 ## Who does what
 
@@ -34,17 +28,17 @@ sequenceDiagram
 The split is the point
 ([ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md),
 [ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md)):
-the application owns its manifest and proves it in its own CI; the platform
-owns what it grants; admission holds the line at deploy time.
+the application owns its manifest and proves it in its own CI; the platform owns
+what it grants; admission holds the line at deploy time.
 
 ## 1. In the application's repository
 
 1. **Name it after the repository.** The application's one name is its
    release, image, namespace prefix, volume, data directory and Infisical
    folder. The form is `<brand>-<role>` (`signews-api`, `studio-os`).
-2. **An image that starts the application and nothing else**:
-   [the Dockerfile standard](../reference/dockerfile.md). A startup task
-   (a migration) is the chart's, declared as `migrate`
+2. **An image that starts the application and nothing else**: [the Dockerfile
+   standard](../reference/dockerfile.md). A startup task (a migration) is the
+   chart's, declared as `migrate`
    ([ADR-030](../decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md)).
 3. **`.infrastructure/manifest.yaml`**, `kind: Application`: the workload
    named like the application (its CI injects the image), its
@@ -80,19 +74,29 @@ reviewed like RBAC:
 ```yaml
 applications:
   my-app:
-    hosts: [my-app.jterrazz.com]
+    instances: {prod: release}
+    routes:
+      prod:
+        tunnel: [my-app.jterrazz.com]
 ```
 
-- **`hosts`**: the ownership policy admits a route only for a host granted
-  to the application. Nothing else stops one application from answering for
-  another's name.
+- **`instances`**: each environment the platform prepares a namespace for, and
+  when it ships. It matches `deploy:` in the manifest.
+- **`routes`**: the hosts it may answer for, by environment and entrance:
+  `tunnel` for the internet, `websecure` for the tailnet. Nothing else stops one
+  application from answering for another's name.
+- **`quota`**: its share of memory and volumes, when the default is not enough.
 - **`grants`** are given by application name. `records` lets the reader list
   Records. `checked-units` gives the prober network access to checked units.
-  `gateway-mcp` projects a one-hour credential into the production reader.
-  A consumer must also declare the gateway connection. Its account and
-  permitted operations belong in the [MCP policy](../../src/kubernetes/services/ai/agentgateway/README.md).
+  `gateway-mcp` projects a one-hour credential into the production reader. A
+  consumer must also declare the gateway connection. Its account and permitted
+  operations belong in the [MCP
+  policy](../../src/kubernetes/services/ai/agentgateway/README.md).
 - **`repository`**: only when a repository deploys an application named
   apart from it.
+- **A private host** also needs one entry in
+  `src/kubernetes/policy/private-routes.yaml`: what it answers to someone
+  without access.
 - **A Service it calls**: `consumes: [<service>]` renders only if that
   Service's `to` names the application. Add it in the Service's manifest,
   `make generate`, bump the chart, deploy, then move the application's pin.
@@ -116,9 +120,10 @@ its hosts against the grants.
 ## 4. Its data, if any
 
 Before the first deploy of a **new** environment with storage, the platform
-operator runs this from the infrastructure checkout on the cluster Mac, as
-the account that owns `~/.local/share/studio-infrastructure`. Use the reviewed manifest at the revision
-about to ship and the chart version pinned by studio-actions. Keep CI idle.
+operator runs this from the infrastructure checkout on the cluster Mac, as the
+account that owns `~/.local/share/studio-infrastructure`. Use the reviewed
+manifest at the revision about to ship and the chart version pinned by
+studio-actions. Keep CI idle.
 
 ```bash
 make volumes APP=my-app ENVIRONMENT=prod \
@@ -154,10 +159,10 @@ and installs it. Its Record appears in that namespace.
 ## Prove it
 
 - The application's Deploy run is green, its manifest gate included.
-- `kubectl get records -n <app>-<env>` shows its Record, and os shows the
+- `kubectl get records -n <app>-<env>` shows its Record, and Studio OS shows the
   unit with its checks.
-- `make test VANTAGE=auto` probes its routes; a public host resolves within seconds
-  (external-dns writes the record off the route).
+- `make test VANTAGE=auto` probes its routes; a public host resolves within
+  seconds (external-dns writes the record off the route).
 - Its dashboards sit in Grafana under `Applications/<app>`.
 
 ## If it goes wrong

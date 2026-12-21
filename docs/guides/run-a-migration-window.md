@@ -5,9 +5,9 @@ grammar) in one planned cut, and the order that keeps the public sites up
 while it happens. Written from the namespace window of 2026-12-17, which
 took the public estate down twice.
 
-> **For:** whoever leads a change that no single deploy can carry.
-> **Before:** [Principles](../concepts/principles.md), [Names](../concepts/names.md), [Back up and restore](back-up-and-restore.md).
-> **Next:** [Release](release.md), [Repave the cluster](repave-the-cluster.md).
+> Before: [Principles](../concepts/principles.md),
+> [Names](../concepts/names.md), [Back up and restore](back-up-and-restore.md).
+> Next: [Release](release.md), [Repave the cluster](repave-the-cluster.md).
 
 ## When to use this
 
@@ -22,9 +22,9 @@ An ordinary chart or service change is [Release](release.md), not this.
 
 1. **Rehearse on a throwaway cluster**, from the live tree to the new one,
    until the run needs no decision ([Test](test.md)).
-2. **Export, then restore the export.** A night's export that passed the
-   drill is the only rollback for data
-   ([Back up and restore](back-up-and-restore.md)).
+2. **Export, then restore the export.** A night's export that passed the drill
+   is the only rollback for data ([Back up and
+   restore](back-up-and-restore.md)).
 3. **Record the fleet** with `make redeploy-apps`, and count rows and files
    per volume to compare afterwards.
 4. **Freeze deploys** in every repository. One writer during the window.
@@ -52,17 +52,17 @@ Keep Traefik and the new connector available through every later step.
 
 ## 3. Move the rest, one unit at a time
 
-Rehearse the migration order first, for example operators, telemetry, the registry,
-the tools, then the applications. For each unit, stop the old release,
-reattach its retained volume, install the new one, and wait for it to be
-ready before the next. Each tool is down for its own swap alone.
+Rehearse the migration order first, for example operators, telemetry, the
+registry, the tools, then the applications. For each unit, stop the old release,
+reattach its retained volume, install the new one, and wait for it to be ready
+before the next. Each tool is down for its own swap alone.
 
 - A volume is reattached, never recreated: same directory, same inodes.
 - Old namespaces stay, scaled to zero, until the proof below. They are the
   rollback.
-- Tokens bound to the old ServiceAccount need replacing. Mint the MCP clients' tokens in
-  the new namespace inside the window
-  ([Rotate a credential](rotate-a-credential.md)).
+- Tokens bound to the old ServiceAccount need replacing. Mint the MCP clients'
+  tokens in the new namespace inside the window ([Rotate a
+  credential](rotate-a-credential.md)).
 
 ## 4. Stop on a public error
 
@@ -72,7 +72,8 @@ continues through a public outage adds a second fault to the first.
 
 ## Prove it
 
-- `make test VANTAGE=auto` passes with `VANTAGE=internet`, `VANTAGE=tailnet` and `VANTAGE=node`.
+- `make test` passes with `VANTAGE=internet`, `VANTAGE=tailnet` and
+  `VANTAGE=node`.
 - Every volume is bound, with the counts of step 1.3 equal or higher.
 - The export of the new state restores.
 - The probe log shows each cut and its length. Write them in the pull

@@ -1,6 +1,6 @@
 # agentgateway
 
-The MCP gateway: the one door to every MCP server the founder and his agents use,
+The MCP gateway: the one door to every MCP server the founder and their agents use,
 private on the tailnet at `https://agentgateway.internal.jterrazz.com`. It is for whoever
 asks "what can this agent reach, and who decided". A client is a Kubernetes
 ServiceAccount, admitted to the groups its rules open and the tools they allow, nothing
@@ -15,7 +15,7 @@ door gives three things at once: a single place that answers what each agent can
 reviewed in a pull request; one identity per client instead of a shared password; and
 upstream credentials that a client never sees. The decision is
 [ADR-038](../../../../../docs/decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md);
-the concept is [Gateways](../../../../../docs/concepts/gateways.md#the-mcp-door).
+the concept is [Gateways](../../../../../docs/concepts/gateways.md#the-tool-door).
 
 The host follows the tool. A DNS change leaves the token audience intact
 ([Names](../../../../../docs/concepts/names.md)).
@@ -312,7 +312,7 @@ kubectl port-forward -n ai-agentgateway deploy/agentgateway 15000  # the admin p
 
 ## Alerts
 
-An internal tool: the founder and his agents are its only users and notice an outage by
+An internal tool: the founder and the agents are its only users and notice an outage by
 using it, so nothing here is critical. The alert spares the diagnosis, not the discovery.
 
 ### gateway-answers

@@ -78,7 +78,7 @@ flowchart LR
 
 - The Infisical project `studio-infrastructure`, its folders, its environments (`prod`,
   `staging`) and its identities are configured in Infisical, by the founder
-  ([Outside the repository](../../../../../docs/concepts/outside.md#infisical)).
+  ([Outside the repository](../../../../../docs/reference/outside.md#infisical)).
 - The operator authenticates as `studio-host`, the deploy's own identity. The Free plan
   has no role scoped to a folder and no spare project, so a second identity would read
   the same tree
@@ -86,7 +86,7 @@ flowchart LR
 - The tree was moved to its final shape on 2026-12-15: 13 folders copied, each key
   compared by SHA-256 without reading a value, then the old folders removed.
 - Its `InfisicalSecret` schema is vendored for CI
-  ([External pairs](../../../../../docs/reference/external-pairs.md)).
+  ([Pairs to keep equal](../../../../../docs/reference/outside.md#pairs-to-keep-equal)).
 
 ## Alerts
 

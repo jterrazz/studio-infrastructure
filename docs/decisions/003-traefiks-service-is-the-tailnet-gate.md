@@ -3,24 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-05-10
 
-Revised 2026-12-16: the play that frees the NodePorts is the `platform_dns` role.
-
-Revised 2026-12-15: the HelmChartConfig is the Traefik unit's `upstream/` file ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-
-Written 2026-10-24 from the comments in
-`src/kubernetes/services/networking/traefik/upstream/helm-chart-config.yaml`,
-`src/kubernetes/cluster/{traefik,network-policies}/`, `group_vars` and
-`roles/platform` that this record replaces. The tailnet restriction dates
-from the close of public 80/443 (6dc3915); the NodePort and timeout rows from
-the 2026-10-24 audit and incidents.
-
-Revised 2026-10-25: `private-access` and the Cf-Ray clause are gone; public
-routes moved to a `tunnel` entrypoint cloudflared alone reaches, so `websecure`
-is the tailnet's
-([ADR-026](026-a-public-route-is-published-by-its-ingressroute.md)).
-
-Revised 2026-10-25: a private route never matches a request carrying `Cf-Ray`.
-
 ## Context
 
 Traefik is k3s' bundled release, installed by helm-controller from a
@@ -117,3 +99,23 @@ the HelmChartConfig, applied before Traefik's install job is awaited.
   (`--snat-subnet-routes=false`, see [the host record](006-the-host-has-no-public-inbound-path.md)),
   or klipper-lb sees 10.42.0.1 instead of a tailnet source and drops every
   SYN.
+
+## Revisions
+
+Revised 2026-12-16: the play that frees the NodePorts is the `platform_dns` role.
+
+Revised 2026-12-15: the HelmChartConfig is the Traefik unit's `upstream/` file ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
+Revised 2026-10-25: `private-access` and the Cf-Ray clause are gone; public
+routes moved to a `tunnel` entrypoint cloudflared alone reaches, so `websecure`
+is the tailnet's
+([ADR-026](026-a-public-route-is-published-by-its-ingressroute.md)).
+
+Revised 2026-10-25: a private route never matches a request carrying `Cf-Ray`.
+
+Written 2026-10-24 from the comments in
+`src/kubernetes/services/networking/traefik/upstream/helm-chart-config.yaml`,
+`src/kubernetes/cluster/{traefik,network-policies}/`, `group_vars` and
+`roles/platform` that this record replaces. The tailnet restriction dates
+from the close of public 80/443 (6dc3915); the NodePort and timeout rows from
+the 2026-10-24 audit and incidents.

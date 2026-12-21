@@ -3,10 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
-Revised 2026-12-16: the route template is the manifest chart's, keyed on `to:`; external-dns left its 0.21 pin for chart 1.24.0 with the legacy annotation prefix.
-
-Revised 2026-12-18 to separate tunnel administration from DNS updates.
-
 ## Context
 
 Until 2026-10-25 a public hostname was three things kept in step by hand: a
@@ -75,3 +71,9 @@ public.
   annotation prefix) and proved that 0.24 with the legacy flag generates the
   same 9 endpoints as 0.21. Moving the routes' annotation to the new prefix,
   before upstream drops the flag, is open.
+
+## Revisions
+
+Revised 2026-12-16: the route template is the manifest chart's, keyed on `to:`; external-dns left its 0.21 pin for chart 1.24.0 with the legacy annotation prefix.
+
+Revised 2026-12-18 to separate tunnel administration from DNS updates.

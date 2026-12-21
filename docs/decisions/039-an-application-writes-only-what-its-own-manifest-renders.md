@@ -3,13 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
-Revised 2026-12-18. Registry credentials stay shared. The operator uses
-`studio-host` under the exception recorded in [Security](../concepts/security.md#what-the-gates-do-not-cover).
-
-Revised 2026-12-16: a volume is a `Directory` under `/srv/studio/volumes/applications/`, a namespace is always `<app>-<environment>`, hosts are granted in `policy/applications.yaml`, and the spwn-web clause is gone.
-
-The owner accepted it on 2026-12-15 ("accept them all").
-
 ## Context
 
 The ownership policy of [ADR-017](017-app-repositories-deploy-as-their-github-oidc-identity.md)
@@ -67,3 +60,12 @@ other:
   kubelet creates none (`Directory`).
 - The Tailscale ACL for CI awaits the console change. The read-only door to VictoriaMetrics
   exists (its `query` port, [ADR-035](035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md)).
+
+## Revisions
+
+Revised 2026-12-18. Registry credentials stay shared. The operator uses
+`studio-host` under the exception recorded in [Security](../concepts/security.md#what-the-gates-do-not-cover).
+
+Revised 2026-12-16: a volume is a `Directory` under `/srv/studio/volumes/applications/`, a namespace is always `<app>-<environment>`, hosts are granted in `policy/applications.yaml`, and the spwn-web clause is gone.
+
+The owner accepted it on 2026-12-15 ("accept them all").

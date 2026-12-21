@@ -5,9 +5,8 @@ the volumes on the Mac. A repave is the proof of the design: the VM's existence
 is the only provisioning state, so nothing has to be imported, reconciled or
 remembered ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
 
-> **For:** the operator of the cluster's Mac.
-> **Before:** [Node](../concepts/node.md), [Data](../concepts/data.md), [Back up and restore](back-up-and-restore.md).
-> **Next:** [Operate](operate.md).
+> Before: [Node](../concepts/node.md), [Data](../concepts/data.md),
+> [Back up and restore](back-up-and-restore.md). Next: [Operate](operate.md).
 
 ## When to use this
 
@@ -38,8 +37,9 @@ flowchart TB
   D -. "symlink /srv/studio/volumes" .-> VM
 ```
 
-- **Survives:** every volume under `~/.local/share/studio-infrastructure/volumes`, the backups and the
-  registry's blobs, all on the Mac.
+- **Survives:** every volume under
+  `~/.local/share/studio-infrastructure/volumes`, the backups and the registry's
+  blobs, all on the Mac.
 - **Lost and rebuilt by the deploy:** k3s and every platform release.
 - **Lost and rebuilt by each application's CI:** every application release.
   No Helm release survives, which is why step 5 exists.
@@ -58,15 +58,15 @@ environment selects the source. A weekly run can build one commit once
 for both main and a tag. A manual release promotion uses the same
 `restore-release` input as recovery. Two matching receipts block capture.
 
-Store the reviewed plan outside the VM in protected storage. It includes
-the job, attempt, artifact ID and report for each step. After artifact
-expiry both preview and replay trust that copy and still check the
-current deployment, successful jobs, image and source ref. A moved ref or a newer version tag
-blocks the whole batch. Even a documentation push can move main. A
-server CA change requires updating the pinned Actions revision in the
-callers. Treat that as a new reviewed delivery. Rehearse the new trust
-chain in isolation before stopping the old node, verify the intended
-sources and recapture after delivery. Never edit a stored SHA to match.
+Store the reviewed plan outside the VM in protected storage. It includes the
+job, attempt, artifact ID and report for each step. After artifact expiry both
+preview and replay trust that copy and still check the current deployment,
+successful jobs, image and source ref. A moved ref or a newer version tag blocks
+the whole batch. Even a documentation push can move main. A server CA change
+requires updating the pinned Actions revision in the callers. Treat that as a
+new reviewed delivery. Rehearse the new trust chain in isolation before stopping
+the old node, verify the intended sources and recapture after delivery. Never
+edit a stored SHA to match.
 
 ```bash
 set -eu
@@ -137,12 +137,12 @@ the gateway. Old tokens can still pass offline checks against an old key.
 ## 5. Rebuild every application
 
 After a rebuild, renew the SSH and API trust pins from the console as in
-[Emergency access](emergency-access.md). Confirm the saved revisions
-still use a trusted pipeline before restoring traffic. A release instance
-uses the current workflow on main with the recorded version tag and commit.
-The workflow rejects a moved tag or a newer release. A push instance requires the recorded
-commit to remain the head of main. Rebuilding can change the image digest
-when a base image moves. Check the new scan before accepting that change.
+[Emergency access](emergency-access.md). Confirm the saved revisions still use a
+trusted pipeline before restoring traffic. A release instance uses the current
+workflow on main with the recorded version tag and commit. The workflow rejects
+a moved tag or a newer release. A push instance requires the recorded commit to
+remain the head of main. Rebuilding can change the image digest when a base
+image moves. Check the new scan before accepting that change.
 
 ```bash
 make redeploy-apps FLEET="$fleet" APPLY=yes
@@ -171,5 +171,5 @@ the cluster's signing key, which a rebuilt cluster replaces.
 | Every private hostname breaks | the new VM joined as `studio-infrastructure-2` | [the identity collision](operate.md#tailscale-identity-collision) |
 | Every MCP client gets 401 | the cluster signs ServiceAccount tokens with a new key | update the gateway's JWKS (`kubectl get --raw /openid/v1/jwks`) and mint the client tokens again, as the agentgateway README says |
 | A stateful pod stays Pending | its volume's directory is missing on the Mac | restore it from an export; never create it empty beside lost data |
-| `orbctl create` fails or the VM has no DNS | an OrbStack image change | read the hazards in `tools/deliver/deploy.sh` and the `base` and `resolved` roles |
+| `orbctl create` fails or the VM has no DNS | an OrbStack image change | read the hazards in `tools/deliver/deploy.sh` and the `node_base` and `node_resolved` roles |
 | An application stays absent | its dispatch failed | run its Deploy workflow by hand in its repository |

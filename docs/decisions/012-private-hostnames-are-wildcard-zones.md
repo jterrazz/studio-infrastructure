@@ -3,19 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-08-30
 
-Revised 2026-12-18 to separate the tunnel alias from the wildcards.
-
-Revised 2026-12-16: a private route is an `exposes` entry `to: [tailnet]`, no longer `public: false`.
-
-Written 2026-10-24 from the comments in `group_vars` and
-`src/ansible/roles/platform/tasks/{coredns,dns-records}.yml` that this record
-replaces. The records moved from Pulumi to the platform deploy with Pulumi's
-deletion (2026-08-30); the `*.staging` zone was added on 2026-10-24
-(9d03e09).
-
-Revised 2026-10-25: CoreDNS answers the private zones with a `template`, and
-the `private_hostnames` list is gone.
-
 ## Context
 
 Private services (the registry, Grafana, OpenPanel's dashboard, private app
@@ -71,4 +58,19 @@ registry.
 - `dns_records` must never grow into a per-service list; that is what made the
   hostname list live in two files.
 - DNS has exactly three owners, written down in
-  [Develop](../guides/develop.md#dns-has-exactly-three-owners).
+  [Develop](../concepts/networking.md#who-writes-each-dns-record).
+
+## Revisions
+
+Revised 2026-12-18 to separate the tunnel alias from the wildcards.
+
+Revised 2026-12-16: a private route is an `exposes` entry `to: [tailnet]`, no longer `public: false`.
+
+Revised 2026-10-25: CoreDNS answers the private zones with a `template`, and
+the `private_hostnames` list is gone.
+
+Written 2026-10-24 from the comments in `group_vars` and
+`src/ansible/roles/platform/tasks/{coredns,dns-records}.yml` that this record
+replaces. The records moved from Pulumi to the platform deploy with Pulumi's
+deletion (2026-08-30); the `*.staging` zone was added on 2026-10-24
+(9d03e09).

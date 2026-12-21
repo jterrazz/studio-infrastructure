@@ -1,13 +1,13 @@
 # The manifest
 
-Every key a `manifest.yaml` may hold. For someone writing or reviewing a
-unit: a Service in `src/kubernetes/services/<capability>/<service>/`, the
-Host in `src/kubernetes/host/`, or an Application in its own repository's
+Every key a `manifest.yaml` may hold. For someone writing or reviewing a unit: a
+Service in `src/kubernetes/services/<capability>/<service>/`, the Host in
+`src/kubernetes/host/`, or an Application in its own repository's
 `.infrastructure/`. What a unit is and why it is one file is
 [Units](../concepts/units.md) and
 [ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md);
-what the chart renders from each key is
-[the chart's README](../../src/kubernetes/charts/manifest/README.md).
+what the chart renders from each key is [the chart's
+README](../../src/kubernetes/charts/manifest/README.md).
 
 Source: `src/kubernetes/charts/manifest/values.schema.json`, `apiVersion:
 studio.jterrazz.com/v2`. The schema is strict at every level: a key it does
@@ -79,7 +79,7 @@ One key per workload (a kebab-case name, its Deployment's), or `chart`, or
 | `mounts` | a volume of `storage` to a container path |
 | `files` | container path to a file of the unit's folder, mounted read-only |
 | `hostAliases` | address to names, written to the pod's `/etc/hosts`. For a server that answers only to a name it resolves itself, never a way to reach another unit |
-| `securityContext` | the container's, beside the chart's. Privilege escalation and added capabilities other than `NET_BIND_SERVICE` are refused |
+| `securityContext` | the container's, beside the chart's. Privileged mode, privilege escalation and added capabilities other than `NET_BIND_SERVICE` are refused; an Application also keeps its read-only root |
 | `runAsRoot` | `true` drops the chart's uid 1000. Written with its reason |
 
 A tool shipped as a Helm chart is declared under `chart`; the helmfile
@@ -155,8 +155,8 @@ an object:
 | `workloads` | which of the unit's workloads dial it; all of them by default |
 
 `clients`, a Service's alone, lists its callers from outside the cluster: one
-ServiceAccount each, in the unit's namespace, mounted by no pod and bound to
-no right. The unit itself judges a token minted for it. The MCP gateway's two
+ServiceAccount each, in the unit's namespace, mounted by no pod and bound to no
+right. The unit itself judges a token minted for it. The MCP gateway's two
 clients are the one use
 ([ADR-038](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)).
 
@@ -182,8 +182,8 @@ default, or `critical`), a confirmation period `for` (`<n>s`, `m`, `h` or
 
 A target is `connection` (an `exposes` entry of the unit), or `workload` and
 `port` (a listener `exposes` does not name), never both. A `match` or `maxAge`
-field is a dotted path with bracketed list indexes, `data[0].object`. Only a
-`service` check notifies; what the levels and severities mean is
+field is a dotted path with bracketed list indexes, `data[0].object`. Both levels
+notify, on the channel of their severity; what each means is
 [Health](../concepts/health.md) and [Alerting](../concepts/alerting.md).
 
 ## environments
@@ -204,7 +204,7 @@ application may deploy to are a closed list of the platform's
 
 ## Every key
 
-Read off the schema. A `<workload>`, `<volume>` or `<environment>` stands for
-a name the manifest chooses; `[]` for the items of a list.
-
-Run `make -s generate VIEW=manifest` to see constraints and workload defaults together.
+Run `make -s generate VIEW=manifest`. It reads the schema and shows each key
+with its constraints and defaults. A `<workload>`, `<volume>` or
+`<environment>` stands for a name the manifest chooses, `[]` for the items of a
+list.

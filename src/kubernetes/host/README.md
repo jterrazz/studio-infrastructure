@@ -98,12 +98,12 @@ ships what is specific to it and borrows the rest.
 ## Not in code
 
 - The VM sees the Mac's disk at `/mnt/mac`, OrbStack's share. When the
-  [host changes](../../../docs/concepts/node.md#what-is-planned), check that
+  [host changes](../../../docs/concepts/node.md#what-was-rejected), check that
   mount point in both rules and the dashboard.
 - The backup metrics are written as textfiles by the node's own timers
   (`studio-export`, `studio-snapshot`), not by a pod: read their journal on the node.
 - A power cut can stop the VM with databases open. See
-  [power protection](../../../docs/concepts/outside.md#the-machines).
+  [power protection](../../../docs/reference/outside.md#the-machines).
 - Scheduled exports share the data disk. Check the
   [recovery limits](../../../docs/guides/back-up-and-restore.md#what-exists)
   before relying on them after a disk failure.

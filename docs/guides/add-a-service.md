@@ -1,28 +1,23 @@
 # Adding a service
 
-How a third-party tool joins the platform: one folder, one manifest, and
-nothing else to register. A tool is a Service when someone else wrote its
-code; the founder's own code is an Application, in its own repository
+How a third-party tool joins the platform: one folder and one manifest. A tool
+is a Service when someone else wrote its code; the founder's own code is an
+Application, in its own repository
 ([ADR-037](../decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
 
-> **For:** whoever brings a new tool onto the cluster.
-> **Before:** [Units](../concepts/units.md), [Names](../concepts/names.md), [Develop](develop.md).
-> **Next:** [Add a check](add-a-check.md), [Add an alert](add-an-alert.md), [Release](release.md).
+> Before: [Units](../concepts/units.md), [Names](../concepts/names.md),
+> [Develop](develop.md). Next: [Add a check](add-a-check.md),
+> [Add an alert](add-an-alert.md), [Release](release.md).
 
-## When to use this
+An existing neighbour is always the best template, and every key is in
+[the manifest reference](../reference/manifest.md).
 
-A tool the founder did not write must run on the cluster. Every key below is
-in [the manifest reference](../reference/manifest.md); an existing sibling
-is always the best template.
+## What the folder gives
 
-## What you will not do
-
-The design removes most registration steps, and looking for them wastes
-time. The helmfile derives the release from the folder, the namespace
-`<capability>-<service>` from the capability's folder, the secrets path, the
-Grafana folder and the Record from the unit's identity
-([ADR-032](../decisions/032-a-capability-is-the-one-name-of-a-platform-service.md)).
-No list of services exists anywhere to add a line to.
+No list of services exists. The folder gives the release, the namespace, the
+secrets path, the Grafana folder and the Record. Two things are written
+elsewhere, because they are the platform's decisions: a private route's expected
+refusal (step 5), and a budget or privilege beyond the default (step 1).
 
 ```mermaid
 flowchart LR
@@ -38,13 +33,16 @@ flowchart LR
 
 The capability is what the tool brings, and its folder under
 `src/kubernetes/services/`: `networking`, `secrets`, `registry`,
-`telemetry`, `analytics`, `workspace`, `ai`. Prefer an existing one: a
-capability is a namespace, so it is also a security boundary.
+`telemetry`, `agents`, `analytics`, `workspace`, `ai`
+([what each brings](../concepts/architecture.md#what-runs)). Prefer an
+existing one.
 
-A new capability is a new folder, and its namespace follows. Only if its
-pods need more than the `restricted` Pod Security level does it need a line,
-in `src/kubernetes/policy/cluster.yaml` (`podSecurity.exceptions`), a grant
-to justify in the pull request.
+Each service gets its own namespace, `<capability>-<service>`. Two cases need a
+line in `src/kubernetes/policy/cluster.yaml`, to justify in the pull request:
+
+- its pods need more than the `restricted` level (`podSecurity.exceptions`);
+- it needs more than the default budget of a namespace: 10 pods, 512Mi of
+  memory requested, 1Gi as a limit (`quota.overrides`).
 
 ## 2. Write its folder
 
@@ -131,7 +129,11 @@ storage:
   `to: [tailnet]`. Name the host after the tool or product
   (`grafana`, `kaneo`, `cli-proxy-api`)
   ([Names](../concepts/names.md)). A new public zone is
-  [two steps](develop.md#dns-has-exactly-three-owners).
+  [two more steps](develop.md#rules-that-bite).
+- **The refusal of a private route**: one entry in
+  `src/kubernetes/policy/private-routes.yaml`, with what the route must answer to
+  someone without access. The live tests fail while the file and the routes
+  differ, so it also changes when a route is renamed or removed.
 - **Health**: `probes` for the kubelet, `checks` for the prober
   ([Add a check](add-a-check.md)). An internal tool's service check is
   `warning`: `critical` is for public harm or imminent irreversible loss.
@@ -139,15 +141,14 @@ storage:
 ## 6. Regenerate and prove
 
 ```bash
-make generate      # the catalog lists every Service: regenerate it
-# invariant: bump the manifest chart and append its digest here (Develop).
-make check-alerts
-make check         # renders it, judges it, runs the snapshots
-make diff   # what it adds to the cluster, and nothing else
+make generate        # the catalog lists every service
+make chart-digest    # raise the chart's version first, then add the printed line to manifest.digests
+make check           # renders it, judges it, compares the snapshots
+make diff            # what it adds to the cluster, and nothing else
 ```
 
-The catalog is packaged in the chart. Before `make generate`, record the
-new version and digest ([Develop](develop.md#before-you-commit)). Read the
+The catalog is packaged in the chart, so a new service is a new chart version
+([Develop](develop.md#before-you-commit)). Read the
 snapshot diff before `helm unittest -u` accepts it.
 
 ## Prove it
@@ -155,7 +156,7 @@ snapshot diff before `helm unittest -u` accepts it.
 A merge deploys it ([Release](release.md)). Then:
 
 - `kubectl get records -n <capability>-<service>` shows its Record;
-- os shows the unit with its checks green;
+- Studio OS shows the unit with its checks green;
 - `make test VANTAGE=auto` probes its routes;
 - `kubectl get infisicalsecret -n <capability>-<service>` is `Ready`.
 

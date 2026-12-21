@@ -3,19 +3,6 @@
 **Status:** Accepted
 **Date:** 2026-05-10
 
-Revised 2026-12-15: cloudflared is one unit, `services/networking/cloudflared/` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-
-Written 2026-10-24 from the comments in `src/kubernetes/services/cloudflared/`,
-`group_vars` and `roles/platform` that this record replaces (the tunnel
-landed in 10ac6e2, before public 80/443 were closed in 6dc3915).
-
-Revised 2026-10-25: cloudflared is an app-chart release on pod networking, its
-token a mounted file, and `platform-networking`'s allowances select cert-manager
-alone, so cloudflared's egress is its own release's. Later that day the
-per-hostname rules gave way to one catch-all rule to Traefik's `tunnel`
-entrypoint, each record now written by external-dns
-([ADR-026](026-a-public-route-is-published-by-its-ingressroute.md)).
-
 ## Context
 
 The cluster runs on an OrbStack VM on a Mac, behind NAT, with no public
@@ -67,3 +54,18 @@ cloudflared dials the edge, and the edge sends traffic back to Traefik's
   [the Traefik record](003-traefiks-service-is-the-tailnet-gate.md)).
 - The tunnel accepts up to four connectors, load-balanced, so a second
   cluster with the same token serves at once.
+
+## Revisions
+
+Revised 2026-12-15: cloudflared is one unit, `services/networking/cloudflared/` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+
+Revised 2026-10-25: cloudflared is an app-chart release on pod networking, its
+token a mounted file, and `platform-networking`'s allowances select cert-manager
+alone, so cloudflared's egress is its own release's. Later that day the
+per-hostname rules gave way to one catch-all rule to Traefik's `tunnel`
+entrypoint, each record now written by external-dns
+([ADR-026](026-a-public-route-is-published-by-its-ingressroute.md)).
+
+Written 2026-10-24 from the comments in `src/kubernetes/services/cloudflared/`,
+`group_vars` and `roles/platform` that this record replaces (the tunnel
+landed in 10ac6e2, before public 80/443 were closed in 6dc3915).

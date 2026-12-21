@@ -96,7 +96,7 @@ answers and one image pull succeeds on the node.
 
 ### api-requires-auth
 
-Why: a 200 on `/v2/` would mean anonymous reads of every image. A security invariant shown as a detail in Studio OS, also proved daily from a runner by Watch.
+Why: a 200 on `/v2/` would mean anonymous reads of every image. A security invariant, also proved daily from a runner by Watch.
 
 Respond: check the access policy in `config.json` and verify that the mounted htpasswd exists and is non-empty without printing it. An empty or missing
 htpasswd is the usual cause after a failed bootstrap.
