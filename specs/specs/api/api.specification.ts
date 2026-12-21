@@ -1,6 +1,7 @@
 import { specification } from '@jterrazz/test';
 import { afterAll } from 'vitest';
 
+import { diagnose } from './__setup__/connection.ts';
 import { discoverRoutes } from './__setup__/routes.ts';
 import type { Route } from './__setup__/routes.ts';
 
@@ -40,13 +41,17 @@ const MINIMUM_DAYS = 21;
 export async function certificateOf(host: string): Promise<{
     authorized: boolean | undefined;
     covers: boolean | undefined;
+    error?: string;
     margin: string;
     modern: boolean;
 }> {
-    const result = await api.get(`https://${host}/`);
+    const result = await diagnose(async () => await api.get(`https://${host}/`));
     const days = result.tls?.daysRemaining ?? 0;
 
     return {
+        ...(result.tls?.authorized !== true && result.error !== undefined
+            ? { error: result.error }
+            : {}),
         authorized: result.tls?.authorized,
         covers: result.tls?.covers(host),
         modern: ['TLSv1.2', 'TLSv1.3'].includes(result.tls?.protocol ?? ''),
