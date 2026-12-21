@@ -1,8 +1,7 @@
 # Glossary
 
-The fixed vocabulary of this repository: one word, one meaning. For a reader
-who meets a term in a page, a manifest or a commit and wants its exact sense.
-Each entry links to the page that explains it.
+One word, one meaning. Look up here a term met in a page, a manifest or a commit. Each
+entry links to the page that explains it.
 
 ## Levels and places
 

@@ -1,11 +1,11 @@
 # k3s controls
 
-For an operator reviewing the single node or upgrading its pinned binary. The
-numbers follow the [k3s CIS 2.0
+How this node answers each control of the CIS benchmark for Kubernetes. Read it when you review the
+node's security, or before you upgrade k3s. The numbers follow the [k3s CIS 2.0
 assessment](https://docs.k3s.io/security/self-assessment-2.0) for k3s 1.34
 through 1.37 and its [hardening
-guide](https://docs.k3s.io/security/hardening-guide). This is an inventory of
-enforcement and local exceptions. It gives no score.
+guide](https://docs.k3s.io/security/hardening-guide). It lists what enforces each control, and each exception. It gives no score. **N/A** means that what the
+control protects does not exist here.
 
 Run `make test VANTAGE=node` on the cluster Mac. The [node
 checks](../../specs/specs/node/k3s/) read the current systemd invocation, file

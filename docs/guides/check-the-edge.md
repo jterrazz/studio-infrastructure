@@ -1,56 +1,68 @@
 # Check the edge
 
-For the operator changing [edge
-security](../concepts/networking.md#what-the-edge-filters) or investigating a
-blocked request. Read the [policy](../../src/kubernetes/policy/cloudflare.yaml)
-before editing a rule.
+How to change the rules Cloudflare applies before a request reaches the cluster, or
+to find out why it blocked one. The rules are one file,
+[`policy/cloudflare.yaml`](../../src/kubernetes/policy/cloudflare.yaml), and each
+platform deploy rewrites them.
 
-## Prepare the account
+> Before: [Networking](../concepts/networking.md#what-the-edge-filters). Next:
+> [Release](release.md).
 
-The founder stores the account token `studio-security` as
-`CLOUDFLARE_SECURITY_TOKEN` in the infrastructure project's production host
-folder. Limit Zone Read, Zone WAF Edit and Zone Firewall Services Edit to the
-listed zones. The controller uses it only for the edge. A forbidden account
-operation needs a founder review of the [IP Access Rules
-permissions](https://developers.cloudflare.com/api/firewall/access-rules/methods/delete/).
-Never substitute a DNS token.
+## What you need
 
-The founder keeps Access default deny. Before considering a private edge
-route, configure the identity provider and require identity and MFA for
-both private wildcards. Verify that an anonymous request and a login
-without MFA fail. Leave both wildcards unpublished.
+The deploy reads the account token `studio-security`, stored in Infisical as
+`CLOUDFLARE_SECURITY_TOKEN` under `/host`
+([its rights](../reference/outside.md#cloudflare)). If an account operation is
+refused, the founder reviews those rights. Never use a DNS token instead.
 
-## Review a change
+## 1. Change the policy
 
-Edit the policy in a branch. Free permits one rate rule per zone with a
-ten second period and a ten second block. Check the
-[plan limits](https://developers.cloudflare.com/waf/rate-limiting-rules/)
-before changing the expression. Review the impact on shared client IPs.
+Edit the file on a branch, then run `make check`.
 
-Run `make check`. With the deploy identity on the controller, preview the
-full replacement and the account exemptions that would disappear.
+The Free plan sets the limits: one rate rule per zone, counted over ten seconds, with
+a ten-second block. People behind one shared address share the allowance, so a low
+threshold can block a whole office.
+
+## 2. Preview it
+
+On a machine that holds the deploy's identity:
 
 ```bash
 cd src/ansible
 ansible-playbook playbooks/platform.yml --tags controller_edge --check --diff
 ```
 
-Check every deletion. A missing phase appears as an addition. A permission
-error must stop the run. Merge through [Release](release.md). If a change
-blocks ordinary traffic, revert the policy in Git and deploy the revert.
+Read every deletion. The deploy replaces the whole rule set and removes any account
+exemption that is not in the file. Stop on a permission error.
+
+## 3. Ship it
+
+Merge, then follow the deploy ([Release](release.md)).
 
 ## Prove it
 
-Repeat the preview. The edge task must report no change. Watch checks
-private hosts through each public zone. To test a single front door,
-keep the public TLS name and substitute a private Host header.
+1. Run the preview again. It must report no change.
+2. Ask a public address for a private name. It must answer 403.
 
-```bash
-curl -sS -o /dev/null -w '%{http_code}\n' https://jterrazz.com/ \
-  -H 'Host: grafana.internal.jterrazz.com'
-```
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' https://jterrazz.com/ \
+     -H 'Host: grafana.internal.jterrazz.com'
+   ```
 
-Expect 403. From a dedicated external address send a bounded burst of
-empty POSTs to an unused path above the threshold in one period. Stop on
-429, wait out the block and check that each public apex returns 200.
-Never run this probe from an address shared by production clients.
+3. To test the rate limit, send a short burst of empty `POST` requests to an unused
+   path, from an address no client shares. Stop at the first 429, wait ten seconds,
+   and check that each public site answers 200.
+
+## If it goes wrong
+
+| Symptom | Gesture |
+| --- | --- |
+| Real visitors are blocked | revert the change in git and deploy the revert. An edit in the console lasts only until the next deploy |
+| A rule from the console disappeared | it was not in the file. Add it there |
+
+## Before any private host goes through the edge
+
+None does today, and Cloudflare Access denies by default. If that changes, the
+founder first configures an identity provider and requires a second factor on both
+private wildcards. An anonymous request and a login without the second factor must
+both fail.

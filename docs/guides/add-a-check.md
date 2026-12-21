@@ -1,56 +1,37 @@
 # Add a check
 
-How a unit declares one more thing that must be true about it, so that the
-prober verifies it every minute, Studio OS shows it, and a failure reaches the
-right channel.
+How a unit declares one more thing that must be true about it. The prober then
+verifies it every minute, Studio OS shows it, and a failure sends a message.
 
 > Before: [Health](../concepts/health.md). Next:
-> [Add an alert](add-an-alert.md),
+> [Add an alert](add-an-alert.md). Every key:
 > [the manifest reference](../reference/manifest.md#health).
 
-## When to use this
+## 1. Make sure it is a check
 
-Use it when the fact reads "my unit keeps its promise" and can be verified by
-calling the unit or reading its metric. Three cases look like a check and are
-something else.
+A check says "my unit keeps this promise", and proves it by calling the unit or
+reading its metric. Three cases look alike and are not.
 
-- **It is already covered.** An eligible route gets an `http` check from its smoke
-  contract and a `kind: mcp` entry an `mcp` check, without a line.
-- **It is a rule.** A fact whose alert names its culprit by a label (a
-  certificate's expiry, a scrape target down, a crash loop) is a rule of
-  `src/kubernetes/host/`, never also a check.
-- **It is a probe.** If restarting the pod fixes it, it belongs to
-  `health.probes`. A check is for what an outside observer should be told.
-
-## 1. Pick the type
-
-| The fact | Check |
+| The case | What it is |
 | --- | --- |
-| the unit answers on a path | `http: { connection: <entry>, path: /readyz }` |
-| its answer holds a field, or a fresh timestamp | `http` with `match: { ready: true }`, `maxAge: { lastSync: 15m }` |
-| a listener that `exposes` does not name answers | `http` or `tcp` with `workload:` (and `port:`) |
-| an MCP server lists its tools | `mcp: { connection: <entry>, minTools: 1 }` |
-| a series VictoriaMetrics holds crosses a line | `metric: { query: ..., below: 1 }` |
+| A route, or an MCP endpoint | already checked, unless its smoke test is off, is a `POST`, or the route only redirects. Write nothing |
+| Restarting the pod would fix it | a probe, in `health.probes` |
+| One fact about many things: certificates, crash loops, disks | an alert rule, in `src/kubernetes/host/` |
 
-A `metric` check fails when its query returns no sample. Write `absent: ok`
-only for a counter that exists only after a failure.
+## 2. Choose its type
 
-## 2. Name it, and say what it is worth
-
-Name the check for the promise, in the affirmative: `api-answers`,
-`pipeline-fresh`, `objects-ready`. A rule names a failure, a check names what
-holds.
-
-| Key | Write |
+| The promise | Write |
 | --- | --- |
-| `level: service` | the unit is down without it. It notifies |
-| `level: detail` | it explains why a service check fails. It also notifies |
-| `severity: critical` | outside harm now, or irreversible loss within hours. Counts in the public verdict |
-| `severity: warning` | everything else: an internal tool, staging, a drift |
-| `for` | how long it must fail before it counts: `5m` by default, `0m` for a fact that is never a blip |
+| It answers on a path | `http: { connection: <entry>, path: /readyz }` |
+| Its answer holds a value, or a fresh date | `http`, with `match: { ready: true }` or `maxAge: { lastSync: 15m }` |
+| A port `exposes` does not name answers | `http` or `tcp`, with `workload:` and `port:` |
+| An MCP server lists its tools | `mcp: { connection: <entry>, minTools: 1 }` |
+| A metric stays on the right side of a line | `metric: { query: ..., below: 1 }` |
 
-Internal tools and staging always warn
-([Alerting](../concepts/alerting.md#what-deserves-a-message)).
+A `metric` check fails when its query finds nothing. Write `absent: ok` only for a
+counter that appears with the first failure.
+
+## 3. Write it
 
 ```yaml
 health:
@@ -66,59 +47,53 @@ health:
         maxAge: { lastPullOkUtc: 15m }
 ```
 
-## 3. Keep inside the four rules
+| Key | Choose |
+| --- | --- |
+| `name` | what holds, in the affirmative: `api-answers`, `sync-fresh` |
+| `level` | `service` if the unit is down without it, `detail` if it explains why. Both send a message |
+| `severity` | `critical` for harm outside now, or a loss within hours. Everything else is `warning`, including every internal tool and all of staging |
+| `for` | how long it must fail before it counts. Five minutes by default |
 
-- **Read-only.** `method` is `GET` or `HEAD`. Proving a route that takes a
-  POST is the smoke contract's job, from outside.
-- **Its own unit.** A target is a `connection` of the unit or one of its
-  workloads. The chart dials that workload's Service in the unit's namespace,
-  and admission refuses anything else.
-- **No credential.** The prober sends none. A fact that needs one is an
-  endpoint the unit exposes itself, doing the work with its own access and
-  answering healthy or not, nothing sensitive.
-- **`path` is the workload's own**, past any prefix its route strips.
-  `match` paths are dotted, and a bracketed number indexes a list:
-  `data[0].object`. The schema refuses `data.0`.
+Four limits apply, and the API server or admission enforces the first two:
 
-## 4. Give it a reason
+- **It only reads**: `GET` or `HEAD`.
+- **It calls its own unit**, never another.
+- **It sends no credential.** If the fact needs one, expose an endpoint that does
+  the work and answers only whether it is well.
+- **Its path is the workload's own**, not the one the public route shows. In
+  `match`, write a list index in brackets: `data[0].object`.
 
-Add a `### <check name>` entry with its `Why:` and `Respond:` paragraphs
-under `## Alerts` of the unit's README, then inspect the catalogue
-([Add an alert, step 5](add-an-alert.md#5-give-it-a-reason-and-a-response)).
-A derived check owes an entry too.
+## 4. Explain it
 
-## Prove it
+In the unit's README, under `## Alerts`, add a `### <check name>` entry with
+`Why:` and `Respond:`
+([how to write them](add-an-alert.md#5-give-it-a-reason-and-a-response)). Free
+checks need one too.
 
-For a Service, run `make generate` first. The check changes the packaged
-catalog, so bump the chart version and record its digest
-([Develop](develop.md#before-you-commit)). Then refresh the pages.
+For a service of this repository, the check also changes the catalog. Raise the
+chart's version ([Develop](develop.md#before-you-commit)).
 
 ```bash
 make generate
 make check
 ```
 
-The render fails on an unknown key, a second target or a connection that does
-not exist, and the [catalogue](../reference/alerts.md) shows the
-row. After the deploy:
+## Prove it
 
-```bash
-kubectl get record <unit> -n <namespace> -o yaml   # the check, resolved
-```
+After the deploy:
 
-Within a minute `studio_check_success{check="<name>"}` is in VictoriaMetrics
-and Studio OS (`os.internal.jterrazz.com`) shows it. Then make it fail once on
-purpose where that is safe, and watch `studio_check_firing` rise after `for`.
+1. `kubectl get record <unit> -n <namespace> -o yaml` shows the check, with its
+   address resolved.
+2. Within a minute, Studio OS shows it green.
+3. Where it is safe, make it fail once. The message must arrive after `for`, and
+   turn green afterwards.
 
 ## If it goes wrong
 
-- **The render names no `port`.** The workload declares none: add `port:` to
-  the check.
-- **It never appears in Studio OS.** The Record was refused: read the deploy
-  log for `record-identity`, and the prober's `studio_prober_refused_checks`.
-- **It fails with reason `body` or `content-type`.** The check reads what the
-  workload answers on its Service, not what the route serves; compare with a
-  request from inside the cluster.
-- **It flaps.** Lengthen `for` before loosening the fact.
-- **It passed while the unit was broken.** It proves only what it reads.
-  Tighten `match`, or add a detail check behind it.
+| Symptom | Cause and gesture |
+| --- | --- |
+| The render asks for a `port` | the workload declares none: add `port:` to the check |
+| It never appears in Studio OS | the Record was refused. Look for `record-identity` in the deploy's log |
+| It fails with `body` or `content-type` | it reads the workload's answer, not the route's. Compare with a request from inside the cluster |
+| It flaps | lengthen `for` before you loosen the promise |
+| It passed while the unit was broken | it proves only what it reads. Tighten `match` |

@@ -1,7 +1,7 @@
 # Public service objectives
 
-The request budget of each public journey: its target, how it is measured at
-the ingress, what warns, and what the measure cannot see.
+How many failed requests each public site may have in a month, how that is measured, and when it warns.
+The number helps decide what to fix first. It is not a promise to a customer.
 
 > Before: [Alerting](../concepts/alerting.md). Next: [the catalogue](alerts.md),
 > [Respond to an alert](../guides/respond-to-an-alert.md).
@@ -13,8 +13,7 @@ over the trailing 30 days**: five errors per thousand requests. The dashboard
 shows the successful fraction and the fraction of the error budget that
 remains; a negative remainder means the budget is spent.
 
-99.9% was rejected: on one machine, a single restart breaks it. The number is
-a budget for deciding what to fix first, not a promise to a customer.
+99.9% was rejected: on one machine, a single restart breaks it.
 
 ## The journeys
 

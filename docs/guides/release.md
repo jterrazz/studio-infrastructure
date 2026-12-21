@@ -87,7 +87,7 @@ Keep a rule's `uid` across edits: it is its identity.
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
 | Green, but the change is not live | another commit was deployed, or only the manual changed | read the checkout line; run Main by hand |
-| A release is `pending-upgrade` | a deploy from the Mac crossed one from CI | let CI finish, then `helmfile sync -l name=<release>` on the node |
+| A release is `pending-upgrade` | a deploy from the Mac crossed one from CI | let CI finish, then [sync that release](operate.md#a-failed-release-stays-failed) |
 | A release is `failed`, later deploys skip it | Helm compares with the failed revision | [fix it, then sync](operate.md#a-failed-release-stays-failed) |
 | Publish fails on the digest | the chart changed, its version did not | bump it ([Develop](develop.md#before-you-commit)) |
 | Deploy fails at the registry login | the registry is down, or its password is changing | [Rotate a credential](rotate-a-credential.md#2-rotate-the-registry-accounts). If `zot` is gone, `make deploy LAYER=platform` from the Mac |

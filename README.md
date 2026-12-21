@@ -4,10 +4,10 @@ The whole infrastructure of a one-person studio, on one Mac mini. A single
 k3s cluster runs three public products, the tools the founder and their AI
 agents work in, and the telemetry that watches it all.
 
-It is built for one goal: **an infrastructure one person can understand, and
-agents can operate without relying on that person's memory.** Everything that
-runs is described by one kind of file, everything around it is derived, and a
-rule that can be checked by a machine is.
+It is built for one goal: **one person can understand it, and agents can operate
+it without relying on that person's memory.** One kind of file describes everything
+that runs. What surrounds it is derived from that file. Every rule a machine can
+check is checked by one.
 
 ```mermaid
 flowchart LR

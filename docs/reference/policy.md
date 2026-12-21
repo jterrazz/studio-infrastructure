@@ -1,80 +1,66 @@
 # Policy
 
-What the platform grants, line by line. For someone adding an application, a
-host or a reader of Records, and for a reviewer who must see what a pull request
-opens. Why the platform knows an application through these tables alone is
-[Boundary](../concepts/boundary.md) and
-[ADR-042](../decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md).
+Every right the platform gives, and what enforces it. **Each line of these files is a
+grant**: review a pull request that adds one as you would a permission.
 
-Sources: `src/kubernetes/policy/applications.yaml` and
-`src/kubernetes/policy/cluster.yaml`.
+Why applications are known here only by their grants is
+[The boundary](../concepts/boundary.md).
 
-**Every line is a grant.** Removing one removes a right at the next deploy,
-except an `instances` line: its namespace and data stay until someone retires
-them by hand; adding one is a decision of the platform about someone else,
-reviewed as such. An application absent from the policy has no host or special
-grant. Admission still derives its default namespace rights from its repository.
+| File in `src/kubernetes/policy/` | Decides |
+| --- | --- |
+| [`applications.yaml`](../../src/kubernetes/policy/applications.yaml) | what each application may do |
+| [`cluster.yaml`](../../src/kubernetes/policy/cluster.yaml) | budgets, exceptions to pod security, extra rights inside the cluster |
+| [`private-routes.yaml`](../../src/kubernetes/policy/private-routes.yaml) | what each private route answers to someone without access |
+| [`cloudflare.yaml`](../../src/kubernetes/policy/cloudflare.yaml) | what the edge blocks |
+| [`tailscale.json`](../../src/kubernetes/policy/tailscale.json) | a redacted copy of the private network's policy |
 
 ## Applications
 
-Read [application grants](../../src/kubernetes/policy/applications.yaml) for
-each repository.
-
-| Column | What the grant allows | Enforced by |
+| Key | Allows | Enforced by |
 | --- | --- | --- |
-| Hosts | an IngressRoute of the application for that host, and no other | the admission policy `app-deployer-ownership` |
-| Grants, `records` | listing every Record of the cluster, and nothing else of the API | the ClusterRole `record-reader` |
-| Grants, `checked-units` | dialling the ports that declared checks name | the NetworkPolicies the chart renders |
-| Grants, `gateway-mcp` | a one-hour credential for the MCP gateway, mounted in the production pod | the admission policy `mcp-reader` |
-| Deployed by | the repository whose GitHub identity may act as the application | `app-deployer-ownership` |
+| `instances` | a namespace per environment, where the repository's identity may deploy | the namespaces and bindings the platform creates |
+| `routes` | answering for a host, on one entrance: `tunnel` for the internet, `websecure` for the tailnet | the admission policy `app-deployer-ownership` |
+| `quota` | more memory or volumes than the default | the namespace's quota |
+| `grants: records` | listing every Record, and nothing else | the role `record-reader` |
+| `grants: checked-units` | reaching the ports that checks name | network policies |
+| `grants: gateway-mcp` | a one-hour credential for the MCP gateway, in the production pod | the admission policy `mcp-reader` |
+| `repository` | another repository deploying this application | `app-deployer-ownership` |
 
-Each route grant names an instance and one entrypoint. The application declares
-the route in its own manifest, and neither half produces the other
-([Connections](../concepts/connections.md)). `make generate` projects the grants
-into `charts/manifest/files/generated/grants.yaml`, which both charts read, and
-refuses any other right.
+A route also needs the application's own manifest to ask for it. Neither half produces
+the other.
 
-## Cluster
+**Removing a line removes the right at the next deploy, with one exception.** Without its
+`instances` line, the namespace, its data **and the repository's right to deploy there** all stay.
+To revoke that right, delete the RoleBinding `app-namespace-admin` in the namespace. Retire the rest by
+hand.
 
-Read the [cluster policy](../../src/kubernetes/policy/cluster.yaml) for shared
-privileges.
+`make generate` copies the grants into the published chart and refuses an unknown one.
 
-The rollout order releases the old collector’s file lock before node-logs
-opens the same database. This dependency grants no network flow.
+## Grants that live elsewhere
 
-## Policy that lives elsewhere
-
-A grant sits with the thing it protects when that thing has its own file:
+A right sits beside what it protects when that thing has its own file.
 
 | Grant | Its one home |
 | --- | --- |
-| A Service admits a consumer | that Service's `manifest.yaml`, `exposes[].to` |
-| A client of the MCP gateway | `src/kubernetes/services/ai/agentgateway/upstream/policy.yaml` and its manifest's `connections.clients` |
-| Where Grafana sends a notification | `src/kubernetes/services/telemetry/grafana/upstream/contact-point-slack.yaml` |
-| Which GitHub workflows the API server accepts | `src/ansible/roles/node_k3s/templates/authentication.yaml.j2`, from the names grammar |
+| A service admits a consumer | that service's `manifest.yaml`, `exposes[].to` |
+| A client enters the MCP gateway and calls a tool | the gateway's `upstream/policy.yaml` |
+| Grafana sends alerts to the relay | Grafana's `upstream/contact-point-slack.yaml` |
+| The API server accepts a GitHub workflow | `src/ansible/roles/node_k3s/templates/authentication.yaml.j2` |
 
 ## Console controls
 
-The founder owns the Tailscale policy and Cloudflare Access. Watch probes
-reachability and host substitution from the internet. A green probe says nothing
-about the exact console settings.
+The founder edits the Tailscale policy in its console. The copy here lets a reviewer read
+it, and cannot be applied.
 
-- The [tailnet mirror](../../src/kubernetes/policy/tailscale.json) records
-  the policy applied on 2026-12-18. **Never paste it as published.** In a
-  private copy, replace both admin login placeholders and the three host
-  addresses from the console. Compare against the current policy and run
-  the [policy tests](https://tailscale.com/docs/reference/syntax/policy-file)
-  there before saving. Keep private bindings out of Git.
-- The [trust credentials](outside.md#tailscale) are separate. The mirror tests
-  the grant for `tag:ci-deploy`. Check in the console that `studio-ci-deploy`
-  issues only that tag.
-- The founder configures identity and MFA before any private edge route.
-  The wildcards stay unpublished.
+**Never paste it as it is.** In a private copy, first replace the two logins and the three
+addresses that are placeholders. Compare it with the live policy, run its
+[tests](https://tailscale.com/docs/reference/syntax/policy-file) in the console, then save.
+Keep the real values out of git.
+
+The credentials that give each tag are separate, and listed in
+[Outside the repository](outside.md#tailscale). The policy's tests do not check them.
 
 ## Cloudflare edge
 
-The [edge policy](../../src/kubernetes/policy/cloudflare.yaml) owns both zone
-entry points and the account IP allow list. Every platform deploy applies it.
-[Networking](../concepts/networking.md#what-the-edge-filters) explains the scope
-and [Check the edge](../guides/check-the-edge.md) shows the preview and the live
-tests.
+Each platform deploy applies `cloudflare.yaml` and removes any rule or account exemption
+that is not in it. To change one, follow [Check the edge](../guides/check-the-edge.md).

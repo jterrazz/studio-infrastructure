@@ -5,50 +5,57 @@
 
 ## Context
 
-The one backup was a manual `make backup MODE=snapshot` run 36 days earlier: 14.7 GB of
-AES-256-CBC with no MAC, keyed by a passphrase the script fetched by putting
-the Infisical client secret on curl's command line. Nothing scheduled it, and
-most of its bytes were the registry, which git can rebuild.
+The only backup was a `make backup MODE=snapshot` run by hand, 36 days old:
+14.7 GB encrypted with AES-256-CBC, which cannot detect tampering. The script put
+the Infisical client secret on curl's command line to fetch the passphrase.
+Nothing scheduled it, and most of its bytes were the registry, which git can
+rebuild.
 
 ## Decision
 
-Revised 2026-12-19
+Once a month the node archives every volume with the workloads stopped, and
+encrypts the archive to a public key whose private half it never holds.
 
-- **The node takes the snapshot**, `roles/node_backup`: a systemd timer on the first
-  Sunday of the month at 03:30 (`Persistent=true`, so a run the Mac slept
-  through happens on wake) stops the workloads with `k3s-killall.sh`, tars
+- **When.** `roles/node_backup` installs a systemd timer for the first Sunday of
+  the month at 03:30. With `Persistent=true`, a run missed while the Mac slept
+  happens when it wakes.
+- **How.** It stops the workloads with `k3s-killall.sh`, archives
   `/srv/studio/volumes` into `backups/` beside it on the Mac
-  (`snapshot-<stamp>.tar.gz.age`), starts k3s again, and keeps the three
-  newest. Consistent
-  beats live: two to four minutes of downtime a month against databases
-  captured mid-write.
-- **Encrypted with age to a public key** committed in
-  `group_vars/all/backup.yml`; the private half is `BACKUP_AGE_IDENTITY` in
-  Infisical `/host`, and nothing on the node or in the
-  deploy needs it. age authenticates what it decrypts, which CBC did not.
-- **OAuth renewal and access state stay out.** Replaying a rotated
-  credential invalidates a live grant. Restore empty directories.
-- **The registry is left out.** Application CI, chart publication and
-  the platform Images workflow rebuild its contents. It was 4.2 of the 7.2 GB. The first snapshot was 1.9 GB.
-- **`make backup MODE=snapshot`** runs a snapshot now; `make backup MODE=verify` decrypts the
-  newest and lists what it holds, the key carried on stdin end to end.
+  (`snapshot-<stamp>.tar.gz.age`), and starts k3s again. It keeps the three newest.
+- **Consistent beats live.** Two to four minutes of downtime a month is better than
+  databases captured in the middle of a write.
+- **age encrypts it** to a public key committed in `group_vars/all/backup.yml`. The
+  private half, `BACKUP_AGE_IDENTITY`, is in Infisical `/host`. Neither the node
+  nor the deploy needs it. Unlike CBC, age authenticates what it decrypts.
+- **The gateway's OAuth state is left out.** Replaying a credential that has since
+  been renewed invalidates the live grant. Restore empty directories instead.
+- **The registry is left out.** Application CI, the chart's publication and the
+  platform's Images workflow rebuild it. It was 4.2 of 7.2 GB. The first snapshot
+  weighed 1.9 GB.
+- **By hand**, `make backup MODE=snapshot` takes one now. `make backup MODE=verify`
+  decrypts the newest and lists its contents, and passes the key on standard input
+  from end to end.
 
 ## Consequences
 
-- A quarter of history sits on the Mac's disk, beside the data: a lost disk
-  loses both. An offsite copy is the open half of this record.
-- Restoring needs the private key, so losing `BACKUP_AGE_IDENTITY` loses every
-  snapshot; it is a key to keep, not to rotate.
-- The last archive the openssl script made was deleted on 2026-10-25, so
+- A quarter of history sits on the Mac's disk, beside the data. A lost disk loses
+  both. The offsite copy is the open half of this record.
+- Restoring needs the private key: losing `BACKUP_AGE_IDENTITY` loses every
+  snapshot. It is a key to keep, not to rotate.
+- The former script's last archive was deleted on 2026-10-25, so
   `BACKUP_ENCRYPTION_KEY` decrypts nothing any more.
 
 ## Revisions
+
+Revised 2026-12-19: the OAuth state is left out, and the registry is rebuilt by
+application CI, the chart's publication and the Images workflow.
 
 Revised 2026-12-16: the snapshot reads `/srv/studio/volumes` and writes `snapshot-<stamp>.tar.gz.age` under `backups/` beside the volumes.
 
 Revised 2026-12-14: the snapshot is monthly with three kept, and the nightly
 exports of [ADR-031](031-every-volume-is-exported-nightly-without-stopping-anything.md)
 carry the day-to-day.
+
 Revised 2026-12-15: renamed from "Backups are weekly, consistent, and encrypted
 to a public key" (`024-backups-are-weekly-…`): the record decides the snapshot,
 which has been monthly since the 14th, and the exports are ADR-031's. The

@@ -135,8 +135,14 @@ one in a k3s template restarts k3s.
   **A reference is for looking up.** Print a derived view with
   `make -s generate VIEW=<alerts|hosts|services|secrets|manifest>` rather than
   copying it.
-- **Write for someone who has never seen the project.** Define a term at its
-  first use, or link the [glossary](../reference/glossary.md).
+- **Write for someone who has never seen the project.** Define a term at its first
+  use, or link the [glossary](../reference/glossary.md). Say who acts: "the deploy
+  writes the Secret", not "the Secret is written".
+- **One idea per sentence, one subject per paragraph.** Steps are numbered,
+  choices are tables, reasons are prose. Cut any sentence whose loss changes
+  nothing for the reader.
+- **Give the reason with the rule.** A command says what to expect from it, and a
+  warning says what breaks.
 - **A decision states what holds today.** When the tree changes, edit it in
   place and add a line under its `## Revisions`.
 - **`make check-docs`** refuses em dashes, paragraphs over twelve lines,

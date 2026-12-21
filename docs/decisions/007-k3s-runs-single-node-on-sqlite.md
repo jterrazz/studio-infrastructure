@@ -5,50 +5,50 @@
 
 ## Context
 
-One node, reproducible from `deploy.sh` plus Ansible, with every byte of app
-data on hostPath volumes. A Kubernetes distribution defaults to choices made
-for clusters: replicated etcd, a dynamic provisioner as the default
-StorageClass, an uncapped audit surface. On a memory-bound VM each of those
-costs something and buys nothing, and some are traps.
+The cluster is one node, rebuilt from `deploy.sh` and Ansible, with every byte of
+application data on host directories. Kubernetes distributions choose defaults for
+real clusters: a replicated etcd, storage provisioned on demand, an audit log with
+no limit. On a virtual machine short of memory, each costs something and buys
+nothing, and some are traps.
 
 ## Decision
 
-- **Kine on SQLite, no `cluster-init`.** Embedded etcd holds its keyspace in
-  RAM and runs its own compaction and snapshots, about 150 to 300Mi more RSS
-  for zero benefit on one node. Re-add it only for multi-node HA.
-- **`local-storage` disabled.** Every PVC uses the `manual` class against a
-  pre-declared hostPath PV, so the provisioner has nothing to do; and it
-  ships as the DEFAULT class with `reclaimPolicy: Delete`, so a PVC that
-  forgot `storageClassName` would land on ephemeral storage and be deleted
-  with its claim. With no default class, such a PVC stays Pending: loud and
-  harmless.
-- **kubelet's `resolv-conf` is pinned** to `/etc/rancher/k3s/resolv.conf`,
-  which the role renders: the declared upstreams, no search domain
-  ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)). With
-  the 127.0.0.53 stub, CoreDNS (`dnsPolicy: Default`) forwards into itself
-  and its loop plugin fatals at startup.
-- **TLS SANs are the tailnet IP and MagicDNS name**, the addresses the laptop
-  and CI use; `ansible_host` (`orb`) is never one, no client can present it.
-- **Flags k3s silently ignores are a trap**: Pod Security is wired with the
-  plain apiserver flag `admission-control-config-file`;
-  `pod-security-admission-config-file` is RKE2's key, accepted by k3s and
-  ignored.
-- **The play reads `node_k3s_version` from `versions.yaml`**. A role default
-  would hide a missing pin. The supported upgrade is in place: the role re-runs
-  get.k3s.io with `INSTALL_K3S_VERSION` and restarts the unit, which takes the
-  control plane down for tens of seconds while containers keep running.
-  Never skip a minor (the version-skew policy forbids it), and re-read the
-  bundled Traefik values in the same change
-  ([the Traefik record](003-traefiks-service-is-the-tailnet-gate.md)).
+k3s runs as a single node with its state in SQLite, and moves to a new version in
+place, one minor at a time.
+
+- **SQLite, through Kine, with no `cluster-init`.** The embedded etcd keeps its
+  keys in memory and runs its own compaction and snapshots: 150 to 300Mi more
+  memory for no benefit on one node. Add it back only for several nodes.
+- **k3s' `local-storage` is disabled.** Every claim uses the `manual` class
+  against a volume declared in advance, so the provisioner has nothing to do. It
+  is also the default class, with `reclaimPolicy: Delete`: a claim that forgot
+  its `storageClassName` would land on ephemeral storage and be deleted with it.
+  With no default class, such a claim stays Pending, which is loud and harmless.
+- **The kubelet's `resolv-conf` is pinned** to `/etc/rancher/k3s/resolv.conf`,
+  which the role renders with the declared upstreams and no search domain
+  ([ADR-040](040-the-cluster-resolves-through-its-own-resolv-conf.md)). With the
+  system's 127.0.0.53, CoreDNS would forward to itself and stop at startup.
+- **The API certificate names the tailnet address and name**, which the laptop
+  and CI use. Never `orb`, the `ansible_host`: no client can present it.
+- **k3s silently ignores some flags.** Pod Security uses the plain API server
+  flag, `admission-control-config-file`. `pod-security-admission-config-file`
+  belongs to RKE2; k3s accepts it and does nothing.
+- **The version comes from `versions.yaml`** (`node_k3s_version`). A default in
+  the role would hide a missing pin.
+- **An upgrade is done in place.** The role runs get.k3s.io again with
+  `INSTALL_K3S_VERSION` and restarts the unit. The control plane is down for tens
+  of seconds while containers keep running. Never skip a minor, which the
+  version-skew policy forbids, and read the bundled Traefik's values again in the
+  same change ([ADR-003](003-traefiks-service-is-the-tailnet-gate.md)).
 
 ## Consequences
 
-- No HA and no etcd snapshots: recovery is a repave plus a data restore,
-  which the hostPath layout makes possible.
-- A comment edit in a k3s template is a k3s restart on the next `make
-deploy`, which is why those comments stay where they are.
-- Security-related server flags (secrets encryption, audit log, OIDC,
-  Pod Security) are their own records.
+- There is no second node to take over, and no etcd snapshot. Recovery is a
+  rebuild and a data restore, which host directories make possible.
+- Editing a comment in a k3s template restarts k3s at the next `make deploy`.
+  That is why those comments stay where they are.
+- Secret encryption, the audit log, OIDC and Pod Security each have their own
+  record.
 
 ## Revisions
 

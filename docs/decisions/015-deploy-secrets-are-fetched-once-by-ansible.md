@@ -5,59 +5,71 @@
 
 ## Context
 
-Every secret lives in Infisical (project `studio-infrastructure`, environment `prod`). Two
-kinds of consumer read them: the deploy itself (the Cloudflare tokens, the
-registry account, Grafana's admin password, the Tailscale OAuth pair), and
-workloads running in the cluster. A secret checked only where it is used
-fails halfway through a deploy; one with a default fails worse, green, with
-a known password. Secrets also leak through shells (a `$` or backtick in a
-token, a bcrypt hash full of `$`), through argv (`ps`), and through Helm's
-release Secrets and `helm get values`.
+Every secret is in Infisical, project `studio-infrastructure`, environment `prod`.
+Two kinds of reader need them: the deploy itself (the Cloudflare tokens, the
+registry account, Grafana's administrator password, the Tailscale pair) and the
+workloads in the cluster.
+
+- **A secret checked only where it is used** fails halfway through a deploy. One
+  with a default is worse: the deploy is green, with a known password.
+- **Secrets leak along the way**: through a shell (a `$` or a backtick in a token,
+  a bcrypt hash full of `$`), through a command line (`ps`), through Helm's release
+  Secrets and `helm get values`.
 
 ## Decision
 
-- **The deploy's secrets are one list**, `infisical_secrets` in
-  `group_vars/all/deploy-secrets.yml`, fetched by `roles/controller_secrets` on
-  the controller (the laptop or the runner)
-  before any role runs, failing on a missing key before anything deploys.
-  Each folder is fetched explicitly, never recursively, so short key names
-  can repeat; `scope: site` entries (the Tailscale pair) are fetched only by
-  `site.yml`. The `studio-host` universal-auth identity comes from the environment (`~/.config/studio-infrastructure/.env`
-  or GitHub secrets) and is kept as a fact, because the in-cluster operator
-  needs it and it cannot come from Infisical itself.
-- **The fetch is an `include_role`**, not a `roles:` entry with `when:`: a
-  role's `when` is inherited by every task and evaluated per loop item, so
-  the loop stopped after its first secret and the first CI deploy failed
-  (fixed in c711e12). `apply: tags: [always]` hands it to targeted runs.
-- **Bootstrap Secrets go through the k8s module**, never a shell
-  `--from-literal`; htpasswd reads the password on stdin, never as an
-  argument. The registry account NAME comes from Infisical too: a rotation
-  overlaps two accounts (`deploy` / `deploy-next`), and a hardcoded name
-  regenerated a line for an account nobody used, which put the fleet in
-  ImagePullBackOff on 2026-09-06.
-- **Workloads get their secrets from the Infisical operator**, never from
-  Ansible: an `InfisicalSecret` per unit, rendered by the manifest chart at
-  the unit's derived folder and synced into `<unit>-secrets` (managed Secrets
-  are `Orphan`, so deleting a release does not log a service out).
-- **The registry pull secret carries no credential in the chart.**
-  `registry-credentials` is written by the operator from the `studio-ci` project
-  (env `prod`, the `REGISTRY_PULL_*` pair; CI logs in with `REGISTRY_PUSH_*`
-  from the same project). Four
-  things hold, and only the unit tests check them: the type is
-  `kubernetes.io/dockerconfigjson` (an `Opaque` one named in
-  `imagePullSecrets` is accepted and then ignored by the kubelet); the name is
-  a literal shared by the Deployment and CronJob templates; the template is
-  built with `dict | toJson` and passed to the operator verbatim (a
-  hand-written JSON string breaks on a `"` in a password), with `auth`
-  because containerd prefers it; and only an image from our registry gets
-  it. No `includeAllSecrets`, which would copy every other value at that path.
+Ansible fetches the deploy's own secrets once, before anything changes. The
+Infisical operator, in the cluster, syncs each workload's.
+
+### For the deploy
+
+- **One list**, `infisical_secrets` in `group_vars/all/deploy-secrets.yml`.
+  `roles/controller_secrets` fetches it on the controller (the laptop or the
+  runner) before any other role, and fails on a missing key before anything
+  deploys.
+- **Each folder is fetched by name, never recursively**, so short key names can
+  repeat. Entries marked `scope: site`, the Tailscale pair, are fetched only by
+  `site.yml`.
+- **`studio-host` is the identity that fetches.** It comes from
+  `~/.config/studio-infrastructure/.env` or from GitHub's secrets, since Infisical
+  cannot hand out its own key. The play keeps it, because the operator in the
+  cluster needs it too.
+- **The fetch is an `include_role`**, not a role with a `when:`. A role's `when:`
+  is inherited by each task and judged for each item: the loop stopped after its
+  first secret, and the first CI deploy failed (fixed in c711e12).
+  `apply: tags: [always]` includes it in targeted runs.
+- **Secrets are written through the Kubernetes module**, never a shell
+  `--from-literal`. htpasswd reads the password on its input, never as an argument.
+- **The registry account's name comes from Infisical too.** A rotation overlaps
+  two accounts, `deploy` and `deploy-next`. A name written in the code regenerated
+  a line for an account nobody used, and no image could be pulled on 2026-09-06.
+
+### For the workloads
+
+- **One `InfisicalSecret` per unit**, rendered by the manifest chart for the
+  unit's derived folder and synced into `<unit>-secrets`. These Secrets outlive
+  their release (`Orphan`), so removing one does not log a service out.
+- **The registry's pull secret puts no credential in the chart.** The operator
+  writes `registry-credentials` from the `studio-ci` project (`prod`, the
+  `REGISTRY_PULL_*` pair). CI logs in with `REGISTRY_PUSH_*` from the same project.
+
+Four properties of that pull secret matter, and only the unit tests check them:
+
+1. Its type is `kubernetes.io/dockerconfigjson`. The kubelet accepts an `Opaque`
+   one in `imagePullSecrets`, then ignores it.
+2. Its name is a literal, shared by the Deployment and CronJob templates.
+3. Its template is built with `dict | toJson` and passed verbatim; JSON written by
+   hand breaks on a `"` in a password. It includes `auth`, which containerd
+   prefers.
+4. Only an image from our registry gets it. It never uses `includeAllSecrets`,
+   which would copy every other value at that path.
 
 ## Consequences
 
-- Nothing is written to disk on the runner, and no secret has a default.
-- A missing secret is a failed deploy before anything changed.
-- Rotating a deploy secret is an Infisical edit plus a deploy; rotating the
-  registry password is the overlap procedure in
+- The runner writes nothing to disk, and no secret has a default.
+- A missing secret fails the deploy before anything has changed.
+- To rotate a deploy secret, edit Infisical and deploy. The registry password
+  needs the overlap procedure in
   [Rotate a credential](../guides/rotate-a-credential.md).
 
 ## Revisions

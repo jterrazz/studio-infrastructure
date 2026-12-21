@@ -1,153 +1,157 @@
 # OpenKnowledge
 
-The estate's knowledge base: a live clone of the repository `jterrazz/studio-knowledge`
-with a browser editor at `https://openknowledge.internal.jterrazz.com` and an MCP
-server the agents reach through the MCP gateway. Two workloads: the server, whose image
-is built here, and a front door that holds the editor's password.
+The shared memory of the founder and their agents: Markdown pages, edited in a
+browser or through an MCP server. Every page is a file of the git repository
+`jterrazz/studio-knowledge`, which this unit keeps in sync both ways.
+
+The editor is private, at `https://openknowledge.internal.jterrazz.com`, behind a
+password. Agents come through the MCP gateway.
 
 ## Why it is here
 
-The founder's and the agents' shared memory, as Markdown in git. People edit it in the
-browser, agents through MCP, and both land in the same repository, synced both ways:
-GitHub holds the truth, the volume holds a working clone. Upstream
-(`@inkeep/openknowledge@1.0.1`) ships an npm package and no image, so `image/Dockerfile`
-builds one ([Release](../../../../../docs/guides/release.md#4-ship-an-image-built-here)).
+People want an editor and agents want tools, and both must write to the same
+pages. [OpenKnowledge](https://openknowledge.com) offers both over plain files in
+git. GitHub holds the truth; the volume holds a working copy.
 
-The founder decided on 2026-12-15 to keep it: it is the only server behind the
-gateway's `studio` group today, and `studio-knowledge` depends on it.
+Upstream publishes an npm package (`@inkeep/openknowledge@1.0.1`) and no image,
+so `image/Dockerfile` builds one
+([Release](../../../../../docs/guides/release.md#4-ship-an-image-built-here)).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  F["founder, tailnet"] -->|"openknowledge.internal<br/>every path but /mcp"| FD
-  A["agents"] --> GW["agentgateway<br/>holds client identities"]
-  GW -->|"/mcp"| FD
-
-  FD["openknowledge (front door)<br/>basic auth on the editor"] -->|"/mcp to /brain-mcp"| S["openknowledge-server"]
-  S <-->|"pull and push"| GH["github.com<br/>jterrazz/studio-knowledge"]
-  S --- V[("data volume: the clone")]
+  F["Founder, tailnet"] -->|"every path but /mcp"| FD["openknowledge<br/>front door"]
+  A["Agents"] --> GW["agentgateway"] -->|"/mcp"| FD
+  FD --> S["openknowledge-server"]
+  S --- V[("volume data<br/>the clone")]
+  S <-->|"every 30 seconds"| GH["GitHub<br/>studio-knowledge"]
 ```
 
-- **The server** runs one local brain. [Version 1](https://openknowledge.com/docs/reference/local-host-upgrade)
-  removed remote binding and Git sync. The CLI listens on loopback. Our
-  `upstream/server.mjs` forwards HTTP and WebSocket traffic, checks the browser
-  origin, returns the editor's secure collaboration URL and maps the gateway's
-  `/mcp` to `/brain-mcp`. The CLI runs without the GitHub token.
-- **The volume** holds the same clone. On first start, `startup.sh` preserves
-  the old `.ok` and `.okignore` under `.git/v0-*`. The old shadow history stays
-  in `.git/ok`. The [migration guide](https://openknowledge.com/docs/migrate/v0-to-v1)
-  describes the new timeline and why old comments stay in the backup.
-  The private profile, including SQLite, lives under `.git/openknowledge`,
-  outside both the index and the brain. Keep the whole volume when restoring.
-  To roll back, restore the pre-upgrade backup separately with the v0 image
-  and reconcile newer edits before switching writers.
-- **Git** runs every 30 seconds after the previous pass. It fetches main,
-  commits local changes, fast-forwards and pushes. Divergence stops the sync
-  with both commits intact. The editor remains available.
-- **The front door** is an agentgateway process used as a small reverse proxy
-  (`upstream/front-door.yaml`). It keeps the unit's name and Service, so every route
-  and the gateway dial it. `/health` it answers itself; `/mcp` it forwards; everything
-  else it forwards only with the founder's password.
+**The front door** is a small reverse proxy, an agentgateway process configured
+in `upstream/front-door.yaml`. It answers `/health` itself, forwards `/mcp`, and
+forwards everything else only with the founder's password.
+
+**The server** runs OpenKnowledge, which since
+[version 1](https://openknowledge.com/docs/reference/local-host-upgrade) listens
+only on its own loopback and no longer syncs with git. Two scripts add what is
+missing:
+
+- `upstream/server.mjs` receives the traffic and forwards it to OpenKnowledge. It
+  checks the browser's origin, gives the editor its secure collaboration address,
+  and maps `/mcp` to OpenKnowledge's `/brain-mcp`.
+- `upstream/sync.sh` runs 30 seconds after the previous pass ends. It fetches
+  `main`, commits local edits, fast-forwards and pushes. If the two sides have
+  diverged, it stops and keeps both. The editor goes on working.
+
+OpenKnowledge itself never receives the GitHub token.
+
+**The volume** holds the clone. OpenKnowledge's private profile, with its SQLite
+database, is inside it under `.git/openknowledge`, where git does not index it.
+Restore the volume whole.
+
+### Go back to version 0
+
+On its first start, version 1 kept the old `.ok` and `.okignore` under
+`.git/v0-*`, and the old history stays in `.git/ok`. Old comments are only in the
+backup ([migration guide](https://openknowledge.com/docs/migrate/v0-to-v1)). To
+roll back:
+
+1. Restore the backup taken before the upgrade in a separate place, with the
+   version 0 image.
+2. Bring the newer edits over to it.
+3. Only then switch the writers.
 
 ## Boundaries
 
-- The server has no authentication of its own, and both its MCP tools and its HTTP API
-  write, delete, rename and restore. Only the front door is routed to it; its
-  NetworkPolicy admits the unit's pods and the prober's checks alone.
-- The editor is on the tailnet behind basic auth: every path but `/health` and `/mcp`
-  answers 401 without the password. The route's smoke contract is that 401, so a lock
-  that falls open fails the smoke test and the derived `web` check.
-- `/mcp` is left off the tailnet's route (`except: [/mcp]`) and passes the front door
-  without a password. The gateway checks client identities. The prober
-  also dials the front door directly. NetworkPolicy allows traffic by
-  port, so the route exclusion matters even for callers on the tailnet
+- **The server checks nobody's identity**, and its tools and API can write,
+  delete, rename and restore. So only the front door has a route to it, and the
+  network policy admits this unit's pods and the prober alone.
+- **The editor is locked.** Without the password, every path but `/health` and
+  `/mcp` answers 401. The tests expect that 401, so a lock left open fails them.
+- **`/mcp` has no password at the front door**, so it is left off the tailnet
+  route (`except: [/mcp]`). That exclusion is necessary: a network policy filters
+  ports, not paths. The gateway checks each client's identity
   ([Gateways](../../../../../docs/concepts/gateways.md#the-tool-door)).
-- The server uses `internet` to sync with GitHub. Its egress rule does
-  not limit connections to one domain.
+- **The server may reach any internet address.** It needs GitHub, and the network
+  policy does not filter by domain.
 
 ## What was rejected
 
-- **The editor open to the tailnet.** Until 2026-12-15 the UI and `/api` answered
-  anyone on the tailnet with no login, and the API deletes pages. The security review
-  of that day added the front door.
-- **A Traefik basic-auth middleware.** The lock would live in the route, outside the
-  unit, and a second route could bypass it. The front door checks the password on
-  editor traffic before forwarding to the server.
-- **`/mcp` on a hostname.** An MCP server never has a host of its own: it is a path of
-  the gateway.
-- **A distroless image.** The sync helper uses `git` and
-  `gh` for its credential. A slim Debian image is the honest runtime.
-- **Removing the unit.** Proposed during the cleanup and refused by the founder: it is
-  destructive (volume, repository, the gateway's only target) and nothing replaces it.
+- **An editor open to the whole tailnet**, the state before 2026-12-15. Anyone
+  there could delete pages. A security review added the front door.
+- **A password checked by Traefik.** The lock would be on the route, outside the
+  unit, and a second route could go around it.
+- **A hostname for `/mcp`.** Agents have one address, the gateway's.
+- **A minimal image without a shell.** The sync needs `git` and `gh`.
+- **Removing the unit.** Proposed during a cleanup and refused by the founder on
+  2026-12-15: it would destroy data, and nothing replaces it.
 
 ## What can go wrong
 
-- **A wrong editor origin** breaks collaboration. Keep `EDITOR_ORIGIN` identical
-  to the editor URL, without a trailing slash. Check the browser connects to
-  `/collab` on that host over WSS.
-- **A 403 through the gateway with a healthy MCP probe** can mean that
-  Traefik's client address reached the local brain. The probe starts inside
-  the cluster. Test `tools/list` through the tailnet after a proxy change.
-- **A missing password closes the route.** Without `WEB_HTPASSWD` the front door does
-  not start and the editor answers 503. It fails closed, never open.
-- **Ready does not mean synced.** `/readyz` says ready while the sync with GitHub
-  fails; that is the `github-sync` check, kept out of the readiness probe so a failed
-  pull never takes the editor off its route.
-- **A literal dollar in the front door's config** must be doubled: agentgateway expands
-  environment variables across the file.
-- **A new htpasswd line** reaches the pod at its next restart.
+- **Live collaboration does not connect.** `EDITOR_ORIGIN` must be exactly the
+  editor's address, without a trailing slash. The browser must reach `/collab` on
+  that host over WSS.
+- **Agents get a 403 while the `mcp` check passes.** The server saw an outside
+  client address, passed on by Traefik. The check starts inside the cluster and
+  cannot see it. After a change to the proxy, list the tools from the tailnet.
+- **The editor answers 503.** Without `WEB_HTPASSWD`, the front door refuses to
+  start. It fails closed.
+- **Ready does not mean synced.** `/readyz` ignores GitHub on purpose, so a failed
+  sync does not take the editor away. `github-sync` watches it.
+- **A dollar sign must be doubled** in the front door's configuration, where
+  environment variables are expanded.
+- **A new password has no effect** until the front door restarts.
 
 ## Not in code
 
-- `GH_TOKEN` in `/services/workspace/openknowledge` is a fine-grained personal
-  access token: contents read and write on `jterrazz/studio-knowledge` alone
-  (since 2026-12-18; another private repository answers 404). The Git helper
-  also matches that exact clone URL. The helper limits where Git offers the
-  credential; the token's own scope limits what a leak is worth.
-- `WEB_HTPASSWD` is the editor's htpasswd line (`htpasswd -nB founder`, bcrypt), in the
-  same folder; the password stays with the founder.
-- The image tag is `<npm version>-<revision>`. A change to the Dockerfile ships as a
-  new revision, never a rebuilt tag; the Images workflow refuses a tag that disagrees
-  with the Dockerfile's pinned version.
-- The volume holds the clone, GitHub the truth, and the nightly export a copy.
-- Remote MCP sessions are invisible to the server's idle timer, so idle shutdown is off.
+In Infisical, under `/services/workspace/openknowledge`:
+
+- `GH_TOKEN`, a fine-grained GitHub token that reads and writes the contents of
+  `jterrazz/studio-knowledge` and no other repository. Git also offers it to that
+  exact address alone.
+- `WEB_HTPASSWD`, the editor's password line, made with
+  `htpasswd -nB founder`. The founder keeps the password itself.
+
+The image tag is `<npm version>-<revision>`. A change to the Dockerfile ships as
+a new revision, never as the same tag. The Images workflow refuses a tag that
+disagrees with the version in the Dockerfile.
+
+OpenKnowledge's idle shutdown is off: it does not see remote MCP sessions, and
+would stop while agents work.
 
 ## Alerts
 
-This unit owns no rule file. Its four service checks are warnings: an internal tool.
+Four checks, no alert rule. All are warnings, since only the founder and the
+agents use it.
 
 ### editor-ready
 
-Why: `/readyz` lists one file through the local API, past the front door, which would
-answer 401 to the prober. Without it neither the editor nor the agents' tools work.
+Why: neither the founder nor the agents can open a page. The check reads the server directly, past the front door and its password.
 
-Respond: read openknowledge-server's logs; a failed clone at startup holds the pod in
-`Init`. Recovery is `ready: true` and a page opening in the editor.
+Respond: read the log of `openknowledge-server`. A pod held in `Init` means the
+clone failed at startup. Recovered when `/readyz` says `ready: true` and a page
+opens in the editor.
 
 ### github-sync
 
-Why: the sync is what keeps the knowledge base from living in one pod. A sync older
-than 15 minutes or a failed push means edits stay in the volume and agents read a stale
-copy.
+Why: new edits exist only in this volume, and agents may read an old copy. The last sync is over 15 minutes old, or it failed.
 
-Respond: check `git status` and compare HEAD with origin/main before reconciling
-divergent edits. Check the token still works. Recovery is `synced: true` and a
-fresh `lastPullOkUtc` at `/api/sync/status`.
+Respond: in the clone, run `git status` and compare `HEAD` with `origin/main`
+before reconciling anything. Then check that the token still works. Recovered
+when `/api/sync/status` says `synced: true` with a recent `lastPullOkUtc`.
 
 ### mcp
 
-Why: the gateway's `studio` group fails open, so a dead upstream drops out of the
-agents' tool list without an error. This check, which lists the server's tools, is what
-notices.
+Why: agents have lost the knowledge base, without an error: the gateway drops a dead server from their list of tools.
 
-Respond: check the front door forwards `/mcp` and the adapter reaches `/brain-mcp`.
-Recovery is a tool list with at least one tool, here and through the gateway.
+Respond: check that the front door forwards `/mcp`, then that the server reaches
+`/brain-mcp`. Recovered when the tools are listed here and through the gateway.
 
 ### web
 
-Why: derived from the route. It expects 401 without a password, so it proves both that
-the editor is reachable and that its lock is closed.
+Why: either the founder cannot reach the editor, or its lock is open. The check expects a 401 without a password, which proves both at once.
 
-Respond: a 200 means the lock fell open: treat as a security fault. A 503 means the
-front door did not start: check `WEB_HTPASSWD`.
+Respond: a 200 means the lock is open: treat it as a security fault. A 503 means
+the front door did not start: check `WEB_HTPASSWD`. Recovered when a request
+without a password gets 401 again.

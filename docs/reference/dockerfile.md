@@ -1,30 +1,29 @@
 # The Dockerfile standard
 
-What an application's image owes the cluster. For someone writing or
-reviewing the Dockerfile of an application the platform deploys. The manifest
-chart runs application images as uid 1000 by default, with its probes, its
-volumes and its startup task declared in `.infrastructure/manifest.yaml`
-([the manifest reference](manifest.md)). An image that follows the rules
-below needs nothing else from the chart.
+How to build an application's image so that the cluster runs it as it is. The image starts the
+application and does nothing else: the chart runs the rest, as uid 1000, with the probes, the
+volumes and the migration the manifest declares
+([ADR-030](../decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md)).
 
-Why the image only starts the application, and the chart runs everything around
-it, is
-[ADR-030](../decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md).
-This page is part of [the deploy contract](deploy-contract.md). For an image
-built here, see the unit's `image/` folder and README. OpenKnowledge needs git
-and a shell for its startup script ([CI](ci.md#deploy)).
+This is for applications. A service that builds its image here explains its own choices in its
+README.
 
 ## The rules
 
-| Rule                                                                                     | Why                                                                                                                                                                                                               |
-| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Three stages**: production dependencies, build, runtime                                | The runtime copies the production `node_modules` and the build output, nothing else: no compiler, no lint toolchain, no dev dependency reaches the image, so the scanner has nothing of theirs to report.         |
-| **A distroless runtime**: `oven/bun:<minor>-distroless`, `gcr.io/distroless/nodejs<major>-debian13:nonroot`, `gcr.io/distroless/base-nossl-debian13:nonroot` for a binary | No shell and no package manager to exploit or to carry CVEs, and glibc, which prebuilt native addons expect (musl breaks them). Build stages use the same Debian release, so a native addon built there loads here. |
-| **`USER 1000:1000`**, numeric                                                            | The uid the chart runs pods as (`runAsUser`, `fsGroup`). Numeric, so `runAsNonRoot` can verify it, and the same uid locally as in the cluster.                                                                   |
-| **`ENTRYPOINT` in exec form**, the runtime's absolute path, no `sh -c`, no `npm start`   | The app is PID 1 and receives SIGTERM itself; a wrapper swallows it and the pod dies at the end of its grace period. PID 1 has no default signal action, so the app installs a SIGTERM handler.                    |
-| **No startup task in the image**: a migration is the workload's `migrate:`                 | `migrate:` runs it as an init container of the same image, env, secrets and volumes, without a shell. A failed migration holds the new pod back instead of crash-looping the app.                                 |
-| **An allowlist `.dockerignore`**: `*`, then `!` each input                               | The context is what the build reads and nothing more: no `.env`, `.git`, local `node_modules` or credentials can be copied by a `COPY . .`.                                                                        |
-| **No `HEALTHCHECK`**                                                                     | Kubernetes ignores it; the probes are the chart's `health:`, and a check would need a shell or `wget` the image no longer has.                                                                                     |
+| Rule | Why |
+| --- | --- |
+| **Three stages**: production dependencies, build, runtime | the final image holds no compiler and no development tool, so there is less to attack and to scan |
+| **A distroless runtime** | no shell and no package manager. It has glibc, which prebuilt native modules expect |
+| **`USER 1000:1000`**, as numbers | the identity the cluster runs it as, in a form Kubernetes can verify |
+| **`ENTRYPOINT` in exec form**, without a shell or `npm start` | the application receives the stop signal itself. A wrapper swallows it, and the pod is killed after its delay. The application must handle `SIGTERM` |
+| **No startup task** | a migration is `migrate:` in the manifest. If it fails, the new version waits, and the application does not crash in a loop |
+| **An allow-list `.dockerignore`**: `*`, then `!` each input | no `.env`, `.git` or credential can slip into the image |
+| **No `HEALTHCHECK`** | Kubernetes ignores it. The manifest declares the probes |
+
+Runtime images: `oven/bun:<minor>-distroless`,
+`gcr.io/distroless/nodejs<major>-debian13:nonroot`, or
+`gcr.io/distroless/base-nossl-debian13:nonroot` for a binary. Build on the same Debian release, so
+that a native module built there loads.
 
 The OCI labels, the SBOM and the provenance are the build action's
 (`studio-actions`), not the Dockerfile's.

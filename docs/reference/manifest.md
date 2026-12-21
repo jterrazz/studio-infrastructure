@@ -1,17 +1,11 @@
 # The manifest
 
-Every key a `manifest.yaml` may hold. For someone writing or reviewing a unit: a
-Service in `src/kubernetes/services/<capability>/<service>/`, the Host in
-`src/kubernetes/host/`, or an Application in its own repository's
-`.infrastructure/`. What a unit is and why it is one file is
-[Units](../concepts/units.md) and
-[ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md);
-what the chart renders from each key is [the chart's
-README](../../src/kubernetes/charts/manifest/README.md).
+Every key a `manifest.yaml` may hold. What a unit is, and why it is one file, is
+[Units](../concepts/units.md). What each key turns into is
+[the chart's README](../../src/kubernetes/charts/manifest/README.md).
 
-Source: `src/kubernetes/charts/manifest/values.schema.json`, `apiVersion:
-studio.jterrazz.com/v2`. The schema is strict at every level: a key it does
-not list fails the render. See [Every key](#every-key) for the full view.
+The schema is `src/kubernetes/charts/manifest/values.schema.json`. It is strict: a key it does
+not know fails the render, so a typing mistake never becomes an ignored setting.
 
 ## The file
 

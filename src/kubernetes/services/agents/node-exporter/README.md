@@ -1,85 +1,81 @@
 # node-exporter
 
-The node's own metrics (CPU, memory, disk, network) and the small files the host
-writes for it: when the last snapshot and the last nightly export succeeded.
-VictoriaMetrics scrapes it on the node's address, port 9100. Nobody opens it; the host
-unit's rules and the `Node` dashboard read it.
+Measures the machine itself: processor, memory, disks and network. It also publishes what only
+the node knows, such as the date of the last successful backup.
+
+Nobody opens it. The rules of [host](../../../host/README.md) and the `Node` dashboard read it
+([upstream](https://github.com/prometheus/node_exporter)).
 
 ## Why it is here
 
-The estate is one machine, so its disk and memory are everyone's. A full disk corrupts
-datastores, and the Mac's disk is the real cap behind every volume. The freshness of
-the backups is a fact only the host knows, and a text file is the simplest way for a
-shell script to publish a metric ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md),
+The whole estate shares one machine. If its disk fills up, databases are corrupted, and the
+Mac's disk is the real limit behind every volume. Someone must be told early.
+
+Backups run on the node, not in a pod. The simplest way for their scripts to publish a measure
+is to write a small file, which this exporter reads
+([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md),
 [ADR-031](../../../../../docs/decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)).
 
 ## How it works
 
-It runs on the host network and reads the host's `/proc`, `/sys` and root filesystem.
-Its textfile collector reads `/var/lib/node-exporter/textfile`, where the backup role's
-scripts write `studio_export.prom` and the snapshot's equivalent after each run.
-
 ```mermaid
 flowchart LR
-  N["node: /proc, /sys, disks"] --> E["node-exporter :9100"]
-  B["studio-export and studio-snapshot<br/>systemd timers"] -->|"write .prom files"| F["textfile directory"]
+  N["/proc, /sys, disks"] --> E["node-exporter<br/>port 9100"]
+  B["studio-export, studio-snapshot<br/>timers on the node"] -->|"write .prom files"| F["textfile directory"]
   F --> E
-  E -->|"scraped on the node address"| VM[("victoria-metrics")]
-  VM --> R["host rules: disk, memory, backups"]
+  E --> VM[("victoria-metrics")]
+  VM --> R["rules of host"]
 ```
+
+It runs on the node's own network and reads the node's files. The scripts write in
+`/var/lib/node-exporter/textfile` after each run.
 
 ## Boundaries
 
-- Host network, host PID and host paths are admitted for its ServiceAccount by the
-  `host-access` policy, which names one other, `node-logs`
+- **It may touch the machine, by exception.** The `host-access` policy admits two service
+  accounts, this one and [node-logs](../node-logs/README.md)
   ([ADR-018](../../../../../docs/decisions/018-pod-security-baseline-is-enforced-by-default.md)).
-- No NetworkPolicy selects a host-network pod. It listens on the node's address only,
-  never on every interface.
-- It mounts the textfile directory read-only: it publishes what the host wrote and
-  cannot forge a backup's success.
-- Alerts about the node are rules of the host unit, not checks here.
+- **No NetworkPolicy protects it**, because it is on the node's network. It listens on the
+  node's address only.
+- **It cannot fake a backup.** It reads the scripts' files and cannot write them.
+- **It judges nothing about the node.** The rules of host do.
 
 ## What was rejected
 
-- **Listening on every interface.** OrbStack publishes every wildcard listener on every
-  interface of the Mac, so `listenOnAllInterfaces` is false
+- **Listening on every interface.** OrbStack would publish the port on every interface of the
+  Mac
   ([ADR-006](../../../../../docs/decisions/006-the-host-has-no-public-inbound-path.md)).
-- **A pushgateway for the backup scripts.** One more service to run, for two numbers a
-  file carries.
-- **Repeating the chart's filesystem filters.** Chart 6 keeps them in its default
-  arguments and node-exporter refuses a flag given twice.
+- **A Pushgateway for the backup scripts.** One more service to run, for a few numbers that a
+  file can carry.
+- **Repeating the chart's disk filters in our settings.** The program refuses an option given
+  twice.
 
 ## What can go wrong
 
-- **A healthy exporter serves an old file.** If a backup script stops running, its
-  timestamp stops moving; the host rules judge its age, this unit only that the file
-  parses.
-- **A malformed text file** drops every metric of that file and raises
-  `node_textfile_scrape_error`, so the backup rules see no data.
-- **The Mac's disk and the VM's root are two different mounts.** Read them separately.
+- **A healthy exporter can serve an old file.** If a backup script stops running, its date
+  stops moving. The rules of host judge that age. The check here only proves that the file can
+  be read.
+- **A malformed file removes all its measures.** The backup rules then report "no data".
+- **Two disks are easy to confuse.** The VM's is `/`, the Mac's is `/mnt/mac`.
 
 ## Not in code
 
-- The textfile directory is created and written by `roles/node_backup`.
-- The scrape uses OrbStack's node address. Check the target when the
+- **The `node_backup` role** creates the textfile directory, and its scripts write there.
+- **The address comes from OrbStack.** Check the target if the
   [host changes](../../../../../docs/concepts/node.md#what-was-rejected).
 
 ## Alerts
 
-This unit owns no rule file; the node's rules are the host unit's.
-
 ### host-metrics-fresh
 
-Why: disk, memory and backup rules all read this exporter. If its scrape is down those
-rules have no data, and a filling disk would go unannounced.
+Why: the machine is no longer measured. A disk could fill up, or backups could stop, and no rule would have the data to say so.
 
-Respond: check the exporter's pod and that port 9100 answers on the node address.
-Recovery is fresh node samples and both backup timestamps present.
+Respond: check the exporter's pod, then that port 9100 answers on the node's address. Recovered
+when new measures arrive and both backup dates are present.
 
 ### textfile-readable
 
-Why: explains missing backup metrics. A text file that does not parse removes the
-snapshot and export timestamps the host rules read.
+Why: a file written by the node cannot be read, so its measures are gone. The dates of the backups may be missing, and nobody would see them stop.
 
-Respond: read the files under the textfile directory on the node and the journal of the
-unit that wrote them.
+Respond: read the files in `/var/lib/node-exporter/textfile` on the node, then the journal of
+the unit that wrote the bad one. Recovered when both backup dates are back.

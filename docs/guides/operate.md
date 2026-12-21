@@ -62,130 +62,119 @@ kubectl rollout restart -n networking-cert-manager \
 
 ### Reading logs
 
-Logs are queried in Grafana's VictoriaLogs datasource in
-[LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/), not LogQL:
-`{k8s.namespace.name="analytics-openpanel"}`, `{app="openpanel-api"} error`,
-`{app="openpanel-api"} | stats by (k8s.container.name) count()`. The stream
-fields are `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` and
-`app`; every other attribute filters without narrowing the scan.
+In Grafana's Explore, choose VictoriaLogs. Its language is
+[LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/), not Loki's:
+
+```text
+{k8s.namespace.name="analytics-openpanel"}
+{app="openpanel-api"} error
+{app="openpanel-api"} | stats by (k8s.container.name) count()
+```
+
+Put `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` or `app` inside the braces:
+they narrow the search. Any other field only filters its result.
 
 ### A failed release stays failed
 
-Helm keeps the failed revision as its reference, so the next apply finds no
-difference and skips the release. The deploy refuses to end on one: each
-helmfile pass finishes with `helm list --failed --pending`
-([ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md)).
-Read `helm history <release> -n <namespace>`, fix the cause, then run
-`helmfile sync -l name=<release>` on the node, which does not diff.
+Helm compares the next deploy with the failed revision, finds no difference and skips it.
+The deploy notices and stays red.
+
+1. Read `helm history <release> -n <namespace>`.
+2. Fix the cause.
+3. From the Mac, on the commit that is deployed, run a sync, which does not compare:
+
+   ```bash
+   KUBECONFIG=<file> ./tools/deliver/helmfile.sh sync -l name=<release>
+   ```
 
 ### Tailscale identity collision
 
-A VM recreated without `tailscale logout` joins as `studio-infrastructure-2`.
-The private wildcards point at the first name, so every private hostname
-breaks. In the Tailscale admin console identify the replacement by
-its current address. Verify which device is stale before retiring it,
-restore the name `studio-infrastructure` on the replacement and compare
-its address with the private DNS answers.
+A machine recreated without `tailscale logout` joins as `studio-infrastructure-2`. Every
+private name points at the first, so all of them break.
 
-A node back **logged out** after a reboot logs itself in through
-`tailscale-autoauth.service`; if it did not, read that unit's journal first.
+1. In the Tailscale console, find which device has the machine's current address.
+2. Remove the other, and rename the right one `studio-infrastructure`.
+3. Run `make deploy LAYER=platform`: a deploy made under the wrong name pointed the private
+   names at it.
+4. Check that a private host resolves to the right address.
+
+If the machine is only logged out after a reboot, `tailscale-autoauth.service` should log
+it in. Read its journal.
 
 ### Test the tailnet path from a peer
 
-cloudflared dials Traefik's ClusterIP, so the public sites stay up while the
-tailnet path is broken. Probe from a peer, never from the node, whose own
-traffic never crosses `tailscale0`
-([ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md)):
+The public path does not use the tailnet, so the sites can be up while every private client
+is refused. Test from another device, never from the node itself: its own traffic does not
+take that path ([ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md)).
 
 ```bash
 curl -sk -H "Host: registry.internal.jterrazz.com" https://<tailnet-ip>/v2/        # 401
 curl -sk -H "Host: grafana.internal.jterrazz.com" https://<tailnet-ip>/api/health  # 200
 ```
 
-If peers time out, `tcpdump -i any 'tcp port 443 and net 100.64.0.0/10'` on
-the node shows the SYNs arriving on `tailscale0`, and `iptables -t nat -L
-ts-postrouting` must list no MASQUERADE (`--snat-subnet-routes=false`,
-[ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md)).
+If they time out, look on the node:
+
+- `tcpdump -i any 'tcp port 443 and net 100.64.0.0/10'` shows whether requests arrive;
+- `iptables -t nat -L ts-postrouting` must show no `MASQUERADE`
+  ([ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md)).
 
 ## DNS on the node
 
 The node has three resolvers, easy to confuse.
 
-- **OrbStack's DHCP resolver** (`0.250.250.200`) drops queries; the
-  `node_resolved` role removes it
-  ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
-- **The node's own stub** is systemd-resolved: `/etc/resolv.conf` always
-  shows `127.0.0.53`.
-- **The cluster's file** is `/etc/rancher/k3s/resolv.conf`, which the `node_k3s`
-  role renders from `dns_upstreams` with no search domain; kubelet hands it to
-  CoreDNS and every pod
-  ([ADR-040](../decisions/040-the-cluster-resolves-through-its-own-resolv-conf.md)).
+| Resolver | Used by | Note |
+| --- | --- | --- |
+| `0.250.250.200`, from OrbStack | nobody | it drops queries, so the role `node_resolved` removes it |
+| `127.0.0.53`, systemd's | the node | what `/etc/resolv.conf` shows |
+| `/etc/rancher/k3s/resolv.conf` | CoreDNS and every pod | written from `dns_upstreams` ([ADR-040](../decisions/040-the-cluster-resolves-through-its-own-resolv-conf.md)) |
 
 ```bash
-orb -m studio-infrastructure -u root cat /etc/rancher/k3s/resolv.conf   # dns_upstreams, no search line
+orb -m studio-infrastructure -u root cat /etc/rancher/k3s/resolv.conf   # the upstreams, no search line
 orb -m studio-infrastructure -u root resolvectl status eth0             # no "DNS Servers:" line
-make test VANTAGE=node                                                  # each upstream and CoreDNS answer
+make test VANTAGE=node                                                  # each upstream answers
 ```
 
-A pod's `EAI_AGAIN` that the node does not see is an upstream refusing the
-cluster's network: CoreDNS passes the `REFUSED` on, musl retries it into
-`EAI_AGAIN`, while systemd-resolved on the node silently switches server.
-Quad9 has refused this network since 2026-11-24, which is why the upstreams
-are 1.1.1.1 and 8.8.8.8, and why a host spec proves each one answers. CoreDNS
-counts the answers per upstream, without its log plugin:
+**Pods fail with `EAI_AGAIN` while the node resolves fine**: an upstream refuses the
+cluster. The node hides it by switching to another; a pod does not. Quad9 has refused this
+network since 24 November 2026, which is why the upstreams are 1.1.1.1 and 8.8.8.8. To see
+each upstream's answers:
 
 ```bash
 kubectl -n kube-system port-forward deploy/coredns 9153 &
-curl -s localhost:9153/metrics | grep 'coredns_proxy_request_duration_seconds_count'   # rcode per `to`
+curl -s localhost:9153/metrics | grep 'coredns_proxy_request_duration_seconds_count'
 ```
 
 ## Objects that need a gesture before they move
 
-For these, a deploy alone does not do what the diff suggests.
+For these, a deploy alone does not do what its preview suggests.
 
-- **Use fully qualified CRD names** with kubectl: `certificate.cert-manager.io`,
-  `ingressroute.traefik.io`. A short name can resolve to another group.
-- **The cluster's own objects are a release** (`charts/cluster`): a file
-  removed is an object removed on the next deploy. A namespace is the
-  exception: `helm.sh/resource-policy: keep` leaves it standing with the
-  claims it holds, so delete one by hand.
-- **A unit whose folder is deleted stays installed**, since the helmfile no
-  longer renders it. `helm uninstall` its releases by hand; its volumes are
-  `Retain`, always, so the data stays on the node.
-- **Helm adopts an existing object** only with the annotations
-  `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace` and the
-  label `app.kubernetes.io/managed-by=Helm`.
-- **Immutable fields mean delete and recreate**: a Deployment selector, a
-  PersistentVolume's `hostPath.type` and `nodeAffinity`, a binding's
-  `roleRef`. Delete the object right before the deploy; for a Deployment that
-  is an outage of that workload, for a volume the directory stays.
-- **Never delete `zot` that way**: the Deploy workflow logs in to the
-  registry first, so a registry that is gone cannot be redeployed by CI.
-  Recreate it with `make deploy LAYER=platform` from the Mac.
-- **Renaming a stateless unit** changes its release: rename the Infisical
-  folder to the derived path, transfer ownership of any object that keeps its
-  name, and for a ServiceAccount verify its UID before removing the old
-  release. Check both MCP clients after a change to the gateway.
+| Change | What happens | Gesture |
+| --- | --- | --- |
+| Delete a unit's folder | it stays installed | `helm uninstall` its releases. Its data stays on disk |
+| Remove a namespace | it stays, with its claims | delete it by hand, after its data is safe |
+| Change a deployment's selector, a volume's `hostPath.type` or a binding's `roleRef` | Kubernetes refuses | delete the object just before the deploy. For a deployment, that is an outage |
+| Give Helm an object it did not create | Helm refuses | add the annotations `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace`, and the label `app.kubernetes.io/managed-by=Helm` |
+| Rename a unit without data | its release and namespace change | rename its Infisical folder too, and check its ServiceAccount before you remove the old release |
+
+**Never delete `zot` to recreate it.** The pipeline logs in to the registry first, so it
+could not deploy it back. If it is gone, run `make deploy LAYER=platform` from the Mac.
+
+With `kubectl`, write the full type name, such as `certificate.cert-manager.io`: a short one
+can mean another tool's.
 
 ## Registry garbage collection
 
-Zot collects on its own: every 6 h it removes manifests untagged for 24 h,
-with their referrers, and the blobs nothing references
-([ADR-014](../decisions/014-the-registry-collects-its-own-garbage.md)).
-Deployments select a digest. A successful Verify also records an environment
-tag for the run and attempt. The shared workflow keeps the last two verified
-references per environment, the current Deployment and all retained ReplicaSets.
-It checks every environment of the repository, even when only staging ships.
-A new build can otherwise displace the last working production image.
+Every six hours, the registry deletes images that lost their tag more than 24 hours ago
+([ADR-014](../decisions/014-the-registry-collects-its-own-garbage.md)). A running
+application points at an exact digest, so its image must keep a tag.
 
-If any inventory is incomplete the job skips deletion and warns. A failed
-delete reports how many manifests were already removed. Check Verify warnings
-even on a green run. Confirm both the current and previous verified digests
-by fetching their manifests and layers with an empty cache. A Helm revision
-or a warm node alone cannot establish that the image is retrievable.
+After each successful Verify, the shared pipeline keeps, in every environment, the current
+image, the last two that were verified, and those of the revisions Kubernetes retains. If it
+cannot see everything, it deletes nothing and warns. **Read those warnings, even on a green
+run.**
 
-The node clears its local image cache weekly with `image-prune.timer`.
-That operation leaves the registry intact.
+To know that a rollback is possible, fetch the old image from the registry. The node may
+still have it in its cache, which proves nothing.
 
 ```bash
 regctl repo ls registry.internal.jterrazz.com
@@ -194,33 +183,26 @@ regctl tag ls registry.internal.jterrazz.com/<app>
 
 ## Remove a public route
 
-external-dns runs `upsert-only`
-([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)):
-it publishes a public route's record and never deletes one. The reason is
-safety: a controller that deletes records can empty a zone on one bad render.
-The price is a gesture when a route leaves a manifest or an application is
-retired: its records stay, a CNAME to the tunnel that answers 404. Delete
-both by hand in the Cloudflare zone:
+external-dns never deletes a record, so that one bad render cannot empty a zone
+([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)). When a
+public host goes away, delete its two records in Cloudflare:
 
-1. The CNAME `<host>`, proxied, targeting `tunnel.jterrazz.com`.
-2. Its ownership TXT `_externaldns.cname.<host>`, whose content names
-   `external-dns/owner=studio-infrastructure`.
-
-Delete the TXT too: left alone, it keeps claiming the name, and a later route
-on the same host is published over a record external-dns believes it owns.
+1. the `CNAME` of the host, which targets `tunnel.jterrazz.com`;
+2. the `TXT` named `_externaldns.cname.<host>`, which contains
+   `external-dns/owner=studio-infrastructure`. If it stays, external-dns believes it still
+   owns the name.
 
 ## CI runners
 
-On the agents' Mac, sign in as the account that owns the LaunchAgent.
-It starts at login after a reboot. In the affected repository, open
-Actions and check which jobs are queued and which have started.
+Private repositories run their jobs in virtual machines on the agents' Mac
+([how it works](../reference/ci-runners.md)). Sign in there as the account that owns the
+service. It starts at login, so after a reboot someone must log in.
 
-1. For hosted recovery, set the Actions repository variable
-   `STUDIO_RUNNER` to `ubuntu-latest`. It applies to new runs. Cancel
-   only an unstarted check and start a fresh run. Let an active release
-   finish on its current runners before maintenance.
-2. Check the service and its event log. If jobs need the old labels,
-   restore service first. Wait until no VM is busy before a restart.
+**First, let the work continue.** In the blocked repository, set the Actions variable
+`STUDIO_RUNNER` to `ubuntu-latest`. Cancel the jobs that have not started, and start
+a fresh run: it reads the new value. A job that started keeps its machine: let a release finish.
+
+**Then look at the service.** Restart it only when no machine is busy:
 
 ```bash
 cd ~/.config/studio-ci-runner
@@ -230,9 +212,8 @@ tail events.log
 launchctl kickstart -k "$service"
 ```
 
-3. To rebuild the guest from the retained image and seed, unload the idle
-   service. Check the [App](../reference/outside.md#the-github-app) key has mode
-   600 without reading it. Keep the network filter and the seed beside the disk.
+**If machines no longer boot, rebuild their image.** Keep the network filter and the seed
+where they are:
 
 ```bash
 cd ~/.config/studio-ci-runner
@@ -242,10 +223,8 @@ launchctl bootout "gui/$(id -u)/com.jterrazz.studio-ci-runner"
 launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.jterrazz.studio-ci-runner.plist
 ```
 
-4. Expect `PROVISIONED`, then `READY` and `TESTED`. Restore
-   `STUDIO_RUNNER` to `studio-vm` only for a registered private app.
-   Check the next pull request and release in Actions. Each job must
-   show its own runner name and a matching disk removal in the log.
+Expect `PROVISIONED`, `READY`, then `TESTED`. Set `STUDIO_RUNNER` back to `studio-vm`, only in a private
+repository the runner knows, and check that the next job has its own runner, and that the log shows its disk removed.
 
 ## Prove it
 

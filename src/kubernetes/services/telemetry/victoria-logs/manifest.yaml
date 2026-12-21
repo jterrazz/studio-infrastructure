@@ -38,7 +38,7 @@ health:
       http:
         connection: api
         path: /health
-    # hazard: two alert rules of cli-proxy-api read these logs with `noDataState: OK`: if nothing
+    # hazard: the alert rules that read these logs carry `noDataState: OK`: if nothing
     # is ingested they go quiet, and this check is what says so.
     - name: ingesting
       level: service

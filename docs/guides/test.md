@@ -131,9 +131,12 @@ test.
 
 ## Prove it
 
-A change is proved when `make check` is green, the pull request's Check is
-green, the run on `main` ends with a green Verify from both vantages, and the
-checks of the units you touched are green in Studio OS.
+A change is proved when four things are green:
+
+1. `make check`, on your machine;
+2. the pull request's Check;
+3. Verify from both vantages, at the end of the run on `main`;
+4. the checks of the units you touched, in Studio OS.
 
 ## What nothing proves
 

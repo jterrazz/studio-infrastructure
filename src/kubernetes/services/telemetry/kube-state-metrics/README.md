@@ -1,83 +1,89 @@
 # kube-state-metrics
 
-The state of the cluster's objects as metrics: Deployments, pods, Jobs, volumes,
-namespaces, and the sync state of every InfisicalSecret. VictoriaMetrics scrapes it on
-port 8080. Nobody opens it; most alert rules and many checks read what it produces.
+Turns the state of the cluster's objects into metrics: Deployments, pods, Jobs, volumes
+and the sync of each secret. Most alert rules and many checks read what it produces.
+
+Nobody opens it. VictoriaMetrics scrapes it on port 8080
+([upstream](https://github.com/kubernetes/kube-state-metrics)).
 
 ## Why it is here
 
-The kubelet says how a container behaves; only the API server knows what was asked for.
-"Zero available replicas of two wanted", "a Job failed", "a volume is not bound" are
-facts of the objects, and this exporter is what turns them into series ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)). The
-host unit's workload rules and every `postgres` or `redis` detail check of a unit
-are queries over it.
+The kubelet knows how a container behaves. Only the Kubernetes API knows what was asked
+for. "Two replicas wanted, none available", "this Job failed" and "this volume is not
+bound" are facts of the API, and this exporter makes them readable
+([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
 
 ## How it works
 
-It lists and watches a chosen set of object kinds through the API server and serves
-their state on `/metrics`. Ten collectors are on: the kinds a panel or a rule reads.
-Secrets, ConfigMaps, leases and the rest were series nobody queried.
+```mermaid
+flowchart LR
+  API["Kubernetes API<br/>objects and their state"] --> KSM["kube-state-metrics"]
+  KSM --> VM[("victoria-metrics")]
+  VM --> R["rules of host and Infisical"]
+  VM --> C["checks: postgres, redis, volumes"]
+```
 
-One custom resource is added: InfisicalSecret. It yields `studio_infisical_object` and
-`studio_infisical_sync`, which carry the object's name, namespace and whether the
-operator is ready to sync it. That is what the rule `infisical-secret-not-synced`
-reads.
+It watches ten kinds of objects, those that a panel or a rule reads.
+
+It also watches one kind that is not standard, `InfisicalSecret`. From it come
+`studio_infisical_object` and `studio_infisical_sync`: which secrets are declared, and
+whether each one is ready to sync. The rule
+[`infisical-secret-not-synced`](../../secrets/infisical/README.md#infisical-secret-not-synced)
+reads them.
 
 ## Boundaries
 
-- It reads objects through the API server and serves VictoriaMetrics alone.
-- It never lists Secrets. For InfisicalSecret it reads the object and its condition,
-  never a value.
-- It holds no state: a restart loses nothing but a scrape.
+- **It never lists Secrets.** For an `InfisicalSecret` it reads the object and its
+  condition, never a value.
+- **It serves VictoriaMetrics alone.**
+- **It holds no state.** A restart loses one scrape at most.
 
 ## What was rejected
 
-- **Every collector on.** The default set stored series for kinds no panel reads.
-- **A tcp check on each datastore.** A check that dials a database opens a flow to it
-  to learn what its own probe already says. Units read
-  `kube_deployment_status_replicas_available` here instead.
-- **Scraping its self-metrics port.** Unannotated, the endpoints job scraped 8081 too;
-  the Service is annotated for 8080 alone.
+- **Watching every kind of object.** It stored series that no panel reads.
+- **A connection test on each database.** It would open a network flow to learn what the
+  database's own probe already says. Units read the number of available replicas here
+  instead.
+- **Scraping its own metrics**, on port 8081. Nobody reads them, so only 8080 is
+  annotated.
 
 ## What can go wrong
 
-- **Rules go quiet when it stops.** Sparse series such as crash loops exist only while
-  something is wrong. If the exporter is down they are absent, which reads as healthy.
-  The `cluster-state-fresh` check is what covers that.
-- **A wave of "missing workload" alerts** at once is usually this exporter or its
-  scrape, not the workloads.
-- **A lost list permission** on InfisicalSecret silences the secret sync rule.
+- **Silence looks like health.** Some series, such as crash loops, exist only while
+  something is wrong. If this exporter stops, they are absent and the rules stay quiet.
+  The check `cluster-state-fresh` covers that.
+- **Many "missing workload" alerts arrive at once.** Suspect this exporter or its scrape
+  before the workloads.
+- **It loses the right to list `InfisicalSecret`.** The rule on secrets then goes silent.
 
 ## Not in code
 
-- The series named `studio_infisical_*` are produced here, not by the operator.
-- Changing the collectors list changes which rules can fire: check the host unit's
-  rule files before removing one.
+- The `studio_infisical_*` series come from here, not from the Infisical operator.
+- Before removing a kind from the list, read the rules of
+  [host](../../../host/README.md). Some of them would never fire again.
 
 ## Alerts
 
-This unit owns no rule file; the rules that read its series belong to the host unit and
-to Infisical.
+The rules that read these series belong to host and to Infisical. This unit has only
+checks.
 
 ### cluster-state-fresh
 
-Why: the workload rules read series that exist only while this exporter runs. Without
-it a crash loop or a failed Job produces no series, and silence would read as health.
+Why: the state of the cluster is no longer measured. A crash loop or a failed Job would produce no series, and the rules would read that silence as health.
 
-Respond: check the exporter's pod and its scrape target before investigating any
-workload alert. Recovery is a pod count that matches the cluster.
+Respond: check the exporter's pod and its scrape before looking at any workload alert.
+Recovered when the number of pods it reports matches the cluster.
 
 ### volumes-bound
 
-Why: explains a workload that will not start. A PersistentVolume that is not Bound
-means a claim and its volume stopped matching, typically after a rename.
+Why: a volume has lost its claim, so the workload that needs it may not start. This usually follows a rename.
 
-Respond: compare the volume's `claimRef` with the claim; never delete the data
-directory.
+Respond: compare the volume's `claimRef` with the claim. Never delete the data directory.
+Recovered when the volume is `Bound`.
 
 ### volumes-retained
 
-Why: explains a data-loss risk before it happens. A volume whose reclaim policy is not
-`Retain` would be erased with its claim.
+Why: a volume would be erased together with its claim, because its policy is not `Retain`. Nothing is lost yet, but one deletion would destroy a unit's data.
 
-Respond: find which release rendered it and fix the policy before touching the claim.
+Respond: find which release rendered the volume, and fix its policy before touching the
+claim. Recovered when every volume says `Retain`.

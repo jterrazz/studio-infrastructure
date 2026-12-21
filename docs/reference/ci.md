@@ -1,87 +1,67 @@
 # CI
 
-Read [Delivery](../concepts/delivery.md) for the application path and
-[Test](../guides/test.md) for the local checks. The
-[workflows](../../.github/workflows/) define the jobs. Application pipelines
-live in [studio-actions](https://github.com/jterrazz/studio-actions).
+Every workflow of this repository: when it runs, what it does, how to read it. The path of
+a change is [Delivery](../concepts/delivery.md). The applications' pipelines are in
+[studio-actions](https://github.com/jterrazz/studio-actions).
 
-## One pipeline for one commit
+| Workflow | Runs | Does |
+| --- | --- | --- |
+| **Check** | on a pull request, and first in Main | everything `make check` and `make test` do, then the upgrade test |
+| **Main** | on a push to `main` | Check, then Deploy if the change touches the platform |
+| **Deploy** | from Main, or by hand | images, platform, chart, Verify |
+| **Watch** | after a deploy, every day at 07:17 UTC, or by hand | questions the live platform |
+| **Warn** | when a run on `main` fails | sends one message to `#alerts-warning` |
 
-A pull request runs Check. A push to main runs Main, which calls Check
-then Deploy for that commit if the plan requires it. Warn links failed
-runs on main in Slack through the [warning webhook](secrets.md#read-by-warn).
+All of them are in [`.github/workflows/`](../../.github/workflows/).
 
 ## Check
 
-Run `make check` and `make test` locally. CI runs those targets in parts. The
-required **Platform checks** job expects every base job to succeed. A platform
-change also requires [an upgrade on
-k3d](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md) with
-`make rehearse`. Otherwise the upgrade must be skipped.
+[`plan.py`](../../tools/checks/plan.py) reads the change and decides whether it can move the
+platform. If it can, the **upgrade test** is required: a real deploy on a throwaway cluster
+([Test](../guides/test.md#the-rehearsed-deploy)). A unit's README alone does not count as a
+platform change. A manual run, or a missing history, always does.
 
-[Plan](../../tools/checks/plan.py) checks both sides of renames. A unit's
-own README sits outside the chart package and image build context.
-Changing only that file still runs the tree checks and validates the
-runbooks. Missing history and manual runs require the upgrade.
-
-## Reading Main
-
-Main checks the latest result of each required job, including both live
-checks after a deployment. If Deploy passed before a later failure,
-inspect the live state before retrying. No rollback runs automatically.
+**Platform checks** is the job that decides. It requires every other to have passed, and the
+upgrade test to have passed or been rightly skipped.
 
 ## Deploy
 
-Main waits for Check through `needs`. A standalone manual Deploy has no such
-dependency. Its four stages run in order, one deploy at a time (the concurrency
-group `platform` also covers drift).
+Four stages, in order, one deploy at a time:
 
-1. **Images.** Each service folder that holds `image/Dockerfile` names its
-   tag in its manifest. A tag already in the registry builds nothing; a new
-   one is built, scanned, and only then given the name the manifest pulls.
-2. **Deploy platform.** The runner joins the tailnet with its GitHub OIDC
-   token, reaches the node over SSH with the deploy key, and runs
-   `platform.yml`. Then the host contract (`specs/specs/node`) runs against
-   the node.
-3. **Publish manifest.** `tools/deliver/chart.sh publish` pushes the chart
-   version if the registry lacks it, and refuses one whose digest is not the
-   line of `manifest.digests`.
-4. **Verify.** The Watch jobs: a deploy is green only once the platform answers
-   as its contract says
-   ([ADR-022](../decisions/022-the-platform-contract-is-a-typescript-suite-run-from-two-vantages.md)).
+1. **Images.** For each service that builds its own, the manifest names a tag. If the
+   registry has it, nothing is built. If not, the image is built, scanned, then tagged.
+2. **Platform.** The runner joins the private network with its GitHub identity, connects to
+   the node and runs `platform.yml`. The machine's own tests follow.
+3. **Chart.** The version is published if it is new. If it exists with another digest, the
+   job fails.
+4. **Verify.** Watch's two test jobs.
 
-The host layer (`host.yml`: the VM, k3s, the firewall, the backups) is not
-deployed by CI. It runs from the Mac, with `make deploy`.
+`host.yml`, which configures the machine itself, is not deployed here. It runs from the Mac
+with `make deploy`.
+
+Run by hand, Deploy does not wait for Check. Prefer running Main.
 
 ## Watch
 
-At 07:17 UTC, on demand and after deployment, the tailnet job checks routes,
-certificates, cluster invariants and health, and snapshots the IngressRoutes.
-The internet job, never on the tailnet, stands where an outsider does: public
-routes answer, private hosts do not. It reads the snapshot, since it cannot
-reach the API server.
+| Job | Stands | Proves |
+| --- | --- | --- |
+| **Smoke · tailnet** | on the private network | routes, certificates, permissions and health. It also records the list of routes for the next job |
+| **Smoke · internet** | outside | public sites answer, private ones do not |
+| **Site drift** | on the private network | the machine and the platform still match this repository |
 
-On main, scheduled and manual Watch runs also check
-[drift](../concepts/node.md#two-playbooks-two-owners) in a separate job. Only
-this job receives the SSH key. The daily Infrastructure heartbeat requires all
-three results. Dispatch with `renew_heartbeat` only when replacing a missed
-daily run. Deploy already holds the platform lock and calls just the two smoke
-tests.
+After a deploy, only the first two run. Every day, all three must pass before Watch sends its
+sign of life to Better Stack. `renew_heartbeat` sends it from a manual run, to replace a
+daily run that was missed.
 
-## Why one pipeline
-
-A separate trigger once checked out an older commit. A local deployment
-also crossed a queued one and left a release pending. Main pins the
-commit across its calls ([ADR-043](../decisions/043-sharing.md)).
-The Mac still needs coordination with CI.
-
-## What can go wrong
+## If it goes wrong
 
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
-| Main is green and nothing deployed | the plan found no platform change | expected for a change to the manual; run Deploy by hand to force one |
-| Deploy fails joining the tailnet | the job's OIDC subject is not the one the tailnet trusts. The job has no `environment:` on purpose: it rewrites the subject | do not add an environment to the deploy job |
-| Images fails on a tag | the tag does not start with the version its Dockerfile installs, or a critical vulnerability has a published fix | bump the revision in the manifest's tag; fix or state the exception in the unit's `.trivyignore.yaml` |
-| Publish refuses the chart | the packaged chart's digest is not its version's line | a published version is frozen: bump the version ([Release](../guides/release.md)) |
-| Verify is red on the tailnet alone | a route, a certificate or a workload does not hold its contract | read the failing spec, then [Operate](../guides/operate.md) |
-| A deploy from the Mac while CI deploys | two `helmfile apply` cross | never deploy locally while a Deploy runs |
+| Main is green and nothing was deployed | the change does not touch the platform | expected. Run Deploy by hand to force one |
+| Deploy passed, then something failed | the new version is live | look at the platform before you rerun. Nothing is rolled back |
+| Deploy cannot join the network | its GitHub identity changed | the job must have no `environment:`, which would change it |
+| Images refuses a tag | the tag does not start with the version installed, or a critical flaw has a fix | raise the revision, or justify the exception in the unit's `.trivyignore.yaml` |
+| The chart is refused | its content changed, its version did not | raise it ([Develop](../guides/develop.md#before-you-commit)) |
+| Only the tailnet job is red | a route, certificate or workload is wrong, or the runner lost its connection | run `make test VANTAGE=auto` from a Mac. If it passes, rerun |
+
+Never deploy from the Mac while a Deploy runs: the two would leave a release stuck.

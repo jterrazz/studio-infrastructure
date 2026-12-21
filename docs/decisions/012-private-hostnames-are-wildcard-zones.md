@@ -5,60 +5,66 @@
 
 ## Context
 
-Private services (the registry, Grafana, OpenPanel's dashboard, private app
-routes) are reached over the tailnet at `<svc>.internal.jterrazz.com`. Each
-name used to be its own public record pointing at the node's MagicDNS name,
-listed once for DNS and once for CoreDNS, with a CI assertion holding the two
-lists together. Inside the cluster a second problem appears: CoreDNS does not
-chase a CNAME from the public zone into the `*.ts.net` tailnet zone, so a
-pod's lookup NXDOMAINs, which is how containerd fails to pull from the
-registry.
+Private services (the registry, Grafana, OpenPanel's dashboard, private routes of
+applications) are reached over the tailnet at `<svc>.internal.jterrazz.com`. Each
+name used to be a public DNS record of its own, pointing at the node's tailnet
+name. It was listed once for DNS and once for CoreDNS, the cluster's own
+resolver, with a CI check holding the two lists together.
+
+Pods had a second problem. CoreDNS does not follow an alias from the public zone
+into the tailnet's `*.ts.net` zone, so a pod's lookup found nothing. That is how
+containerd fails to pull from the registry.
 
 ## Decision
 
-- **One wildcard record per private zone**, never a per-service record:
-  `*.internal` and `*.staging` (staging environments live in their own
-  tailnet-only zone, so staging is never reachable from the internet). Both
-  are DNS-only CNAMEs to the node's tailnet name, which resolve to a 100.x
-  address; the route's entrypoint, `websecure`, is the enforcement, and
-  being unproxied is what lets a two-label name carry cert-manager's
-  certificate.
-- **`dns_records` holds the two private wildcards.** The controller
-  manages the tunnel alias separately (see [ADR-026](026-a-public-route-is-published-by-its-ingressroute.md)).
-  Every public host's record is external-dns's and every ACME record
-  cert-manager's. The platform deploy converges them on every run with
-  `CLOUDFLARE_RECORDS_TOKEN`; `solo: true` makes a changed
-  target replace the old record; the record `comment` names its owner for
-  whoever opens the Cloudflare dashboard (the Pulumi-era records still
-  claimed Pulumi years after). Both targets are derived, so a re-created VM
-  or tunnel needs no edit.
-- **CoreDNS answers the private zones itself.** Pods cannot follow the public
-  CNAME into `*.ts.net`, so the `coredns-custom` ConfigMap holds a
-  `jterrazz.com` server block whose `template` plugin answers every name one
-  label under `internal` or `staging` with the node's tailnet IP, and AAAA
-  with no record; everything else falls through to public DNS. It matches
-  the zones, as the public wildcards do, so no hostname is listed anywhere.
-  An explicit list (`private_hostnames`, rendered into a `hosts` block) stood
-  here until 2026-10-25, on the belief that k3s' CoreDNS lacked `template`;
-  its 1.14.7 build has it. CoreDNS reads the file only on restart, so the
-  handler is flushed at once: everything after needs the answers.
-- **A pod that fetches its own public URL** cannot hairpin to the node's
-  ServiceLB. That case once had `private_hostnames_via_traefik`, mapping a
-  name to Traefik's ClusterIP; it was deleted on 2026-10-25, empty since
-  OpenPanel stopped needing it (2026-09-19). Its next user restores it with
-  the ClusterIP looked up at deploy time, and admits its namespace in
+Two wildcard records cover every private hostname, and CoreDNS answers both zones
+itself inside the cluster.
+
+- **One wildcard per private zone, never a record per service**: `*.internal` and
+  `*.staging`. Staging has a zone of its own, on the tailnet only, so it is never
+  reachable from the internet.
+- **Both are plain aliases to the node's tailnet name**, not proxied by
+  Cloudflare. They resolve to a 100.x address. That also lets a name with two
+  labels use cert-manager's certificate.
+- **The entrypoint, `websecure`, is the enforcement**, not the name.
+- **`dns_records` holds those two wildcards alone.** The controller manages the
+  tunnel's alias separately, external-dns owns every public host's record, and
+  cert-manager every certificate challenge
+  ([ADR-026](026-a-public-route-is-published-by-its-ingressroute.md)).
+- **Every platform deploy brings the records back in line**, with
+  `CLOUDFLARE_RECORDS_TOKEN`. `solo: true` makes a changed target replace the old
+  record. Each record's `comment` names its owner for whoever opens Cloudflare,
+  since the old ones claimed Pulumi for years. Both targets are derived, so a new
+  machine or tunnel needs no edit.
+- **CoreDNS answers by pattern.** The `coredns-custom` ConfigMap holds a
+  `jterrazz.com` block. Its `template` plugin answers any name one label under
+  `internal` or `staging` with the node's tailnet address, and AAAA with no
+  record. Everything else goes to public DNS. No hostname is listed anywhere.
+- **CoreDNS restarts at once after a change.** It reads that file only at start,
+  and everything after it in the deploy needs the answers.
+- **The deploy stops if the tailnet address is empty.** An A answer with no
+  address takes the cluster's DNS down.
+
+### What was replaced
+
+- **An explicit list of hostnames**, `private_hostnames`, until 2026-10-25. It
+  rested on the belief that k3s' CoreDNS had no `template` plugin; its 1.14.7
+  build does.
+- **`private_hostnames_via_traefik`**, for a pod that fetches its own public URL,
+  which it cannot reach through the node's load balancer. It mapped the name to
+  Traefik's ClusterIP. It was deleted on 2026-10-25, empty since OpenPanel stopped
+  needing it (2026-09-19). Whoever needs it next restores it with the ClusterIP
+  looked up during the deploy, and admits its namespace in
   `allow-traefik-ingress`.
-- **The deploy stops before an empty tailnet IP** reaches the template: an A
-  answer with no address takes cluster DNS down.
 
 ## Consequences
 
-- A new private service is an `exposes` entry `to: [tailnet]` with a host
-  under one of the two zones, and no DNS record anywhere.
-- `dns_records` must never grow into a per-service list; that is what made the
-  hostname list live in two files.
-- DNS has exactly three owners, written down in
-  [Develop](../concepts/networking.md#who-writes-each-dns-record).
+- A new private service is an `exposes` entry with `to: [tailnet]` and a host
+  under one of the two zones. It needs no DNS record.
+- `dns_records` must never become a list of services. That is what put the
+  hostnames in two files.
+- DNS has exactly three owners, listed in
+  [Networking](../concepts/networking.md#who-writes-each-dns-record).
 
 ## Revisions
 

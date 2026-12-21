@@ -1,165 +1,158 @@
 # Grafana
 
-The one place the estate is looked at and the one engine that alerts on it:
-`https://grafana.internal.jterrazz.com`, on the tailnet. It reads the three Victoria
-stores, shows every unit's dashboards and evaluates every unit's alert rules, then hands
-each notification to the relay `studio-alerts`, which posts to Slack. It is for the
-founder and their agents; no application calls it.
+The screen of the estate and its alert engine, at
+[grafana.internal.jterrazz.com](https://grafana.internal.jterrazz.com). It draws
+every unit's dashboards, evaluates every unit's alert rules, and hands each alert to
+the relay that writes to Slack.
+
+The founder and their agents use it ([upstream](https://grafana.com/oss/grafana/)).
+No application calls it.
 
 ## Why it is here
 
-A unit ships its dashboards and rules as files beside its manifest, and something has to
-load them, draw them and evaluate them. Grafana does the three, and stores nothing that
-matters: the telemetry is in the stores, the dashboards and rules are in git, so a
-rebuilt Grafana loses logins, preferences and alert history only
-([ADR-013](../../../../../docs/decisions/013-grafana-gets-768mi-and-configmap-only-reach.md),
-[ADR-025](../../../../../docs/decisions/025-dashboards-and-alerts-ship-as-files-in-dot-infrastructure.md)).
+Each unit keeps its dashboards and rules as files beside its manifest. Something must
+load them, draw them and evaluate them. Grafana does all three
+([ADR-025](../../../../../docs/decisions/025-dashboards-and-alerts-ship-as-files-in-dot-infrastructure.md)).
 
-Alerting lives here rather than in a separate rule engine because one node does not
-need two: the rules sit next to the panels that show the same query, and a notification
-links to its panel
+It holds nothing precious. The measures are in the Victoria stores and the files are
+in git. A rebuilt Grafana loses only logins, preferences and alert history.
+
+Rules live here because one node does not need a second engine. An alert can then link
+to the panel that shows the same query
 ([ADR-028](../../../../../docs/decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  U["a unit's telemetry/<br/>dashboards and alerts"] -->|"charts/manifest"| CM["labelled ConfigMaps<br/>in the unit's namespace"]
-  CM -->|"watched through the API server"| SC["sidecars<br/>dashboards, alerts, datasources"]
+  U["a unit's telemetry/<br/>dashboards and alerts"] -->|"manifest chart"| CM["labelled ConfigMaps"]
+  CM --> SC["sidecars"]
   SC -->|"files, one directory per folder"| G["Grafana"]
 
   VM[("victoria-metrics")] --> G
   VL[("victoria-logs")] --> G
   VT[("victoria-traces")] --> G
 
-  G -->|"webhook, port 8080"| R["studio-alerts"]
+  G -->|"webhook"| R["studio-alerts"]
   R --> S["Slack"]
 ```
 
-- **Provisioning.** The chart turns each file of a unit's `telemetry/` into a ConfigMap
-  labelled for Grafana. Two sidecars watch ConfigMaps in every namespace and write them
-  where Grafana's provisioners read. Nothing is clicked together in the UI: a rule or
-  dashboard edited there is overwritten by the next deploy.
-- **Folders.** Each ConfigMap carries the path the chart derives from the unit's place
-  in the tree: `Host`, `Services/<capability>/<service>` or `Applications/<app>`. The
-  sidecar writes the file into that directory and Grafana makes one nested folder per
-  directory, for dashboards and rule groups alike
+- **Loading.** The chart turns each file of `telemetry/` into a ConfigMap. Two
+  sidecars, small containers beside Grafana, watch every namespace and copy those
+  files where Grafana reads them. A change made in the interface is overwritten: edit
+  the file.
+- **Folders.** They follow the repository: `Host`, `Services/<capability>/<service>`
+  or `Applications/<app>`
   ([ADR-041](../../../../../docs/decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
-- **Datasources.** VictoriaMetrics, VictoriaLogs and Jaeger keep their original
-  uids. The VictoriaLogs plugin also reads VictoriaTraces over LogsQL
-  through `victoria-spans` for the slow and failed traces tables. In Explore,
-  select **View trace** on a log with a `trace_id`. **Related logs** on
-  the trace shows the matching identifiers, routes and timings across services.
-- **Notifications.** The relay receives incidents grouped by folder and
-  alert name. The relay keeps one Slack message per incident and resolves it in place.
-- **The cleanup hook.** `hooks/folders.py` runs inside the alerts sidecar after each
-  deploy (`roles/platform_releases`). It deletes rules no file provides any more, merges twin
-  folders of one title, and removes emptied folders. It never deletes a dashboard.
+- **From a log to its trace.** In Explore, choose **View trace** on a log that has a
+  `trace_id`. On the trace, **Related logs** shows the same request in every service.
+- **Two ways to read traces.** The Jaeger datasource opens one trace. `victoria-spans`
+  reads the same store with LogsQL, for the tables of slow and failed traces.
+- **Notifications.** Alerts are grouped by folder and name. The relay keeps one Slack
+  message per incident and turns it green at the end.
+- **Cleaning.** Grafana never removes what a file stopped providing.
+  `hooks/folders.py` does it after each deploy: it deletes orphan rules, merges twin
+  folders and removes empty ones. It never deletes a dashboard.
 
 ## Boundaries
 
-- It reads ConfigMaps and nothing else of the cluster: the upstream chart's ClusterRole
-  reads every Secret, so it is replaced by `grafana-sidecar-configmaps`
+- **It reads ConfigMaps and nothing else in the cluster.** The upstream chart would let
+  it read every Secret, so its role is replaced
   ([ADR-013](../../../../../docs/decisions/013-grafana-gets-768mi-and-configmap-only-reach.md)).
-- Grafana owns the watchdog. Each unit owns its own dashboards and rules.
-  The host unit owns the rest in `Host`.
-- It knows no unit by name. The prober's one generic rule fires per failing service
-  check by its labels ([Health](../../../../../docs/concepts/health.md)).
-- It cannot announce its own death, nor the relay's. That is the job of the external
-  heartbeat ([Alerting](../../../../../docs/concepts/alerting.md)).
+- **It owns one rule**, the watchdog below. Each unit owns its own, and
+  [host](../../../host/README.md) owns the shared ones.
+- **It names no unit.** One generic rule covers every failing
+  [check](../../../../../docs/concepts/health.md), whatever its unit.
+- **It cannot announce its own death**, nor the relay's. An external heartbeat does
+  ([Alerting](../../../../../docs/concepts/alerting.md)).
 
 ## What was rejected
 
-- **A dashboard or rule kept in Grafana's database.** It would be the one piece of
-  configuration outside git, lost at a repave and invisible to review.
-- **A flat folder per unit.** Before 2026-12-15 folders were flat and named by hand;
-  the same tree as the repository, Infisical and the namespaces is now derived, so a
-  unit that moves takes its folder with it.
-- **Unit names repeated in titles.** Dashboard titles, rule groups and rule titles no
-  longer carry the unit: the folder says it, and Slack shows the folder.
-- **Quiet hours.** Rules evaluate and notify at every hour; presence is not modelled
+- **A dashboard or a rule kept in Grafana's database.** It would escape review and
+  disappear with the VM.
+- **Folders named by hand.** Until 15 December 2026 they were flat and drifted from the
+  repository. A unit that moves now takes its folder with it.
+- **The unit's name in every title.** The folder already says it, and Slack shows the
+  folder.
+- **Quiet hours.** Alerts leave at any hour
   ([ADR-044](../../../../../docs/decisions/044-only-actionable-service-failures-notify.md)).
 
 ## What can go wrong
 
-- **A rollback is a data restore.** `grafana.db` migrates on the first boot of a new
-  version, irreversibly. Keep a copy of the data directory before a major.
-- **Memory.** Under about 512Mi Grafana spirals in direct reclaim at its CPU cap; the
-  limit is 768Mi and the five preinstalled apps are disabled. Never use
-  `preinstall_disabled`: it also skips the VictoriaLogs plugin, and every log panel and
-  log rule then errors "plugin not registered" (2026-10-26).
-- **A rolled pod fails its migration** on `SQLITE_BUSY` behind the running one unless
-  the database is in WAL mode, which `upstream/values.yaml` sets.
-- **Twin folders on a fresh database.** The dashboard and alert provisioners race into
-  two folders of one title (2026-10-26 repave); the cleanup hook merges them.
-- **A removed rule keeps evaluating** until the hook deletes it: provisioning alone
-  never removes what a file stopped providing.
-- **A chart major can rename the sidecar's credentials.** Chart 15 exposes them as
-  `GRAFANA_API_USERNAME` and `GRAFANA_API_PASSWORD`; the hook failed the deploy until
-  it read those names (2026-12-16).
-- **The policy is mounted by subPath.** A template checksum rolls the pod on
-  policy changes. Check the loaded contact points after the rollout.
+- **An upgrade cannot be undone.** A new version changes the database at its first
+  start. Before a major version, copy the data directory: going back means restoring it.
+- **Too little memory freezes it.** Under about 512Mi it spends its time reclaiming
+  memory. The limit is 768Mi, and five preinstalled apps are disabled.
+- **`preinstall_disabled` breaks every log panel and log rule.** It also skips the
+  VictoriaLogs plugin (26 October 2026). Use `disable_plugins`.
+- **A new pod fails on `SQLITE_BUSY`** while the old one still runs, unless the database
+  is in WAL mode. `upstream/values.yaml.gotmpl` sets it.
+- **A new database can hold twin folders.** Dashboards and rules are loaded in parallel
+  and each creates its own. The cleaning hook merges them.
+- **A new major of the chart can rename the sidecar's credentials.** Chart 15 did, and
+  the hook failed the deploy (16 December 2026). It now reads `GRAFANA_API_USERNAME` and
+  `GRAFANA_API_PASSWORD`.
+- **The contact point file is read at start.** A change to it restarts the pod. After
+  the rollout, check which contact points are loaded.
 
 ## Not in code
 
-- The data directory is in the VM, `/var/lib/studio/volumes/services/telemetry/grafana/data`,
-  off the Mac share: SQLite over virtiofs pays an fsync tax
+- **The data** is on the VM's own disk, in
+  `/var/lib/studio/volumes/services/telemetry/grafana/data`. SQLite is slow on the
+  Mac's share
   ([ADR-008](../../../../../docs/decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
-  A repave therefore resets logins and alert history, by design.
-- The admin login and the contact point are rendered by the Infisical operator into
-  `grafana-secrets` from `/services/telemetry/grafana`, never by Helm, so no release
-  stores a credential.
-- Both contact points use the relay. One handles incidents, the other only
-  the watchdog ([rollout status](../../../../../docs/guides/connect-alert-monitors.md#what-is-connected)).
-- `tests/engine.py` (`make test`) provisions the real rule files into a
-  real Grafana in a container and checks evaluation and webhook delivery against
-  `tests/receiver.py`. `tests/grafana-folders.test.sh` proves the cleanup hook.
+  Rebuilding the VM therefore resets logins and alert history, on purpose.
+- **The admin login and the contact points** come from
+  `/services/telemetry/grafana`. The Infisical operator writes them into
+  `grafana-secrets`, so no Helm release holds a credential.
+- **Both contact points go to the relay.** One carries incidents, the other only the
+  watchdog ([what is connected](../../../../../docs/guides/connect-alert-monitors.md#what-is-connected)).
+- **Two tests use a real Grafana in a container** (`make test`). `tests/engine.py` loads
+  the real rules and checks that they evaluate and reach `tests/receiver.py`.
+  `tests/grafana-folders.test.sh` proves the cleaning hook.
 
 ## Alerts
 
 ### grafana-watchdog
 
-Why: a fresh evaluation keeps the external Alerting heartbeat alive while the prober runs and Slack deliveries succeed.
+Why: this rule always fires, on purpose. Its signal keeps the external heartbeat alive while the prober runs and Slack accepts messages. If it stops, real alerts may reach nobody.
 
-Respond: check the latest probe cycle and delivery failures over 25 minutes.
-Check the relay log for a new accepted heartbeat after recovery.
-This rule normally fires and sends no incident message to Slack.
+Respond: check the time of the prober's last cycle, then the failed deliveries of the
+last 25 minutes. Recovered when the relay's log shows a new accepted heartbeat. This rule
+never writes to Slack.
 
 ### ui-answers
 
-Why: `/api/health` answers 503 when Grafana's database does not, which `/healthz` would
-not notice. Without the database no rule evaluates and no dashboard loads.
+Why: Grafana or its database does not answer. No rule is evaluated and no dashboard opens, so the founder has lost both the screen and the alerts.
 
-Respond: read the Grafana pod's logs for a migration or SQLite error and check the data
-volume. Recovery is `database: ok` and a dashboard that opens.
+Respond: read the pod's log for a migration or SQLite error, then check the data volume.
+Recovered when `/api/health` says `database: ok` and a dashboard opens. `/healthz` proves
+less: it ignores the database.
 
 ### rules-loaded
 
-Why: a Grafana with zero active rules is green and silent. A sidecar that was evicted or
-lost its API access provisions nothing, and no other signal says so.
+Why: Grafana runs with no active rule, so nothing can alert while everything looks green. The sidecar that loads the rules was probably evicted, or lost its access to the API.
 
-Respond: compare the rule ConfigMaps in the cluster with the files in the alerts
-sidecar, then restart the pod. Recovery is the active rule count back at its usual value.
+Respond: compare the rule ConfigMaps in the cluster with the files in the alerts sidecar,
+then restart the pod. Recovered when the number of active rules is back to normal.
 
 ### notifications-delivered
 
-Why: a failed notification is an alert nobody received. On 2026-12-15 two of three were
-lost to a DNS fault that had lasted since 2026-11-24. This check cannot report its own
-road being down; the external heartbeat covers that.
+Why: an alert was sent and nobody received it. On 15 December 2026 two out of three were lost to a DNS fault that had lasted three weeks. If the road itself is down, only the external heartbeat can say so.
 
-Respond: read the relay's logs for `Alert not relayed`, then test DNS from a pod.
-Recovery is a real alert arriving in Slack, not only the counter going flat.
+Respond: search the relay's log for `Alert not relayed`, then test DNS from a pod.
+Recovered when a real alert arrives in Slack. A counter that stops rising is not enough.
 
 ### rules-evaluate
 
-Why: explains a missing alert. An evaluation failure means a rule could not read its
-datasource, which Grafana also reports as an `Error` state for that rule.
+Why: a rule could not read its data, so the problem it watches would go unseen. It explains a missing alert, or a rule in the `Error` state.
 
-Respond: open the failing rule in Grafana and run its query against the store.
+Respond: open the failing rule in Grafana and run its query against the store. Recovered
+when the rule leaves the `Error` state.
 
 ### scheduler-on-time
 
-Why: explains late alerts. A scheduler more than a minute behind means rules evaluate
-late, usually because Grafana is starved of CPU or memory.
+Why: rules run more than a minute late, so alerts arrive late too. Grafana is usually short of CPU or memory.
 
-Respond: read Grafana's memory and CPU on the `Workload` dashboard before restarting it.
+Respond: read its CPU and memory on the `Workload` dashboard before restarting it.
+Recovered when the delay is back under a minute.

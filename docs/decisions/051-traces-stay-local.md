@@ -5,17 +5,19 @@
 
 ## Context
 
-A model span can contain the entire prompt and response. The production
-chat pipeline in ADR-005 sent a copy to Langfuse Cloud.
+A trace of a model call can contain the entire prompt and the entire response. The
+production chat pipeline described in
+[ADR-005](005-telemetry-runs-on-the-victoriametrics-family.md) sent a copy of its traces
+to Langfuse Cloud.
 
 ## Decision
 
-Keep every trace destination inside the estate. Remove the cloud pipeline,
-its credential reference and the collector's internet grant together.
-Only VictoriaTraces receives spans today.
+Traces never leave the estate. The cloud pipeline, the reference to its credential and
+the collector's internet access are removed together. Only VictoriaTraces receives
+spans today.
 
 ## Consequences
 
-- Grafana can still open the local traces.
-- The change cannot retract data already delivered to the cloud.
-- Any future Langfuse instance must run inside the estate.
+- **Grafana can still open the local traces.**
+- **Data already sent to the cloud is not taken back** by this change.
+- **Any future Langfuse instance must run inside the estate.**

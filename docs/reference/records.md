@@ -1,16 +1,12 @@
 # Records
 
-The Record is what a unit publishes about itself: what it is, what it runs, what
-it exposes and consumes, and its checks, already resolved. For someone writing a
-reader of the estate, or debugging why the prober or Studio OS sees a unit the
-way it does. Why a custom resource, and why it is only listed, is
-[Health](../concepts/health.md) and
-[ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md).
+A Record is what a unit publishes about itself in the cluster: what it is, runs, exposes,
+uses, and how to check it. Read this page to write a tool that reads the estate, or to
+find out why the prober or Studio OS sees a unit the way it does.
 
-Source: the resource definition
-`src/kubernetes/charts/cluster/templates/crds/record.yaml`, the template
-`src/kubernetes/charts/manifest/templates/records.yaml` and the admission
-policy `record-identity`.
+Why it exists is [Units](../concepts/units.md#the-record). Its definition is
+`src/kubernetes/charts/cluster/templates/crds/record.yaml`. The manifest chart writes it,
+from `src/kubernetes/charts/manifest/templates/records.yaml`.
 
 ## Who writes, who reads
 
