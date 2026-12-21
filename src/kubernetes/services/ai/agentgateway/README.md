@@ -69,7 +69,7 @@ and never passes the client's token on to a tool server.
 | --- | --- |
 | `mcp-client-founder` | every tool of the four cluster servers, and the same remote tools as the agents |
 | `mcp-client-agents` | an allow list by exact tool name, below |
-| `studio-os` | read Kaneo task lists and relations, and in Paperclip the connection, pending approvals and tasks |
+| `studio-os` | read Kaneo task lists and relations, and in Paperclip the connection, pending approvals, tasks, agents and projects |
 | `studio-prober` | list the tools, and call none |
 
 The agents' list, exact in [the policy](upstream/policy.yaml), covers:
@@ -100,7 +100,8 @@ check proves only the prober's access. Check each source in Studio OS to prove
 its own.
 
 Paperclip's connection response includes the user and their permissions. Studio
-OS keeps only the company ID, for its approval and task requests.
+OS keeps only the company ID, for its approval and task requests. Task search
+returns the identifiers of agents and projects; the two lists give their names.
 
 ### The GitHub route
 

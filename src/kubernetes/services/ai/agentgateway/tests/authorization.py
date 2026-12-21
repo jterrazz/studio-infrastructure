@@ -20,6 +20,8 @@ READS = {
     "paperclip_pending_approvals",
     "paperclip_search_tasks",
     "paperclip_read_task",
+    "paperclip_list_agents",
+    "paperclip_list_projects",
 }
 WRITES = {
     "paperclip_add_comment",
@@ -179,7 +181,7 @@ def cases(issuer, stranger, door):
     return {
         "routes": rows,
         "clients": {"studio-os": studio_os, **others},
-        "tools": sorted(READS | WRITES | {"paperclip_list_agents"}),
+        "tools": sorted(READS | WRITES),
         "upstream": UPSTREAM,
         "tokens": TOKENS,
     }
@@ -211,7 +213,7 @@ def verify(result):
         "paperclip_list_agents",
         "paperclip_add_comment",
     }
-    everything = READS | WRITES | {"paperclip_list_agents"}
+    everything = READS | WRITES
     grants = {
         "studio-os": (READS, READS),
         "agents": (agents, agents),

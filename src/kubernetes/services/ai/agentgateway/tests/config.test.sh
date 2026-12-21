@@ -197,7 +197,7 @@ check "no call rule is a deny-list (no negation): a new tool is refused until na
 check "the prober's rule is tools/list alone" equals "$prober" ""
 expected_os=$(cat <<'RULES'
 jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_tasks", "get_task_relations"]
-jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task"]
+jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_list_projects"]
 RULES
 )
 check "studio-os has only the reviewed read operations" equals \
