@@ -20,7 +20,7 @@ oauth-model-alias:
         - name: 'claude-opus-5-5'
           alias: 'opus-latest'
           fork: true
-        - name: 'claude-sonnet-5-5'
+        - name: 'claude-sonnet-5-6'
           alias: 'sonnet-latest'
           fork: true
         - name: 'claude-haiku-5-5'
