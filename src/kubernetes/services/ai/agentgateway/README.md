@@ -69,7 +69,7 @@ and never passes the client's token on to a tool server.
 | --- | --- |
 | `mcp-client-founder` | every tool of the four cluster servers, and the same remote tools as the agents |
 | `mcp-client-agents` | an allow list by exact tool name, below |
-| `studio-os` | read Kaneo task lists and relations, the Paperclip connection and the agent list |
+| `studio-os` | read Kaneo task lists and relations |
 | `studio-prober` | list the tools, and call none |
 
 The agents' list, exact in [the policy](upstream/policy.yaml), covers:
