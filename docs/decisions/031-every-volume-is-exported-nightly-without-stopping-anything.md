@@ -3,9 +3,124 @@
 **Status:** Accepted
 **Date:** 2026-12-14
 
-Revised 2026-12-16: a night is `~/.local/share/studio-infrastructure/exports/<stamp>/`; a database with no pod fails its export, scaled to zero included; a missing metric reads `NoData`.
+## Context
 
-The owner accepted it on 2026-12-15 ("accept them all").
+The only backup was the weekly snapshot of
+[ADR-024](024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md):
+stop k3s, archive `/var/lib/k8s-data`, start k3s again. It fell short in three
+ways.
+
+- **It cost an outage and still lost a week.** Every application and public site
+  went down for two to four minutes each Sunday, and a loss could cost seven days.
+- **It copied files, not data.** A PostgreSQL directory restores only into the same
+  major version.
+- **It held less than it seemed to.** Grafana's database lives at
+  `/var/lib/grafana-node-local`, outside the archived tree, so a rebuild lost
+  Grafana's users and preferences.
+
+For want of a restorable export, someone made a copy by hand before each
+migration. On 2026-12-14 the tree held 2.6 GB of `main.sqlite.bak-*` files beside
+the 510 MB database of signews-api.
+
+## Decision
+
+The node exports every persistent volume each night at 02:30, without stopping
+anything, and keeps seven nights. The cold snapshot stays, once a month.
+
+`studio-export`, in `roles/node_backup`, is a systemd timer (`Persistent=true`)
+at idle I/O priority. A night is a folder on the Mac, beside the volumes:
+`~/.local/share/studio-infrastructure/exports/<UTC stamp>/`. It holds:
+
+- one encrypted file per export;
+- `counts.tsv.age`, the row counts read at the source;
+- `index.tsv`, what was exported, skipped or failed. It is written last, so a night
+  without one was cut short.
+
+### Each volume is copied as its content asks
+
+The export reads the cluster, not a list. The image of the pod that mounts a
+volume names the engine.
+
+| Engine | Copy | Why |
+| --- | --- | --- |
+| PostgreSQL | `pg_dumpall` through `kubectl exec`, kept only if it ends with its trailer line | plain SQL restores into a newer major |
+| ClickHouse | `BACKUP DATABASE … TO File(…)`, which the node collects from the volume's `backups/` and removes | the engine's own online copy carries the materialized views, which a dump per table would have to reorder by hand |
+| Anything else | the whole directory as a tar. Each SQLite database at most three levels down is replaced by a `VACUUM INTO` copy that passed `integrity_check` | `VACUUM INTO` is one read transaction: consistent under WAL, and it blocks no writer. `.backup` from a second process restarts on every write |
+
+### A database is never copied as files
+
+A raw copy that restores to nothing, recorded as a success, is the failure this
+export exists to end.
+
+- **The export waits for the database.** k3s answers before its pods do, after a
+  boot and after the snapshot. The export waits up to ten minutes for every
+  PostgreSQL and ClickHouse pod. Past that, the volume's export fails.
+- **A volume with no running pod is judged on what it holds.** A PostgreSQL
+  directory (`PG_VERSION`) or a ClickHouse one (`store/` beside `metadata/`) fails
+  its export, whether its pod is terminating, failed or scaled to zero.
+
+### Exporting is the default
+
+A volume nobody thought about is exported, never forgotten. One is left out only
+in two cases:
+
+- its manifest says `storage.<volume>.backup: none`, which the chart writes on the
+  volume as `studio.jterrazz.com/backup: none`: the telemetry stores, the registry
+  and OpenPanel's Redis;
+- it carries the label `studio.jterrazz.com/environment: staging`.
+
+`backup_export_skip_volumes` repeated those choices for older volumes. It is empty.
+
+### Keeping and encrypting
+
+- **Seven nights are kept**, counted in nights where every export succeeded. A
+  night with a failure stays only while it is the newest, to be read. Pruning runs
+  after a failed run too, and a failure never deletes a good night.
+- **Plaintext is removed at the start of a run as well as at its end.** A killed run
+  cannot clean up after itself, so the next one does, alone under the lock.
+- **Files are encrypted to the snapshot's public key** (`backup_age_recipient`,
+  ADR-024). The node still holds no secret, and one private key restores both.
+
+### Knowing that it worked
+
+- **Freshness is one metric**, `studio_export_last_success_timestamp_seconds`,
+  written only when every export of the night succeeded. The rule
+  `host-export-stale` alerts past 30 hours. A failed export keeps the others and
+  fails the systemd unit.
+- **The proof is a drill**, `make restore-test`, on the Mac with Docker. Each
+  export is loaded into a throwaway container of the image it came from, or opened
+  for SQLite and archives. Every row count must match the source's, because a live
+  write between a count and a dump looks exactly like a missing row. File sets are
+  compared too, since the tar leaves out the databases copied separately.
+
+### Why the snapshot stays
+
+It runs on the first Sunday of the month at 03:30, and three are kept. It is the
+only copy of the telemetry stores and of what an export skips, and the one restore
+that needs no thought. A shared lock keeps it from stopping k3s during an export.
+
+## Consequences
+
+- **A loss costs a day, not a week**, and the weekly outage becomes a monthly one.
+- **The export depends on three outside conventions**: `POSTGRES_USER` in the
+  official PostgreSQL image; ClickHouse's default `backups` `allowed_path`, with
+  its volume mounted at the data path; and a ClickHouse default user without a
+  password ([ADR-019](019-openpanel-datastores-run-supported-versions.md)). If one
+  breaks, that export fails loudly and the alert follows.
+- **A database scaled to zero fails its export.** With no pod, nothing reads its
+  engine.
+- **Files beside a SQLite database travel in its nightly archive.** Keep temporary
+  database copies outside the volume.
+- **The exports sit on the same disk as the data**, as the snapshots do. The offsite
+  copy is still open, and these files are what it will ship.
+- **The backup Mac runs the drill every week** with its existing identity. Grafana
+  warns on a failure, or after eight days without proof.
+- **A missing metric reports `NoData`**, apart from an overdue export. So the host
+  role and one export must come before the release that carries the rule.
+
+## Revisions
+
+Revised 2026-12-16: a night is `~/.local/share/studio-infrastructure/exports/<stamp>/`; a database with no pod fails its export, scaled to zero included; a missing metric reads `NoData`.
 
 Revised 2026-12-18 for the Mac paths in ADR-045.
 
@@ -13,105 +128,4 @@ Revised 2026-12-18 after verifying that the old SQLite copies are gone.
 
 Revised 2026-12-19 for the weekly restore on the backup Mac.
 
-## Context
-
-The one backup was the weekly snapshot of
-[ADR-024](024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md):
-`k3s-killall`, a tar of `/var/lib/k8s-data`, k3s again. It took every app and
-public site down for two to four minutes each Sunday, a loss cost up to a week,
-and the copy was crash-consistent files: a PostgreSQL directory that restores
-only into the same major. It also held less than it seemed to. Grafana's
-database lives at `/var/lib/grafana-node-local`, outside the tree it tars, so a
-repave lost Grafana's users and preferences; and on 2026-12-14 the tree held
-2.6 GB of hand-made `main.sqlite.bak-*` copies beside signews-api's 510 MB
-database, taken before each migration for want of a restorable export.
-
-## Decision
-
-Revised 2026-12-19
-
-Revised 2026-12-18.
-
-- **The node exports every persistent volume each night at 02:30**,
-  `roles/node_backup`, `studio-export`: a systemd timer (`Persistent=true`), idle
-  I/O priority, nothing stopped. A night is
-  `~/.local/share/studio-infrastructure/exports/<UTC stamp>/` on the Mac, beside the volumes: one age file per
-  export, `counts.tsv.age` (the row counts read at the source) and `index.tsv`
-  (what was exported, skipped or failed; written last, so a night without one
-  was cut short).
-- **A volume is exported the way its content asks**, read off the cluster, not
-  off a list. The image of the pod that mounts it names the engine:
-  - `postgres`: `pg_dumpall` through `kubectl exec`, kept only if it ends in
-    its trailer line. Plain SQL, so it restores into a newer major.
-  - `clickhouse-server`: `BACKUP DATABASE … TO File(…)`, ClickHouse's own
-    online copy, which carries the materialized views a per-table dump would
-    have to re-order by hand; the node picks the archive up from the volume's
-    `backups/` and removes it.
-  - anything else: the whole directory as a tar, with each SQLite database at
-    most three levels down replaced by a `VACUUM INTO` copy that passed
-    `integrity_check`. `VACUUM INTO` and not `.backup`: one read transaction,
-    consistent under WAL, blocking no writer, where `.backup` from a second
-    process restarts on every write of the app.
-- **A database whose pod is not up is waited for, never copied as files.**
-  k3s answers before its pods do, after a boot and after the snapshot. The
-  export waits up to ten minutes for every PostgreSQL and ClickHouse pod to be
-  ready; past that, the volume's export fails. A volume no running pod mounts
-  is judged on what it holds: a PostgreSQL data directory (`PG_VERSION`) or a
-  ClickHouse one (`store/` beside `metadata/`) is never copied as files, whether
-  its pod is terminating, failed or scaled to zero, and its export fails. A
-  raw copy of a database that restores to nothing, recorded as a success, is
-  the failure this export exists to end.
-- **Skipping is the declaration, exporting is the default.** A volume is left
-  out only when its manifest says `storage.<volume>.backup: none`, which the
-  manifest chart writes on the PersistentVolume as
-  `studio.jterrazz.com/backup: none`, or when it is labelled
-  `studio.jterrazz.com/environment: staging`: the telemetry stores, the
-  registry and OpenPanel's Redis. A volume nobody
-  thought about is exported, never forgotten. `backup_export_skip_volumes`
-  repeated those decisions for the pre-restructure volumes until the
-  restructure was applied; it is empty.
-- **A night that failed does not pile up.** The seven newest nights in which
-  every export succeeded stay; a night with a failure stays only while it is
-  the newest, to be read. Pruning runs after a failed run too.
-- **Plaintext is removed at the start of a run as well as at its end**: a
-  killed run cannot run its trap, and the next one, alone under the lock,
-  clears what it left.
-- **Encrypted to the snapshot's public key** (`backup_age_recipient`,
-  ADR-024): the node still holds no secret, and one private key restores both.
-- **Freshness is one metric**:
-  `studio_export_last_success_timestamp_seconds`, written to node-exporter's
-  textfile collector only when every export of the night succeeded. The
-  `host-export-stale` rule alerts past 30 hours. A failed export keeps the
-  others, fails the unit, and prunes nothing.
-- **Seven nights are kept**, counted in nights that fully succeeded.
-- **The proof is a drill**, `make restore-test`, on the Mac with docker: each
-  export of a night is loaded into a throwaway container of the image it came
-  from (or opened, for SQLite and file archives) and its row counts are
-  compared with the source's. Every count must match. A live write
-  between a count and a dump is indistinguishable from a missing row.
-  Compare file sets too, since the tar excludes databases copied separately.
-- **The cold snapshot stays, monthly**: the first Sunday at 03:30, three kept.
-  It is the only copy of the telemetry stores and of whatever sits in a volume
-  that an export skips, and the one restore that needs no thought. The export
-  and the snapshot share a lock, so the snapshot never stops k3s under an
-  export.
-
-## Consequences
-
-- A loss costs a day, not a week, and the weekly outage becomes a monthly one.
-- The export leans on three conventions outside this tree: the official
-  PostgreSQL image's `POSTGRES_USER`, ClickHouse's default `backups`
-  `allowed_path` with its volume mounted at the data path, and a no-password
-  ClickHouse default user (ADR-019). A break in any of them fails that export
-  loudly, and the alert follows.
-- A database scaled to zero fails its export: with no pod nothing reads its
-  engine, and its directory is never copied as files.
-- Files beside a SQLite database travel in its nightly archive. Keep
-  temporary database copies outside the volume.
-- The exports sit on the Mac's disk, beside the data, as the snapshots do: the
-  offsite copy stays the open half, and these files are what it ships.
-- The backup Mac runs the drill weekly with its existing identity. Grafana
-  warns on failure or eight days without proof.
-- The rule `host-export-stale` reports `NoData` on a missing metric, apart
-  from an overdue export: the host role and one export come before the
-  release that carries the rule.
+The owner accepted it on 2026-12-15 ("accept them all").

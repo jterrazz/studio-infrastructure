@@ -1,139 +1,108 @@
 # studio-infrastructure
 
-The whole infrastructure of a one-person studio, on one machine. A single
-k3s cluster on a Mac mini runs three public products, the tools the founder
-and his AI agents work in, and the telemetry that watches both. This
-repository configures the platform. Each application ships from its own
-repository. The [repave guide](docs/guides/repave-the-cluster.md) explains
-how to restore both around the data.
+**Write one file, get a production.** An application says what it is in one
+`manifest.yaml`. It gets its address, its DNS record, its secrets, a closed network, a
+nightly backup, health checks and alerts.
+
+This repository is everything a one-person studio runs, on one Mac mini: its public
+products, the tools the founder and their AI agents work in, and what watches over them.
+It is built so that **one person can understand it, and agents can operate it without
+relying on that person's memory.**
+
+## What it gives
+
+- **Ship without asking.** Each application deploys itself from its own repository. The
+  platform only grants it a place and a hostname.
+- **Nothing is open by default.** The machine has no port on the internet. Two units talk
+  only if [both say so](src/kubernetes/charts/manifest/README.md#why-two-signatures).
+- **Data outlives everything else.** It stays on the Mac when the cluster is destroyed and
+  rebuilt. Every night is exported, encrypted, and proved by a weekly restore.
+- **One message when something needs you.** Each unit says what healthy means. One prober
+  checks it every minute, and an alert asks for an action or does not exist.
+- **Agents that work safely.** They reach models and tools through two doors that hold the
+  credentials and decide who may call what.
+- **A platform that rebuilds from this repository.** Applications are then replayed from a
+  recorded list. What lives in vendors' accounts is [written down](docs/reference/outside.md).
+
+**What it does not give: a second machine.** When the Mac stops, everything stops, and the
+backups share its disk. That is a choice: a few minutes of outage are acceptable, a lost
+row is not ([Principles](docs/concepts/principles.md)).
+
+## How it looks
 
 ```mermaid
 flowchart LR
   visitors(["Visitors"]) --> edge["Cloudflare edge"]
-  team(["Founder, agents, CI"]) --> tailnet["Tailnet"]
+  team(["Founder, agents, CI"]) --> tailnet["Tailnet<br/>(private network)"]
 
   subgraph mac["One Mac mini"]
     subgraph k3s["k3s, in a Linux VM"]
       door["Traefik"]
-      door --> services["Services<br/>third-party tools, by capability"]
+      door --> services["Services<br/>other people's tools"]
       door --> apps["Applications<br/>the founder's code"]
     end
     data[("Data on the Mac's disk")]
   end
 
-  edge -- "outbound tunnel" --> door
+  edge -- "tunnel dialled from inside" --> door
   tailnet -- "private hosts" --> door
   services --- data
   apps --- data
 ```
 
-## Why it exists
+## The one file
 
-A fleet of small applications does not need a cloud bill or a control plane
-to babysit. It needs somewhere to run, a way in, a place for secrets and
-data, and a way to know it works. One machine provides all four, and a
-strict contract keeps it understandable by one person and operable by
-agents.
-
-## The five ideas
-
-1. **One machine, no state to manage.** The virtual machine's existence is
-   the only provisioning state. Nothing listens on a public address: the
-   public comes in through a tunnel the cluster dials out, everyone else
-   over a private network. Data lives on the Mac's disk and outlives the
-   cluster.
-2. **Everything that runs is a unit.** One folder, one `manifest.yaml`, one
-   chart. A vendor's database tool and the founder's own API are described
-   by the same file; namespaces, secrets paths, routes, certificates and
-   network policies are derived from it.
-3. **One tree, mirrored everywhere.** A service is filed by the capability
-   it brings, and that place is its namespace, its secrets folder, its
-   dashboards folder and its data directory. One word finds everything a
-   unit owns.
-4. **Boundaries by consent.** A flow between two units exists only when both
-   declare it. An application deploys itself, as its own identity, and the
-   cluster checks ownership, host grants and object shapes. The platform
-   holds no copy of any application.
-5. **Health is declared, alerts ask for action.** Each unit says what
-   healthy means; one prober checks them all. Critical alerts cover outside harm
-   or imminent loss. Warnings also reach the founder. Detail checks stay in
-   Studio OS.
-
-## What runs
-
-| Capability | Brings | Services |
-| --- | --- | --- |
-| `networking` | the ways in, names, certificates | Traefik, Cloudflare Tunnel, external-dns, cert-manager |
-| `secrets` | each unit's secrets, from Infisical | the Infisical operator |
-| `registry` | images and the published chart | zot |
-| `telemetry` | metrics, logs, traces, dashboards, alerts | the VictoriaMetrics family, OpenTelemetry Collector, Grafana |
-| `analytics` | product analytics | OpenPanel |
-| `workspace` | planning and knowledge | Kaneo, OpenKnowledge 1.0.1 |
-| `ai` | the model gateway, the MCP door, the agents' control plane | cli-proxy-api, agentgateway, Paperclip |
-
-Applications live in their own repositories and join by shipping one file:
-`signews-api`, `signews-web`, `jterrazz-web`, `spwn-web`, and the three that
-complete the platform, `studio-prober`, `studio-alerts` and `studio-os`.
-
-## An application, in one file
+This is a complete application:
 
 ```yaml
 apiVersion: studio.jterrazz.com/v2
 kind: Application
-
-identity:
-  name: my-app
-  title: My app
-  description: What it is, in one sentence.
+identity: { name: my-app, title: My app, description: Serves the public site. }
 
 runtime:
-  my-app:
-    port: 3000
-    resources: { cpu: 100m, memory: 256Mi }
-
+  my-app: { port: 3000, resources: { cpu: 100m, memory: 256Mi } }
 health:
-  probes:
-    my-app: { ready: /health }
-```
+  probes: { my-app: { ready: /health } }
 
-```yaml
 environments:
   prod:
     deploy: release
     connections:
-      exposes:
-        - { name: web, kind: http, host: my-app.jterrazz.com, to: [internet] }
+      exposes: [{ name: web, kind: http, host: my-app.jterrazz.com, to: [internet] }]
 ```
 
-The two blocks are one `.infrastructure/manifest.yaml`. The application's
-own CI renders it with the chart published from here and deploys it with no
-stored secret. Every key is in
-[the manifest reference](docs/reference/manifest.md).
+One chart turns it into everything the cluster needs. The founder's code and a vendor's
+database tool are described by the same file.
 
-## Quick start
+## The repository
+
+| Folder | What it is for |
+| --- | --- |
+| [`src/ansible/`](src/ansible/README.md) | **the machine**: from a bare Mac to a running cluster |
+| [`src/kubernetes/`](src/kubernetes/README.md) | **what runs on it**: how a folder becomes a running unit |
+| [`src/kubernetes/charts/manifest/`](src/kubernetes/charts/manifest/README.md) | the contract: every key of the file, and what it produces |
+| [`src/kubernetes/policy/`](src/kubernetes/policy/README.md) | who may do what |
+| [`src/kubernetes/host/`](src/kubernetes/host/README.md) | what belongs to no single tool: disks, backups, public errors |
+| [`src/kubernetes/services/`](src/kubernetes/services/README.md) | the tools, and what each brings |
+| `specs/` | the questions asked of the live platform after every deploy ([Test](docs/guides/test.md)) |
+| `tools/` | the scripts behind `make`; `make help` lists them |
+| [`docs/`](docs/README.md) | what crosses every folder: principles, security, data, procedures, decisions |
+
+## Use it
 
 ```bash
-make check     # every gate CI runs on the tree, no cluster needed
-make deploy    # create the VM if absent, then configure the whole machine
-make test      # question the live platform and the node
-make help      # every other gesture
+make check                # every gate CI runs on the tree, no cluster needed
+make diff                 # what your change would do to the cluster
+make test VANTAGE=auto    # question the live platform
+make help                 # everything else
 ```
 
-Start with `make check`. Run the [local deploy](docs/guides/release.md)
-on the cluster Mac with `studio-host` credentials in `~/.config/studio-infrastructure/.env` and the volume
-directories prepared. The VM can be created before secrets are validated.
+Merging a change that touches the platform deploys it.
 
-## Where to go next
-
-| You are | Start with |
+| You want to | Go to |
 | --- | --- |
-| discovering the project | [A tour of the estate](docs/start/tour.md) |
-| after the reasoning | [Principles](docs/concepts/principles.md), then [Architecture](docs/concepts/architecture.md) |
-| shipping an application | [Add an application](docs/guides/add-an-application.md) |
-| changing the platform | [Your first change](docs/start/first-change.md), then [Develop](docs/guides/develop.md) |
-| facing an alert | [Respond to an alert](docs/guides/respond-to-an-alert.md) |
-| looking for anything else | [the map of the manual](docs/README.md) |
-
-The [decision records](docs/decisions/) explain why the platform works this
-way. Track commitments, owners and progress in the private Infrastructure
-project in Kaneo. Link the relevant issue or pull request from the task.
+| understand how it all fits | [Architecture](docs/concepts/architecture.md) |
+| put an application on it | [Add an application](docs/guides/add-an-application.md) |
+| add a tool | [Services](src/kubernetes/services/README.md#add-a-service) |
+| change the platform | [Develop](docs/guides/develop.md) |
+| fix something, now | [Operate](docs/guides/operate.md) |

@@ -3,75 +3,96 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
-Revised 2026-12-16: the route template is the manifest chart's, keyed on `to:`; external-dns left its 0.21 pin for chart 1.24.0 with the legacy annotation prefix.
-
-Revised 2026-12-18 to separate tunnel administration from DNS updates.
-
 ## Context
 
-Until 2026-10-25 a public hostname was three things kept in step by hand: a
-Public Hostname rule clicked into the tunnel's Zero Trust config, the CNAME
-that click created, and the app's IngressRoute. Traefik served public and
-private routes on one entrypoint, `websecure`, which both the tailnet and
-cloudflared reached from pod addresses, so two guards kept a request that
-crossed Cloudflare off a private host: the `private-access` ipAllowList, which
-could not tell the two apart, and a `!HeaderRegexp(Cf-Ray)` clause on every
-private match. The dashboard also kept rules for hosts long gone (`clawrr.com`,
-`clawssify.com`), and nothing in the cluster could say which hostnames were
-public.
+Until 2026-10-25, a public hostname was three things kept in step by hand: a
+rule clicked into the tunnel's Zero Trust console, the CNAME that click
+created, and the application's IngressRoute (Traefik's route object).
+
+Traefik also served public and private routes on one entrypoint, `websecure`.
+Both the tailnet (the private network) and cloudflared (the tunnel's pod)
+reached it. Two guards kept a request from Cloudflare off a private host:
+
+- the `private-access` address allow list, which could not tell the two
+  sources apart, since both arrived from pod addresses;
+- a `!HeaderRegexp(Cf-Ray)` clause, repeated on every private route.
+
+The console still held rules for hosts long gone (`clawrr.com`,
+`clawssify.com`). Nothing in the cluster could say which hostnames were public.
 
 ## Decision
 
-- **Two entrypoints, one per audience.** A public route sits on `tunnel` alone,
-  plain HTTP on pod port 8090 behind the ClusterIP Service `traefik-tunnel`; a
-  private route on `websecure` alone, with the private zones' wildcards.
-  `allow-traefik-ingress` admits cloudflared to 8090 only and the tailnet's
-  svclb pods to 8000/8443 only, so a request from the edge has no private
-  route to match. `private-access` and the Cf-Ray clause are gone. The choice
-  lives in one template, `charts/manifest/templates/routes.yaml`, keyed on the
-  entry's `to:` (`internet` or `tailnet`).
-- **The tunnel has one rule.** Its remote config is a single catch-all to
-  `http://traefik-tunnel.kube-system.svc.cluster.local:80`, converged by the
-  `controller_dns` role. The hop is plain HTTP: the edge terminates TLS (ADR-001),
-  and the `noTLSVerify` HTTPS it replaced authenticated nothing. Traefik trusts
-  cloudflared's forwarded headers, so apps still see `X-Forwarded-Proto: https`.
-- **external-dns writes each public record.** It watches IngressRoutes carrying
-  `external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com`, which
-  the manifest chart stamps on public routes alone, and writes a proxied
-  CNAME from every host to `tunnel.jterrazz.com`, in whichever of our zones
-  holds it. `tunnel.jterrazz.com` is the alias that
-  `controller_dns` writes from `CLOUDFLARE_TUNNEL_ID` with the records
-  token. Cloudflare follows a proxied CNAME
-  to it across zones of the account, so no app chart knows the tunnel id.
-- **upsert-only, with the legacy annotation prefix.** From 0.22 external-dns
-  reads only the `external-dns.kubernetes.io/` prefix, so it generated no
-  endpoint from our routes. On its first start under `sync`, 0.23 therefore
-  deleted every public record it owned, and every public host was down for
-  about two minutes until they were recreated by hand. Under upsert-only an
-  empty source changes nothing; the price is that a removed route leaves its
-  CNAME behind, which resolves to a tunnel that answers 404. It was pinned to
-  0.21 until 2026-12-16; the chart now runs 1.24.0 with
-  `--enable-legacy-annotation-prefix`, a migration aid upstream will remove.
-- **Separate account tokens.** external-dns and controller_dns share a
-  DNS token. cert-manager uses its own for DNS-01. The controller edits
-  tunnel configuration with a third token. See the
-  [rotation guide](../guides/rotate-a-credential.md#cloudflare-account-tokens).
+A public hostname is declared once, by its route. The route decides which
+entrance serves it, and external-dns writes its DNS record.
+
+- **Two entrypoints, one per audience.** A public route sits on `tunnel` alone:
+  plain HTTP on pod port 8090, behind the ClusterIP Service `traefik-tunnel`. A
+  private route sits on `websecure` alone, with the private zones' wildcard
+  certificates.
+- **The network enforces the split.** The policy `allow-traefik-ingress` admits
+  cloudflared to 8090 only, and the tailnet's load balancer pods to 8000 and
+  8443 only. A request from the edge has no private route to match, so both
+  former guards are gone.
+- **One template chooses.** `charts/manifest/templates/routes.yaml` reads the
+  entry's `to:`, `internet` or `tailnet`.
+- **The tunnel has one rule**, a catch-all to
+  `http://traefik-tunnel.kube-system.svc.cluster.local:80`, kept in place by
+  the `controller_dns` role.
+- **That hop is plain HTTP.** The edge ends TLS
+  ([ADR-001](001-certificates-are-issued-over-dns-01.md)), and the HTTPS it
+  replaced used `noTLSVerify`, so it authenticated nothing. Traefik trusts
+  cloudflared's forwarded headers, so applications still see
+  `X-Forwarded-Proto: https`.
+- **Each job has its own account token.** external-dns and `controller_dns`
+  share one for DNS, cert-manager has one for its challenges, and a third edits
+  the tunnel ([Rotate a credential](../guides/rotate-a-credential.md#1-rotate-by-kind)).
+
+### How a record is written
+
+The manifest chart stamps
+`external-dns.alpha.kubernetes.io/target: tunnel.jterrazz.com` on public routes
+alone. external-dns watches for it and writes a proxied CNAME from each host to
+`tunnel.jterrazz.com`, in whichever of our zones holds the host.
+
+`tunnel.jterrazz.com` is an alias that `controller_dns` writes from
+`CLOUDFLARE_TUNNEL_ID`. Cloudflare follows a proxied CNAME across the zones of
+one account, so no application needs to know the tunnel's id.
+
+### Why external-dns never deletes
+
+external-dns runs `upsert-only`: it creates and updates, and never deletes.
+
+From version 0.22 it reads only the `external-dns.kubernetes.io/` annotation
+prefix, so it saw none of our routes. On its first start under `sync`, version
+0.23 therefore deleted every public record it owned. Every public host was down
+for about two minutes, until the records were recreated by hand. Under
+`upsert-only`, an empty source changes nothing.
+
+It stayed pinned to 0.21 until 2026-12-16. The chart now runs 1.24.0 with
+`--enable-legacy-annotation-prefix`, a migration aid that upstream will remove.
 
 ## Consequences
 
-- A new public host is an `exposes` entry `to: [internet]` with its `host`,
-  granted to an application in `policy/applications.yaml`, and nothing else:
-  its record appears within seconds of the deploy (proved live with a probe
-  route, 2026-10-25). A host in a zone the records token cannot edit fails in
-  external-dns's log, not in the app's deploy.
-- A route removed leaves an orphan CNAME to delete by hand
-  ([Operate](../guides/operate.md#remove-a-public-route)).
-- The platform contract checks the split directly: every IngressRoute sits on
-  exactly one of `tunnel` and `websecure`, no private-zone host is on `tunnel`,
-  no tunnel route has TLS, and a route is published exactly when it is on the
-  tunnel (`cluster/traefik/entrypoints.test.ts`).
-- An external-dns upgrade needs a `--dry-run` against the live routes first.
-  The rehearsal of 2026-12-15 found the cause of the 0.23 incident (the
-  annotation prefix) and proved that 0.24 with the legacy flag generates the
-  same 9 endpoints as 0.21. Moving the routes' annotation to the new prefix,
-  before upstream drops the flag, is open.
+- **A new public host is one entry**: `exposes` with its `host` and
+  `to: [internet]`, granted to an application in `policy/applications.yaml`. Its
+  record appears within seconds of the deploy, proved live with a probe route on
+  2026-10-25.
+- **A host in a zone the token cannot edit fails quietly**: in external-dns's
+  log, not in the application's deploy.
+- **A removed route leaves its CNAME behind.** It leads to a tunnel that answers
+  404, and is [deleted by hand](../guides/operate.md#remove-a-public-route).
+- **The platform's tests check the split** (`policy/traefik/entrypoints.test.ts`):
+  every route sits on exactly one entrypoint, no private host is on `tunnel`, no
+  tunnel route has TLS, and a route is published exactly when it is on the
+  tunnel.
+- **An external-dns upgrade needs a `--dry-run` against the live routes first.**
+  The rehearsal of 2026-12-15 found the cause of the 0.23 incident, and proved
+  that 0.24 with the legacy flag generates the same 9 endpoints as 0.21.
+- **Still open**: moving the routes to the new annotation prefix before upstream
+  drops the flag.
+
+## Revisions
+
+Revised 2026-12-16: the route template is the manifest chart's, keyed on `to:`; external-dns left its 0.21 pin for chart 1.24.0 with the legacy annotation prefix.
+
+Revised 2026-12-18 to separate tunnel administration from DNS updates.

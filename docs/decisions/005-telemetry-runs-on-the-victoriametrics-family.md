@@ -3,6 +3,149 @@
 **Status:** Accepted
 **Date:** 2026-07-26
 
+## Context
+
+The first telemetry stack (2026-03-08) was Grafana with Prometheus, Loki and
+Tempo, an OpenTelemetry collector and a separate log agent. It ran on one node,
+short of memory, whose persistent volumes are on virtiofs, the folder shared with
+the Mac.
+
+Four stores and two shippers were many moving parts for one machine. Each store
+had its own query language and its own storage engine to tune.
+
+## Decision
+
+Metrics, logs and traces go to three single-node stores of one family:
+VictoriaMetrics, VictoriaLogs and VictoriaTraces. Grafana reads all three. Two
+OpenTelemetry deployments feed them: one receives what applications send, and one,
+`node-logs`, alone reads pod and audit files from the host.
+
+### The log reader
+
+- **One Deployment reads every pod log**, because there is one node. Before a
+  second node, switch it to `mode: daemonset` and add
+  `filter.node_from_env_var: K8S_NODE_NAME` to `k8s_attributes`. Otherwise one
+  node's logs would silently disappear.
+- **It stops before its successor starts** (`Recreate`). Its read offsets are in
+  one bbolt file that a single process can hold. A second pod dies at startup
+  (exit 2, right after "Starting stanza receiver"), the old one is never drained,
+  and the deploy times out on a correct change. One replica and one lock leave no
+  way to restart without a gap in reading.
+- **It runs as root, read-only on `/var/log`.** containerd creates those files
+  for root, and the image's own user, 10001, cannot open them. A collector that
+  starts well and ships nothing is the worst failure here. After tightening
+  anything, verify by content:
+  `kubectl logs -n agents-node-logs deploy/node-logs | grep -i 'permission denied'`.
+- **Its offsets are on the node's own disk** (`/var/lib/studio/otelcol`). An
+  emptyDir is deleted with the pod, which every `helm upgrade` does.
+  `/srv/studio/volumes` would put bbolt on virtiofs for data worth nothing after a
+  rebuild; losing it costs one gap.
+- **`start_at: beginning` is safe only with those offsets**, which limit it to
+  files never seen. `end` would silently drop every line written while the
+  collector was down.
+- **It reads `/var/log/pods/*/*/*.log`**, never `/var/log/containers`. The
+  `container` operator finds the pod, namespace and container by parsing that
+  path, and knows no other layout.
+- **It matches a log to its pod by `k8s.pod.uid` alone.** The chart's preset ends
+  with `from: connection`, which would label every line as the collector's own.
+  The preset would also add the processor to the audit pipeline, where it does not
+  belong, so it is not used.
+- **In the chart's values, lists replace and maps merge.** Keep `health_check`
+  beside `file_storage` in `service.extensions`, or the probes stop working.
+
+### The OTLP receiver
+
+- **It keeps every span it receives.** Applications skip their health routes
+  themselves. Manual client spans also describe background work and failed
+  attempts. The collector filters attributes and events before storing them.
+- **Component names use underscores** (`k8s_attributes`, `otlp_http`,
+  `prometheus_remote_write`, `file_log`), the official spelling since Collector
+  0.149. The old names still load, as deprecated aliases.
+
+### The metrics store
+
+- **Metrics arrive two ways on port 8428.** VictoriaMetrics scrapes targets with
+  a configuration that reproduces the default jobs of
+  prometheus-community/prometheus 29.19.0, minus three unused parts: the blackbox
+  `kubernetes-services` probe, the disabled pushgateway and the two `-slow` jobs.
+  The collector also writes to `/api/v1/write`, kept rather than OTLP because the
+  wire format and labels do not change.
+- **`resource_to_telemetry_conversion` keeps environments apart.** It promotes
+  `service.name` and `deployment.environment` to labels. Without it, an
+  application's prod, next and staging series collide.
+- **Scraping is every minute**, not the chart's 15 seconds. No panel reads finer,
+  and each sample is a write to virtiofs. Memory follows the number of active
+  series, not the rate.
+- **No control-plane series.** k3s is one binary, so the kubelet's `/metrics`
+  also serves the API server's registry. Two jobs stored the same 65,000 series
+  (`apiserver_*`, `etcd_*`, `workqueue_*`, `rest_client_*`), 80% of everything,
+  read by no panel or rule. The API server job is gone, and the kubelet job keeps
+  `kubelet_*` alone.
+- **A service with several ports yields one target per port.** A `keep_if_equal`
+  rule removes the duplicates, since the regular expressions here (RE2) have no
+  backreferences. Its `if` guard matters: kube-state-metrics and
+  node-exporter set no `prometheus.io/port`, and without the guard the rule drops
+  both, and with them both dashboards.
+- **Targets are found by annotation**, so these releases install in any order.
+
+### The log and trace stores
+
+- **Log streams are fixed by a header.** `VL-Stream-Fields` on the pod-log
+  exporter names four: namespace, pod, container and `app`. Left open, every
+  attribute counts, `k8s.pod.uid` and the node included, and too many streams are
+  the one way to make a small log store miserable. Application logs keep the
+  default, a small and meaningful set: that is why there are two exporters. The
+  query language is LogsQL, not LogQL.
+- **VictoriaTraces is accepted at version 0.x.** No production traffic depends on
+  trace history, the one signal this cluster can afford to lose. The two other
+  stores, at 1.x, get no such tolerance.
+- **Its write path is not standard.** The exporter sets `traces_endpoint` (and
+  `logs_endpoint` for VictoriaLogs), never `endpoint`, which would append
+  `/v1/traces`. Grafana reads it through the Jaeger API at `/select/jaeger`, the
+  documented and stable surface.
+- **Traces end after 30 days, or earlier under disk pressure.** They keep chat
+  content, so the store has its own byte budget. Logs stay 90 days. Metrics have
+  no byte limit.
+
+### Their volumes
+
+- **Each store mounts the claim its `<name>-manifest` release creates**, named in
+  `existingClaim: <name>-data`. Unset, the chart provisions a new volume and
+  starts empty.
+- **Logs and traces run with `runAsUser: 0`**, because the charts' fsGroup does
+  not apply to a host directory and they must write a new one.
+- **Memory requests are small on purpose.** The caches are sized from
+  `-memory.allowedPercent` of the limit, not of the request.
+
+### Grafana
+
+- **The datasource uids are frozen**: `victoria-metrics`, `victoria-logs` and
+  `victoria-traces`. Every dashboard and alert rule refers to one. A fourth,
+  `victoria-spans`, reads the trace store through LogsQL.
+- **An alert rule lives with the unit that emits the metric.** The manifest chart
+  turns each file of `telemetry/alerts/` into a ConfigMap labelled
+  `grafana_alert=1`, which a sidecar picks up from any namespace
+  ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
+  This repository applies no application's rules: such a rule would outlive the
+  application it watches.
+- **VictoriaLogs needs a plugin**, signed and served by Grafana's catalog, which
+  installs at every pod start with no exception for unsigned plugins. Metrics and
+  traces need none.
+
+## Consequences
+
+- The log reader can restart without interrupting what applications send.
+- The single node is written into the log reader's mode. A second node is a
+  migration, not a change of scale.
+- How often these stores flush to disk is decided in
+  [ADR-008](008-storage-on-orbstack-spends-fsyncs-not-bytes.md).
+- A VictoriaTraces upgrade may lose the trace history. That is accepted.
+- Compute the node's CPU as a ratio of summed mode rates, never as an `avg` over
+  CPUs. OrbStack's added virtual CPUs advance less than a second per second: the
+  average read 38% while the node used 0.7 cores, about 10% (2026-10-25).
+
+## Revisions
+
 Revised 2026-12-19. Bound trace storage and retain all instrumented operations.
 
 Revised 2026-12-19. [ADR-051](051-traces-stay-local.md) replaces the cloud export.
@@ -12,142 +155,8 @@ Revised 2026-12-18 for the split between the host log reader in
 
 Revised 2026-12-15: each store's volume is its unit's `storage`, rendered by `<name>-manifest` ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
 
+Revised 2026-10-25: the control plane's series are no longer scraped.
+
 Written 2026-10-24 from the comments in `src/kubernetes/services/{otel-collector,
 victoria-*,grafana,kube-state-metrics}/` (commit 5093096 and its follow-ups
 30c461e and 61be749) that this record replaces.
-
-Revised 2026-10-25: the control plane's series are no longer scraped.
-
-## Context
-
-The first telemetry stack (2026-03-08) was Grafana with Prometheus, Loki and
-Tempo, plus an OpenTelemetry collector and a separate log agent, on a single
-memory-bound node whose persistent volumes sit on virtiofs. Four stores and
-two shippers was a lot of moving parts for one machine, and each store had
-its own query language and its own storage engine to tune.
-
-## Decision
-
-Two OpenTelemetry deployments feed the single-node stores. The OTLP receiver
-sends application signals to VictoriaMetrics, VictoriaLogs and VictoriaTraces.
-Only `node-logs` reads pod and audit files from the host and forwards them
-to VictoriaLogs. Grafana reads all three stores.
-
-### The log reader
-
-- **One Deployment reads every pod log on the single node.** Before adding
-  a second node, switch the reader to `mode: daemonset` and add
-  `filter.node_from_env_var: K8S_NODE_NAME` to `k8s_attributes`. Otherwise
-  one node's logs would silently disappear.
-- **`Recreate`, not RollingUpdate.** The filelog read offsets live in the
-  `file_storage` extension, one bbolt file on a hostPath that one process can
-  hold open. A surged pod dies on startup (exit 2, right after "Starting
-  stanza receiver"), the old one is never drained, `helm --wait` burns its
-  timeout and the deploy fails on a fine config change. With one replica and
-  a shared lock there is no zero-downtime path.
-- **Runs as root, read-only on `/var/log`.** containerd creates the files
-  under `/var/log/pods` root-owned with group-restricted modes; the image's
-  10001 cannot open them, and a collector that starts fine and ships nothing
-  is the worst failure shape here. Tightened, verify by content:
-  `kubectl logs -n agents-node-logs deploy/node-logs | grep -i 'permission denied'`.
-- **Offsets on a node-local hostPath** (`/var/lib/studio/otelcol`), not an
-  emptyDir (deleted with the pod, which is exactly the `helm upgrade` case)
-  and not `/srv/studio/volumes` (bbolt over virtiofs, for data worthless after a repave; losing it costs one
-  gap). `start_at: beginning` is safe only because `storage:` is set: offsets
-  make it apply to never-seen files alone. `end` would silently drop every
-  line written while the collector was down.
-- **Paths are `/var/log/pods/*/*/*.log`**, never `/var/log/containers`: the
-  `container` operator derives pod, uid, namespace and container by parsing
-  the path and recognises only that layout. `k8s_attributes` associates on
-  `k8s.pod.uid` alone (the preset's trailing `from: connection` would label
-  every file-tailed log as the collector's own) and runs only on the
-  `logs/pods` pipeline; the chart's preset is not used because it injects the
-  processor into the audit pipeline too.
-- **Lists replace, maps merge**. Keep `health_check` beside `file_storage`
-  in `service.extensions` so probes keep working.
-
-### The OTLP receiver
-
-- **Keep all emitted spans.** Applications skip health routes. Manual
-  client spans also describe background work and failed attempts.
-  The collector filters attributes and events before local storage.
-- Component names use the underscore spellings (`k8s_attributes`,
-  `otlp_http`, `prometheus_remote_write`, `file_log`), canonical since
-  Collector 0.149; the old names still load as deprecated aliases.
-
-### The stores
-
-- **Metrics arrive two ways on :8428**: VictoriaMetrics scrapes a
-  Prometheus-compatible config that reproduces prometheus-community/prometheus
-  29.19.0's default jobs (derived by rendering that chart, minus the
-  blackbox `kubernetes-services` probe, the disabled pushgateway and the two
-  `-slow` jobs no target opts into), and it
-  receives the collector's remote-write on `/api/v1/write`, kept rather than
-  OTLP because it changes nothing (same wire format and label semantics).
-  `resource_to_telemetry_conversion` promotes `service.name` and
-  `deployment.environment`, or an app's prod, next and staging series
-  collide.
-- **Scrape interval 1m**, not the chart's 15s: no panel reads finer, and each
-  sample is a write to virtiofs; memory follows active series, not the rate.
-- **No control-plane series.** k3s is one binary, so the kubelet's `/metrics`
-  serves the apiserver's whole registry too: the apiserver job and the kubelet
-  job stored the same 65k `apiserver_*`, `etcd_*`, `workqueue_*` and
-  `rest_client_*` series twice, 80% of everything, read by no panel or rule.
-  The apiserver job is gone and the kubelet job keeps `kubelet_*` alone. A multi-port Service annotated for scraping
-  yields one target per port; a `keep_if_equal` rule (RE2 has no
-  backreferences) dedups them, and its `if` guard is load-bearing:
-  kube-state-metrics and node-exporter set no `prometheus.io/port`, and
-  unguarded the rule drops both, that is both dashboards. Discovery is
-  annotation-driven, so those releases install in any order.
-- **Log streams are pinned** by a `VL-Stream-Fields` header on the pod-log
-  exporter (namespace, pod, container, `app`): left open, every attribute
-  qualifies, `k8s.pod.uid` and the node included, and stream cardinality is
-  the one way to make a small log store miserable. App OTLP logs keep the
-  default (a small, meaningful set), which is the only reason there are two
-  exporters. Query language is LogsQL, not LogQL.
-- **VictoriaTraces is accepted at 0.x**, knowingly: no production traffic
-  depends on trace history, the one stream this cluster can afford to lose.
-  The tolerance does not extend to the two 1.x stores. Its OTLP path is
-  non-standard, so the exporter sets `traces_endpoint` (and `logs_endpoint`
-  for VictoriaLogs), never `endpoint`, which would append `/v1/traces`.
-  Grafana queries it through the Jaeger API at `/select/jaeger`, the
-  documented, non-experimental surface.
-- **Trace retention** ends after 30 days or earlier under disk pressure.
-  The collector keeps chat content so the store has a separate byte budget.
-  Logs retain 90 days. Metrics have no byte cap.
-- **Each store mounts the PVC its `<name>-manifest` release creates**, by
-  `existingClaim: <name>-data`; that makes the StatefulSet drop its
-  volumeClaimTemplate. Unset, it provisions a fresh volume and starts empty.
-  The charts' fsGroup does not apply to hostPath volumes, so logs and traces
-  run with `runAsUser: 0` to write a freshly created directory. Memory
-  requests are small on purpose: the caches are budgeted from
-  `-memory.allowedPercent` of the LIMIT.
-
-### Grafana
-
-- **The datasource uids are `victoria-metrics`, `victoria-logs` and
-  `victoria-traces`, and they are frozen**: every dashboard and every alert
-  rule a unit ships references a datasource by uid.
-  The additional `victoria-spans` uid reads the trace store through LogsQL.
-- **Alert rules live with the unit that emits the metric**: the manifest chart
-  renders each file of its `telemetry/alerts/` into a ConfigMap labelled
-  `grafana_alert=1`, which a sidecar picks up from any namespace
-  ([ADR-033](033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-  Nothing in this repo applies an application's rules; one that did would
-  outlive the app it watches.
-- VictoriaLogs is a plugin, signed and served from the Grafana catalog, so it
-  installs with no unsigned-plugin allowlisting, at every pod start; metrics
-  and traces need none.
-
-## Consequences
-
-- The log reader can restart without interrupting OTLP ingestion.
-- The single-node assumption is written into the log reader's mode: a second
-  node is a migration, not a scale-out.
-- Flush intervals and other fsync trade-offs on these stores are
-  [the storage record](008-storage-on-orbstack-spends-fsyncs-not-bytes.md)'s.
-- Trace history may be lost outright on a VictoriaTraces upgrade; that is
-  accepted.
-- Node CPU is a ratio of summed mode rates, never `avg` over CPUs: OrbStack's
-  hot-plugged vCPUs advance less than a second per second, so the average read
-  38% busy when the node used 0.7 cores, about 10% (2026-10-25).

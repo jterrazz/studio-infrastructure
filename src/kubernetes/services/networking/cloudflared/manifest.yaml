@@ -9,7 +9,7 @@ identity:
 runtime:
   cloudflared:
     image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
-    # invariant: the metrics and /ready listener; nothing in the cluster dials it.
+    # invariant: the metrics and /ready listener, dialled by the kubelet and the prober alone.
     port: 2000
     args:
       - tunnel
@@ -28,7 +28,7 @@ runtime:
       memoryLimit: 128Mi
 
 connections:
-  # invariant: it dials out (the edge on 7844, Traefik's tunnel entrypoint) and nothing dials in.
+  # invariant: it dials out (the edge on 7844, Traefik's tunnel entrypoint) and no visitor dials in.
   # Where it sends a request is the tunnel's remote config, which the cloudflare role converges.
   consumes: [internet, traefik]
 

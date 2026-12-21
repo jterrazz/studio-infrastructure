@@ -1,99 +1,89 @@
 # Developing
 
-How a change to this tree is made: the loop, what a change owes before it is
-committed, the rules for editing any config, where a new shared thing goes,
-and how the manual itself is kept true.
+How to make a change here: the loop, what a change owes before it is
+committed, and the rules for config, comments and pages.
 
-> **For:** anyone, person or agent, about to edit a manifest, a template, a role, a script or a page.
-> **Before:** [Architecture](../concepts/architecture.md), [Units](../concepts/units.md), [Sharing](../concepts/sharing.md).
-> **Next:** [Test](test.md), then [Release](release.md).
-
-## When to use this
-
-Before the first edit, and again before the commit. Joining a new thing to
-the estate has its own guide: [a service](add-a-service.md),
-[an application](add-an-application.md), [a check](add-a-check.md),
-[an alert](add-an-alert.md), [an MCP server](expose-an-mcp.md).
+Adding something new has its own guide: [a service](../../src/kubernetes/services/README.md#add-a-service),
+[an application](add-an-application.md), [a check](add-an-alert.md#declare-a-check),
+[an alert](add-an-alert.md), [an MCP server](../../src/kubernetes/services/ai/agentgateway/README.md#expose-an-mcp-server).
 
 ## The loop
 
 ```mermaid
 flowchart LR
-  E["Edit the source<br/>(manifest, policy, template, role)"] --> G["make generate"]
-  G --> R["make diff<br/>what the cluster would run"]
-  R --> C["make check<br/>what CI runs on the tree"]
-  C --> P["Pull request<br/>Check + upgrade test on k3d"]
-  P --> M["Merge: Main deploys<br/>and verifies"]
+  E["Edit the source"] --> G["make generate"]
+  G --> R["make diff"]
+  R --> C["make check"]
+  C --> P["Pull request"]
+  P --> M["Merge deploys"]
 ```
 
-1. **Edit the source, never a derived file.** Anything under a `generated/`
-   folder and any snapshot is rewritten by its
-   generator.
-2. **Regenerate**: `make generate` (the catalog, the grants, the gateway's
-   server list, both kubeconform schemas and the Ansible inputs).
-3. **Read the render**: `make diff` compares what the tree renders
-   with a git ref, with no cluster. Read it before any change that touches a
-   name, a port or a volume: its first section is the volumes, and a line
-   that differs there is a datastore that would start empty.
-4. **Check**: `make check`.
-5. **Open a pull request**; a merge to `main` deploys
-   ([Release](release.md)).
+1. **Edit the source**, never a file under `generated/`.
+2. **`make generate`** rewrites what derives from it.
+3. **`make diff`** shows what the cluster would run, compared with a git ref,
+   without a cluster. Its first section is the volumes: a line that differs
+   there is a database that would start empty.
+4. **`make check`** runs what CI runs on the tree.
+5. **Open a pull request.** Merging it deploys ([Release](release.md)).
 
 ## Before you commit
 
-`make check` runs what CI runs on the tree; what each
-target proves is [Test](test.md#1-run-the-tree-side-checks). On top of a
-green check, a change owes:
+Beyond a green check, a change owes:
 
-- **A chart version, when the package changes.** A change to
-  `charts/manifest` (templates, schema, `values.yaml`, anything under
-  `files/`: the names, the catalog, the grants) bumps `version:` in its
-  `Chart.yaml`, adds a line to its `CHANGELOG.md` and records the new digest
-  in `charts/manifest.digests` (`make chart-digest`).
-  The registry never takes a version twice, so a forgotten bump fails the
-  next deploy, loudly ([Release](release.md#2-publish-the-chart)).
-- **A regenerated catalog, when a Service's exposure changes.** `make
-  generate`, and the chart version moves with it, since the catalog travels
-  inside the chart.
-- **Its snapshots, read.** A failing snapshot is read first, then
-  regenerated with `helm unittest -u`; the diff of the snapshot is part of
-  the review.
-- **Its documentation.** The page that owns the subject changes in the same
-  commit, and a unit's README when the context that is not in code changes.
-- **Its decision, when it reverses one.** A choice that contradicts an ADR
-  is a new ADR, left `Proposed` by an agent; only the founder writes
-  `Accepted`.
+- **A chart version, if the chart changed.** Any change under `charts/manifest`
+  (templates, schema, defaults, `files/`) bumps `version:` in `Chart.yaml`, adds
+  a line to `CHANGELOG.md`, and appends `<version> <digest>` to
+  `src/kubernetes/charts/manifest.digests`. `make chart-digest` prints the
+  digest. What a service exposes counts too: the catalog travels in the chart.
+- **Its snapshots, read.** Read the failing diff first, then regenerate with
+  `helm unittest -u`.
+- **Its page.** The page that owns the subject changes in the same commit.
+- **Its decision.** A choice that contradicts a record needs a new one, left
+  `Proposed`.
+
+## Where a fact goes
+
+**Every fact has one home.** A review in December 2026 found forty facts written by hand in two places. Take the first yes:
+
+```mermaid
+flowchart TB
+  q1{"Can it be computed<br/>from something that exists?"} -- yes --> derived["Derived:<br/>write a generator"]
+  q1 -- no --> q2{"Does it describe one unit?"}
+  q2 -- yes --> decl["Declaration:<br/>the unit's folder"]
+  q2 -- no --> q3{"Does it give someone a right?"}
+  q3 -- yes --> policy["Policy"]
+  q3 -- no --> q4{"Must two parties<br/>read it alike?"}
+
+  q4 -- yes --> contract["Contract:<br/>versioned with its producer"]
+  q4 -- no --> q5{"Is it code?"}
+  q5 -- yes --> mech["Mechanism"]
+  q5 -- no --> proof["Proof:<br/>beside what it proves"]
+```
+
+**A value written by hand in two files is a defect, unless one is a consent.** A provider's `to` and a consumer's `consumes` look like a
+repetition. They are two signatures: deriving a permission from a request would let the caller admit itself
+([ADR-043](../decisions/043-sharing.md)).
 
 ## Editing config
 
-The best comment is a deleted line of config. Apply these rules to every
-manifest, values file, template, role and workflow.
-
-1. **Check the upstream default before writing a value** (`helm show values
-   <chart> --version <pin>`, the binary's `--help`, the Kubernetes API
-   defaults). A value equal to the default is deleted with its comment; one
-   that differs keeps one line naming the reason.
-2. **A knob nothing sets is dead weight.** Grep before adding a key, and
-   never default one key in two places: `values.yaml` owns the chart's
-   defaults.
-3. **Prefer the default when it fails faster, uses less memory or is one
-   fewer moving part**, and say the improvement in numbers.
-4. **A comment states a live fact the line cannot**, and opens with its
-   kind ([the keywords](#comment-keywords)).
-5. **Say it once.** The ADR owns the why, the guide the how, the comment the
-   line-level hazard, a unit's README what is not in code. When you delete a
-   value, grep for what pointed at it
-   ([ADR-016](../decisions/016-every-fact-has-one-home.md)).
-6. **A file goes where its format's owner says**
-   ([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)):
-   our vocabulary in `manifest.yaml`, Grafana's in `telemetry/`, a tool's
-   own in `upstream/`. A setting the manifest can say is never a raw object.
+1. **Check the upstream default first** (`helm show values <chart> --version
+   <pin>`, or the binary's `--help`). A value equal to the default is deleted.
+   One that differs keeps one line saying why.
+2. **Never default a key in two places**, and never add one nothing sets.
+3. **Prefer the default when it fails faster, uses less memory or removes a
+   moving part.** Give the gain in numbers.
+4. **Say it once.** The decision holds the why, the guide the how, the comment
+   the hazard on that line, the unit's README what the code cannot say. When
+   you delete a value, search for what pointed at it.
+5. **Put the file where its format's owner says**: ours in `manifest.yaml`,
+   Grafana's in `telemetry/`, a tool's in `upstream/`
+   ([a unit's folder](../../src/kubernetes/README.md#a-units-folder)).
 
 ### Comment keywords
 
-`make check-docs` checks that every comment in a script, a YAML file or a
-template opens with one of four words. The word tells a reader what breaks
-if the line is touched.
+Every comment in a script, a YAML file or a template opens with one of four
+words. It tells the next reader what breaks if they touch the line.
+`make check-docs` enforces it.
 
 | Keyword | Says | Example |
 | --- | --- | --- |
@@ -102,186 +92,98 @@ if the line is touched.
 | `outside:` | a fact of a system beyond this tree | "OrbStack VMs ship without sshd" |
 | `value:` | why this number | "seven nights: a loss costs a day" |
 
-One line where possible. History, measurements and alternatives belong in a
-decision record, which the comment names as `(ADR-NNN)`. For a temporary
-hazard, record the removal condition and the affected path in the private
-Infrastructure task in Kaneo. Keep the current constraint in the code.
+One line where possible. History and alternatives go in a decision, cited as
+`(ADR-NNN)`. A temporary hazard states its constraint here, and its removal is
+a task in Kaneo.
 
-Comments inside a file rendered onto the node (the k3s templates, the nftables guard, the systemd units) are
-file content: editing one re-renders the file and fires its handler, a k3s
-restart for the k3s templates.
+A comment inside a file rendered onto the node is part of that file: editing
+one in a k3s template restarts k3s.
 
-## Where a new shared thing goes
+## Rules that bite
 
-When two readers need a fact, ask who can change it. The six families and
-the placement rule are [Sharing](../concepts/sharing.md)
-([ADR-043](../decisions/043-sharing.md)); the short form:
+### Volumes
 
-| The new thing | Goes to |
-| --- | --- |
-| can be computed from a source that exists | a generator with a `--check` mode; its output under `generated/` |
-| describes one unit | that unit's folder, `manifest.yaml` first |
-| grants someone a right | `src/kubernetes/policy/`, one line per beneficiary |
-| must be read alike by two parties | the published chart (`files/names.yaml`, the schema), with a version |
-| is code | a template, role or script that names no unit |
-| proves something | the `tests/` of what it proves |
+- A volume's directory is written, never derived, and `storage_test.yaml` in
+  the chart pins each service's. Change a line there only with the migration of
+  the data it names.
+- Some fields are immutable: a Deployment's selector, a volume's
+  `hostPath.type`, a binding's `roleRef`. They mean delete and recreate
+  ([Operate](operate.md#objects-that-need-a-gesture-before-they-move)).
 
-A value written by hand in two files is a defect, unless one of the two is
-a consent: the provider's `exposes.to` and the consumer's `consumes`, or
-the platform's host grant and the application's route. Consent written
-twice is the point, not a duplication.
+### Network
 
-## Conventions the layout implies
-
-- **A unit is a folder.** A platform service is
-  `src/kubernetes/services/<capability>/<service>/`, its `identity.name`
-  the folder's name; the helmfile finds it and nothing else lists it.
-- **Names are derived from one grammar**,
-  `src/kubernetes/charts/manifest/files/names.yaml`: namespaces, secrets
-  folders, volume roots, Grafana folders. Nothing spells one again
-  ([Names](../concepts/names.md)); `make check-names` compares the tree and
-  its Records with it.
-- **`src/ansible/inventories/group_vars/all/` is the node's config
-  surface**, one file per concern (`dns`, `backup`, `deploy-secrets`), and
-  it stays beside the inventories, the only place Ansible loads it from.
-  Role `defaults/` hold what nobody should touch.
-- **Tool pins live in `versions.yaml`**, each with the digest of its
-  archives. The plays read it with `vars_files`, CI installs binaries with
-  `tools/checks/toolchain.sh`, and the upgrade test derives its k3s image from
-  it. After an edit, `make generate` refreshes the pip and Galaxy inputs and
-  `make check-versions` refuses stale ones. Unit images and upstream charts
-  stay in their manifests.
-- **A role is one responsibility against one system.** The [host play](../../src/ansible/playbooks/host.yml)
-  builds the VM and configures the node. In the
-  [platform play](../../src/ansible/playbooks/platform.yml), `platform_dns`
-  owns CoreDNS, `controller_dns` the Cloudflare records, tunnel configuration
-  and edge rules, `platform_tools` the node's Helm and Helmfile, and
-  `platform_releases` every Helmfile pass. `platform_bootstrap` writes
-  Secrets needed before the operator runs.
-- **A volume's directory is written, never derived**:
-  `storage.<volume>.path`, absolute for a Service, relative to
-  `/srv/studio/volumes/applications/<app>/<environment>` for an
-  Application. `charts/manifest/tests/storage_test.yaml` pins every
-  Service's; a line there changes only with a migration of the data it
-  names. Every volume is `hostPath.type: Directory`: a missing directory
-  stops the pod instead of starting a datastore empty.
-- **Immutable fields mean delete and recreate**: a Deployment selector, a
-  PersistentVolume's `hostPath.type`, a binding's `roleRef`. A changed unit
-  name, capability, volume name or path moves or orphans live data.
-- **One helmfile, four passes**, all derived: `cluster`, `operators`,
-  `claims`, then every release
-  ([ADR-009](../decisions/009-one-helmfile-declares-every-platform-release.md)).
-  One release is redeployed with
-  `./tools/deliver/helmfile.sh apply -l name=<release>`.
-- **CI never runs the host layer**: those roles restart sshd and tailscaled
-  under the runner's own session, and creating the VM is `orbctl` on the
-  Mac. A change under a host role ships with `make deploy`.
-- **The cluster is discovered, never listed.** The platform contract probes
-  what each route's `studio.jterrazz.com/smoke-*` annotations say, the
-  prober runs what each Record says, and `make redeploy-apps` matches
-  each Record to policy and its GitHub receipts.
-
-## The node is built one way
-
-The OrbStack image has quirks a stock server does not: `orb create debian`
-is bookworm, `orbctl create -u root` is broken, sshd is absent, the DHCP
-resolver drops queries. `tools/deliver/deploy.sh` and the `base` and
-`resolved` roles repair each, and every OrbStack image change is a review of
-them ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
-Storage tuning on this node spends fewer fsyncs, never fewer bytes: a guest
-fsync is an `F_FULLFSYNC` on the Mac
-([ADR-008](../decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
-The whole picture is [Node](../concepts/node.md).
-
-## Networking rules that bite
-
-- **Ports in a NetworkPolicy are pod ports**, and hostNetwork clients match
-  only an ipBlock
+- Ports in a policy are the pod's ports. A client on the host's network
+  matches an address range only
   ([ADR-011](../decisions/011-every-namespace-is-default-deny.md)).
-- **The kube-system policy must admit klipper-lb**: miss it and public
-  traffic works while every tailnet client is refused
+- The `kube-system` policy must admit k3s' load balancer. Without it the public
+  sites work and every tailnet client is refused
   ([ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md)).
-- **buildkit runs with `network=host` in application CI** (studio-actions,
-  `actions/build-image`), or the registry's name fails to resolve on the
-  public CNAME chain.
+- A wildcard covers one label: `svc.internal`, never `a.b.internal`.
+- Removing an entry from `dns_records` does not delete its DNS record. Delete it
+  in Cloudflare.
+- A new public zone needs TLS mode Full (Strict) and a line in the
+  [edge rules](../../src/kubernetes/policy/README.md#the-edge).
 
-## DNS has exactly three owners
+### The node
 
-- **Private**: one wildcard per private zone, `*.internal.jterrazz.com`
-  for products and platform services and `*.staging.jterrazz.com` for
-  staging environments. A new private host needs no DNS change, only
-  `to: [tailnet]` on its `exposes` entry: CoreDNS answers both zones in the
-  cluster, the public wildcards outside.
-- **Public**: external-dns owns each public host's record. An entry with
-  `to: [internet]` sits on Traefik's `tunnel` entrypoint and carries the
-  annotation external-dns reads; it writes a proxied CNAME to
-  `tunnel.jterrazz.com` within seconds of the deploy
-  ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
-- **The platform deploy** runs `controller_dns` (tag `cloudflare`).
-  It reads the two private wildcards from `dns_records` in group_vars
-  and manages the tunnel alias separately in `tasks/tunnel.yml`
-  ([ADR-012](../decisions/012-private-hostnames-are-wildcard-zones.md)).
+- `src/ansible/inventories/group_vars/all/` holds its settings, one file per
+  concern. Role defaults hold what nobody should touch.
+- A role does one thing to one system. A change to a host role ships with `make
+  deploy`, never through CI ([The
+  node](../../src/ansible/README.md#two-playbooks-two-owners)).
+- Every new OrbStack image needs a review of `tools/deliver/deploy.sh` and the
+  roles `node_base` and `node_resolved`, which repair its quirks: no sshd, a
+  resolver that drops queries.
 
-| Name | Type | Content | Proxied |
-| --- | --- | --- | --- |
-| `*.internal` | CNAME | the node's tailnet name (`node_tailnet_dns_hostname`) | no |
-| `*.staging` | CNAME | the node's tailnet name | no |
-| `tunnel` | CNAME | `<tunnel id>.cfargotunnel.com`, from `CLOUDFLARE_TUNNEL_ID` | yes |
+### Versions
 
-The wildcards only make a name resolve to a `100.x` address; the route's
-entrypoint is the enforcement ([Security](../concepts/security.md)). A
-private route sits on `websecure`, which cloudflared cannot reach, so a
-staging host exposed `to: [internet]` is the mistake to look for, and the
-platform contract fails on it. A wildcard matches one label:
-`svc.internal`, never `a.b.internal`.
+Everything is pinned, so that nothing changes on a day nobody chose. Tools and k3s are in `versions.yaml` with their digests, images and
+upstream charts in their own manifests. After an edit, check the digest against the publisher's and run `make generate`. Renovate is off
+here: upgrades are made by hand, in groups tested together.
 
-Removing an entry from `dns_records` does not delete its record, and
-external-dns never deletes one either
-([Operate](operate.md#remove-a-public-route)). For a new public zone,
-set Full (Strict) and add it to the [edge policy](../concepts/edge-security.md).
-The DNS tokens cover all zones. Public TLS ends at Cloudflare.
+- **k3s** never skips a minor version, and brings its own Traefik. Review both in one change.
+- **helm** must match the one studio-actions uses. Two versions could give one chart two digests.
 
-```bash
-dig +short grafana.internal.jterrazz.com    # the tailnet name
-dig +short analytics.jterrazz.com           # Cloudflare addresses
-```
+## How a decision is made
 
-## Maintaining the manual
+The founder decides. Agents propose, and a second agent, of another model
+where possible, challenges the proposal with evidence before anything runs.
+Large changes follow one sequence: inventory of the live system, design,
+counter-review, rehearsal on a throwaway cluster, one window.
 
-The manual is checked like code. Read derived views on demand.
+A choice that shapes the tree becomes a [decision record](../decisions/). An
+agent writes it `Proposed`; only the founder writes `Accepted`. From then on it is
+history: it says what was decided that day and why. The current state is in the
+code and beside it.
 
-- **Layout.** `docs/` holds a map and four flat sections (`start/`,
-  `guides/`, `concepts/`, `reference/`) beside `decisions/`. Every page is
-  linked from `docs/README.md`; a page with no row fails the check.
-- **Reference views.** Run `make -s generate VIEW=alerts` to read the
-  catalogue. The other views are `hosts`, `services`, `secrets` and
-  `manifest`. Read simple constants at their source. Keep the procedures
-  and runbook anchors available offline. `make check-alerts` rejects orphan
-  entries, missing explanations and broken rule links.
-- **Prose gates** (`make check-docs`): no em dash, a paragraph of twelve
-  lines at most, a fenced block that breathes within fifteen lines, a
-  section over thirty lines broken by a subheading or a list, every
-  relative link and backticked repository path resolving.
-- **What a page owes.** Who it is for, why the thing exists, how it works,
-  what was rejected with its ADR, and what can go wrong. A concept copies
-  no value and links the reference; a guide ends on a proof.
-- **Decisions.** `docs/decisions/` is numbered without a gap, from
-  `_template.md`. The Decision section states what holds today: when the
-  tree changes it, edit in place and add a `Revised YYYY-MM-DD` line.
+## Writing documentation
+
+**A page exists only if a reader would act wrongly without it**, and no code, schema, comment or `make` view can say it instead. When in
+doubt, delete.
+
+- **The explanation of a folder is that folder's README**, changed in the same commit as the folder. `docs/` holds only what belongs to none.
+- **No folder gets a README for symmetry.** If the code says it, there is nothing to write.
+- **Keep the why, the limits, the order of operations, and what lives outside the tree.** Print the rest:
+  `make -s generate VIEW=<alerts|hosts|services|secrets|manifest>`.
+- **Open with the answer.** The first two sentences must be enough for a reader who stops there.
+- **One idea per sentence.** Say who acts: "the deploy writes the Secret", not "the Secret is written". Define a term at its first use.
+- **Give the reason with the rule.** A guide ends on a proof, and a warning says what breaks.
+- **A decision is history.** Once accepted, it is not kept up to date: the code and the README beside it say what holds today. When the choice
+  itself changes, write a new record that supersedes it.
+
+`make check-docs` refuses dead links, orphan pages and long paragraphs. It cannot tell that a page is useless: that is the reviewer's work.
 
 ## Prove it
 
-`make check` is green, `make diff` shows only what you meant to
-change, and the pull request's Check, upgrade test included, passes
-([Test](test.md)).
+`make check` is green, `make diff` shows only what you meant, and the pull
+request's Check passes, upgrade test included.
 
 ## If it goes wrong
 
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
-| `make check-generated` fails | a derived file is behind its source | `make generate`, commit the result |
-| `make check-chart` fails on the digest | the package changed without a version bump | bump `Chart.yaml`, record the digest |
+| `check-generated` fails | a derived file is behind its source | `make generate`, commit |
+| `check-chart` fails on the digest | the chart changed without a new version | bump `Chart.yaml`, then append the new digest |
 | A snapshot fails | the render changed | read the diff; if intended, `helm unittest -u` |
-| `make check-docs` names a page | a prose gate or a dead link | the finding carries its line and its rule |
-| `render-diff` shows one object removed and one added | a rename: objects are matched by namespace and name | read both halves as one change |
-| A render fails with "does not admit" or an unknown name | consent is missing on the provider's side | add the consumer to the provider's `to`, regenerate ([Connections](../concepts/connections.md)) |
+| `make diff` shows one object removed and one added | a rename | read the two halves as one change |
+| A render fails with "does not admit" | the provider's consent is missing | add the consumer to its `to`, regenerate |

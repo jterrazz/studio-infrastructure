@@ -1,98 +1,106 @@
 # OpenTelemetry Collector
 
-Applications send OTLP logs, metrics and traces to the collector. It writes
-only to the three local Victoria stores. The [node agent](../../agents/node-logs/README.md) handles files.
+The one address where applications send their logs, metrics and traces. It cleans them and
+writes each kind to its own store, so no application needs to know where its data goes.
+
+It speaks OTLP, the OpenTelemetry protocol
+([upstream](https://opentelemetry.io/docs/collector/)). What pods print to their console
+takes another road: [node-logs](../../agents/node-logs/README.md).
 
 ## Why it is here
 
-An application should know one address and no store. It writes `consumes: [telemetry]`
-in its manifest and gets `OTEL_EXPORTER_OTLP_ENDPOINT` and the egress to reach it. The
-stores can then change behind the collector without a line changing in any application,
-which is what happened when the stack moved to the VictoriaMetrics family ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
-
-The separate agent tails `/var/log/pods`, so a third-party tool that knows nothing of
-OTLP has its output stored like everything else.
+An application writes `consumes: [telemetry]` in its manifest. It receives
+`OTEL_EXPORTER_OTLP_ENDPOINT` and the right to reach it, and nothing more. The stores can
+then change with no change in any application. That happened when the estate moved to the
+VictoriaMetrics family
+([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  APP["applications<br/>OTLP 4318 http, 4317 grpc"] --> C
-  PODS["node-logs"] --> VL
-  C["otel-collector"]
+  APP["applications<br/>OTLP, 4318 http or 4317 grpc"] --> C["otel-collector"]
 
-  C -->|"remote write"| VM[("victoria-metrics")]
-  C -->|"OTLP logs"| VL[("victoria-logs")]
-  C -->|"OTLP traces"| VT[("victoria-traces")]
-
-  VM -. "scrapes /metrics itself" .-> TARGETS["annotated pods"]
+  C -->|"metrics"| VM[("victoria-metrics")]
+  C -->|"logs"| VL[("victoria-logs")]
+  C -->|"traces"| VT[("victoria-traces")]
 ```
 
-Each signal has one pipeline.
+| Signal | Store | What happens on the way |
+| --- | --- | --- |
+| metrics | VictoriaMetrics | each resource attribute becomes a label, so staging and production stay apart |
+| logs | VictoriaLogs | grouped in batches |
+| traces | VictoriaTraces | reduced to a list of reviewed attributes |
 
-| Pipeline | From | To | What it does on the way |
-| --- | --- | --- | --- |
-| `metrics` | OTLP | VictoriaMetrics | every resource attribute becomes a label, so environments do not collide |
-| `logs` | OTLP | VictoriaLogs | batches |
-| `traces` | OTLP | VictoriaTraces | keeps reviewed attributes and chat content |
-
-The collector is not the scraper: VictoriaMetrics discovers and scrapes `/metrics`
-endpoints itself. The collector only receives what is pushed.
+It only receives what is sent to it. VictoriaMetrics collects the `/metrics` pages by
+itself.
 
 ## Trace content
 
-All durations and errors reach the store. A closed list of attributes keeps
-route templates, database operations, model identity, usage and cost. Only
-chat spans carry model inputs and outputs. Events and status text are
-discarded before batching. Applications must use fixed operation names.
+Every duration and every error reaches the store. The content is filtered, because a trace
+can carry a credential:
+
+- **A closed list of attributes is kept**: route templates, database operations, the model
+  called, its usage and its cost.
+- **Only chat spans keep the text** sent to a model and its answer. Web addresses inside it
+  are replaced by `[url]`.
+- **Events and status messages are removed.** Both are free text.
+
+Operation names are not filtered. An application must use fixed names, with no user data
+in them.
 
 ### Model usage
 
-A reported cost takes precedence. For Claude Haiku 5.5, the collector
-estimates USD from the [API price list](https://platform.claude.com/docs/en/about-claude/pricing)
-checked on 19 December 2026. Input includes cache reads and writes. The
-estimate assumes five-minute writes and uses the long prompt tier above
-100,000 input tokens. It does not represent a subscription charge.
-Missing usage or an unknown model leaves cost absent.
+A cost reported by the application is kept as it is. For Claude Haiku 5.5 without one, the
+collector estimates it in USD from the
+[price list](https://platform.claude.com/docs/en/about-claude/pricing), checked on 19
+December 2026.
+
+- Input includes what is read from and written to the cache.
+- Cache writes are counted at the five-minute price.
+- Above 100,000 input tokens, the price for long prompts applies.
+- With no usage, or another model, the cost stays empty.
+
+This is an estimate, not what a subscription charges.
 
 ## Boundaries
 
-- Ingest is open to every application namespace (`to: [applications]`) on the two OTLP
-  ports alone. A service does not send here unless it is admitted.
-- It runs without internet access, root, host mounts or a Kubernetes reader role.
-- Its health endpoint says the process started, never that exports pass. Its checks
-  read what actually reached the stores.
+- **Every application may write to it**, on its two OTLP ports alone. A service must be
+  admitted by name.
+- **It has no internet access, no root, no host path and no right to read the cluster.**
+- **Ready does not mean useful.** Its health page says that the process started. Its checks
+  read what really reached the stores.
 
 ## What was rejected
 
-- **Alloy, and a scraper inside the collector.** One shipper, and the store scrapes
+- **Alloy**, another collector. One is enough
   ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
+- **Collecting `/metrics` pages here.** The store does it.
 
 ## What can go wrong
 
-If the collector cannot reach a store, its queues fill. Check the
-export counters before restarting a pod with queued data.
+- **A store is unreachable.** The data waits in queues in memory. Read the export counters
+  before restarting the pod: a restart loses what is queued.
 
 ## Alerts
 
 ### exporting-metrics
 
-Why: applications' own metrics reach the store through this exporter alone. At zero,
-every application dashboard and every rule over an application metric goes blind while
-the collector still reports ready.
+Why: applications' own metrics arrive only through here, and none has left. Their dashboards and rules are going blind while the collector still says it is ready.
 
-Respond: read the collector's logs for export errors and check VictoriaMetrics answers.
-Recovery is a sent-points rate above zero and fresh application series.
+Respond: read the collector's log for export errors, then check that VictoriaMetrics
+answers. Recovered when points are being sent and an application's series are fresh.
 
 ### export-queue
 
-Why: explains a coming loss. A queue over 80% full means a store is slow or down and the
-collector will start dropping.
+Why: over 80% of a queue is full because a store is slow or down. When it is full, the collector drops data for good.
 
-Respond: find which exporter's queue grows and look at that store's disk and readiness.
+Respond: find which exporter's queue grows, then check that store's disk and readiness.
+Recovered when the queue empties.
 
 ### export-failures
 
-Why: explains missing data. Failed sends name the exporter that cannot write.
+Why: a store refuses what the collector sends, so logs or metrics are missing. Refused traces do not count here.
 
-Respond: read the failing exporter's error in the collector's logs.
+Respond: read that exporter's error in the collector's log, then check its store.
+Recovered when no send fails any more.

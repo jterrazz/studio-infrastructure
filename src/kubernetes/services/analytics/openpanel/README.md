@@ -1,121 +1,125 @@
 # OpenPanel
 
-Self-hosted product analytics for the founder's sites. The dashboard is private at
-`https://openpanel.internal.jterrazz.com`; the ingest is public at
-`https://analytics.jterrazz.com/api/track`, called by visitors' browsers. Six
-workloads, one unit: the only member of the `analytics` capability.
+Product analytics for the founder's sites: what is read, and what converts. It
+runs here, so visitors' events stay on the founder's machine.
+
+- **The dashboard** is private, at `https://openpanel.internal.jterrazz.com`.
+- **The ingest** (the address that receives events) is public, at
+  `https://analytics.jterrazz.com/api/track`. Visitors' browsers call it.
 
 ## Why it is here
 
-The sites need to know what is read and what converts, and the events should stay on
-the founder's machine rather than at a vendor. Upstream ships a compose file; this
-manifest renders the same stack. An event that is not ingested is lost for good, which
-makes this the one internal tool whose silent failure costs data.
+The sites need numbers, and a hosted product would take the events elsewhere.
+Upstream ships a compose file, and this manifest describes the same stack.
+
+**An event that is not received is lost for good.** That makes this the one
+internal tool whose silent failure destroys data.
 
 ## How it works
 
-The dashboard and its API share one host. `CUSTOM_COOKIE_DOMAIN` keeps the session
-on that host. Without it OpenPanel takes the last two labels of the dashboard
-hostname and shares the session with every sibling. `make test VANTAGE=tailnet`
-checks the cookies an anonymous sign-out expires.
-
 ```mermaid
 flowchart LR
-  B["visitor's browser"] -->|"analytics.jterrazz.com/api/track"| T1["tunnel, Traefik"]
-  F["founder, tailnet"] -->|"openpanel.internal.jterrazz.com"| T2["Traefik"]
-
-  T1 -->|"/api stripped"| API["openpanel-api"]
-  T2 -->|"/api/*"| API
-  T2 -->|"everything else"| DASH["openpanel-dashboard"]
-  DASH -->|"server-side fetches"| API
-
-  API --> PG[("openpanel-postgres")]
-  API --> CH[("openpanel-clickhouse")]
-  API --> RD[("openpanel-redis")]
-  W["openpanel-worker"] --> PG
-  W --> CH
-  W --> RD
+  B["Visitor's browser"] -->|"analytics /api/track"| API["openpanel-api"]
+  F["Founder, tailnet"] --> DASH["openpanel-dashboard"]
+  F -->|"/api"| API
+  DASH --> API
+  G["agentgateway"] -->|"/mcp"| API
+  API --> RD[("redis<br/>queue")]
+  RD --> W["openpanel-worker"]
+  W --> CH[("clickhouse<br/>events")]
+  API --> CH
+  API --> PG[("postgres<br/>accounts")]
+  W --> PG
 ```
+
+An event travels in three steps:
+
+1. The browser sends it to the public address.
+2. The API validates it and puts it in a queue, in Redis.
+3. The worker moves it to ClickHouse, where the dashboard reads it through the
+   API.
 
 | Workload | Role |
 | --- | --- |
-| `openpanel-api` | the API and the ingest; runs the Prisma and ClickHouse migrations before it starts |
-| `openpanel-worker` | the BullMQ queues and crons that move events from Redis into ClickHouse |
-| `openpanel-dashboard` | the Next.js UI, rendering server-side through openpanel-api's Service |
-| `openpanel-postgres` | accounts, projects, dashboards (PostgreSQL 18) |
-| `openpanel-clickhouse` | the events, the data that cannot be rebuilt (26.3 LTS) |
-| `openpanel-redis` | queues and buffers of minutes (7.4) |
-
-An event's path: the browser POSTs to the public host, the API validates and queues it
-in Redis, the worker flushes it to ClickHouse. The dashboard reads ClickHouse through
-the API.
+| `openpanel-api` | the API, the ingest and the MCP server. It migrates PostgreSQL and ClickHouse before it starts |
+| `openpanel-worker` | the queues and scheduled jobs that move events into ClickHouse |
+| `openpanel-dashboard` | the web interface |
+| `openpanel-postgres` | accounts, projects and dashboards (PostgreSQL 18) |
+| `openpanel-clickhouse` | the events, which cannot be rebuilt (26.3 LTS) |
+| `openpanel-redis` | queues and buffers that hold a few minutes (7.4) |
 
 ## Boundaries
 
-- The public host routes the `/api/track` prefix (the `ingest` entry, `to: [internet]`). The
-  dashboard, `/api/export` and `/api/live` stay on the tailnet.
-- ClickHouse and Redis hold no credential, as upstream ships them: the unit's own
-  NetworkPolicy is their boundary, and the prober can reach the ClickHouse HTTP port for its checks.
-- The datastores have no public egress. The three application workloads reach the internet on
-  443 for enrichment and avatars.
-- No application of the estate consumes OpenPanel inside the cluster: no manifest names
-  it in `consumes`, and sites send through the public host.
+- **The public address serves `/api/track` alone.** The dashboard, `/api/export`
+  and `/api/live` stay on the tailnet.
+- **MCP admits [agentgateway](../../ai/agentgateway/README.md) alone.** Agents
+  read the analytics through it.
+- **ClickHouse and Redis have no password**, as upstream ships them. The network
+  policy protects them: only this unit's pods reach them, plus the prober on
+  ClickHouse's HTTP port.
+- **The datastores cannot reach the internet.** The API, the worker and the
+  dashboard can, on port 443, for enrichment and avatars.
+- **The session cookie stays on the dashboard's host**
+  (`CUSTOM_COOKIE_DOMAIN`). Without it, OpenPanel shares the session with every
+  host of `jterrazz.com`. `make test VANTAGE=tailnet` checks it.
+- **No application consumes it inside the cluster.** Sites send their events
+  through the public address.
 
 ## What was rejected
 
 - **A hosted analytics product.** The events would leave the machine.
-- **Upstream's datastore pins.** They age out of support: PostgreSQL 14, ClickHouse
-  26.1 with a known injection. Each store runs the newest line a support statement or a
-  test on the live data covers
+- **The datastore versions upstream pins.** They go out of support: PostgreSQL
+  14, and a ClickHouse 26.1 with a known injection. Each store runs the newest
+  version backed by a support statement or a test on the live data
   ([ADR-019](../../../../../docs/decisions/019-openpanel-datastores-run-supported-versions.md)).
-- **Redis 8, ClickHouse past 26.4.** Nobody states BullMQ on Redis 8; ClickHouse 26.5
-  changes date parsing at ingest and 26.7 rejects the shape of OpenPanel's views.
-- **`/healthcheck` as the liveness probe.** It answers for Redis, PostgreSQL and
-  ClickHouse at once, so a datastore outage restarted the API and the worker in a loop,
-  which repaired nothing and hid the cause. Liveness is the process; readiness is the
-  dependencies.
-- **A synthetic event to prove ingest.** A check never writes, and fake events would
-  pollute the data. Ingest is judged from real traffic instead.
-- **Renaming `analytics.jterrazz.com`.** The host is a contract embedded in every site
-  and in visitors' cached pages. It names the role, not the tool, and stays.
-- **Short workload names.** The workloads were `op-*` until 2026-12-16; they carry the
-  unit's name like every other unit's.
+- **Redis 8 and ClickHouse after 26.4.** Nobody vouches for the queue library on
+  Redis 8. ClickHouse 26.5 changes how dates are read, and 26.7 refuses
+  OpenPanel's views.
+- **`/healthcheck` to decide a restart.** It fails when any datastore is down, so
+  the API and the worker restarted in a loop, which repaired nothing. It now
+  informs a check only.
+- **A fake event to prove the ingest.** A check never writes, and fake events
+  would pollute the data. Real traffic is the proof.
+- **Renaming `analytics.jterrazz.com`.** The address is embedded in every site
+  and in visitors' cached pages. It names the role, not the tool.
 
 ## What can go wrong
 
-- **A new site sends nothing.** Every origin a browser can be on (`https://x.com` and
-  `https://www.x.com`) must be in `API_CORS_ORIGINS`. A missing one is refused at the
-  CORS preflight with nothing in the API's logs.
-- **The dashboard prints its environment.** Every server-rendered response of
-  openpanel-dashboard logs the whole environment, secrets included (2.3.0). Its probe
-  reads a static file for that reason, and the collector drops those lines.
-- **A rename is an outage.** Renaming the workloads changed the datastores' DNS names
-  and `DATABASE_URL`: 313 responses 503 over 649 seconds on 2026-12-16, then a second
-  cut of about 30 seconds when the secret reloaded. No event stored was lost; events
-  sent during the window were.
-- **A PostgreSQL major is never an image swap.** The data directory of one major does
-  not start under the next. Use the procedure below.
-- **Locked out.** OAuth-only login with signup disabled locks everyone out (upstream
-  issue 363). Always keep a password login.
-- **A ClickHouse minor bump** re-runs the boot test on a copy of the data first.
+- **A new site sends nothing.** Each origin a browser can be on, `https://x.com`
+  and `https://www.x.com`, must be in `API_CORS_ORIGINS`. A missing one is
+  refused by the browser's preflight request, with nothing in the API's log.
+- **The dashboard prints its secrets.** In 2.3.0, each page rendered by the
+  server logs its whole environment. The probe reads a static file for that
+  reason, and the collector drops those lines.
+- **Renaming a workload is an outage.** It changes the datastores' addresses. On
+  2026-12-16 it cost 313 refused calls in about eleven minutes, then a second cut
+  of 30 seconds. Events sent meanwhile were lost.
+- **Everyone can be locked out.** Login through OAuth alone, with registration
+  closed, admits nobody (upstream issue 363). Always keep a password login.
+- **A ClickHouse upgrade can fail on real data.** Even for a minor version,
+  first run the start test on a copy of the data.
 
 ## Data
 
-| Volume | Size | Directory under `/srv/studio/volumes/services/analytics/openpanel/` | Nightly export |
-| --- | --- | --- | --- |
-| `postgres` | 3Gi | `postgres` (PGDATA in `pgdata/`) | `pg_dumpall` |
-| `clickhouse` | 10Gi | `clickhouse` | ClickHouse `BACKUP` |
-| `redis` | 1Gi | `redis` | none: a rebuildable queue |
+| Volume | Size | Nightly export |
+| --- | --- | --- |
+| `postgres` | 3Gi | `pg_dumpall` |
+| `clickhouse` | 10Gi | ClickHouse `BACKUP` |
+| `redis` | 1Gi | none: a queue that rebuilds itself |
 
-How each comes back is
+Each is a folder of that name under
+`/srv/studio/volumes/services/analytics/openpanel/`. To bring one back:
 [Back up and restore](../../../../../docs/guides/back-up-and-restore.md).
 
 ## Not in code
 
-`/services/analytics/openpanel` (env `prod`) holds `POSTGRES_PASSWORD`, `COOKIE_SECRET`,
-`DATABASE_URL` and `DATABASE_URL_DIRECT`
-(`postgresql://openpanel:<POSTGRES_PASSWORD>@openpanel-postgres:5432/openpanel`). Each
-workload reads only the keys it lists.
+Infisical, environment `prod`, `/services/analytics/openpanel`:
+
+- `POSTGRES_PASSWORD` and `COOKIE_SECRET`.
+- `DATABASE_URL` and `DATABASE_URL_DIRECT`, both
+  `postgresql://openpanel:<POSTGRES_PASSWORD>@openpanel-postgres:5432/openpanel`.
+
+### Operations
 
 ```bash
 kubectl logs -n analytics-openpanel deploy/openpanel-api --tail=50
@@ -123,76 +127,73 @@ kubectl exec -n analytics-openpanel deploy/openpanel-clickhouse -- \
   clickhouse-client --query "SELECT count() FROM openpanel.events"
 ```
 
-- **Upgrade OpenPanel**: bump the tag of openpanel-api, openpanel-worker and
-  openpanel-dashboard together and watch the API's log for "Migrations finished".
-- **Add a user**: set `ALLOW_REGISTRATION: "true"` on openpanel-api in the manifest,
-  its only reader, deploy, invite, set it back.
-- **Add a sending site**: add its origins to `API_CORS_ORIGINS`.
+- **Upgrade OpenPanel.** Change the tag and digest of the API, the worker and the
+  dashboard together. The API's log must say "Migrations finished".
+- **Add a site.** Add its origins to `API_CORS_ORIGINS`.
+- **Add a user.** Set `ALLOW_REGISTRATION: "true"` on `openpanel-api`, deploy,
+  invite, then set it back and deploy again.
 
-## The PostgreSQL major migration
+### The PostgreSQL major migration
 
-A major is a dump and a restore around the deploy, driven by
-`tools/data/postgres-major.sh`: stop the three writers (`openpanel-api`,
-`openpanel-worker`, `openpanel-dashboard`) together, dump and count, deploy the new
-image on an empty directory, load, compare every count, start the writers. The steps
-and the rollback are
-[Upgrade a datastore](../../../../../docs/guides/upgrade-a-datastore.md). The move from
-14 to 17 (2026-09-19) took about 15 minutes of dashboard and ingest downtime; the move
-to 18 (2026-12-16) restored 36 of 36 tables with identical counts.
+A new major needs a dump and a restore, never an image swap: the new version
+refuses the old data directory. Stop the three writers together
+(`openpanel-api`, `openpanel-worker`, `openpanel-dashboard`) and follow
+[Upgrade a datastore](../../../../../docs/guides/upgrade-a-datastore.md). Expect
+an interruption of the dashboard and the ingest: about 15 minutes for the move
+from 14 to 17, on 2026-09-19.
 
 ## Alerts
 
-One rule and six checks. All notify.
+One rule and six checks. All are warnings, since only the founder reads this
+data.
 
 ### openpanel-events-missing
 
-Why: an event not ingested is lost for good, and a broken ingest returns nothing to
-the visitor. The rule fires only when the site saw at least 100 successful page loads in
-six hours and no event arrived, so a quiet night does not alert.
+Why: visitors' events are being lost for good, and no visitor sees an error. The site served at least 100 pages in six hours and no event arrived, so a quiet night does not trigger it.
 
-Respond: read the `site-events` failure reason, then the ingest's POST statuses and the
-worker's lag. Recovery is a new row in ClickHouse and a fresh check cycle.
+Respond: read why `site-events` fails, then the status of the ingest's POST
+calls, then the worker's delay. Recovered when a new event is in ClickHouse and
+`site-events` passes.
 
 ### ingest-ready
 
-Why: `/healthcheck` answers for the API with its three datastores. When it fails, the
-ingest refuses events and each minute of it is data that never comes back.
+Why: the API or one of its three datastores is down. The ingest may refuse events, and those never come back.
 
-Respond: read which dependency the answer names, then that datastore's detail check.
-Recovery is `ready: true` and events arriving again.
+Respond: read which dependency `/healthcheck` names, then go to that datastore's
+check. Recovered when it answers `ready: true` and new events arrive.
 
 ### dashboard-answers
 
-Why: the UI is how the founder reads the data. It is an internal tool, so a warning:
-he would notice by using it, the alert spares him the diagnosis.
+Why: the founder cannot read the data. Collection may still work. The founder would notice by using it; the alert saves the diagnosis.
 
-Respond: check the dashboard's pod events and the API's Service. Avoid raw dashboard logs, which can contain secrets.
+Respond: check the dashboard pod's events, then the API. Do not print the
+dashboard's raw log: it can contain secrets. Recovered when the dashboard opens.
 
 ### site-events
 
-Why: explains `openpanel-events-missing`. It reads the timestamp of the latest event
-from `www.jterrazz.com` in ClickHouse and fails when it is over six hours old, or when
-the query itself cannot run.
+Why: events from `www.jterrazz.com` may no longer be stored. The latest is over six hours old, or ClickHouse cannot answer the question. This explains `openpanel-events-missing`.
 
-Respond: read the failure reason: an old timestamp and an unreadable query are two
-different faults.
+Respond: read the failure reason. An old date points to the ingest or to a quiet
+site; a failed query points to ClickHouse. Recovered when the latest event is
+recent.
 
 ### clickhouse
 
-Why: explains a failing ingest or an empty dashboard: the event store does not answer
-its ping.
+Why: events cannot be stored and the dashboard is empty, because the event store does not answer. This explains a failing ingest.
 
-Respond: read openpanel-clickhouse's logs and the free disk of its volume.
+Respond: read the log of `openpanel-clickhouse` and the free space of its volume.
+Recovered when `/ping` answers and the count of events grows.
 
 ### postgres
 
-Why: explains a failing `ingest-ready`: no available replica of the accounts database.
+Why: nobody can sign in and the ingest is not ready, because the accounts database has no available replica. This explains a failing `ingest-ready`.
 
-Respond: describe the openpanel-postgres pod and read its logs.
+Respond: describe the `openpanel-postgres` pod, then read its log. Recovered when
+the replica is available and `ingest-ready` passes.
 
 ### redis
 
-Why: explains events accepted but never stored: the queue between the API and the
-worker has no available replica.
+Why: events cannot reach storage, because the queue between the API and the worker has no available replica.
 
-Respond: describe the openpanel-redis pod; its data is rebuildable.
+Respond: describe the `openpanel-redis` pod. Its data can be rebuilt. Recovered
+when the replica is available and new events reach ClickHouse.

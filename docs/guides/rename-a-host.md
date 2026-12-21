@@ -1,149 +1,110 @@
 # Rename a host
 
-How to move a hostname that clients already call without breaking one of
-them: serve the old name beside the new one, count the calls it still
-receives, and remove it as soon as the clients have switched.
+How to change a hostname that clients already call, without breaking one: serve
+both names, move every client, then remove the old name.
 
-> **For:** whoever changes the hostname of a route, or the name of a contract a consumer injects.
-> **Before:** [Names](../concepts/names.md), [Connections](../concepts/connections.md).
-> **Next:** [Release](release.md), [Operate](operate.md#remove-a-public-route).
+## First, should it be renamed?
 
-## When to use this
+[Some hosts keep an odd name on purpose](../../src/kubernetes/README.md#the-exceptions). Never
+rename the registry, or a host compiled into a mobile build that people still use.
 
-Use this procedure when clients need a transition period. The gateway
-cutover on 18 December 2026 was coordinated with the clients and kept no
-alias. The client inventory below applies to both approaches.
+If you control every client and can move them all at the same moment, one
+coordinated change is enough, without a transition. The gateways moved that way on
+18 December 2026. Step 1 still applies.
 
-First ask whether the rename should happen at all. Some hosts are kept on
-purpose and must never go through this guide
-([Names](../concepts/names.md)):
+## Why serve both names
 
-- `registry.internal.jterrazz.com`: every image reference of every
-  repository contains it.
-- `signews.jterrazz.com` and `signews-next.jterrazz.com`: compiled into
-  mobile builds that live in the App Store; keep the second until the current
-  App Store build is replaced.
-
-## Why a twin and not a redirect
-
-Three options exist, and two were rejected after being measured.
-
-- **Rename in one deploy.** Rejected: the moved route leaves the old host
-  unrouted, and any client not updated in the same second fails. During the
-  cutover of 2026-12-15, signews-api called a Service name that no longer
-  existed for about three hours (`ENOTFOUND`) because its consumer side
-  moved in a later step than its provider.
-- **Redirect the old host.** Rejected for machine clients: an API or MCP
-  client that POSTs with an `Authorization` header does not follow a 308. A
-  redirect is right only for a page a person opens in a browser, as
-  `console.internal` and `portal.internal` were redirected to `os.internal`.
-- **Serve both during cutover.** Verify every client, including laptops,
-  developer configurations and agent briefs, against the new hostname.
-  Use the request counter to find any client the inventory missed.
+- **A plain rename breaks** any client that does not move in the same second. On 15
+  December 2026, an application called a name that no longer existed for three
+  hours.
+- **A redirect does not help a program.** A client that sends a `POST` with a
+  credential does not follow it. Keep redirects for pages people open.
 
 ```mermaid
 flowchart LR
-  A["Deploy 1<br/>old host gains a twin entry<br/>retired-&lt;label&gt;"] --> B["Deploy 2<br/>original entry moves<br/>to the new host"]
-  B --> C["Switch every client<br/>inside and outside the cluster"]
-  C --> D{"All clients switched?"}
-  D -- no --> C
-  D -- yes --> E["Deploy 3<br/>twin entry removed"]
+  A["Deploy 1<br/>add a twin<br/>for the old name"] --> B["Deploy 2<br/>move the original<br/>to the new name"]
+  B --> C["Move every client"]
+  C --> E["Deploy 3<br/>remove the twin"]
 ```
 
 ## 1. List every client
 
-Before touching a manifest, write down who calls the host. In the cluster:
-`grep` the tree and each application repository for the host and for the
-variable that carries it. Outside the cluster, the list the gateways
-produced is the checklist: `~/.claude.json` and other MCP client configs,
-development config files of applications, the agents' briefs in Paperclip,
-`links` in Records, and bookmarks.
+Write down who calls the host before you touch a manifest.
 
-## 2. Add the twin, in its own deploy
+- **In the repositories**: search each for the host, and for the variable that
+  carries it.
+- **Outside**: agents' MCP configurations (`~/.claude.json` and others), developer
+  settings, agent briefs in Paperclip, links in manifests, bookmarks.
 
-In the unit's manifest, add a second `exposes` entry for the **old** host,
-named `retired-<first label of the old host>`, pointing at the same workload
-and port, with `smoke: false` so nothing of ours probes it:
+## 2. Add a twin for the old name
+
+In the unit's manifest, add a second entry for the **old** host, named
+`retired-<old label>`:
 
 ```yaml
 connections:
   exposes:
-    - { name: web, kind: http, host: intelligence.internal.jterrazz.com, to: [tailnet] }
-    - name: retired-intelligence
+    - { name: web, kind: http, host: old.internal.jterrazz.com, to: [tailnet] }
+    - name: retired-old
       kind: http
-      host: intelligence.internal.jterrazz.com
+      host: old.internal.jterrazz.com
       to: [tailnet]
-      smoke: false
+      smoke: false        # our own checks must not count as clients
 ```
 
-Merge and let it deploy. Nothing changes for any client yet: the point of
-this deploy is that the twin exists before the original moves. Doing steps
-2 and 3 in one deploy was measured at about 2 s of 404 on the old host.
+For a private host, add the twin to `src/kubernetes/policy/private-routes.yaml` in the same
+change: the live tests require one entry per private route.
 
-## 3. Move the original entry
+Deploy this alone. Nothing changes for a client. Doing steps 2 and 3 together costs
+about two seconds of 404 on the old name.
 
-Change the original entry's `host` to the new name and deploy. Both hosts
-now answer from the same workload. The route of the twin is
-`<unit>-retired-<label>`, and Traefik labels its request counter per router
-(`addRoutersLabels`), which is what makes the old host countable apart from
-the new one.
+## 3. Move the original to the new name
 
-If the host is an application's, grant the new host in
-`src/kubernetes/policy/applications.yaml` first, and keep the old one
-granted until step 6.
+Change the `host` of the original entry and deploy. Both names now answer.
 
-## 4. Move what the host carries with it
+- If it is an application's host, grant the new name first, in
+  `src/kubernetes/policy/applications.yaml`. Keep the old one until step 6.
+- If it is private, its line in `private-routes.yaml` stays, since it names the route and not the
+  host.
 
-A host is rarely alone. Move each of these the same way, both served for a
-while, never swapped:
+## 4. Move what the name carries
 
-- **An injected variable.** A contract's `capability.env` can inject both
-  the old and the new variable while consumers migrate; a consumer reads the
-  new one with a fallback, then the new one alone. This costs a chart
-  version, since the catalog is packaged in the chart
-  ([Release](release.md#2-publish-the-chart)).
-- **A token audience.** Update the audience policy and renew each client token
-  together if the token names the host.
-- **A consumer and its provider** switch in the same window. This is the
-  lesson of the three hours of `ENOTFOUND`: a rehearsal with stand-in
-  applications did not see it, the real consumer did.
+- **A variable injected by a contract.** Inject the old and the new one while
+  consumers move. This takes a new chart version.
+- **A token made for that name.** Change the accepted audience and renew each
+  client's token together.
+- **A provider and its consumer** always change in the same window.
 
-## 5. Switch and verify the clients
+## 5. Move the clients, then look for others
 
-Update every client of step 1 and exercise it. In Grafana Explore, select
-VictoriaLogs and seven days. Group by namespace and host so a staging
-request cannot count against production. Compare the last request with
-the cutover time and check the reader before accepting silence.
+Update each client of step 1 and try it. Then look for one you missed. In Grafana's
+Explore, with VictoriaLogs, over seven days:
 
 ```text
 {k8s.namespace.name="kube-system"} KubernetesIngressRouteName:~"-retired-"
 | stats by (KubernetesIngressRouteNamespace, RequestHost) count() requests, max(_time) last_request
 ```
 
-Open Ingress with that namespace and host for response codes and latency.
-Trace any unexpected call back to its client.
+`last_request` must stop advancing. Before you trust silence, check that logs are
+still arriving.
 
 ## 6. Remove the twin
 
-Once every client uses the new name, delete the `retired-*` entry and its
-host grant. For a public host, also remove the DNS records by hand
-([Operate](operate.md#remove-a-public-route)).
+Delete the `retired-*` entry, its host grant and its private-route line. For a public
+host, [delete its DNS records by hand](operate.md#remove-a-public-route).
 
 ## Prove it
 
-- After step 3: `curl` both hosts, both answer; `make test VANTAGE=auto` is green.
-- After step 5: the last request time for the retiring host stops
-  advancing.
-- After step 6: the old private host answers 404 or the public name stops resolving, `make diff` shows one
-  route removed and nothing else, and no rule or dashboard names the old
-  host (`grep` the tree).
+- The new name answers, and `make test VANTAGE=auto` passes.
+- The old private name answers 404, or the old public one no longer resolves.
+- `make diff` shows one route removed, and nothing else.
+- A search of the repositories finds the old name nowhere.
 
 ## If it goes wrong
 
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
-| The old host 404s for a moment at step 3 | steps 2 and 3 landed in one deploy | harmless once past; next time split them |
-| An application's render fails on the new variable | its pinned chart predates the catalog change | move the application's chart pin first |
-| A client gets 401 on the new MCP host | its token carries the old audience | mint a new token with the new audience |
-| The old host still receives requests | an unlisted client | Traefik counts per route, not per caller: search the unit's own logs in VictoriaLogs for requests carrying the old host |
-| No access lines | no traffic or no ingestion | check the route name and the log reader in Checks |
+| The old name gives 404 for a moment | steps 2 and 3 were one deploy | harmless; split them next time |
+| An application cannot render the new variable | its pinned chart is too old | move its pin first |
+| An MCP client gets 401 on the new name | its token was made for the old one | mint a new one |
+| The old name still gets requests | a client is not on the list | search the unit's own logs for that host |

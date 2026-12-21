@@ -1,17 +1,22 @@
 # cert-manager
 
-Issues the wildcard certificates of the two private zones, `*.internal.jterrazz.com`
-and `*.staging.jterrazz.com`, from Let's Encrypt over DNS-01, and renews them. It is for
-whoever wonders why a tailnet-only host shows a publicly trusted certificate. It serves
-nothing itself.
+Obtains and renews the certificates of the two private zones,
+`*.internal.jterrazz.com` and `*.staging.jterrazz.com`. Thanks to it, a site that
+only the tailnet can reach still opens with no browser warning.
+
+It is an operator ([upstream](https://cert-manager.io)): it watches objects in
+the cluster and serves no page.
 
 ## Why it is here
 
-A private host is reachable from the tailnet alone, so Let's Encrypt cannot reach it for
-an HTTP challenge. The proof goes through Cloudflare's DNS instead
+Let's Encrypt must check that we own a name before it signs a certificate. It
+cannot open a private site, so the proof goes through Cloudflare's DNS instead.
+This is the DNS-01 challenge
 ([ADR-001](../../../../../docs/decisions/001-certificates-are-issued-over-dns-01.md)).
-One wildcard per zone means a new private host needs no certificate of its own, and its
-name never appears in a public certificate transparency log
+
+One wildcard covers a whole zone. A new private site therefore needs no
+certificate of its own, and its name never appears in the public log of issued
+certificates
 ([ADR-012](../../../../../docs/decisions/012-private-hostnames-are-wildcard-zones.md)).
 
 ## How it works
@@ -22,7 +27,7 @@ sequenceDiagram
   participant CM as cert-manager
   participant CF as Cloudflare DNS
   participant LE as Let's Encrypt
-  participant T as Traefik TLSStore
+  participant T as Traefik
 
   M->>CM: Certificate for a wildcard zone
   CM->>LE: order
@@ -31,71 +36,75 @@ sequenceDiagram
   CM->>CF: TXT _acme-challenge
   LE->>CF: reads the TXT
   LE-->>CM: certificate
-  CM->>T: Secret, served to every private route
+  CM->>T: Secret, served on every private route
 ```
 
-A `*.zone` host in a manifest is what asks for a wildcard; today only Traefik's own
-entries `internal` and `staging` do. Renewal starts 30 days before expiry.
+A manifest asks for a wildcard by declaring a host `*.<zone>`. Only
+[Traefik](../traefik/README.md) does, in its entries `internal` and `staging`.
+Renewal starts 30 days before expiry.
 
 ## Boundaries
 
-- It issues nothing an application asks: an application's deploy role grants nothing on
-  `cert-manager.io`.
-- Public hosts are not its business: the Cloudflare edge terminates their TLS.
-- Expiry is the rule `host-certificate-expiring` of [host](../../../host/README.md), which
-  names the certificate. Its own checks say whether certificates and the issuer are
-  ready. A fact is a check or a rule, never both.
+- **It issues nothing for an application.** The role an application deploys with
+  has no right on `cert-manager.io`.
+- **Public sites are not its business.** Cloudflare terminates their TLS.
+- **Its checks say whether it can issue.** Expiry is a rule of
+  [host](../../../host/README.md), `host-certificate-expiring`, which names the
+  certificate.
 
 ## What was rejected
 
-- **HTTP-01**: nothing answers it on a host the internet cannot reach.
-- **One certificate per private host**: each new host would wait on an issuance and
-  publish its name.
-- **Syncing its token through the Infisical operator**: cert-manager is installed before
-  that operator, in the `operators` pass, so the deploy writes the Secret itself.
+- **The HTTP-01 challenge.** Let's Encrypt cannot open a site the internet cannot
+  reach.
+- **One certificate per private site.** Each new site would wait for its
+  certificate, and publish its name.
+- **Its token through the Infisical operator.** cert-manager is installed before
+  that operator, so the deploy writes the Secret itself.
 
 ## What can go wrong
 
-- **After k3s churn the webhook and cainjector lose the API.** Restart all three
-  Deployments ([Operate](../../../../../docs/guides/operate.md)).
-- **Below 128Mi, reconcile spikes OOM-kill the webhook** and time out `helm --wait`; the
-  limits in `upstream/values.yaml` are a floor.
-- **A revoked or narrowed DNS-01 token** stops renewals silently for weeks, which is why
-  the expiry rule fires at 14 days, two weeks into a failed renewal.
-- **The API server calls the webhook from the node's address**, which only an `ipBlock`
-  matches: its `webhook` entry is `to: [apiserver]`.
+- **After k3s restarts, two of its pods can lose the API.** These are the webhook
+  and the cainjector. Restart all three Deployments
+  ([Operate](../../../../../docs/guides/operate.md)).
+- **A lower memory limit breaks it.** Below 128Mi, spikes kill the webhook and
+  the release times out. The limits in `upstream/values.yaml` are a floor.
+- **A revoked or narrowed DNS token stops renewals in silence.** The expiry rule
+  fires at 14 days, two weeks after the first failed renewal.
+- **The API server calls the webhook from the node's address.** Only an address
+  range matches it in a NetworkPolicy, so that entry says `to: [apiserver]`.
 
 ## Not in code
 
-- The DNS-01 token (`CLOUDFLARE_DNS01_TOKEN`, the account token `studio-certificates`) is read by
-  the deploy from `/services/networking/cert-manager` and written as the Secret `cloudflare-api-token` by the
-  `platform_bootstrap` role. Rotating it is
+- **The DNS token** is `CLOUDFLARE_DNS01_TOKEN`, the account token
+  `studio-certificates`. The deploy reads it from
+  `/services/networking/cert-manager`. The `platform_bootstrap` role writes it as
+  the Secret `cloudflare-api-token`. To change it:
   [Rotate a credential](../../../../../docs/guides/rotate-a-credential.md).
-- `upstream/issuers.yaml` (the ClusterIssuer `letsencrypt-production`) is applied by the
-  `platform_releases` role once the webhook answers, not by Helm.
+- **The issuer**, `letsencrypt-production`, is in `upstream/issuers.yaml`. The
+  `platform_releases` role applies it once the webhook answers. Helm does not.
 
 ## Alerts
 
-A certificate that is not ready is not an outage until the old one expires, so nothing
-here is critical. Expiry itself is `host-certificate-expiring`.
+Nothing here is critical: the old certificate keeps working until it expires.
 
 ### certificates-ready
 
-Why: a Certificate stuck not ready is the first visible sign that the next renewal will fail, weeks before any client sees an expired chain. A warning: an internal dependency drifting, with time to act.
+Why: a certificate is not ready, so its next renewal will fail. Nobody sees it yet, but every private site of that zone would show a browser error once the old one expires.
 
-Respond: `kubectl get certificate -A`, describe the one not ready, then follow its
-CertificateRequest, Order and Challenge. Recovered when it is Ready with a new expiry.
+Respond: run `kubectl get certificate -A` and describe the one that is not ready.
+Then follow its CertificateRequest, its Order and its Challenge. Recovered when
+it is Ready with a new expiry.
 
 ### issuer-ready
 
-Why: explains a certificate that is not ready: the ACME account or its registration is refused.
+Why: Let's Encrypt refuses our account or its registration, so no certificate can be issued or renewed. It explains a certificate that is not ready.
 
-Respond: `kubectl describe clusterissuer letsencrypt-production` and read the ACME
-condition.
+Respond: run `kubectl describe clusterissuer letsencrypt-production` and read the
+ACME condition. Recovered when the issuer is Ready.
 
 ### webhook-up
 
-Why: explains failed applies of Certificates and Issuers: the API server cannot reach the admission webhook. A detail; the scrape rule of host names the same pod.
+Why: the API server cannot have certificates and issuers validated, so a deploy that changes one fails. It explains the failed apply.
 
-Respond: check the webhook pod and its memory, then restart the three Deployments if the
-node was just rebuilt.
+Respond: check the webhook pod and its memory. If the node was just rebuilt,
+restart the three Deployments. Recovered when the pod answers its scrape again.

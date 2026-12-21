@@ -1,143 +1,96 @@
 # Data
 
-Data is the one thing the estate may never lose. The cluster can be destroyed
-and rebuilt, a release can be down for minutes, a dashboard's history can
-vanish: all acceptable. A lost row of a product's database is not. This page
-explains where data lives, how it outlives the cluster, how it is copied, and
-what is deliberately treated as disposable.
-
-> **For:** anyone adding a volume, planning a risky change, or facing a
-> restore. **Before:** [Units](units.md), [The node](node.md). **Next:**
-> [Back up and restore](../guides/back-up-and-restore.md),
-> [Upgrade a datastore](../guides/upgrade-a-datastore.md).
-
-## Why it exists in this form
-
-Kubernetes' default answer to storage is a provisioner that creates a volume
-when a claim asks. On one node that hides the only fact that matters: where
-the bytes are. A recreated claim silently gets an empty directory, and the
-path is an opaque identifier. Here every volume is declared, sits at a path
-that says who owns it, and survives the deletion of everything above it
-([ADR-008](../decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
+Data is the one thing this infrastructure may never lose. A release can be
+down for minutes and a graph can lose its history. A row of a product's
+database cannot disappear.
 
 ## Where the bytes are
 
 ```mermaid
 flowchart TB
-  subgraph mac["The Mac's disk: ~/.local/share/studio-infrastructure (0700)"]
-    volumes["volumes/<br/>services/<capability>/<service>/<volume><br/>applications/<app>/<environment>/<volume>"]
-    backups["backups/ monthly snapshots<br/>exports/ one folder per night"]
+  subgraph mac["The Mac's disk"]
+    volumes[("volumes/")]
+    copies[("exports/ and backups/")]
   end
-
-  subgraph vm["The node"]
-    link["/srv/studio/volumes (link to Mac)"]
-    local["/var/lib/studio (local to the VM)"]
+  subgraph vm["The virtual machine"]
+    link["/srv/studio/volumes<br/>a link to the Mac"]
+    local["/var/lib/studio<br/>its own disk"]
   end
 
   link --- volumes
-  jobs["Backup jobs"] -->|write beside resolved volumes| backups
+  volumes -. "copied by" .-> copies
 ```
 
-Two roots, and the root says what survives:
+The path says what survives. Under `/srv/studio/volumes`, data is on the Mac
+and outlives the machine. Under `/var/lib/studio`, it goes with it; Grafana's
+working database is there, since its dashboards are files in git.
 
-| Root on the node | Lives on | Survives a rebuild of the VM | Holds |
-| --- | --- | --- | --- |
-| `/srv/studio/volumes` | the Mac share | yes | persistent data. Snapshots and exports sit beside the resolved directory on the Mac |
-| `/var/lib/studio` | the VM's own disk | no | Grafana's working database, the collector's read offsets, the export's scratch space |
+## Why storage is never implicit
 
-A [repave](../guides/repave-the-cluster.md) preserves the share. The
-VM-local Grafana volume needs separate preparation before the platform play.
+Kubernetes normally creates a directory when something asks for one. That
+hides the only fact that matters, and a recreated claim silently gets an empty
+one. Here the chart does four things differently.
 
-## How a volume is declared
+- **The directory is always written in the manifest**, never derived.
+- **A missing directory stops the pod.** On a machine that holds data, it is a
+  wrong path, not a new volume.
+- **Deleting a release, a claim or a namespace keeps the bytes.**
+- **A workload with a volume stops before its successor starts**, unless its
+  manifest says otherwise. A few seconds of outage, instead of two writers on
+  one file.
 
-A unit's `storage` section is the only place in a manifest where a mistake
-can lose data, so it is the only place where nothing is implicit.
-
-- The directory is **always written** (`storage.<volume>.path`). Its form
-  follows the grammar, and a check compares each service's paths with it, but
-  the chart never invents one: a derived path that differed from where the
-  data really is would start a database empty beside its data.
-- The volume is a hostPath of type **`Directory`**. If the directory is
-  missing, the pod does not start. On a node that holds data, a missing
-  directory is a wrong path, never a new volume.
-- The reclaim policy is **`Retain`**, and the volume names the one claim that
-  may bind it. Deleting a release, a claim or a namespace keeps the bytes.
-- A workload that mounts a volume is replaced with **`Recreate`**: a short
-  outage instead of two writers on one database file.
-
-## Three copies in time
+## The copies
 
 ```mermaid
 flowchart LR
-  live[("Live volumes")] -- "every night 02:30,<br/>nothing stopped" --> exp["Nightly export<br/>7 good nights kept"]
-  live -- "first Sunday 03:30,<br/>cluster stopped 2 to 4 min" --> snap["Monthly snapshot<br/>3 kept"]
-  exp -- "make restore-test" --> drill["Restore drill:<br/>row counts compared"]
+  live[("Live volumes")] -- "every night, 02:30<br/>nothing stops" --> exp["Export<br/>7 nights kept"]
+  live -- "first Sunday, 03:30<br/>2 to 4 min of outage" --> snap["Snapshot<br/>3 kept"]
+  exp -- "every Wednesday" --> drill["Restore proof"]
 ```
 
-| Copy | How | Why this way |
+| | What it is | Why |
 | --- | --- | --- |
-| **Nightly export** | each eligible volume exported according to its content: a logical dump for PostgreSQL, ClickHouse's own online backup, a safe copy for SQLite, a tar for files | a logical dump restores into a newer major version and is consistent without stopping anything ([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)) |
-| **Monthly snapshot** | the cluster is stopped and the Mac volumes tree except registry and OAuth state is archived | a consistent tree, including caches and telemetry on the share ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)) |
-| **Restore drill** | a night's exports are loaded into throwaway containers and their row counts compared with the source | a backup nobody has restored is a hypothesis |
+| **Export** | each volume copied the way its content allows: a SQL dump, ClickHouse's own backup, a safe SQLite copy, an archive of files | consistent without stopping anything, and restorable in a newer version ([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)) |
+| **Snapshot** | every volume on the Mac except the registry and the MCP gateway's login state, archived with the cluster stopped | one coherent state of all of them ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)) |
+| **Restore proof** | the last night loaded into throwaway databases, every row count compared with the source | a backup nobody has restored is a hypothesis |
 
-The exporter skips staging, volumes marked `backup: none` and any
-explicit exclusions in the backup role's inputs. The job reports the
-reason in its index. Everything is encrypted with `age` to a
-public key, so the node holds nothing that can read its own backups
-([Secrets](secrets.md#the-one-secret-that-cannot-be-regenerated)).
+The export finds the volumes by itself: a new one is saved without being
+registered. All copies are encrypted, and the node cannot read them back
+([Security](security.md#the-one-that-cannot-be-replaced)). A failed night, a
+missed one and a proof older than eight days each raise an alert.
 
-## What is disposable, on purpose
+## What may be lost
 
-| Data | Treatment | Why |
-| --- | --- | --- |
-| Metrics, logs, traces | not exported; in the monthly snapshot only | history is useful, not owed to anyone; losing it is accepted, being blind without knowing is not |
-| Grafana's database | on the VM's disk, lost at a rebuild | dashboards and rules are files in git; the nightly export also captures the database |
-| The registry | never backed up | every image is rebuilt from its repository by `make redeploy-apps` |
-| OpenPanel's Redis | not exported | a queue rebuilt by its writers |
-| Staging volumes | not exported | staging holds nothing a user owns |
+| Data | Why it is accepted |
+| --- | --- |
+| Metrics (30 days), traces (30 days or 8 GiB), logs (90 days) | useful, owed to nobody. Only the snapshot holds them |
+| The registry's images | rebuilt from their repositories. In no copy at all |
+| The MCP gateway's OAuth state | in no copy: an old one could revoke the live grant. The founder consents again |
+| Grafana's own database | in the nightly export, not in the snapshot |
+| Queues and caches | rebuilt by whoever writes them |
+| Staging | holds nothing a user owns |
 
-Logs are kept 90 days and traces 30. A product that needs a durable audit
-trail should keep it with the product data. These technical retention
-settings do not establish legal obligations.
+A production volume leaves the export only by a line in its manifest,
+`backup: none`.
 
 ## What was rejected
 
-- **k3s' local-path provisioner**, for the opaque paths and the empty
-  directory after a recreate
-  ([ADR-007](../decisions/007-k3s-runs-single-node-on-sqlite.md)).
-- **Copying live database files.** A raw copy of a database being written
-  restores to nothing. A database whose pod is not ready is waited for, and
-  its export fails rather than being copied as files.
-- **Only the cold snapshot.** Stopping the cluster every night is too much
-  downtime; once a month is the price of one consistent whole.
-- **Symmetric encryption with a key on the node.** A stolen node would read
-  its backups.
-- **A weekly automatic drill.** The drill needs the private key, and nothing
-  on the estate is allowed to hold it yet. It runs by hand.
+- **k3s' volume provisioner**: opaque paths, and an empty directory after a
+  recreation.
+- **Copying a running database's files.** Such a copy may restore to nothing.
+  If a database is not ready, its export fails instead.
+- **A key on the node** to encrypt backups. Whoever took the node could read
+  them.
 
 ## What can go wrong
 
-- **The disk dies.** Volumes and their backups share the Mac's disk. A copy
-  of a verified night goes to the second Mac by hand. Automated offsite
-  replication is absent. See [what a restore requires](../guides/back-up-and-restore.md#what-exists).
-- **A night fails silently.** It cannot: freshness is a metric written only
-  when every export of the night succeeded, and three rules watch it
-  (`host-export-stale`, `host-export-failed`, `host-export-missed`).
-- **A major version upgrade of a database.** The data directory of one major
-  does not open in the next. The procedure is dump, verify, restore, compare:
-  [Upgrade a datastore](../guides/upgrade-a-datastore.md). All three
-  PostgreSQL instances moved to 18 this way on 16 December 2026, with every
-  table's row count compared.
-- **A rename.** A release's name and namespace are the identity of its
-  volume. A missing directory blocks the mount. A wrong existing directory may
-  start the unit empty.
+- **The Mac's disk dies.** The volumes, exports and snapshots are all on it. A
+  verified night is copied to the second Mac by hand; an automatic offsite
+  copy does not exist yet. **This is the largest open risk.**
+- **A database changes major version.** The new server cannot read the old
+  files. It takes a dump and a restore:
+  [Upgrade a datastore](../guides/upgrade-a-datastore.md).
+- **A unit is renamed.** Its release name is the identity of its volume, so
+  the new one would not find its data.
 
-## Where it lives
-
-- The volume template and its refusals:
-  `src/kubernetes/charts/manifest/templates/storage.yaml`, pinned path by
-  path in the chart's `storage_test.yaml` suite.
-- The export, the snapshot and their timers: `src/ansible/roles/node_backup/`.
-- The gestures: `make backup MODE=snapshot`, `make restore-test`, `make test`.
-- The proof on the live cluster: `specs/specs/health/volumes/bound.test.ts`
-  and `specs/specs/node/storage/modes.test.ts`.
+To restore anything: [Back up and restore](../guides/back-up-and-restore.md).
