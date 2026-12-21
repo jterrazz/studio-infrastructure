@@ -3,6 +3,110 @@
 **Status:** Accepted
 **Date:** 2026-10-25
 
+## Context
+
+Five dashboards existed, written by hand with no shared rule.
+
+- **Their names disagreed.** Titles were `Kubernetes - Cluster Overview` and
+  `Signews API - Business Metrics`, uids `infra-k8s-overview` and
+  `signews-api-reliability`, tags `signews` on one and `signews-api` on the
+  next.
+- **Their subjects overlapped.** The `overview` and `reliability` of signews-api
+  were both technical, so neither was the one to open. Every application copied
+  the same CPU, memory and restart panels.
+- **Folders outlived what they held.** A `registry` folder stayed after its only
+  alert was gone.
+- **The one written rule was far away**, in studio-os
+  (`home/_all/context/observability.md`), and nothing enforced it.
+
+The available data shaped the answer too. Only signews-api emitted metrics.
+Traefik counted requests per entrypoint only. The model gateway, an upstream Go
+binary, writes access lines and nothing else.
+
+## Decision
+
+A dashboard answers one question for one audience, and the chart derives its
+identity from its file name and its unit.
+
+### One audience, one question
+
+- **`service`** asks whether it works and where it breaks, for whoever is on
+  call, over hours.
+- **`business`** asks whether it produces what it should, for whoever owns the
+  product, over days.
+- **A subsystem gets its own dashboard**, such as `pipeline`, when an
+  investigation keeps returning to it. Never because another dashboard grew
+  long.
+- **A panel nobody reads is deleted**, not moved.
+
+### A derived identity
+
+The file name is the dashboard's kind. The chart (`templates/telemetry.yaml`)
+overwrites whatever the file says about its own identity.
+
+| Derived | Value |
+| --- | --- |
+| uid | `<unit>-<kind>` |
+| title | `<Kind>`, since the folder already names the unit |
+| tags | `[<unit>, <kind>]` |
+| folder | the unit's place in the tree ([ADR-041](041-grafana-folders-mirror-the-tree-and-are-derived.md)) |
+| links | every dashboard of the unit; for a unit that runs workloads, `Workload` (uid `host-workload`) on its own namespace |
+
+The owner is the unit: an application, a service, or `host` for what no service
+owns. A catch-all kind (`overview`, `misc`, `general`, `main`, `dashboard`)
+fails the render.
+
+### What every workload shares lives once
+
+The `host` unit holds the common dashboards. An application keeps only its own
+service and business questions.
+
+| Dashboard | Shows |
+| --- | --- |
+| `Node` | the machine |
+| `Cluster` | what is broken, and where capacity goes |
+| `Workload` | one container's resources against its requests and limits, its restarts and logs, in any namespace |
+| `Ingress` | rate, errors and latency per application, from Traefik's `addServicesLabels`. Every routed application has them without instrumenting anything |
+| `Runners` | private CI capacity and Actions billing |
+
+`Ingress` replaces the HTTP dashboards of jterrazz-web, signews-web, spwn-web
+and studio-os. Studio OS links each exposed host to it, with the Record's
+namespace and host. Only allowlisted path classes reach a panel. The four public
+objectives stay global when a host is selected.
+
+### One access line per request
+
+Traefik writes each request as JSON: host, path, status, duration and route. The
+collector lifts these fields so that LogsQL can filter on them.
+
+No client field, header or query string reaches the store. Once Traefik trusts
+cloudflared's `X-Forwarded-For`, the client address is the visitor's real IP, and
+a query string can carry a token.
+
+### How it reads
+
+- A top row of four to six numbers with thresholds, then symptoms before causes.
+- A description and a unit on every panel. Datasources by uid.
+- Metrics are preferred. Logs are read with LogsQL where nothing else exists.
+- An alert rule carries `__dashboardUid__` and `__panelId__`, so a notification
+  opens the graph that explains it. It lives in its owner's folder too.
+
+## Consequences
+
+- **An author writes panels and a file name.** Nothing else can drift. The rule
+  is enforced in the chart, where every repository's dashboards pass, rather
+  than by a linter that only TypeScript repositories run.
+- **`Ingress` does not see calls between pods**, which never cross Traefik. The
+  gateway's own dashboard reads its access lines.
+- **The gateway has no `business` dashboard.** Its lines carry neither the model
+  nor the tokens. That waits on its usage API or on the callers' traces.
+- **Renaming a file renames the uid.** A link or an alert that named the old one
+  breaks, and the platform's tests do not check it yet.
+- **The first ten minutes of access lines carried client IPs.** The 96 lines were
+  purged from VictoriaLogs the same day.
+
+## Revisions
+
 Revised 2026-12-16: the owner is the unit and the shared dashboards are the `host` unit's (uids `host-<kind>`); a title is the kind alone, since the folder names the unit.
 
 Revised 2026-10-26: what this repository runs is owned by `studio-infrastructure`, the
@@ -14,78 +118,3 @@ Revised 2026-12-15: the owner is the unit, a platform service's included, and th
 Revised 2026-12-15: the folder is nested and mirrors the tree ([ADR-041](041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 
 Revised 2026-12-19. The founder approved filtered Ingress links in place of HTTP copies.
-
-## Context
-
-Five dashboards existed, written by hand with no shared rule: titles
-`Kubernetes - Cluster Overview` and `Signews API - Business Metrics`, uids
-`infra-k8s-overview` and `signews-api-reliability`, tags `signews` on one and
-`signews-api` on the next. signews-api's `overview` and `reliability` were
-both technical, so neither was the one to open. Every app copied the same CPU,
-memory and restart panels. Grafana folders outlived what they held: a
-`registry` folder stayed after its only alert went with distribution. The one
-written rule lived in the workstation's corpus (studio-os
-`home/_all/context/observability.md`), far from the chart that renders the
-dashboards, and nothing enforced it.
-
-What the stores hold shaped the rest. Only signews-api emits metrics, and the earliest
-apps emitted no HTTP server metrics; Traefik counted requests per entrypoint only;
-the model gateway is an upstream Go binary that writes access lines and
-nothing else.
-
-## Decision
-
-- **One dashboard, one audience and one question.** `service` asks whether it
-  works and where it breaks, for whoever is on call, over hours. `business`
-  asks whether it produces what it should, for whoever owns the product, over
-  days. A subsystem earns its own dashboard when an investigation keeps
-  returning to it (`pipeline`), never because a dashboard grew long. A panel
-  nobody reads is deleted, not moved.
-- **The file name is the kind, and the identity is derived from it.**
-  `charts/manifest` (`templates/telemetry.yaml`) stamps uid `<unit>-<kind>`,
-  title `<Kind>` (the folder already names the unit), tags `[<unit>, <kind>]`,
-  the folder of its unit in the tree (`Host`,
-  `Services/<capability>/<service>`, `Applications/<app>`, ADR-041), a link
-  to every dashboard of the unit and, for a unit that runs workloads, a link
-  to `Workload` (uid `host-workload`) on its own namespace. The owner is the
-  unit: an application, a service, or `host` for what no service owns (node,
-  cluster, ingress and runners). Whatever the file says about its own identity is
-  overwritten, and a catch-all kind (`overview`, `misc`, `general`, `main`,
-  `dashboard`) fails the render.
-- **What every workload shares lives once, in the `host` unit.** `Node` (the
-  machine), `Cluster` (what is broken, where capacity goes), `Workload` (one
-  container's resources against its requests and limits, restarts and logs,
-  for any namespace) and `Ingress` (rate, errors and latency per app, from
-  Traefik with `addServicesLabels`, so every routed app has RED signals without
-  instrumenting anything). `Runners` covers private capacity and Actions billing.
-  An app owns only its distinct service and business questions.
-- **Traefik writes one access line per request**, JSON with host, path, status,
-  duration and route, and the collector lifts its fields so LogsQL filters on
-  them. No client field, no header and no query string reach the store: the
-  client address is the visitor's real IP once Traefik trusts cloudflared's
-  `X-Forwarded-For`, and a query string can carry a token. Studio OS
-  links each exposed host to Ingress with the Record namespace and host.
-  This replaces the HTTP dashboards of jterrazz-web, signews-web,
-  spwn-web and studio-os. Only allowlisted path classes reach a panel.
-  The four public objectives remain global when a host is selected.
-- **One reading order.** A top row of four to six numbers with thresholds, then
-  symptoms before causes; a description and a unit on every panel; datasources
-  by uid. Metrics are preferred, logs read with LogsQL where the app has
-  nothing else.
-- **An alert points at its panel.** A rule carries `__dashboardUid__` and
-  `__panelId__`, so a notification opens the graph that explains it, and it
-  lives in its owner's folder like the dashboards.
-
-## Consequences
-
-- An author writes panels and a file name; nothing else can drift. The rule is
-  enforced where every repository's dashboards pass, whatever its language,
-  rather than by a linter only TypeScript repositories run.
-- A call between pods never crosses Traefik, so `Ingress` does not see an app
-  calling the gateway; the gateway's own dashboard reads its access lines.
-- The first ten minutes of access lines carried client IPs; the 96 lines were
-  purged from VictoriaLogs the same day.
-- The gateway has no `business` dashboard: its lines carry neither the model
-  nor the tokens. That waits on its usage API or the callers' traces.
-- Renaming a file renames the uid, and a link or alert that named the old uid
-  breaks; the platform contract does not yet check them.

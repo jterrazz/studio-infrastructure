@@ -3,65 +3,74 @@
 **Status:** Accepted
 **Date:** 2026-10-24
 
+## Context
+
+OpenPanel, the analytics tool, documents only the database versions of its own
+compose file: `postgres:14-alpine`, `redis:7.2.5-alpine` and, for the 2.3.0
+images, ClickHouse 26.1.3.52. Those versions age. PostgreSQL 14 reaches its end of
+life on 2026-11-12. ClickHouse 26.1 is not a long-term release: it left support in
+May 2026 and carries CVE-2026-51992, an SQL injection through `CREATE DICTIONARY`,
+fixed after 26.3.9.8.
+
+Keeping upstream's versions means running unsupported software. Taking the newest
+means trusting a compatibility nobody states.
+
+## Decision
+
+Each store runs the newest line that a support statement or a test on the live
+data covers, and no further.
+
+- **ClickHouse: the 26.3 LTS line, never past 26.4.**
+  - 26.5 changes `date_time_input_format` to `best_effort`, and with it how events
+    are parsed. 26.7 rejects the AggregatingMergeTree shape OpenPanel's
+    materialized views use.
+  - The move, on 2026-10-24, followed a boot of 26.3.60.2 on a copy of the live
+    data: all 29 tables and 6 materialized views loaded, row counts matched, no
+    server error. The 26.1 copy kept for rollback was deleted on 2026-10-25, after
+    a day of clean ingestion.
+  - A patch within 26.3 is free. A minor repeats that test.
+- **PostgreSQL: `18-alpine`, pinned by digest.**
+  - The only statement above 14 is Prisma 6's list of supported databases (9.6 to
+    18): the ORM's, not the application's.
+  - It moved from 14 to 17 on 2026-09-19 and from 17 to 18 on 2026-12-16, each
+    time by a verified dump and restore
+    ([Upgrade a datastore](../guides/upgrade-a-datastore.md)). Never swap the
+    image: 18 moved the default data layout.
+  - The digest is the one the cluster runs, so a restart never changes the engine
+    under its data.
+- **Redis: the latest 7.x, not 8.**
+  - Neither OpenPanel nor BullMQ, its job queue, states support for Redis 8. That
+    would be two assumptions with no source under the queue.
+  - 7.4 is a minor of the line upstream pins, verified to start with this user
+    (999:1000) and these arguments. 7.2 cannot read its files, so there is no way
+    back, which is acceptable for a queue that can be rebuilt.
+
+The rest follows upstream too:
+
+- **ClickHouse runs upstream's self-hosting config verbatim**: logs to the
+  console, no heavy system log tables. That is also the fix for upstream issue
+  #324, where ClickHouse sat at about 140% CPU once logrotate broke its file
+  handle.
+- **ClickHouse and Redis hold no credential.** Each store is reachable only from
+  its unit's pods and dials nothing but DNS. The unit's `connections` are the only
+  thing in front of a database without a password.
+
+## Consequences
+
+- Every store is within its own support window, on versions OpenPanel never
+  tested. The boot test on live data and the kept rollback copy stand in for that.
+- A ClickHouse minor, or any move past 26.4, needs a new test on a copy of the
+  data before approval.
+- The former update rules held ClickHouse to 26.3 and Redis below 8, and left
+  PostgreSQL out. For a PostgreSQL major, follow the
+  [datastore procedure](../guides/upgrade-a-datastore.md).
+
+## Revisions
+
 Revised 2026-12-16: PostgreSQL is 18, pinned by digest, after a verified dump and restore; the stores are fenced by their unit's `connections`.
+
 Revised 2026-12-17. Reviewers now enforce the datastore version limits by hand.
 
 Written 2026-10-24 from the comments in `src/kubernetes/services/openpanel/`
 (commit 9f49d38 for ClickHouse; the PostgreSQL move of 2026-09-19) that this
 record replaces.
-
-## Context
-
-OpenPanel's self-hosting compose pins its datastores and documents no other
-version: `postgres:14-alpine`, `redis:7.2.5-alpine`, and ClickHouse
-26.1.3.52 at the 2.3.0 images. Those pins age: 14 reaches EOL on 2026-11-12;
-ClickHouse 26.1 is not an LTS, left support in 2026-05 and carries
-CVE-2026-51992 (SQL injection via `CREATE DICTIONARY`, fixed after 26.3.9.8).
-Running upstream's exact pins means running unsupported software; running the
-newest release means trusting compatibility nobody states.
-
-## Decision
-
-Each store runs the newest line that a support statement or a test on the
-live data covers, and no further.
-
-- **ClickHouse: the 26.3 LTS line, never past 26.4.** 26.5 flips
-  `date_time_input_format` to `best_effort`, which changes event-ingest
-  parsing, and 26.7 rejects the AggregatingMergeTree shape OpenPanel's
-  materialized views use. Moved on 2026-10-24 after booting 26.3.60.2 on a
-  copy of the live data directory: all 29 tables and 6 materialized views
-  loaded, row counts matched, no server error. Patch bumps within 26.3 are
-  free; a minor bump re-runs that test. The 26.1 copy kept as the rollback
-  was deleted on 2026-10-25, a day of clean ingest later.
-- **PostgreSQL: `18-alpine`, pinned by digest.** The only statement reaching
-  above 14 is Prisma 6's supported-databases list (9.6 to 18), the ORM rather
-  than the application. Moved from 14 to 17 on 2026-09-19 and from 17 to 18
-  on 2026-12-16, each time by a verified dump and restore
-  ([Upgrade a datastore](../guides/upgrade-a-datastore.md)), never an image
-  swap: the 18 image moved the default data layout. The digest is the one the
-  cluster runs, so the engine never changes under its data on a restart.
-- **Redis: latest 7.x, not 8.** Neither OpenPanel nor BullMQ publishes a
-  statement supporting Redis 8, which would be two uncited assumptions under
-  the job queue. 7.4 is a minor inside the line upstream pins, verified to
-  start under this uid (999:1000) and these args. Its RDB/AOF are unreadable
-  by 7.2, so it is forward-only, acceptable for a rebuildable queue.
-
-The rest of the stores' shape comes with the same upstream parity: ClickHouse
-runs upstream's self-hosting config verbatim (console logging and no heavy
-system log tables, which is also the fix for upstream issue #324, ClickHouse
-pegged at ~140% CPU once logrotate broke its file handle) and its default
-no-auth user; Redis and ClickHouse hold no credential. Each store is
-reachable only from its own unit's pods and dials nothing but DNS: its
-unit's `connections` are the only thing in front of an unauthenticated
-database.
-
-## Consequences
-
-- Every store is inside its upstream support window, at the cost of running
-  versions OpenPanel itself never tested; the boot test on live data and the
-  kept rollback directory are what stand in for that.
-- A ClickHouse minor bump, or any move past 26.4, needs a fresh test on a copy
-  of the data before approval.
-- The former update rules held ClickHouse to 26.3 and Redis below 8
-  and excluded PostgreSQL. For a PostgreSQL major upgrade, follow the
-  [datastore procedure](../guides/upgrade-a-datastore.md).

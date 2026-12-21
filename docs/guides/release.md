@@ -1,174 +1,128 @@
 # Releasing
 
-How a change reaches the cluster. This repository ships four things: the
-platform (the host unit, every Service and the `cluster` release), the
-`manifest` chart every application deploys through, the images it builds for
-tools that ship none, and each unit's dashboards and alert rules. One
-pipeline carries all four for one commit.
-
-> **For:** whoever merges to `main`, and whoever must explain what a merge did.
-> **Before:** [Delivery](../concepts/delivery.md), [Develop](develop.md), [Test](test.md).
-> **Next:** [Operate](operate.md); every workflow is in [CI](../reference/ci.md).
-
-## When to use this
-
-After a pull request is green and before merging it, to know what the merge
-will trigger; and after the merge, to follow it to its proof.
-
-## The pipeline
+How a merge reaches the cluster, and how to follow it to its proof. One
+pipeline carries the platform, the chart, the images built here and the
+dashboards, for one commit.
 
 ```mermaid
 flowchart LR
-  M["Merge to main<br/>(or manual run)"] --> C["Check<br/>tree + upgrade test"]
-  C -->|"the change touches the platform"| I["Images<br/>build, scan, push"]
-  C -->|"only docs/"| X["Nothing is deployed"]
-  I --> D["Deploy · platform<br/>platform.yml over the tailnet<br/>then the host contract"]
-  D --> P["Publish · manifest<br/>the chart, once per version"]
-  P --> V["Verify<br/>Watch from both vantages"]
+  M["Merge"] --> C["Check"]
+  C -- "touches the platform" --> I["Images"]
+  C -- "manual only" --> X["Nothing deployed"]
+  I --> D["Deploy"]
+  D --> P["Publish the chart"]
+  P --> V["Verify"]
 ```
-
-`main.yaml` is the one pipeline of a commit: it calls Check, and when
-Check's plan says the change touches the platform it calls Deploy, which
-builds images, applies `platform.yml`, publishes the chart and runs Verify.
-Every job checks out the same commit, and the `main` concurrency group runs
-one pipeline at a time, never cancelling one in flight.
-
-It was not always one pipeline. Deploy used to start from Check through
-`workflow_run`, about seven minutes after a merge, and on 2026-12-15 two
-Deploy runs displayed one commit while checking out another: a security fix
-believed deployed was not. The single pipeline removed that class of error
-([ADR-043](../decisions/043-sharing.md)).
 
 ## 1. Deploy the platform
 
-1. **Merge.** A merge commit to `main` starts Main. A change confined to
-   the manual runs the tree checks and deploys nothing.
-2. **Follow that commit in the Main run**, to the end of Verify. In the
-   platform job, compare the checkout's full `git log -1 --format=%H`
-   result with the merge SHA. Ignore checkouts of dependencies. A skipped
-   job proves no rollout.
-3. **Do not deploy from the Mac while a Main run is in flight.** Two Helm
-   upgrades of one release leave it in `pending-upgrade`
-   ([If it goes wrong](#if-it-goes-wrong)).
-4. **Serialize coordinated deliveries.** Before merging, check active
-   GitHub runs and wait for the previous verification to finish.
+1. **Wait for the previous run on `main` to finish**, and never deploy from the
+   Mac during one. Two upgrades of one release leave it stuck.
+2. **Merge.**
+3. **Follow that commit to the end of Verify.** In the platform job, compare
+   the full hash printed after the checkout with your merge commit. A skipped
+   job deployed nothing.
 
-From the Mac, `make diff-live` previews a deploy and `make deploy LAYER=platform` runs
-one; a manual run of Main does the same through CI. The host layer is never
-deployed by CI, since its roles restart sshd and tailscaled under the
-runner's own session: a change under a host role ships with `make deploy`.
-
-What CI needs to deploy: it joins the tailnet as a tagged device, runs
-Ansible over SSH with `CI_DEPLOY_SSH_PRIVATE`, and hands the play the
-`studio-host` identity that fetches every other secret
-([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
+From the Mac, `make diff-live` previews and `make deploy LAYER=platform` runs
+the same deploy. A change to a **host role** is never deployed by CI: run
+`make deploy` after the merge.
 
 ## 2. Publish the chart
 
-The Publish job runs `tools/deliver/chart.sh publish`. It packages
-`src/kubernetes/charts/manifest`, pushes it to
-`oci://registry.internal.jterrazz.com/charts/manifest` and tags the commit
-`manifest-v<version>`.
+The Publish job pushes `charts/manifest` to the registry when its version is
+new, and tags the commit `manifest-v<version>`.
 
-- **A version is published once.** Zot refuses to overwrite it. If the
-  version exists, the job verifies its digest against
-  `src/kubernetes/charts/manifest.digests` and fails on a mismatch. So a
-  change to the packaged files that forgot its version bump fails the next
-  deploy, loudly, rather than shipping two different charts under one
-  number.
-- **The digest is part of the contract.** It is computed over the packaged
-  chart's files, not the archive, so timestamps never enter it. An
-  application pins the version and the digest together.
-- **Applications move when their pin moves.** In studio-actions,
-  `make pin-chart VERSION=<version>` updates `chart.lock` for every
-  application; each application then renders its own manifest against the
-  new chart in its own CI before anything builds.
-
-Why a published chart and not a `lookup` of the live cluster: an
-application's CI must render exactly what a deploy renders, offline. The
-price is that a change to what a Service exposes reaches an application only
-at the chart version it pins.
+- **A version is written once.** If it exists, its digest must match the one in
+  `src/kubernetes/charts/manifest.digests`, or the job fails. A forgotten
+  version bump is therefore caught here.
+- **The digest covers the files, not the archive**, so a timestamp never
+  changes it. Applications pin both.
 
 ## 3. Redeploy the applications, when the contract moved
 
-A chart change that alters what an application renders (a renamed
-namespace, a new injected variable) is not live until each application
-redeploys with the new pin.
+A new chart changes nothing for an application until it redeploys with it.
 
-1. Publish the chart (steps 1 and 2).
-2. Move the pin in studio-actions.
-3. Redeploy: a push to `main` for an environment that deploys on push, a
-   `v*` tag for one that deploys on release.
-   `make redeploy-apps` saves the fleet and its exact releases to standard
-   output. Replay is explicit in [Repave](repave-the-cluster.md).
+1. In studio-actions, run `make pin-chart VERSION=<version>`. Each application
+   then renders its own manifest with the new chart, in its own CI.
+2. Redeploy, staging first: a push to `main` where the environment says
+   `deploy: push`, a `v*` tag where it says `deploy: release`.
+3. For each environment, check that the digest running in every ready pod is
+   the one the job built.
 
-For each environment verify staging first where present. Match the Plan
-source to the intended SHA and the Build and Deploy digests to the image
-running in every ready pod. Check the probes and [recapture the receipts](repave-the-cluster.md#1-record-the-fleet).
-For a manual release promotion use `restore-release` with the latest tag,
-`@` and its verified full SHA. Verify tag runs explicitly.
+`make redeploy-apps` records the fleet and its exact releases, and can replay
+them ([Repave the cluster](repave-the-cluster.md#1-record-the-fleet)).
 
-Check registry cleanup across all environments of the repository. Protect
-retained Kubernetes revisions and the last two verified references per
-environment. On a cleanup warning, read the registry again. A cached image
-cannot prove that a rollback can still pull the digest.
-
-A consumer and its provider switch in the same window. When the provider's
-side lands first and the consumer waits for a later step, the consumer
-calls a name that no longer exists
-([Rename a host](rename-a-host.md#why-a-twin-and-not-a-redirect)).
+If a provider changes, its consumers change in the same window
+([Rename a host](rename-a-host.md)).
 
 ## 4. Ship an image built here
 
-A Service whose folder holds `image/Dockerfile` (OpenKnowledge) has its
-image built, scanned with Trivy and pushed by the Images workflow, which
-Deploy calls before it applies the platform. The manifest names the tag,
-`<upstream version>-<revision>`. A published tag is never rebuilt, so a
-change to the Dockerfile ships by a new revision in the manifest. Images
-also accepts a manual run, for a branch that needs its image before the
-merge.
+A service with an `image/Dockerfile` has its image built, scanned and pushed
+before the deploy. Its tag, `<upstream version>-<revision>`, is in the
+manifest. A published tag is never rebuilt: to ship a change to the Dockerfile,
+raise the revision.
 
 ## 5. Ship dashboards and alert rules
 
-A unit's live in its folder, `telemetry/dashboards/<kind>.json` and
-`telemetry/alerts/<group>.yaml`: a Service's here, an application's in its
-own repository
-([ADR-033](../decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-They ship with the unit's next deploy, provisioned from its primary release
-alone (the host, a Service, or an application's `prod`) and checked in every
-environment, so a bad file fails staging first.
-
-After every platform deploy, the `releases` role brings Grafana's folders
-back to the tree: it deletes the rules no file delivers any more and prunes
-emptied folders
+They are in the unit's `telemetry/` folder and ship with its next deploy, here
+or in the application's repository. Each platform deploy then removes from
+Grafana the rules no file delivers
 ([ADR-041](../decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
-A rule's `uid` is its identity: keep it across edits, or its state history
-restarts. How a dashboard is built is the `studio-grafana` skill and
-[ADR-027](../decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md).
+Keep a rule's `uid` across edits: it is its identity.
+
+## The workflows
+
+| Workflow | Runs | Does |
+| --- | --- | --- |
+| **Check** | on a pull request, and first in Main | everything `make check` and `make test` do, then the upgrade test |
+| **Main** | on a push to `main` | Check, then Deploy if the change touches the platform |
+| **Deploy** | from Main, or by hand | images, platform, chart, Verify |
+| **Watch** | after a deploy, every day at 07:17 UTC, or by hand | questions the live platform |
+| **Warn** | when a run on `main` fails | sends one message to `#alerts-warning` |
+
+**Check** reads the change and decides whether it can move the platform. If it can, a real deploy is rehearsed on a
+throwaway cluster ([Test](test.md#the-rehearsed-deploy)). A README alone never counts. **Platform checks** is the job
+that decides: it requires every other.
+
+**Deploy** builds the images, deploys the platform, publishes the chart, then runs Verify, one deploy at a time.
+
+**Watch** runs three jobs, and all must pass before it sends its sign of life to Better Stack. After a deploy, only the first two run.
+
+| Job | Stands | Proves |
+| --- | --- | --- |
+| **Smoke · tailnet** | on the private network | routes, certificates, permissions and health. It also records the list of routes for the next job. When it fails, it prints its tailnet, DNS and TLS state, without addresses, since the logs are public |
+| **Smoke · internet** | outside | public sites answer, private ones do not |
+| **Site drift** | on the private network | the machine and the platform still match this repository |
+
+`renew_heartbeat` sends that sign from a manual run, to replace a daily run that was missed, not to hide one.
 
 ## Prove it
 
-- The Main run of your commit is green to the end of Verify, and the
-  Deploy job's checkout line names your commit.
-- `helm list -A --failed` is empty, `make test VANTAGE=auto` is green from the Mac.
-- For a chart: `helm show chart oci://registry.internal.jterrazz.com/charts/manifest --version <version>`
-  answers, and the tag `manifest-v<version>` exists.
-- For an application wave: every application release carries the new chart
-  version (`helm list -A`), and `https://health.jterrazz.com/healthz`
-  answers 200.
+- The run of **your commit** is green to the end of Verify.
+- `helm list -A --failed` is empty, and `make test VANTAGE=auto` passes.
+- For a chart, `helm show chart
+  oci://registry.internal.jterrazz.com/charts/manifest --version <version>`
+  answers.
+- `https://health.jterrazz.com/healthz` answers 200.
 
 ## If it goes wrong
 
 | Symptom | Cause | Gesture |
 | --- | --- | --- |
-| The run is green but the change is not live | the run deployed another commit, or the change was only docs/ | read the checkout line; run Main by hand on `main` |
-| A release is in `pending-upgrade` | a local deploy crossed a CI Deploy | let CI finish, then on the node `helmfile sync -l name=<release>` |
-| A release is `failed` and later deploys skip it | Helm diffs against the failed revision | fix the cause, then `helmfile sync -l name=<release>` ([Operate](operate.md#a-failed-release-stays-failed)) |
-| Publish fails on a digest mismatch | the chart changed without a version bump | bump the version and record its digest ([Develop](develop.md#before-you-commit)) |
-| Deploy fails at the registry login | the registry is down or mid-rotation | [Rotate a credential](rotate-a-credential.md#2-rotate-the-registry-accounts); if `zot` itself is gone, `make deploy LAYER=platform` from the Mac |
-| Verify is red on the tailnet job only | a namespace or route not there yet, or a runner glitch | `make test VANTAGE=auto` from the Mac with Tailscale up, then rerun |
-| The deploy must be undone | | revert the commit and let Main deploy the revert; for data, never revert first: read [Back up and restore](back-up-and-restore.md) |
+| Green, but the change is not live | another commit was deployed, or only the manual changed | read the checkout line; run Main by hand |
+| A release is `pending-upgrade` | a deploy from the Mac crossed one from CI | let CI finish, then [sync that release](operate.md#a-failed-release-stays-failed) |
+| A release is `failed`, later deploys skip it | Helm compares with the failed revision | [fix it, then sync](operate.md#a-failed-release-stays-failed) |
+| Publish fails on the digest | the chart changed, its version did not | bump it ([Develop](develop.md#before-you-commit)) |
+| Deploy fails at the registry login | the registry is down, or its password is changing | [Rotate a credential](rotate-a-credential.md#2-rotate-the-registry-accounts). If `zot` is gone, `make deploy LAYER=platform` from the Mac |
+| Only Verify's tailnet job is red | the runner lost its connection, or a route is late | read the run's **Diagnose tailnet connectivity** step, then run `make test VANTAGE=auto` from the Mac ([Test](test.md#if-it-goes-wrong)) |
+| Main is green and nothing was deployed | the change does not touch the platform | expected. To force one, run Main by hand: Deploy alone skips Check |
+| Deploy passed, then something failed | the new version is live | look at the platform before you rerun. Nothing is rolled back |
+| Deploy cannot join the network | its GitHub identity changed | the job must have no `environment:`, which would change it |
+| Images refuses a tag | the tag does not start with the version installed, or a critical flaw has a fix | raise the revision, or justify the exception in the unit's `.trivyignore.yaml` |
 
-A rollback of a change that tightened admission goes in reverse order: the
-platform revert first, then the applications, since the policy otherwise
-refuses the older shape.
+**To undo a deploy**, revert the commit and let Main deploy it. Two exceptions:
+
+- If data moved, do not revert first. Read
+  [Back up and restore](back-up-and-restore.md).
+- If the change tightened admission, revert the platform before the
+  applications. The rule would refuse their older shape.

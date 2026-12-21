@@ -21,6 +21,9 @@ commit_change() {
     PR_BASE=$(git rev-parse HEAD)
 }
 commit_change false
+mkdir -p src/ansible specs/specs/node/k3s
+touch src/ansible/README.md src/kubernetes/README.md "$(dirname "$unit")/README.md" specs/specs/node/k3s/README.md
+commit_change false
 echo change >>"$unit/README.md"
 touch "$unit/manifest.yaml"
 commit_change true

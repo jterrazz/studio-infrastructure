@@ -1,90 +1,96 @@
 # VictoriaLogs
 
-The logs store: every pod's output and the applications' OTLP logs, kept 90 days. It
-answers inside the cluster alone, on port 9428, and is queried in LogsQL, never LogQL.
-It is what a person reads when something broke, and what two alert rules read.
+The store of every log: what each pod prints and what applications send, kept 90 days. It
+is where to look when something broke and the reason is needed.
+
+It has no page of its own. Read it in Grafana, with the LogsQL language
+([upstream](https://docs.victoriametrics.com/victorialogs/)).
 
 ## Why it is here
 
-The VictoriaMetrics family's store for logs: one small process on one node, indexed by
-a handful of stream fields instead of a label set per line ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)). It replaced Loki.
+It replaced Loki. It is one small process, from the same family as the stores for metrics
+and traces, and it indexes a few chosen fields instead of a set of labels per line
+([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
 
 ## How it works
 
-Two collectors write over OTLP. `otel-collector` forwards application logs.
-`node-logs` reads audit files and pod logs. It pins the stream fields of pod
-logs to namespace, pod, container and `app`. Grafana reads the store through
-the VictoriaLogs datasource plugin. VictoriaMetrics scrapes its counters.
+```mermaid
+flowchart LR
+  APP["applications"] --> C["otel-collector"] --> VL[("victoria-logs<br/>90 days")]
+  PODS["pod output, audit file"] --> N["node-logs"] --> VL
+  VL --> G["Grafana<br/>panels and rules"]
+```
 
-Traefik's access lines arrive already parsed into fields (`RequestHost`,
-`DownstreamStatus`, `Duration`), so a dashboard filters on a field instead of
-unpacking every line it scans.
+- **Four fields index the pods' logs**: namespace, pod, container and `app`. node-logs fixes
+  that list.
+- **Traefik's access log is already split into fields**, such as `RequestHost`,
+  `DownstreamStatus` and `Duration`. Filter on them directly.
 
 ## Boundaries
 
-The store has no Kubernetes API token.
-
-- It is not an audit trail. Nothing legal or contractual may depend on it.
-- It has no hostname and no authentication: the NetworkPolicy is its boundary.
+- **It is not an audit trail.** Nothing legal or contractual may depend on it.
+- **It has no hostname and no login.** The NetworkPolicy alone protects it.
+- **It has no Kubernetes token.**
 
 ## What was rejected
 
-- **Loki**, and LogQL with it. A datasource uid named `loki` would invite the wrong
-  query language, so the uid is the store's own name.
-- **Nightly log exports.** The monthly snapshot includes the store. Nightly
-  exports omit it because losing telemetry history is acceptable.
-- **Using the telemetry store as an audit log.** Its retention and backups
-  serve operations. Review any audit requirement separately before
-  collecting identifying data.
+- **Loki and its language, LogQL.** The datasource is named after this store, so that nobody
+  writes LogQL by mistake.
+- **A nightly export.** Losing old logs is acceptable. The monthly snapshot includes them.
+- **Using it as the audit log.** Its retention and its copies serve operations. An audit need
+  must be reviewed on its own before any identifying data is collected.
 
 ## What can go wrong
 
-- **Unpinned stream fields.** Without the `VL-Stream-Fields` header every attribute
-  becomes a stream field and the index explodes; the collector pins four.
-- **Silence looks healthy.** The two log rules of cli-proxy-api treat no data as OK. If
-  nothing is ingested they go quiet, and the `ingesting` check is what says so.
-- **A global rate hides one lost source.** The checks prove the store ingests, not that
-  a given pod's lines arrive. Search for the producer.
-- **The store starts empty** if the claim name in `upstream/values.yaml`
-  (`victoria-logs-data`) and the manifest's volume stop agreeing.
-- **Secrets in logs stay 90 days.** Keep them out at the collector.
+- **Silence looks healthy.** The rules that read logs treat "no line" as "no problem". If
+  nothing arrives, they go quiet. The check `ingesting` says so.
+- **One lost source hides in the total.** The checks prove that logs arrive, not that those
+  of a given pod do. Search for that pod.
+- **Too many index fields.** Without the `VL-Stream-Fields` header, every attribute becomes
+  one and the index explodes.
+- **The store starts empty** if the claim named in `upstream/values.yaml`
+  (`victoria-logs-data`) no longer matches the volume in the manifest.
+- **A secret written to a log stays 90 days.** Stop it at the source, or in the collector.
 
 ## Not in code
 
-- The data is on the Mac share, `/srv/studio/volumes/services/telemetry/victoria-logs/data`.
-  The monthly snapshot is its only copy.
-- In-memory data is flushed every 60 seconds rather than 5, to spend fewer fsyncs on
-  the share. A crash loses up to a minute of lines.
+- **The data** is on the Mac's share, in
+  `/srv/studio/volumes/services/telemetry/victoria-logs/data`. The monthly snapshot is its
+  only copy.
+- **A crash loses up to a minute of lines.** The store writes to disk every 60 seconds
+  instead of 5, to spare the share
+  ([ADR-008](../../../../../docs/decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
 
 ## Alerts
 
-This unit owns no rule file.
+Three rules of other units read this store: two of cli-proxy-api, and
+[`host-admission-denied`](../../../host/README.md#host-admission-denied). This unit has only
+checks.
 
 ### answers
 
-Why: Grafana's log panels and the two log rules of cli-proxy-api read here. A store
-that does not answer makes those rules error instead of judging.
+Why: logs cannot be read, so nobody can explain an incident. The rules that read logs fail instead of judging.
 
-Respond: check the pod and its volume. Recovery is `/health` answering and a log
-query returning recent lines.
+Respond: check the pod and its volume. Recovered when `/health` answers and a query returns
+recent lines.
 
 ### ingesting
 
-Why: two alert rules over logs treat no data as healthy. If ingestion stops they go
-quiet, so this check is the only thing that says the silence is a fault.
+Why: no new log arrives. The rules that read logs take silence for health, so a refused model credential or a refused request would go unseen. Only this check says so.
 
-Respond: check the collector's `exporting-logs` first, then this store's disk.
-Recovery is an ingest rate above zero and a recent line from a known pod.
+Respond: check `exporting-logs` of [node-logs](../../agents/node-logs/README.md) first, then
+this store's disk. Recovered when lines arrive again and a known pod has a recent one.
 
 ### rows-dropped
 
-Why: explains missing lines. The store refused rows, usually for a malformed or
-oversized record.
+Why: the store refused some lines, usually malformed or too long. They are missing from any search, and will not come back.
 
-Respond: read the store's own logs for the reason it gives.
+Respond: read the reason in the store's own log, then fix the producer. Recovered when the
+count of dropped lines stops rising.
 
 ### storage-writable
 
-Why: explains a stopped ingest. The store turns read-only when its disk is nearly full.
+Why: the disk is nearly full, so the store has stopped accepting logs. What happens now leaves no trace.
 
-Respond: free disk on the Mac, then confirm the flag clears by itself.
+Respond: free space on the Mac. Recovered when the read-only flag clears, which it does by
+itself.

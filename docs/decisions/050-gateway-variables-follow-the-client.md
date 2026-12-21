@@ -5,19 +5,24 @@
 
 ## Context
 
-Naming the variable after the gateway forced each client to map the
-connection before its SDK could use it.
+An application reaches the model gateway through variables the chart injects. Those
+variables were named after the gateway. Each client had to map them to the names its
+SDK reads before the SDK could connect.
 
 ## Decision
 
-Keep the tool name for discovery under [ADR-045](045-names-and-paths-follow-one-grammar.md).
-Use the client protocol's environment names. The model gateway supplies
-`OPENAI_BASE_URL` including `/v1` and `OPENAI_API_KEY` in both environments.
+The injected variables take the names the client's protocol already uses. The model
+gateway supplies `OPENAI_BASE_URL`, which includes `/v1`, and `OPENAI_API_KEY`, in both
+environments.
+
+The tool's own name stays for discovery, under
+[ADR-045](045-names-and-paths-follow-one-grammar.md).
 
 ## Consequences
 
-- A client changes only the endpoint when moving between the cluster and the tailnet.
-- Scope the pair to the consumer process. Other OpenAI clients in that process
-  can also read it.
-- The catalog is public to readers of Records. The key is a placeholder and
-  the gateway still enforces access through the network.
+- **A client changes only the endpoint** when it moves between the cluster and the
+  tailnet.
+- **Every OpenAI client in the process can read the pair.** Scope it to the process that
+  needs it.
+- **The values are not secret.** Readers of Records can see the catalog. The key is a
+  placeholder, and the network is what controls access to the gateway.

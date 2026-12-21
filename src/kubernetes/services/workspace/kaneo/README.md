@@ -1,55 +1,81 @@
 # Kaneo
 
-The founder tracks projects and tasks at [Kaneo](https://kaneo.internal.jterrazz.com).
-One tailnet route serves the board and its API. The
-[upstream image](https://github.com/usekaneo/kaneo/tree/v2.53.0) starts the
-API, migrates PostgreSQL and starts nginx on port 5173 after the API is ready.
-Recreate keeps two versions from migrating the same database.
+The founder's boards and tasks, at
+[kaneo.internal.jterrazz.com](https://kaneo.internal.jterrazz.com). AI agents
+read and update them through the MCP gateway.
 
-## Boundaries and recovery
+## Why it is here
 
-The unit has no internet grant. The gateway holds a device session for MCP. Its renewer checks the sliding expiry hourly.
-The route excludes MCP and registration. The first user becomes instance
-admin even when registration is disabled, so bootstrap happens through the
-pod's loopback interface. Later password registrations and guests are disabled.
-A 200 on the board proves the HTML is served. An anonymous request to
-`/api/workspace` must still fail with 401.
+The founder and the agents need one shared list of what is open, who does it
+and by when. [Kaneo](https://kaneo.app) offers it as one small image and one
+PostgreSQL database, with an MCP server of its own. This repository's own open
+work is there too, never in its files.
 
-All persistent data lives in the dedicated PostgreSQL 18 volume. The nightly
-export discovers it as `kaneo-postgres`. Before an upgrade run the
-[restore drill](../../../../../docs/guides/back-up-and-restore.md).
-A migration failure leaves the API unready. Restore the pre-upgrade dump
-before reverting an incompatible schema.
+## How it works
+
+On start, one container migrates the database, then serves the board and its
+API with nginx on port 5173. One private route covers both.
+
+```mermaid
+flowchart LR
+  F(["Founder"]) -- "private route" --> K["kaneo<br/>nginx and API"]
+  A(["AI agents"]) --> G["agentgateway"]
+  G -- "/api/mcp" --> K
+  K --> P[("PostgreSQL 18")]
+```
+
+## Boundaries
+
+- **MCP is off the route.** Only the gateway reaches it, with a user session
+  that [the gateway's unit](../../ai/agentgateway/README.md#studio-targets)
+  renews.
+- **Registration is off the route too.** The first account becomes
+  administrator even when registration is disabled, so it was created from
+  inside the pod. Later registrations and guests are disabled.
+- **It cannot reach the internet.**
+- **An anonymous read must fail.** A 200 on the board proves only that the HTML
+  is served; `/api/workspace` must answer 401.
+
+## What can go wrong
+
+- **A migration fails at an upgrade.** The API stays unready. Restore the dump
+  taken before the upgrade, then the former image. Before any upgrade, prove that
+  a night's export restores
+  ([Back up and restore](../../../../../docs/guides/back-up-and-restore.md)).
+- **Attaching a file does not work.** Uploads need an S3 endpoint the browser can
+  reach, and there is none. Use text and links.
 
 ## Not in code
 
-- Infisical prod, `/services/workspace/kaneo` holds `POSTGRES_PASSWORD`
-  for both workloads and `AUTH_SECRET` for the application. Generate each
-  independently with 32 random bytes. Changing the latter ends sessions.
-- The founder's local account and private board are created through the API.
-  The founder keeps the password outside the service folder. No user identity
-  provider is configured.
-- Uploads require a browser-reachable S3 endpoint for signed PUT requests.
-  This installation has no object endpoint. Use task text and links.
+Infisical, environment `prod`, `/services/workspace/kaneo`:
+
+- `POSTGRES_PASSWORD`, read by both workloads, and `AUTH_SECRET`. Generate each
+  with 32 random bytes. Changing the second ends every session.
+- `KANEO_FOUNDER_EMAIL` and `KANEO_FOUNDER_PASSWORD`, the founder's login. No
+  workload reads them.
 
 ## Alerts
 
+Only the founder and the agents use it, so every alert is a warning.
+
 ### web-answers
 
-Why: the board needs the HTML shell even when the API answers.
+Why: the founder cannot open the boards. The page itself is not served, even if the API still answers.
 
-Respond: check the nginx startup and the response type on the root path.
+Respond: read how nginx started in the pod's log, then check that `/` returns
+HTML. Recovered when the board opens.
 
 ### api-answers
 
-Why: a cached board can still display while task reads fail.
+Why: the founder and the agents cannot read or change tasks, while a board already open in a browser can still look normal.
 
-Respond: check startup migrations and the API health response. Sign in
-and open a project after recovery.
+Respond: read the database migration in the pod's log, then `/api/health`.
+Recovered when it answers `status: ok` and a project opens after a sign-in.
 
 ### postgres
 
-Why: an unavailable database replica prevents the board from saving edits.
+Why: no task can be read or saved, because the database has no available replica. This explains a failing `api-answers`.
 
-Respond: check the claim, data directory and database readiness before
-following the restore guide.
+Respond: check the volume's claim, the data directory and the database's log.
+Follow the restore guide only if the data is damaged. Recovered when the replica
+is available and a task can be saved.

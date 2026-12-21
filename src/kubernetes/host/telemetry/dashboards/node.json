@@ -620,7 +620,7 @@
         },
         {
           "title": "Power protection",
-          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/docs/concepts/outside.md#the-machines",
+          "url": "https://github.com/jterrazz/studio-infrastructure/blob/main/docs/reference/outside.md#the-machines",
           "targetBlank": false
         }
       ],

@@ -1,77 +1,84 @@
 # VictoriaTraces
 
-The traces store: the applications' spans, kept 30 days, read through the Jaeger API.
-It answers inside the cluster alone, on port 10428. It is what a person opens to see
-where one request spent its time.
+The store of traces: the path of one request through the applications, step by step, kept up
+to 30 days. Open it to see where a slow or failed request spent its time.
+
+It has no page of its own. Read it in Grafana
+([upstream](https://docs.victoriametrics.com/victoriatraces/)).
 
 ## Why it is here
 
-The VictoriaMetrics family's store for traces, so the three signals share one family,
-one operating model and one datasource style in Grafana ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)). It replaced Tempo.
+It replaced Tempo. Logs, metrics and traces now come from one family of tools, operated in the
+same way
+([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
 
 ## How it works
 
-Applications send OTLP spans to the collector, which removes sensitive attributes.
-The store retains up to 30 days within an 8 GiB budget. Grafana reads the store as a Jaeger datasource. VictoriaMetrics
-scrapes its counters.
+```mermaid
+flowchart LR
+  APP["applications"] --> C["otel-collector<br/>filters the content"]
+  C --> VT[("victoria-traces<br/>30 days or 8 GiB")]
+  VT --> G["Grafana"]
+```
+
+A trace is made of spans, one per step. The collector
+[removes sensitive content](../otel-collector/README.md#trace-content) before writing them.
+The store keeps 30 days, or less if they exceed 8 GiB.
 
 ## Boundaries
 
-The store has no Kubernetes API token.
-
-- Written by the collector alone, read by Grafana, scraped by VictoriaMetrics.
-- It has no hostname and no authentication: the NetworkPolicy is its boundary.
-- A crash can lose recent spans: in-memory data is flushed every 300 seconds.
+- **The collector alone writes to it, and Grafana alone reads the traces.** VictoriaMetrics
+  collects its counters.
+- **It has no hostname and no login.** The NetworkPolicy alone protects it.
+- **It has no Kubernetes token.**
+- **A crash can lose the last five minutes.** Traces are the one signal where that is accepted.
 
 ## What was rejected
 
-- **Tempo.** A second family to operate for one signal.
-- **An ingestion check.** With no traffic there are no traces, and zero is legitimate.
-  A check that fails at night teaches the reader to ignore it.
-- **Backing traces up.** Telemetry is disposable (`backup: none`).
+- **Tempo.** A second family to operate, for one signal.
+- **A check that traces arrive.** With no traffic there is no trace, and that is normal. A
+  check that fails every night teaches its reader to ignore it.
+- **Backing traces up** (`backup: none`). Old traces may be lost.
 
 ## What can go wrong
 
-- **It is pre-1.0, knowingly.** The chart is 0.1.x. A breaking change in a minor is
-  possible; this is accepted for traces alone and is never a licence for the two
-  stores that are 1.x.
-- **The store starts empty** if the claim name in `upstream/values.yaml`
-  (`victoria-traces-data`) and the manifest's volume stop agreeing.
-- **A healthy store with no trace of a request** usually means the application did not
-  export, or the query window excluded the request.
+- **An upgrade can break it.** Its chart is still at 0.1, so a minor version may change
+  anything. This is accepted for traces only.
+- **The store starts empty** if the claim named in `upstream/values.yaml`
+  (`victoria-traces-data`) no longer matches the volume in the manifest.
+- **A request has no trace, though the store is healthy.** Usually the application did not
+  send it, or the time range excludes it.
 
 ## Not in code
 
-- The data is on the Mac share, `/srv/studio/volumes/services/telemetry/victoria-traces/data`.
-  The monthly snapshot is its only copy.
-- Model spans stay inside the cluster.
-- Its pod mounts a ServiceAccount token it does not need.
+- **The data** is on the Mac's share, in
+  `/srv/studio/volumes/services/telemetry/victoria-traces/data`. The monthly snapshot is its
+  only copy.
+- **Conversations with models are stored here**, and stay inside the cluster.
 
 ## Alerts
 
-This unit owns no rule file.
-
 ### answers
 
-Why: a store that does not answer loses the spans sent meanwhile for good, and Grafana's
-trace panels error. Nothing else reports it, since no ingestion check exists.
+Why: traces cannot be read, and those sent while the store is down may be lost for good. No other check covers traces.
 
-Respond: check the pod and its volume. Recovery is `/health` answering and a fresh
-complete trace from an application.
+Respond: check the pod and its volume. Recovered when `/health` answers and an application's
+new trace is complete.
 
 ### storage-writable
 
-Why: explains missing traces. The store turns read-only when its disk is nearly full.
+Why: the disk is nearly full, so the store has stopped accepting traces. A slow or failed request can no longer be explained.
 
-Respond: free disk on the Mac, then confirm the flag clears by itself.
+Respond: free space on the Mac. Recovered when the read-only flag clears, which it does by
+itself.
 
 ### storage-budget
 
-Why: at 80% of the retention budget, growth could soon shorten the 30-day
-window. The storage and index share this budget. The hostPath claim is
-nominal. VictoriaTraces deletes whole days and always keeps the latest two,
-so a sudden burst can exceed the threshold.
+Why: 80% of the 8 GiB is used. If growth continues, the store will delete whole days early, and an investigation will not be able to look back 30 days.
 
-Respond: compare the daily change in vt_data_size_bytes with free disk.
-Check for probe loops before raising the cap. Preserve failed operations,
-slow requests and pipeline runs. Confirm the ratio falls below 0.8.
+Respond: compare the daily growth of `vt_data_size_bytes` with the free disk. Look for probes
+sending traces in a loop before raising the limit. Keep failed operations, slow requests and
+pipeline runs. Recovered when the ratio is under 0.8.
+
+Data and index share this budget. The store always keeps the last two days, so a sudden burst
+can pass the limit. The size written on the volume claim is nominal and limits nothing.

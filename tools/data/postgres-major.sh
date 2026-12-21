@@ -1,15 +1,15 @@
 #!/bin/bash
 # outside: a PostgreSQL major of one unit's database, as a dump and restore (ADR-019): the image
-# swap alone leaves a server that refuses the old data directory. Two halves around the deploy
-# that carries the new image (the unit's PR, merged; CI deploys it):
+# swap alone leaves a server that refuses the old data directory. Two halves around the
+# start of the new image, by hand and writers down; the unit's PR is merged after the restore:
 #
 #   ./tools/data/postgres-major.sh prepare <namespace> <postgres deployment> <writer>...
 #       stops the writers, dumps every database (pg_dumpall), records each table's exact row
-#       count, stops PostgreSQL and moves its data directory aside (the rollback), so the deploy
+#       count, stops PostgreSQL and moves its data directory aside (the rollback), so the new image
 #       starts the new major on an empty directory and initdb runs.
 #   ./tools/data/postgres-major.sh restore <namespace> <postgres deployment> <writer>...
-#       once the deploy is through: stops the writers again (the deploy started them on an
-#       empty database), drops what they created, loads the dump, compares every count with
+#       once the new server is up: stops the writers again (in case something started them on
+#       an empty database), drops what they created, loads the dump, compares every count with
 #       the recorded one, then starts the writers.
 #
 # The dump stays on this Mac, 0600, under $OUT_DIR; the moved directory stays on the node beside
@@ -156,7 +156,7 @@ case "$action" in
         "${NODE_SH[@]}" mv "$host/$sub" "$host/$sub-pg$old-$ts"
         echo "$host/$sub-pg$old-$ts" >"$stem.moved"
         success "data directory moved aside: $host/$sub-pg$old-$ts (the rollback)"
-        echo "Next: deploy the new image (merge the PR), then: $0 restore $ns $pg ${writers[*]}"
+        echo "Next: start only $pg on the new image, writers down (docs/guides/upgrade-a-datastore.md), then: $0 restore $ns $pg ${writers[*]}"
         ;;
     restore)
         [ -s "$stem.sql" ] && [ -s "$stem.counts" ] || {

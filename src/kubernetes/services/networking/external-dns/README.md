@@ -1,24 +1,27 @@
 # external-dns
 
-Writes, for every public route, a proxied CNAME in Cloudflare from the route's host to
-the tunnel's one alias, `tunnel.jterrazz.com`. It is for whoever adds a public host and
-wonders where its DNS record comes from. It serves nothing and answers nowhere.
+Writes the DNS record of every public site. When a manifest opens a route to the
+internet, its name starts to resolve with nobody opening Cloudflare's console.
+
+It is an operator ([upstream](https://kubernetes-sigs.github.io/external-dns/)):
+it watches the cluster's routes and serves no page.
 
 ## Why it is here
 
-A public host should exist because its route does. Before 2026-10-25 every public
-hostname was clicked into Cloudflare by hand, so the list of public names lived outside
-git and drifted from what the cluster served. Now a manifest entry with `to: [internet]`
-is the whole declaration: the chart renders the IngressRoute, and this operator publishes
-its record
+A public name should exist because its route does. Until 25 October 2026, each
+name was typed into Cloudflare by hand. The list lived outside git and drifted
+from what the cluster served.
+
+Now `to: [internet]` in a manifest is the whole declaration. The chart renders the
+route, and this operator publishes its record
 ([ADR-026](../../../../../docs/decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  M["manifest.yaml<br/>exposes, to: internet"] --> C["manifest chart"]
-  C --> IR["IngressRoute<br/>annotation target = tunnel.jterrazz.com"]
+  M["manifest.yaml<br/>to: internet"] --> C["manifest chart"]
+  C --> IR["IngressRoute<br/>target: tunnel.jterrazz.com"]
   IR --> ED["external-dns"]
   ED -->|"CNAME, proxied"| CF["Cloudflare DNS"]
 
@@ -26,63 +29,71 @@ flowchart LR
   AL --> TN["the tunnel"]
 ```
 
-- It reads IngressRoutes carrying `external-dns.alpha.kubernetes.io/target`, which the
-  chart writes on a `to: [internet]` entry alone. A private route is answered by its
-  zone's wildcard and never reaches it.
-- An IngressRoute event runs its loop at once; the five-minute interval only repairs
-  drift made by hand.
-- It marks what it owns with a TXT record (`txtOwnerId: studio-infrastructure`).
+- **It reads one annotation**, `external-dns.alpha.kubernetes.io/target`. The
+  chart writes it on public routes alone. Private routes are covered by the
+  wildcard of their zone.
+- **It acts as soon as a route changes.** Every five minutes it also repairs what
+  was changed by hand.
+- **It signs what it owns** with a TXT record beside each name
+  (`txtOwnerId: studio-infrastructure`).
 
 ## Boundaries
 
-DNS has three owners, and this is one of them:
+DNS has three writers, and this is one of them:
 
-| Records                                             | Owner                                                  |
-| --------------------------------------------------- | ------------------------------------------------------ |
-| each public host                                    | external-dns, off the IngressRoute                     |
-| `*.internal`, `*.staging`, the alias `tunnel`       | `controller_dns` (wildcards in `dns_records`, alias in `tunnel.yml`)          |
-| names inside the cluster, and the private zones seen from pods | CoreDNS                                     |
+| Records | Written by |
+| --- | --- |
+| each public host | external-dns, from the route |
+| `*.internal`, `*.staging` and the alias `tunnel` | the `controller_dns` role |
+| names inside the cluster, and the private zones as pods see them | CoreDNS |
 
-- The hosts an application may route are granted in `src/kubernetes/policy/applications.yaml`;
-  the admission policy refuses a route for a host the application was not granted.
-- `status.jterrazz.com` has no route here. See the
-  [status page history](../../../../../docs/concepts/outside.md#what-the-founder-owns).
+- **It does not decide who may use a name.** The hosts of each application are
+  granted in `src/kubernetes/policy/applications.yaml`. Admission refuses a route
+  for any other host.
+- **`status.jterrazz.com` has no route here.** See the
+  [status page history](../../../../../docs/reference/outside.md#better-stack).
 
 ## What was rejected
 
-- **`policy: sync`**: a source that returns nothing makes sync delete every record it
-  owns. Version 0.22 did exactly that on its first start (2026-10-25, every public host
-  down for about two minutes). The policy is `upsert-only`.
-- **A list of public hostnames** in a values file or in Ansible: a second home for a fact
-  the route already states
+- **Deleting records automatically** (`policy: sync`). If its source returns
+  nothing, it deletes every record it owns. Version 0.22 did that on its first
+  start, on 25 October 2026: every public site was down for about two minutes.
+  The policy is `upsert-only`, which creates and updates but never deletes.
+- **A list of public names in a file.** The route already states the fact, and a
+  fact has one home
   ([ADR-016](../../../../../docs/decisions/016-every-fact-has-one-home.md)).
 
 ## What can go wrong
 
-- **A removed route leaves its record.** That is the price of `upsert-only`: the CNAME
-  keeps pointing at a tunnel that answers 404. Delete it by hand, with its TXT twin
-  ([Operate](../../../../../docs/guides/operate.md)).
-- **The legacy annotation prefix.** From app 0.22, external-dns reads only the
-  `external-dns.kubernetes.io/` prefix. The routes still carry the `alpha` one, so
-  `--enable-legacy-annotation-prefix` is on (rehearsal of 2026-12-15: 9 endpoints with
-  it, 0 without). Move the routes to the new prefix before upstream removes the flag.
-- **A new public zone** needs [edge policy](../../../../../docs/concepts/edge-security.md) coverage.
-  The DNS token covers all zones in the account.
-- **It has no check.** Its unavailability is seen by `host-deployment-unavailable`, and a
-  missing record by the external monitor of the host concerned.
+- **A removed route leaves its record behind.** This is the price of
+  `upsert-only`: the name still points to the tunnel, which answers 404. Delete the
+  record and its TXT twin by hand
+  ([Remove a public route](../../../../../docs/guides/operate.md#remove-a-public-route)).
+- **An upgrade could make it ignore every route.** Since version 0.22 it reads
+  annotations under a new prefix. Our routes carry the old one, so the flag
+  `--enable-legacy-annotation-prefix` is on. In a rehearsal on 15 December 2026 it
+  found 9 names with the flag and none without. Move the routes to the new prefix
+  before upstream removes the flag.
+- **A new public zone has no protection by default.** The DNS token covers every
+  zone of the account, but the zone also needs
+  [the edge's filters](../../../policy/README.md#the-edge).
 
 ## Not in code
 
-- external-dns and Ansible's controller_dns role use `CLOUDFLARE_RECORDS_TOKEN`
-  for DNS records. Only `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` edits the tunnel
-  configuration. See [Cloudflare account tokens](../../../../../docs/guides/rotate-a-credential.md#cloudflare-account-tokens).
-- The zones (`jterrazz.com`, `sig.news`, `spwn.sh`) are created in Cloudflare by the
-  founder.
+- **The token** is `CLOUDFLARE_RECORDS_TOKEN`, shared with the `controller_dns`
+  role. It writes DNS records only. The tunnel's configuration needs another one.
+  See [Rotate a credential](../../../../../docs/guides/rotate-a-credential.md#1-rotate-by-kind).
+- **The zones** `jterrazz.com`, `sig.news` and `spwn.sh` are created in Cloudflare
+  by the founder.
 
 ## Alerts
 
-There is no dedicated check or rule: nothing offers a cheap proof that a record exists
-short of resolving it from outside, which the external monitors already do. For a public
-name that does not resolve, read the authoritative answer, the rendered IngressRoute and
-this pod's reconciliation errors, in that order. A stopped pod is
-`host-deployment-unavailable` of [host](../../../host/README.md#alerts).
+It has no check and no rule of its own. Only a lookup from outside proves that a
+record exists, and the external monitors already do that. A stopped pod raises
+`host-deployment-unavailable`, a rule of [host](../../../host/README.md#alerts).
+
+When a public name does not resolve, read three things in this order:
+
+1. the answer of Cloudflare's own name servers;
+2. the rendered IngressRoute and its annotation;
+3. the errors in this pod's log.
