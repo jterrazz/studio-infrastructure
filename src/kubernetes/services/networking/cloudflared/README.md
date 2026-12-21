@@ -48,7 +48,7 @@ sequenceDiagram
 - **It reaches Cloudflare and Traefik's `tunnel` entrypoint, nothing else.** A
   private route is never on that entrypoint.
 - **Port 2000 carries no visitor.** The kubelet and the prober use it to check the
-  tunnel.
+  tunnel, and VictoriaMetrics scrapes `/metrics` on it.
 - **The token is its only secret.** It is mounted as a file, so it appears in no
   environment variable and no command line.
 
@@ -107,7 +107,10 @@ kubectl logs -n networking-cloudflared deploy/cloudflared --tail=30 | grep -E 'R
 
 This check counts in the
 [public verdict](../../telemetry/README.md#the-public-verdict), with
-the critical checks of the applications.
+the critical checks of the applications. No rule reads the scraped metrics:
+`cloudflared_tunnel_ha_connections` at zero is the same fact as this check. A scrape
+that stops answering is
+[`host-scrape-target-down`](../../../host/README.md#host-scrape-target-down).
 
 ### tunnel-connected
 

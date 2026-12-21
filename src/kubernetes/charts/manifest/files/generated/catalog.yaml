@@ -102,7 +102,14 @@
       studio.jterrazz.com/unit: cloudflared
     volumes: []
     volumePaths: []
-    exposes: []
+    exposes:
+      - name: metrics
+        to:
+          - victoria-metrics
+        port: 2000
+        selector:
+          app.kubernetes.io/name: cloudflared
+          studio.jterrazz.com/unit: cloudflared
 - metadata:
     name: external-dns
   spec:
