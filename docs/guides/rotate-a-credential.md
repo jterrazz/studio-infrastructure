@@ -50,6 +50,7 @@ Before you revoke a Cloudflare token, `GET /accounts/{id}/tokens/verify` must an
 | The node's Tailscale client | the admin console | store the pair in `/host`, then `make deploy` |
 | `studio-host` | Infisical, the identity's client secrets | replace it in the Mac's `.env` and in this repository's Actions secrets, then deploy |
 | OpenKnowledge's `GH_TOKEN` | GitHub, fine-grained, contents of `jterrazz/studio-knowledge` only | store it, restart, and look at its `github-sync` check |
+| The gateway's `GITHUB_READ_TOKEN` | GitHub, fine-grained, owner `jterrazz`, the repositories Studio OS lists; read on Actions, Contents, Deployments and Pull requests | store it, then activate or prove the [GitHub route](../../src/kubernetes/services/ai/agentgateway/README.md#the-github-route) |
 | Slack's bot token or webhook | the **Studio** app | store it, then restart `studio-alerts` for the token ([Slack](../reference/outside.md#slack)) |
 
 ## 2. Rotate the registry accounts

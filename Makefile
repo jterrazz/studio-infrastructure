@@ -73,6 +73,7 @@ volumes: ## Prepare application storage (APP=... ENVIRONMENT=... MANIFEST=...)
 test: ## Test in isolation or from VANTAGE=auto|internet|tailnet|node
 ifeq ($(VANTAGE),isolated)
 	src/kubernetes/services/ai/cli-proxy-api/tests/management.sh
+	python3 src/kubernetes/services/ai/agentgateway/tests/authorization.py
 	src/ansible/roles/node_backup/tests/export-roundtrip.test.sh
 	tools/data/tests/postgres-major.test.sh
 	python3 src/kubernetes/services/telemetry/grafana/tests/engine.py
