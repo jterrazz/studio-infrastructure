@@ -181,7 +181,7 @@ gateway serves nothing there.
 ### Clients
 
 The founder's and the agents' tokens are minted by the cluster's administrator,
-on the agent workstation, the Mac where these clients run. They go straight into
+on the founder's Mac, where these clients run. They go straight into
 `~/.config/studio-mcp/keys.env` (mode 0600, sourced by `~/.zprofile`) and are
 never printed.
 
@@ -218,20 +218,8 @@ npx mcporter list studio --status --json --exit-code   # counts.ok, and an exit 
 npx mcporter call studio.openknowledge_search query="…"
 ```
 
-**4. Connect Paperclip's agents** with a configuration file of their own.
-Paperclip adds `--strict-mcp-config` when it injects its own servers, which
-drops the user scope. A file passed explicitly survives that.
-
-```sh
-cat > ~/.config/studio-mcp/agents.mcp.json <<'JSON'
-{"mcpServers":{"studio":{"type":"http","url":"https://agentgateway.internal.jterrazz.com/studio/mcp","headers":{"Authorization":"Bearer ${MCP_TOKEN_AGENTS}"}}}}
-JSON
-chmod 600 ~/.config/studio-mcp/agents.mcp.json
-```
-
-In each agent, which uses the `claude_local` adapter, add `--mcp-config` and the
-file's absolute path to `adapterConfig.extraArgs`. `MCP_TOKEN_AGENTS` reaches the
-agent because its runs source `keys.env`.
+**Paperclip's agents are not clients.** They run in a VM with no route to this
+gateway ([The agent workstation](../paperclip/README.md#the-agent-workstation)).
 
 **To revoke a client**, remove its ServiceAccount from the group's
 `authorization` rule. Deleting the ServiceAccount revokes nothing, because
@@ -260,7 +248,7 @@ They live in `/services/ai/agentgateway`, except Grafana's: its server will hold
 it, in `/services/telemetry/grafana-mcp`.
 
 **The founder alone renews the Kaneo and Paperclip logins**, with private
-scripts on the agent workstation. Sign in to Infisical Europe first, and set
+scripts on the founder's Mac. Sign in to Infisical Europe first, and set
 `INFISICAL_PROJECT_ID` to the infrastructure project's ID from the Infisical
 console. Never share a login code or approve a connection for someone else.
 
@@ -372,7 +360,7 @@ and policies, the raw configuration and a tool playground.
 
 Its login is `admin`. Infisical holds only the htpasswd line, `UI_HTPASSWD` in
 `/services/ai/agentgateway`, mounted as a file. The clear password is
-`UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on the agent workstation.
+`UI_PASSWORD` in `~/.config/studio-mcp/keys.env` on the founder's Mac.
 
 ### Operations
 
@@ -519,4 +507,4 @@ Why: the founder and the agents will lose access to Kaneo's tasks within 48 hour
 
 Respond: check that `renew` runs and that Kaneo answers. If the session no longer
 extends, the founder runs `infisical login --domain=https://eu.infisical.com/api && python3 ~/codex/founder/kaneo-mcp.py "$INFISICAL_PROJECT_ID"`
-on the agent workstation. Recovered when the time left goes up.
+on the founder's Mac. Recovered when the time left goes up.
