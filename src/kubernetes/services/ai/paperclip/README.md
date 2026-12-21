@@ -24,9 +24,9 @@ flowchart LR
   U["Founder, tailnet"] --> P["paperclip<br/>UI, API, scheduler"]
   P --> DB[("paperclip-postgres")]
   P --- H[("volume home")]
-  P -->|"ssh"| W["Agent workstation<br/>where agents run"]
-  W -->|"tools"| G["agentgateway"]
-  G -->|"/mcp/paperclip"| P
+  P -->|"ssh"| M["agent-mac<br/>relays only"]
+  M -->|"ssh"| W["VM paperclip-agents<br/>where agents run"]
+  G["agentgateway"] -->|"/mcp/paperclip"| P
 ```
 
 | Workload | Role |
@@ -34,8 +34,10 @@ flowchart LR
 | `paperclip` | the server: UI, API and scheduler. It migrates its database on start and drives the agents over ssh |
 | `paperclip-postgres` | PostgreSQL 18, reached by `paperclip` alone |
 
-**The agents do not run in the pod.** They run on the agent workstation, the
-second Mac, named `agent-mac` in the tailnet policy. For each run, the server:
+**The agents do not run in the pod.** They run in the agent workstation, a Linux
+VM on the second Mac, named `agent-mac` in the tailnet policy. The Mac only
+relays: its forced command opens every session inside the VM. For each run, the
+server:
 
 1. opens an ssh connection across the tailnet;
 2. copies the workspace over;
@@ -45,10 +47,12 @@ second Mac, named `agent-mac` in the tailnet policy. For each run, the server:
 ## Boundaries
 
 - **People** need the tailnet, then a sign-in.
-- **The server reaches one private machine**: the workstation, on port 22. The
+- **The server reaches one private machine**: `agent-mac`, on port 22. The
   tailnet policy grants the cluster's tag the same host and port.
-- **Agents reach MCP tools through [agentgateway](../agentgateway/README.md)**,
-  with their own identity. During a run they call Paperclip's own API directly.
+- **Agents reach the internet and no private address**: not the Macs, the
+  tailnet, the cluster or [agentgateway](../agentgateway/README.md). Paperclip's
+  own API comes through the ssh connection. An MCP server for them needs its own
+  reviewed opening.
 - **Paperclip is also a tool server.** Its MCP endpoint, `/mcp/paperclip`, is
   left off its web route and admits the gateway alone.
 - **Agents never push or merge** without the founder.
@@ -84,9 +88,9 @@ second Mac, named `agent-mac` in the tailnet policy. For each run, the server:
 - **A new address for the workstation is three edits**: the `hosts` line of the
   tailnet policy, the `agent-ssh` address in this manifest, and the environment's
   host in the UI.
-- **One Unix account holds too much.** Agents run as `jterrazz.ops`, which can
-  read the founder's MCP token and holds the ssh key of the cluster's Mac. A
-  separate account is deferred until the machine changes.
+- **Every run fails at its environment test** when the VM is off, or Spwn is
+  closed on the Mac. Start `paperclip-agents` in Spwn, which also starts it with
+  the Mac.
 - **Claude agents fail their environment test** without the two
   `PAPERCLIP_ACPX_PROVIDER_PACKAGE_*` variables (upstream bug #18557). Remove
   them once the image contains the fix, #20710.
@@ -124,33 +128,24 @@ Chief of Staff (Fable)            the founder's one interlocutor, the sync bus t
 
 ### The agent workstation
 
-Set up by hand on 2026-12-13:
+Set up by hand, and moved into a VM on 2026-12-21. Until then the agents ran as the
+founder's own account, with its files, its keys and its full GitHub access.
 
 | What | Where, and why |
 | --- | --- |
-| Paperclip environment | ssh driver, the agents' account on `agent-mac` port 22, strict host key, network `direct` |
-| Key | ed25519 `paperclip-environment`, stored in the environment; its public half is in the account's `authorized_keys` |
-| Workspaces | `/Users/jterrazz.ops/paperclip-workspaces`; each run gets its own under `.paperclip-runtime` |
-| Claude | the CLI in `~/.local/bin`, not logged in: Paperclip injects `CLAUDE_CODE_OAUTH_TOKEN` |
+| Paperclip environment | ssh driver, the Mac's account on `agent-mac` port 22, strict host key, network `direct` |
+| Key | ed25519 `paperclip-environment`, stored in the environment; its public half is in the Mac's `authorized_keys` |
+| Relay | that line carries `restrict` and a forced command, so the key opens the VM and nothing on the Mac |
+| Machine | the Spwn VM `paperclip-agents`: Ubuntu 24.04, 6 CPU, 10 GB, started with the Mac |
+| Account | `agent`, without sudo; the VM's administrator is another account, which it cannot read |
+| Workspaces | `~/workspaces`, also reachable at the path the environment already named |
+| Studio OS | a clone in `~/studio-os`; its deploy key reads that one repository and pushes nowhere |
+| Claude | Claude Code in `/usr/local/bin`, not logged in: Paperclip injects `CLAUDE_CODE_OAUTH_TOKEN` |
 | Engine | `engine: cli` on every agent; the default ACP engine needs Paperclip's patched `claude-agent-acp` on the host |
-| Node 24 | `brew install node@24`: Paperclip runs a Node script on the host before each run |
-| gh | logged in with `--insecure-storage`: the macOS keychain is locked in an ssh session |
-| `~/.zprofile` | sourced with a temporary `HOME`, so every path is absolute |
+| Node 24, Bun | `/usr/local/bin`: Paperclip runs a Node script on the host before each run |
 
-```sh
-eval "$(/opt/homebrew/bin/brew shellenv)"
-export PATH="/Users/jterrazz.ops/.local/bin:$PATH"
-export PATH="/opt/homebrew/opt/node@24/bin:$PATH"
-export GIT_CONFIG_GLOBAL=/Users/jterrazz.ops/.gitconfig   # gh as git's credential helper
-export GH_CONFIG_DIR=/Users/jterrazz.ops/.config/gh
-```
-
-- `gh` has the founder's full access for now. A narrower token is a later step.
-- Each run prints `/proc/self/oom_score_adj: No such file or directory`. That path
-  exists only on Linux, and the message is harmless.
-- The machines keep their former names until a deferred rename
-  ([ADR-045](../../../../../docs/decisions/045-names-and-paths-follow-one-grammar.md)).
-  Keep the environment's host as it is until that rename is verified.
+**Check it** after any change, from the `agent` account. The internet answers. The
+Macs, the cluster's hosts, `sudo`, a push and any other private repository are refused.
 
 ### Work on the instance through its API
 
