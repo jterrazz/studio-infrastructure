@@ -1,5 +1,9 @@
 # Manifest chart
 
+## 8.3.0
+
+The catalog lists the metrics cloudflared offers to VictoriaMetrics.
+
 ## 8.2.0
 
 Admit Studio OS on the Studio MCP endpoint. A separate production grant
