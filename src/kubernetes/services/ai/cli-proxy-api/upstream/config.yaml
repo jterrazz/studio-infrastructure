@@ -26,3 +26,13 @@ oauth-model-alias:
         - name: 'claude-haiku-5-5'
           alias: 'haiku-latest'
           fork: true
+# outside: the upstream catalog has no claude-sonnet-5-6 yet (router-for-me/models#120) and an alias
+# needs a listed model, so `sonnet-latest` is routed as 5.5 and this rule sends 5.6 to the provider.
+# Once GET /v1/models lists it, name it in the alias above and delete this block.
+payload:
+    override:
+        - models:
+              - name: 'sonnet-latest'
+                protocol: 'claude'
+          params:
+              model: 'claude-sonnet-5-6'
