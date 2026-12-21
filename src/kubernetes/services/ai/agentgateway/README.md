@@ -18,7 +18,7 @@ reaches it. One door gives three things:
 - **One identity per client**, instead of a shared password.
 - **Server credentials that no client ever sees.**
 
-The concept is [Gateways](../../../../../docs/concepts/gateways.md#the-tool-door).
+The concept is [Gateways](../README.md#the-tool-door).
 The decision is
 [ADR-038](../../../../../docs/decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md).
 
@@ -285,7 +285,7 @@ HTTP library can be refused with a 403.
 
 ### Activate a server
 
-[Expose an MCP server](../../../../../docs/guides/expose-an-mcp.md) covers a new
+[Expose an MCP server](#expose-an-mcp-server) covers a new
 server. For one that waits in `upstream/inactive.yaml`, once its key exists in
 Infisical, open a single pull request:
 
@@ -345,6 +345,99 @@ kubectl port-forward -n ai-agentgateway deploy/agentgateway 15000  # the admin p
   `agentgateway -f config.yaml --validate-only`.
 - **A server is called by its own Service name** in `Host`. If it accepts only
   another name, the policy or the server's own front door must rewrite it.
+
+## Expose an MCP server
+
+How to give the agents a new tool server. The unit says it serves MCP, the policy says who may call what, and the
+addresses between the two are generated.
+
+Two kinds of server can join: **a service of this repository**, and **a remote
+server** with an HTTPS address. An application's server cannot yet, because the
+generator reads only the services' manifests.
+
+Never reach a server around the gateway. The door is worth something only if
+nothing goes past it.
+
+### 1. The unit declares it
+
+For a service of this repository:
+
+```yaml
+connections:
+  exposes:
+    - name: mcp
+      kind: mcp
+      path: /mcp
+      to: [agentgateway]
+```
+
+This opens the port to the gateway alone and adds a free check, which lists the
+tools and never calls one. Three cases need care:
+
+- **The unit also has a web route.** Leave the MCP path off it with
+  `except: [/mcp]`. Otherwise the private network could go around the gateway.
+- **The server refuses anyone without a credential.** Add `smoke: false`. The prober
+  holds no credential of a unit, so its check would always fail.
+- **The server checks its `Host` header.** Make it accept
+  `<service>.<namespace>.svc.cluster.local`, the only name the gateway sends.
+
+For a remote server, skip this step and write its address in step 2.
+
+### 2. The gateway admits it
+
+In this folder:
+
+1. **Sign the flow.** In `manifest.yaml`, add the service to
+   `connections.consumes`. A remote server needs nothing here.
+2. **Name the target.** In `upstream/policy.yaml`, add it to the group's targets. A
+   remote server gives its address there, as `mcp.host`.
+3. **Say who may call it.** Add an `mcpAuthorization` rule for each client that
+   needs it, the founder's included. A tool that no rule allows is neither listed
+   nor callable. For the agents, list the exact names of the tools.
+4. **Watch it.** In `manifest.yaml`, add one stable tool of the server to the
+   `requiredTools` of the `studio-tools` check. The gateway drops a dead server
+   without an error, and this is what notices.
+5. **Give it its credential**, if it needs one. The founder stores it in Infisical,
+   under `/services/ai/agentgateway`. Mount it with `secretFiles` and name the file
+   in `backendAuth`. A client never sees it.
+
+If the credential does not exist yet, describe the whole server in
+`upstream/inactive.yaml` instead: target, rules, key, where to create it, narrowest
+rights. It moves to the policy the day the key exists.
+
+A literal `$` is written twice in the policy file, because the gateway expands
+variables there.
+
+### 3. Regenerate
+
+A service's new entry changes the catalog, so raise the chart's version first
+([Develop](../../../../../docs/guides/develop.md#before-you-commit)).
+
+```bash
+make generate    # the catalog, then the gateway's config
+make check       # the declarations, the policy and the inactive list agree
+```
+
+### Prove it
+
+After the deploy:
+
+- the founder's client lists the new tools, prefixed by their server:
+  `openknowledge_search`;
+- the agents' client lists only what its rule names;
+- a request without a token gets 401;
+- the `studio-tools` check is green in Studio OS.
+
+### If it goes wrong
+
+| Symptom | Cause | Gesture |
+| --- | --- | --- |
+| A client gets 401 | its token is missing, expired, for another audience, or from before a cluster rebuild | mint one, [as above](#clients) |
+| A client gets 403 | it may not enter the group | add it to the group's `authorization` rules |
+| A tool is missing | no rule allows it | add its exact name |
+| All of a server's tools vanish, without an error | the server is down | look at the unit's own checks |
+| The server answers 403 or `invalid host` | it refuses the gateway's `Host` | step 1 |
+| A group answers 500 | it has no active server | keep the group in `inactive.yaml` |
 
 ## Alerts
 

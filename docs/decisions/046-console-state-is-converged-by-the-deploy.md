@@ -27,7 +27,7 @@ repository, with Ansible and no provisioning tool.
 
 - **The API is the state.** The deploy reads it, compares it with the file and writes
   the difference. There is no state file and no second tool. The
-  [edge preview](../guides/check-the-edge.md) shows rule changes before a write.
+  [edge preview](../../src/kubernetes/policy/README.md#the-edge) shows rule changes before a write.
 - **It covers** the wildcards from `dns.yml`, the tunnel's alias and catch-all from
   `controller_dns`, and the firewall rule, rate limit and account IP allow list from
   `src/kubernetes/policy/cloudflare.yaml`.

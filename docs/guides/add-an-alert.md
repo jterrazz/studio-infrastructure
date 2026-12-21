@@ -1,10 +1,7 @@
 # Add an alert
 
-How a failure becomes a message someone can act on: choose what should watch it,
-write it, prove its threshold, and say what to do when it fires.
-
-> Before: [Alerting](../concepts/alerting.md). See also:
-> [what already exists](../reference/alerts.md).
+How a failure becomes a message someone can act on. A unit's own promise is a **check**, declared in its manifest.
+A trend, a ratio or a culprit among many is a **rule**, written for Grafana.
 
 ## Before you write anything
 
@@ -18,7 +15,7 @@ alert yet: make it a dashboard panel.
 Then run `make -s generate VIEW=alerts` and look for an alert that already leads
 to the same gesture.
 
-## 1. Find its one home
+## Find its one home
 
 Take the first yes.
 
@@ -35,13 +32,12 @@ flowchart TD
   Q4 -->|no| NO["A dashboard panel"]
 ```
 
-For a check, follow [Add a check](add-a-check.md) and stop here. The rest of this
-page is about rules.
+A check is [declared in the manifest](#declare-a-check). A rule is [a Grafana file](#write-a-rule).
 
 A rule lives with the unit that owns the data, or in `src/kubernetes/host/` when no
 unit does. Never write the same fact as both a check and a rule.
 
-## 2. Choose where it goes
+## Choose where it goes
 
 | It is | Severity |
 | --- | --- |
@@ -52,7 +48,70 @@ unit does. Never write the same fact as both a check and a rule.
 Mac's disk, sustained 503s) and one check (the tunnel) carry it. A new critical
 check is refused until `tools/generate/alerts-reference.py` lists it.
 
-## 3. Write the rule
+## Declare a check
+
+The prober verifies it every minute, Studio OS shows it, and a failure sends a message.
+
+### Make sure it is a check
+
+A check says "my unit keeps this promise", and proves it by calling the unit or
+reading its metric. Three cases look alike and are not.
+
+| The case | What it is |
+| --- | --- |
+| A route, or an MCP endpoint | already checked, unless its smoke test is off, is a `POST`, or the route only redirects. Declare nothing, but write its [README entry](#give-it-a-reason-and-a-response), named after the connection |
+| Restarting the pod would fix it | a probe, in `health.probes` |
+| One fact about many things: certificates, crash loops, disks | an alert rule, in `src/kubernetes/host/` |
+
+### Choose its type
+
+| The promise | Write |
+| --- | --- |
+| It answers on a path | `http: { connection: <entry>, path: /readyz }` |
+| Its answer holds a value, or a fresh date | `http`, with `match: { ready: true }` or `maxAge: { lastSync: 15m }` |
+| A port `exposes` does not name answers | `http` or `tcp`, with `workload:` and `port:` |
+| An MCP server lists its tools | `mcp: { connection: <entry>, minTools: 1 }` |
+| A metric stays on the right side of a line | `metric: { query: ..., below: 1 }` |
+
+A `metric` check fails when its query finds nothing. Write `absent: ok` only for a
+counter that appears with the first failure.
+
+### Write the check
+
+```yaml
+health:
+  checks:
+    - name: sync-fresh
+      level: service
+      severity: warning
+      for: 15m
+      http:
+        workload: openknowledge-server
+        path: /api/sync/status
+        match: { synced: true }
+        maxAge: { lastPullOkUtc: 15m }
+```
+
+| Key | Choose |
+| --- | --- |
+| `name` | what holds, in the affirmative: `api-answers`, `sync-fresh` |
+| `level` | `service` if the unit is down without it, `detail` if it explains why. Both send a message |
+| `severity` | `critical` for harm outside now, or a loss within hours. Everything else is `warning`, including every internal tool and all of staging |
+| `for` | how long it must fail before it counts. Five minutes by default |
+
+Four limits apply, and the API server or admission enforces the first two:
+
+- **It only reads**: `GET` or `HEAD`.
+- **It calls its own unit**, never another.
+- **It sends no credential.** If the fact needs one, expose an endpoint that does
+  the work and answers only whether it is well.
+- **Its path is the workload's own**, not the one the public route shows. In
+  `match`, write a list index in brackets: `data[0].object`.
+
+For a service of this repository, a check also changes the catalog: raise the chart's version
+([Develop](develop.md#before-you-commit)), then run `make generate`.
+
+## Write a rule
 
 Add it to a file under the owner's `telemetry/alerts/`. One file is one group,
 named by what it watches: `backups`, `workloads`, `credentials`.
@@ -81,10 +140,10 @@ changing values out of the labels, or each change opens a new incident.
 | `summary` | who suffers what, in one sentence |
 | `value` | the number, its unit and its threshold |
 | `action` | the first gesture, in the imperative |
-| `runbook_url` | the entry of step 5: the owner's `README.md#<uid>` |
+| `runbook_url` | its entry in the owner's README: the owner's `README.md#<uid>` |
 | `__dashboardUid__`, `__panelId__` | the panel that shows the same query |
 
-## 4. Give it cases
+### Give it cases
 
 A metric rule needs cases in `<unit>/tests/<group>.cases.yaml`. Each one feeds
 invented values, one per minute, and says at which minutes the rule fires.
@@ -106,7 +165,7 @@ starts in the year 2000: a timestamp counts from 946684800.
 A log rule cannot be replayed this way. Add matching and near-matching lines to
 `src/kubernetes/services/telemetry/grafana/tests/engine.py` instead.
 
-## 5. Give it a reason and a response
+## Give it a reason and a response
 
 In the owner's README, under `## Alerts`, add one entry with the exact name of the
 rule or check.
@@ -127,6 +186,11 @@ last-run panel advancing.
 
 ## Prove it
 
+**A check**, after the deploy: `kubectl get record <unit> -n <namespace> -o yaml` shows it with its address resolved, and
+Studio OS shows it green within a minute.
+
+**A rule:**
+
 ```bash
 make check-alerts    # replay the cases, check the runbooks
 make test            # load the rule in a real Grafana, deliver to a test receiver
@@ -141,8 +205,13 @@ opens.
 | Message or symptom | Meaning |
 | --- | --- |
 | `needs a firing and a quiet case` | the cases never cross the threshold, or never come back |
-| `no ### <name> entry under Alerts` | step 5 is missing, or its heading differs from the name |
+| `no ### <name> entry under Alerts` | its README entry is missing, or its heading differs from the name |
 | `Alerts entries that name no rule or check` | a rule was removed and its entry stayed |
-| `Unexpected critical check` | see step 2 |
+| `Unexpected critical check` | see [where it goes](#choose-where-it-goes) |
 | The render refuses a title | it repeats the unit, or another rule of the folder has it |
 | An old message never turns green | the `uid` changed while it was open. Confirm the fact, then close it by hand |
+| The render asks for a `port` | the workload declares none: add `port:` to the check |
+| It never appears in Studio OS | the Record was refused. Look for `record-identity` in the deploy's log |
+| It fails with `body` or `content-type` | it reads the workload's answer, not the route's. Compare with a request from inside the cluster |
+| It flaps | lengthen `for` before you loosen the promise |
+| It passed while the unit was broken | it proves only what it reads. Tighten `match` |

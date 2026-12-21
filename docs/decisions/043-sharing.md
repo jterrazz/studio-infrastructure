@@ -19,7 +19,7 @@ installs the backup, even when a different tool runs it.
 ## Decision
 
 Each shared file belongs to one of six families, and the
-[placement rule](../concepts/sharing.md), applied in order, says which.
+[placement rule](../guides/develop.md#where-a-fact-goes), applied in order, says which.
 
 - **Derived**: what can be computed is computed.
 - **Declaration**: what a unit says about itself stays with its owner.

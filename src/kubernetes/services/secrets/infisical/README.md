@@ -17,7 +17,7 @@ values, from inside the cluster.
 The folders in Infisical follow the tree of the repository
 ([ADR-036](../../../../../docs/decisions/036-the-infisical-tree-mirrors-the-repository.md)).
 Every secret and its reader are listed in
-[Secrets](../../../../../docs/reference/secrets.md).
+[Secrets](../../../../../docs/concepts/security.md#secrets).
 
 ## How it works
 

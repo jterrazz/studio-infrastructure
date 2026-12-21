@@ -4,8 +4,6 @@ Protection is a series of gates, from the internet down to a single object in
 the cluster. Each is enforced in one place and proved by one check. This page
 maps them, and says plainly what they do not cover.
 
-> **Protect** · **Security** · [Secrets](secrets.md) · [Data](data.md)
-
 ## Who is kept apart
 
 - **The internet** may reach the public routes, nothing else.
@@ -44,7 +42,7 @@ holding.
 | Encryption at rest | Kubernetes Secrets are encrypted in k3s' database | the k3s config | `node/k3s/` |
 | File modes | the data root is private to its owner | role `node_storage` | `node/storage/` |
 
-[k3s controls](../reference/k3s-controls.md) compares the node with the CIS
+[k3s controls](../../specs/specs/node/k3s/README.md) compares the node with the CIS
 benchmark.
 
 ### At the entrances
@@ -94,6 +92,112 @@ sequenceDiagram
 Admission judges each object, whoever wrote it. It does not trust the chart,
 because nothing forces a deploy to use it.
 
+## Secrets
+
+No secret is in this repository. Infisical, a hosted vault, holds them in a tree that mirrors it, and each unit receives its own
+folder and no other.
+
+A path written by its reader can be wrong, or point at someone else's folder.
+So a manifest lists the **keys** it needs and never where they are. The chart
+derives the folder from what the unit is, and admission refuses an application
+that asks for another
+([ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md)).
+
+```text
+Project studio-infrastructure
+  /host                              the machine and the deploy
+  /services/<capability>/<service>   one service
+  /applications/<app>                one application, per environment
+Project studio-ci
+  /                                  what CI reads: registry accounts, the warning webhook,
+                                     and signing inputs under /spwn
+```
+
+`/host` is for a key no single unit owns. A key used only by the deploy still
+belongs to its unit's folder if it serves that unit. `studio-ci` is separate
+because its reader comes from outside: a job identified by GitHub.
+
+### Three ways a secret travels
+
+```mermaid
+flowchart LR
+  inf[("Infisical")]
+  inf -- "1. synced every 5 minutes" --> op["The operator"] --> sec["Secret in the<br/>unit's namespace"]
+  inf -- "2. read once per deploy" --> deploy["Ansible"] --> boot["What must exist before<br/>the operator does"]
+  inf -- "3. read with a GitHub identity" --> ci["CI jobs"]
+```
+
+1. **To a unit.** The operator copies the unit's keys into its namespace. A pod
+   reads them when it starts, so a new value needs a restart.
+2. **To the deploy.** A few are needed before the operator runs, or by a tool
+   installed ahead of it
+   ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
+3. **To CI.** A job proves which repository it is and reads the registry
+   accounts. Nothing is stored in the repository.
+
+### Who can read what
+
+| Identity | Used by | Reads |
+| --- | --- | --- |
+| `studio-host` | the Mac, this repository's deploy, the operator | the whole of `studio-infrastructure`, and the registry accounts |
+| `studio-ci` | GitHub jobs on `main` or a version tag. It has no stored secret | `studio-ci` |
+
+The founder alone writes values. An agent never sees one: it checks names,
+compares hashes and runs the gestures around them.
+
+### The one that cannot be replaced
+
+Backups are encrypted to a public key kept in this repository. The private
+half, `BACKUP_AGE_IDENTITY`, is in `/host` and **exists nowhere else**. Lose
+access to that Infisical account and every backup is unreadable. Any other
+credential can be issued again.
+
+Two consequences remain open. The operator's identity can read that key, a risk
+[accepted for now](#what-the-gates-do-not-cover), and an
+independent copy of it is still to be made.
+
+### What the deploy reads
+
+The role `controller_secrets` runs first, on the Mac or the CI runner. It reads each
+folder once and stops on a missing key, before anything changes
+([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
+
+It writes three Secrets the operator does not own: `cloudflare-api-token` for cert-manager,
+`infisical-credentials` in `secrets-infisical` for the operator itself, and `registry-auth` for `zot`.
+
+| Key | Used to |
+| --- | --- |
+| `CLOUDFLARE_DNS01_TOKEN` | issue certificates. Written for cert-manager, which starts before the operator |
+| `CLOUDFLARE_RECORDS_TOKEN` | write DNS records. external-dns reads it too |
+| `CLOUDFLARE_SECURITY_TOKEN` | write the [edge rules](../../src/kubernetes/policy/README.md#the-edge) |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | configure the tunnel |
+| `REGISTRY_PUSH_USERNAME`, `REGISTRY_PUSH_PASSWORD` | create the account CI pushes with |
+| `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD` | create the read-only account |
+| `TAILSCALE_OAUTH_CLIENT_ID`, `TAILSCALE_OAUTH_CLIENT_SECRET` | join the node to the private network. Read by a full `make deploy` only |
+
+`CLOUDFLARE_TUNNEL_TOKEN` is not in this list: `cloudflared` alone reads it, as a unit.
+
+### What CI reads
+
+| Secret | Where | Read by |
+| --- | --- | --- |
+| `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` | this repository's Actions secrets | the deploy, as `studio-host` |
+| `CI_DEPLOY_SSH_PRIVATE` | this repository's Actions secrets | the deploy, to reach the node |
+| `WATCH_HEARTBEAT_URL` | this repository's Actions secrets | Watch, to report that it passed |
+| the registry accounts | `studio-ci` | image builds, the chart's publication |
+| `ALERTS_WARNING_WEBHOOK_URL` | `studio-ci` | the job that reports a failed workflow |
+
+An application's repository needs no secret to deploy. Its job is recognised by the token
+GitHub signs for it.
+
+`~/.config/studio-infrastructure/.env`, readable by its owner alone, holds
+`INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET`. With them, the Mac reads
+`BACKUP_AGE_IDENTITY` in `/host` when someone verifies or restores a backup. The node has
+only its public half.
+
+To list the keys of this repository's services beside their readers, run `make -s generate VIEW=secrets`. To replace one:
+[Rotate a credential](../guides/rotate-a-credential.md).
+
 ## What the gates do not cover
 
 - **The Mac is trusted.** It is root on the node and holds the data, the
@@ -120,3 +224,14 @@ because nothing forces a deploy to use it.
   cluster if it leaks.
 - **A login in front of every internal store.** Named consumers reach them
   over policies already enforced.
+- **Encrypted secrets in git.** The history keeps every former value.
+- **A project per unit in Infisical.** More identities for one person to manage, and no
+  reader that needs the split.
+
+## What can go wrong
+
+| Situation | What happens |
+| --- | --- |
+| A key is missing | the pod does not start, or the deploy stops at its first step |
+| A folder is missing in one environment | nothing syncs there, and an alert fires after 30 minutes |
+| A synced Secret is deleted by hand | it does not come back by itself ([the gesture](../guides/rotate-a-credential.md#a-deleted-managed-secret-does-not-come-back)) |

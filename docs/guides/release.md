@@ -4,9 +4,6 @@ How a merge reaches the cluster, and how to follow it to its proof. One
 pipeline carries the platform, the chart, the images built here and the
 dashboards, for one commit.
 
-> Before: [Delivery](../concepts/delivery.md), [Test](test.md). Next:
-> [Operate](operate.md). Every workflow is in [CI](../reference/ci.md).
-
 ```mermaid
 flowchart LR
   M["Merge"] --> C["Check"]
@@ -73,6 +70,32 @@ Grafana the rules no file delivers
 ([ADR-041](../decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 Keep a rule's `uid` across edits: it is its identity.
 
+## The workflows
+
+| Workflow | Runs | Does |
+| --- | --- | --- |
+| **Check** | on a pull request, and first in Main | everything `make check` and `make test` do, then the upgrade test |
+| **Main** | on a push to `main` | Check, then Deploy if the change touches the platform |
+| **Deploy** | from Main, or by hand | images, platform, chart, Verify |
+| **Watch** | after a deploy, every day at 07:17 UTC, or by hand | questions the live platform |
+| **Warn** | when a run on `main` fails | sends one message to `#alerts-warning` |
+
+**Check** reads the change and decides whether it can move the platform. If it can, a real deploy is rehearsed on a
+throwaway cluster ([Test](test.md#the-rehearsed-deploy)). A README alone never counts. **Platform checks** is the job
+that decides: it requires every other.
+
+**Deploy** builds the images, deploys the platform, publishes the chart, then runs Verify, one deploy at a time.
+
+**Watch** runs three jobs, and all must pass before it sends its sign of life to Better Stack. After a deploy, only the first two run.
+
+| Job | Stands | Proves |
+| --- | --- | --- |
+| **Smoke · tailnet** | on the private network | routes, certificates, permissions and health. It also records the list of routes for the next job. When it fails, it prints its tailnet, DNS and TLS state, without addresses, since the logs are public |
+| **Smoke · internet** | outside | public sites answer, private ones do not |
+| **Site drift** | on the private network | the machine and the platform still match this repository |
+
+`renew_heartbeat` sends that sign from a manual run, to replace a daily run that was missed, not to hide one.
+
 ## Prove it
 
 - The run of **your commit** is green to the end of Verify.
@@ -92,6 +115,10 @@ Keep a rule's `uid` across edits: it is its identity.
 | Publish fails on the digest | the chart changed, its version did not | bump it ([Develop](develop.md#before-you-commit)) |
 | Deploy fails at the registry login | the registry is down, or its password is changing | [Rotate a credential](rotate-a-credential.md#2-rotate-the-registry-accounts). If `zot` is gone, `make deploy LAYER=platform` from the Mac |
 | Only Verify's tailnet job is red | the runner lost its connection, or a route is late | read the run's **Diagnose tailnet connectivity** step, then run `make test VANTAGE=auto` from the Mac ([Test](test.md#if-it-goes-wrong)) |
+| Main is green and nothing was deployed | the change does not touch the platform | expected. To force one, run Main by hand: Deploy alone skips Check |
+| Deploy passed, then something failed | the new version is live | look at the platform before you rerun. Nothing is rolled back |
+| Deploy cannot join the network | its GitHub identity changed | the job must have no `environment:`, which would change it |
+| Images refuses a tag | the tag does not start with the version installed, or a critical flaw has a fix | raise the revision, or justify the exception in the unit's `.trivyignore.yaml` |
 
 **To undo a deploy**, revert the commit and let Main deploy it. Two exceptions:
 

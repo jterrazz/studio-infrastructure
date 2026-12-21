@@ -3,9 +3,6 @@
 What proves a change, in which order, and what nothing proves. Four kinds of
 evidence exist, and each sees what the others cannot.
 
-> Before: [Develop](develop.md). Next: [Release](release.md). Every job is in
-> [CI](../reference/ci.md).
-
 | Evidence | Command | Runs on | Cannot see |
 | --- | --- | --- | --- |
 | **The tree** | `make check` | your checkout | an installation |
@@ -115,7 +112,7 @@ falsified row count is refused. The proof on real data is weekly
 
 ## Where a test lives
 
-Beside what it proves ([Sharing](../concepts/sharing.md)).
+Beside what it proves ([where a fact goes](develop.md#where-a-fact-goes)).
 
 | What it proves | Location |
 | --- | --- |
@@ -145,7 +142,7 @@ A change is proved when four things are green:
 - **That a new check holds**, before the prober runs it on the live unit.
 - **That a template branch without a fixture works.**
 - **That an alert reaches Slack in production.** Test both heartbeats
-  separately ([Connect alert monitors](connect-alert-monitors.md)).
+  separately ([Better Stack](../reference/outside.md#better-stack)).
 
 ## If it goes wrong
 

@@ -3,8 +3,6 @@
 How to reach and protect the cluster when the normal way to deploy is gone: no tailnet,
 no GitHub, no Infisical, or doubtful data. You need physical access to the Mac.
 
-> Next: [Operate](operate.md), [Back up and restore](back-up-and-restore.md).
-
 **First, freeze.** Stop every deployment, preserve the disk as it is, and write down the
 time, the last revision known to work and what is affected.
 
@@ -50,7 +48,7 @@ Before a planned rebuild, rehearse this chain while the old machine still runs.
 
 ## Prove it
 
-1. The [three readings](operate.md#2-take-the-three-readings) are quiet.
+1. The [three readings](operate.md#take-the-three-readings) are quiet.
 2. `https://health.jterrazz.com/healthz` answers 200, and Grafana evaluates its rules.
 3. Any access opened for the emergency is revoked.
 

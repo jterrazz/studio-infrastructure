@@ -46,7 +46,7 @@ null while the prober cannot be reached, or before its first cycle ends. Any oth
 answers 404, any other method 405.
 
 What counts in the verdict is explained in
-[Health](../../../../../docs/concepts/health.md#the-public-verdict).
+[Health](../README.md#the-public-verdict).
 
 ## Boundaries
 
@@ -65,11 +65,11 @@ What counts in the verdict is explained in
   A relay with no rights costs 16Mi.
 - **A heartbeat alone.** Being asked from outside already proves that the machine is
   alive. The two heartbeats watch something else: the alert chain and the daily tests
-  ([Alerting](../../../../../docs/concepts/alerting.md)).
+  ([Alerting](../README.md#alerts)).
 - **Unit names in the answer.** A public list of what is down would help an attacker. The
   detail is in Studio OS, on the tailnet.
 - **The name `status.jterrazz.com`.** The old status page is
-  [outside the platform](../../../../../docs/reference/outside.md#slack-and-better-stack).
+  [outside the platform](../../../../../docs/reference/outside.md#better-stack).
 
 ## What can go wrong
 
@@ -87,7 +87,7 @@ What counts in the verdict is explained in
 ## Not in code
 
 - **The monitor is set in Better Stack by the founder**
-  ([Connect alert monitors](../../../../../docs/guides/connect-alert-monitors.md)). It is
+  ([Better Stack](../../../../../docs/reference/outside.md#better-stack)). It is
   called **Studio health**, and expects a 200 with `"status":"ok"`.
 
 ## Alerts

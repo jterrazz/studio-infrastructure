@@ -67,7 +67,7 @@ The node joins with an OAuth client, stored in `/host`, that gives
 
 A [redacted copy](../../src/kubernetes/policy/tailscale.json) of the policy is
 in this repository. **Never paste it back as is**: it holds placeholders. See
-[Policy](policy.md#console-controls).
+[Policy](../../src/kubernetes/policy/README.md#the-private-network).
 
 ## Infisical
 
@@ -84,22 +84,77 @@ the operator's Secret. `studio-ci` stores nothing: it trusts a `jterrazz` job
 on `main` or a version tag. The plan allows no role limited to a folder
 ([ADR-049](../decisions/049-one-infisical-identity-reads-the-whole-tree.md)).
 
-## Slack and Better Stack
+## Slack
 
 | Object | Use |
 | --- | --- |
-| Slack app **Studio**, its bot | the relay's messages, in both channels |
-| Slack app **Studio**, its one webhook | failed workflows, in `#alerts-warning` |
-| Better Stack, five monitors | the public sites and the public verdict |
-| Better Stack, two heartbeats | **Alerting** and **Infrastructure**, each named for what it proves alive |
-| Better Stack token `studio-mcp` | the MCP gateway. The token can write; the gateway allows reads and three incident actions |
+| App **Studio**, its bot | the relay's messages, in both channels. `studio-alerts` reads `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_CRITICAL` and `SLACK_CHANNEL_WARNING` in its own folder |
+| App **Studio**, its one webhook | failed workflows, in `#alerts-warning`. Stored as `ALERTS_WARNING_WEBHOOK_URL` in `studio-ci` |
 
-The former status page name, `status.jterrazz.com`, is retired and must not
-resolve. The public verdict is `health.jterrazz.com/healthz`.
+A second webhook would be a road nobody watches. Every contact point and route in Grafana calls the relay, on port 8080.
 
-Better Stack posts through its own Slack app and by email. There is no
-maintenance window. Setting it up is
-[Connect alert monitors](../guides/connect-alert-monitors.md).
+To test the webhook, run the **Warn** workflow of studio-actions on `main` with its test box checked. One message marked `[TEST]` must arrive.
+
+## Better Stack
+
+It is the only watcher that survives the machine. It writes to `#alerts-critical` through its own Slack app, invited in that channel, and to
+the founder by email, at the first step and without delay. **Email is what still works when Slack does not.** There is no quiet hour and no
+maintenance window. The token `studio-mcp` serves the MCP gateway: it can write, and the gateway allows reads and three incident actions.
+
+### The five monitors
+
+In [Monitors](https://betterstack.com/docs/uptime/uptime-monitor/): `GET` every three
+minutes, expect 200, validate TLS, follow no redirect, confirm at once.
+
+| Name | URL | Body must contain |
+| --- | --- | --- |
+| Studio health | `https://health.jterrazz.com/healthz` | `"status":"ok"` |
+| Signews API | `https://signews.jterrazz.com/api/ready` | |
+| Signews web | `https://sig.news/` | |
+| Portfolio | `https://www.jterrazz.com/` | |
+| Public site | `https://spwn.sh/` | |
+
+`signews-next.jterrazz.com` has no monitor on purpose: it serves an App Store build that
+is being replaced.
+
+### The two heartbeats
+
+In [Heartbeats](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/), with
+email and Slack enabled:
+
+| Name | Expects a sign | Grace | Its address goes to |
+| --- | --- | --- | --- |
+| **Alerting** | every 5 minutes | 15 minutes | Infisical, `studio-infrastructure`, `prod`, `/applications/studio-alerts`, key `HEARTBEAT_URL`. Then restart `studio-alerts` |
+| **Infrastructure** | every 24 hours | 2 hours | this repository's Actions secret `WATCH_HEARTBEAT_URL` |
+
+A heartbeat's address is a secret: whoever has it can fake a sign of life. Never put it in
+a chat, a pull request or a log.
+
+Then check that each receives a real sign:
+
+- **Alerting**: the relay's log says `Alerting heartbeat` with `accepted` true.
+- **Infrastructure**: run **Watch** on `main` with `renew_heartbeat` enabled, and check
+  that **Renew Infrastructure** passed. This hides a missed schedule, so also check the
+  next scheduled run.
+
+### Test the whole road
+
+Send one test alert of each severity: each must arrive once, in its channel, and turn green
+with a reply in its thread.
+
+Then, in an authorised rehearsal, break one thing at a time: stop the relay, cut the
+cluster's DNS, revoke Slack, stop the metrics, remove the watchdog. Each time, the
+**Alerting** signs must stop, an email must arrive, and recovery must follow a real sign.
+Record times and results, never an address.
+
+| Symptom | Cause and gesture |
+| --- | --- |
+| A monitor is red on a redirect | the host answers 301 or 308. Compare the URL with the unit's route before you loosen the monitor |
+| Studio health blinks during a prober release | the prober has no result during its first minute. If it repeats, it is a real problem |
+| A new heartbeat never arrives | the relay started before its secret existed: restart it. Or Grafana still has the old policy |
+| Email arrives, Slack does not | the app is not in the channel, or that monitor is not in the integration |
+
+The former status page name, `status.jterrazz.com`, is retired and must not resolve.
 
 ## GitHub
 
@@ -113,7 +168,7 @@ maintenance window. Setting it up is
 - **The deploy job has no environment**, on purpose: one would change the
   identity Tailscale trusts.
 - **Renovate is off here** and on in the application repositories. Upgrades
-  move in tested groups ([Versions](versions.md)).
+  move in tested groups ([Develop](../guides/develop.md#versions)).
 - **OpenKnowledge's token** may only read and write the contents of
   `jterrazz/studio-knowledge`.
 - **The mobile design kit** is a private action shared inside the account.
@@ -122,7 +177,7 @@ maintenance window. Setting it up is
 ### The GitHub App
 
 `jterrazz-studio-ci` starts the runners of private repositories
-([CI runners](ci-runners.md)). It is installed on all repositories.
+([Operate](../guides/operate.md#ci-runners)). It is installed on all repositories.
 
 | Permission | For |
 | --- | --- |

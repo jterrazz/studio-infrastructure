@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The image standard: docs/reference/dockerfile.md. There is no build: the
+# The image standard: docs/guides/add-an-application.md#the-image. There is no build: the
 # server is upstream's published npm package, so the image installs one pinned version.
 #
 # outside: the sync helper needs git and gh with their shared libraries.

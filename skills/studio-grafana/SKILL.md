@@ -117,10 +117,10 @@ All in studio-infrastructure.
 | Need | Read |
 | --- | --- |
 | Write a rule, step by step | `docs/guides/add-an-alert.md` |
-| Use a check instead of a rule | `docs/guides/add-a-check.md` |
-| The levels and the path to Slack | `docs/concepts/alerting.md` |
-| What each store holds | `docs/concepts/telemetry.md` |
-| What an application's repository owes | `docs/reference/deploy-contract.md` |
+| Use a check instead of a rule | `docs/guides/add-an-alert.md` |
+| The levels and the path to Slack | `src/kubernetes/services/telemetry/README.md` |
+| What each store holds | `src/kubernetes/services/telemetry/README.md` |
+| What an application's repository owes | `docs/guides/add-an-application.md` |
 | What the chart does with the files | `src/kubernetes/charts/manifest/README.md` |
 | Examples | `src/kubernetes/host/telemetry/` |
 | Why a dashboard has one audience | `docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md` |

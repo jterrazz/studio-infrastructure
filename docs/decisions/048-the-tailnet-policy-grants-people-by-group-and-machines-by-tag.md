@@ -32,7 +32,7 @@ narrower tag of its own.
 - **Hosts are named in the policy** (`cluster-host`, `agent-mac`, `macbook`). A grant
   never carries an address.
 - **The founder edits the policy.** The
-  [redacted mirror](../reference/policy.md#console-controls) includes the grants, the
+  [redacted mirror](../../src/kubernetes/policy/README.md#the-private-network) includes the grants, the
   SSH check, and tests for admins and all three tags.
 
 ## Consequences

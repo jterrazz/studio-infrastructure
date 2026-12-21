@@ -62,9 +62,9 @@ flowchart LR
 - **It owns one rule**, the watchdog below. Each unit owns its own, and
   [host](../../../host/README.md) owns the shared ones.
 - **It names no unit.** One generic rule covers every failing
-  [check](../../../../../docs/concepts/health.md), whatever its unit.
+  [check](../README.md#health), whatever its unit.
 - **It cannot announce its own death**, nor the relay's. An external heartbeat does
-  ([Alerting](../../../../../docs/concepts/alerting.md)).
+  ([Alerting](../README.md#alerts)).
 
 ## What was rejected
 
@@ -106,7 +106,7 @@ flowchart LR
   `/services/telemetry/grafana`. The Infisical operator writes them into
   `grafana-secrets`, so no Helm release holds a credential.
 - **Both contact points go to the relay.** One carries incidents, the other only the
-  watchdog ([what is connected](../../../../../docs/guides/connect-alert-monitors.md#what-is-connected)).
+  watchdog ([what is connected](../../../../../docs/reference/outside.md#better-stack)).
 - **Two tests use a real Grafana in a container** (`make test`). `tests/engine.py` loads
   the real rules and checks that they evaluate and reach `tests/receiver.py`.
   `tests/grafana-folders.test.sh` proves the cleaning hook.

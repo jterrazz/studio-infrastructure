@@ -4,9 +4,6 @@ How to move something every unit depends on, such as namespaces, paths or the na
 grammar, in one planned cut. Data is never at risk, and the public sites stay up as long
 as possible.
 
-> Before: [Back up and restore](back-up-and-restore.md). An ordinary change to a service
-> or to the chart is [a release](release.md), not a window.
-
 Such a change cannot be spread out: one chart version names every service at once, so
 the estate moves together. Downtime is an accepted price. Lost data is not.
 
@@ -19,7 +16,7 @@ the estate moves together. Downtime is an accepted price. Lost data is not.
    rows and files of each volume.
 4. **Freeze deploys** in every repository. One person or agent writes during the window.
 5. **Silence Grafana** for the units that move,
-   [with an end time](respond-to-an-alert.md#silence-only-with-an-end). Leave Better
+   [with an end time](operate.md#silence-only-with-an-end). Leave Better
    Stack alone: its incidents measure the cut.
 6. **Start a probe** that asks each public site and one private route every few seconds,
    and logs the time and the status. Keep it running to the end.

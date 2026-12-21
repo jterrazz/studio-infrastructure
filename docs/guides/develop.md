@@ -3,12 +3,9 @@
 How to make a change here: the loop, what a change owes before it is
 committed, and the rules for config, comments and pages.
 
-> Before: [Units](../concepts/units.md), [Sharing](../concepts/sharing.md).
-> Next: [Test](test.md), then [Release](release.md).
-
-Adding something new has its own guide: [a service](add-a-service.md),
-[an application](add-an-application.md), [a check](add-a-check.md),
-[an alert](add-an-alert.md), [an MCP server](expose-an-mcp.md).
+Adding something new has its own guide: [a service](../../src/kubernetes/services/README.md#add-a-service),
+[an application](add-an-application.md), [a check](add-an-alert.md#declare-a-check),
+[an alert](add-an-alert.md), [an MCP server](../../src/kubernetes/services/ai/agentgateway/README.md#expose-an-mcp-server).
 
 ## The loop
 
@@ -44,9 +41,30 @@ Beyond a green check, a change owes:
 - **Its decision.** A choice that contradicts a record needs a new one, left
   `Proposed`.
 
-## Editing config
+## Where a fact goes
 
-The best comment is a deleted line of config.
+**Every fact has one home.** A review in December 2026 found forty facts written by hand in two places. Take the first yes:
+
+```mermaid
+flowchart TB
+  q1{"Can it be computed<br/>from something that exists?"} -- yes --> derived["Derived:<br/>write a generator"]
+  q1 -- no --> q2{"Does it describe one unit?"}
+  q2 -- yes --> decl["Declaration:<br/>the unit's folder"]
+  q2 -- no --> q3{"Does it give someone a right?"}
+  q3 -- yes --> policy["Policy"]
+  q3 -- no --> q4{"Must two parties<br/>read it alike?"}
+
+  q4 -- yes --> contract["Contract:<br/>versioned with its producer"]
+  q4 -- no --> q5{"Is it code?"}
+  q5 -- yes --> mech["Mechanism"]
+  q5 -- no --> proof["Proof:<br/>beside what it proves"]
+```
+
+**A value written by hand in two files is a defect, unless one is a consent.** A provider's `to` and a consumer's `consumes` look like a
+repetition. They are two signatures: deriving a permission from a request would let the caller admit itself
+([ADR-043](../decisions/043-sharing.md)).
+
+## Editing config
 
 1. **Check the upstream default first** (`helm show values <chart> --version
    <pin>`, or the binary's `--help`). A value equal to the default is deleted.
@@ -59,10 +77,7 @@ The best comment is a deleted line of config.
    you delete a value, search for what pointed at it.
 5. **Put the file where its format's owner says**: ours in `manifest.yaml`,
    Grafana's in `telemetry/`, a tool's in `upstream/`
-   ([Units](../concepts/units.md#the-folder)).
-
-Where a new shared fact goes is one ordered question, in
-[Sharing](../concepts/sharing.md#where-a-new-fact-goes).
+   ([a unit's folder](../../src/kubernetes/README.md#a-units-folder)).
 
 ### Comment keywords
 
@@ -107,7 +122,7 @@ one in a k3s template restarts k3s.
 - Removing an entry from `dns_records` does not delete its DNS record. Delete it
   in Cloudflare.
 - A new public zone needs TLS mode Full (Strict) and a line in the
-  [edge rules](check-the-edge.md).
+  [edge rules](../../src/kubernetes/policy/README.md#the-edge).
 
 ### The node
 
@@ -115,38 +130,48 @@ one in a k3s template restarts k3s.
   concern. Role defaults hold what nobody should touch.
 - A role does one thing to one system. A change to a host role ships with `make
   deploy`, never through CI ([The
-  node](../concepts/node.md#two-playbooks-two-owners)).
+  node](../../src/ansible/README.md#two-playbooks-two-owners)).
 - Every new OrbStack image needs a review of `tools/deliver/deploy.sh` and the
   roles `node_base` and `node_resolved`, which repair its quirks: no sshd, a
   resolver that drops queries.
 
 ### Versions
 
-- Tools are pinned in `versions.yaml` with their digests; images and upstream
-  charts in their own manifests. Run `make generate` after an edit.
+Everything is pinned, so that nothing changes on a day nobody chose. Tools and k3s are in `versions.yaml` with their digests, images and
+upstream charts in their own manifests. After an edit, check the digest against the publisher's and run `make generate`. Renovate is off
+here: upgrades are made by hand, in groups tested together.
 
-## Writing the manual
+- **k3s** never skips a minor version, and brings its own Traefik. Review both in one change.
+- **helm** must match the one studio-actions uses. Two versions could give one chart two digests.
 
-- **One subject, one page**, in `start/`, `concepts/`, `guides/` or
-  `reference/`, with one row in the map, `docs/README.md`.
-- **Open with the answer.** The first two sentences must be enough for a reader
-  who stops there.
-- **A concept explains why** and copies no value. **A guide ends on a proof.**
-  **A reference is for looking up.** Print a derived view with
-  `make -s generate VIEW=<alerts|hosts|services|secrets|manifest>` rather than
-  copying it.
-- **Write for someone who has never seen the project.** Define a term at its first
-  use, or link the [glossary](../reference/glossary.md). Say who acts: "the deploy
-  writes the Secret", not "the Secret is written".
-- **One idea per sentence, one subject per paragraph.** Steps are numbered,
-  choices are tables, reasons are prose. Cut any sentence whose loss changes
-  nothing for the reader.
-- **Give the reason with the rule.** A command says what to expect from it, and a
-  warning says what breaks.
-- **A decision states what holds today.** When the tree changes, edit it in
-  place and add a line under its `## Revisions`.
-- **`make check-docs`** refuses em dashes, paragraphs over twelve lines,
-  code blocks without a pause, orphan pages and dead links.
+## How a decision is made
+
+The founder decides. Agents propose, and a second agent, of another model
+where possible, challenges the proposal with evidence before anything runs.
+Large changes follow one sequence: inventory of the live system, design,
+counter-review, rehearsal on a throwaway cluster, one window.
+
+A choice that shapes the tree becomes a [decision record](../decisions/). An
+agent writes it `Proposed`; only the founder writes `Accepted`. From then on it is
+history: it says what was decided that day and why. The current state is in the
+code and beside it.
+
+## Writing documentation
+
+**A page exists only if a reader would act wrongly without it**, and no code, schema, comment or `make` view can say it instead. When in
+doubt, delete.
+
+- **The explanation of a folder is that folder's README**, changed in the same commit as the folder. `docs/` holds only what belongs to none.
+- **No folder gets a README for symmetry.** If the code says it, there is nothing to write.
+- **Keep the why, the limits, the order of operations, and what lives outside the tree.** Print the rest:
+  `make -s generate VIEW=<alerts|hosts|services|secrets|manifest>`.
+- **Open with the answer.** The first two sentences must be enough for a reader who stops there.
+- **One idea per sentence.** Say who acts: "the deploy writes the Secret", not "the Secret is written". Define a term at its first use.
+- **Give the reason with the rule.** A guide ends on a proof, and a warning says what breaks.
+- **A decision is history.** Once accepted, it is not kept up to date: the code and the README beside it say what holds today. When the choice
+  itself changes, write a new record that supersedes it.
+
+`make check-docs` refuses dead links, orphan pages and long paragraphs. It cannot tell that a page is useless: that is the reviewer's work.
 
 ## Prove it
 

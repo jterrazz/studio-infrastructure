@@ -72,7 +72,7 @@ The namespaces and volumes that already existed were labelled once, by hand, on
   ([ADR-039](039-an-application-writes-only-what-its-own-manifest-renders.md)).
   Before, a repository could declare a route for any name in our zones.
 - How a deploy authenticates, seen from the application, is in
-  [the deploy contract](../reference/deploy-contract.md#how-a-deploy-authenticates).
+  [the deploy contract](../../src/kubernetes/policy/README.md#what-its-deploy-may-write).
 
 ## Revisions
 

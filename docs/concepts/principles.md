@@ -5,8 +5,6 @@ can operate it without relying on that person's memory.** Ten rules follow
 from that goal and from the situation below. Know them and the rest of the
 repository becomes predictable.
 
-> **The whole** · **Principles** · [Architecture](architecture.md)
-
 ## The situation
 
 - **One human.** No rotation, no second reviewer. Each notification costs the
@@ -41,20 +39,20 @@ window ([Data](data.md)).
 A value written by hand in two files will diverge. Each fact is written once
 and everything else derives it. The one deliberate repetition is consent: two
 parties sign the same flow, and neither signature can be generated from the
-other ([Sharing](sharing.md)).
+other ([where a fact goes](../guides/develop.md#where-a-fact-goes)).
 
 ### 4. One name finds everything
 
 A unit's place in the repository is also its namespace, its secrets folder,
 its dashboards folder and its data directory
-([Names](names.md)).
+([Names](../../src/kubernetes/README.md#one-name-finds-everything)).
 
 ### 5. Whoever owns a format owns its file
 
 What we define is written in one strict `manifest.yaml`. What another tool
 defines stays in that tool's format: a dashboard is Grafana's JSON, chart
 values are the upstream chart's. Nothing is translated
-([Units](units.md)).
+([a unit's folder](../../src/kubernetes/README.md#a-units-folder)).
 
 ### 6. A boundary is enforced, then proved
 
@@ -65,15 +63,14 @@ place that enforces it and one check that shows it still holds
 ### 7. A mechanism names no unit
 
 The helmfile, the charts, the prober and the alert rule for checks contain no
-list of services. Adding a unit is adding a folder ([The
-boundary](boundary.md)).
+list of services. Adding a unit is adding a folder ([Policy](../../src/kubernetes/policy/README.md)).
 
 ### 8. Nothing stays for compatibility
 
 No former format, no alias kept just in case. A transition may exist with a
 written end. The estate is small enough to move at once, in a rehearsed
 window. Names that differ on purpose are
-[listed as exceptions](names.md#the-exceptions).
+[listed as exceptions](../../src/kubernetes/README.md#the-exceptions).
 
 ### 9. A proof sits beside what it proves, and fails loudly
 
@@ -84,19 +81,7 @@ fails; it never passes empty
 ### 10. An alert is a request for action
 
 If nobody has anything to do, it is a panel, not a message
-([Alerting](alerting.md)).
-
-## How a decision is made
-
-The founder decides. Agents propose, and a second agent, of another model
-where possible, challenges the proposal with evidence before anything runs.
-Large changes follow one sequence: inventory of the live system, design,
-counter-review, rehearsal on a throwaway cluster, one window.
-
-A choice that shapes the tree becomes a [decision record](../decisions/). An
-agent writes it `Proposed`; only the founder writes `Accepted`. When it
-matters again, the record gives the reason, and the concept page gives the
-current state.
+([Alerts](../../src/kubernetes/services/telemetry/README.md#alerts)).
 
 ## How it got here
 

@@ -3,11 +3,9 @@
 How to change a hostname that clients already call, without breaking one: serve
 both names, move every client, then remove the old name.
 
-> Before: [Names](../concepts/names.md). Next: [Release](release.md).
-
 ## First, should it be renamed?
 
-[Some hosts keep an odd name on purpose](../concepts/names.md#the-exceptions). Never
+[Some hosts keep an odd name on purpose](../../src/kubernetes/README.md#the-exceptions). Never
 rename the registry, or a host compiled into a mobile build that people still use.
 
 If you control every client and can move them all at the same moment, one

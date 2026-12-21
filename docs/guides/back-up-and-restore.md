@@ -4,9 +4,6 @@ How to take a copy, prove that a night can be restored, and bring back one
 database, one volume or everything. What is copied, and why, is
 [Data](../concepts/data.md).
 
-> Next: [Upgrade a datastore](upgrade-a-datastore.md),
-> [Repave the cluster](repave-the-cluster.md).
-
 | You need to | Go to |
 | --- | --- |
 | understand an alert about a backup | [If it goes wrong](#if-it-goes-wrong) |
@@ -53,16 +50,7 @@ while it is read, fails that volume.
 `.sqlite3`, `.db`), three folders deep at most. For a new application, check that
 `index.tsv` has a line for each of its databases.
 
-### What a night leaves out
-
-| Left out | Why |
-| --- | --- |
-| Metrics, logs, traces | useful, owed to nobody. The snapshot is their only copy |
-| The registry | images are rebuilt from their repositories. In neither copy |
-| Queues and caches | rebuilt by whoever writes them |
-| Staging | holds nothing a user owns |
-
-A production volume leaves the export with `backup: none` in its manifest.
+What a night leaves out, and why, is in [Data](../concepts/data.md#what-may-be-lost).
 
 ## 1. Take a copy now
 
@@ -121,18 +109,32 @@ Rehearse on an isolated cluster if you can. In every case:
 5. **Restore**, as shown below for each kind.
 6. **Compare the counts**, then start the readers and writers again.
 
-The commands assume a strict shell, with `IDENTITY_FILE` pointing at the key, on the
-Mac and never on the node:
+Volumes are under `~/.local/share/studio-infrastructure/volumes/`, in the same tree as the
+units. Run the commands on the cluster's Mac and never on the node, in one `bash` opened at the root
+of this repository. It reads the key from Infisical into a private file, without showing it:
 
 ```bash
 set -euo pipefail; umask 077
-export IDENTITY_FILE=/path/to/the/age/key
+source tools/lib/backup-identity.sh
+export IDENTITY_FILE=$(mktemp); trap 'rm -f "$IDENTITY_FILE"' EXIT
+identity > "$IDENTITY_FILE"; test -s "$IDENTITY_FILE"
+cd ~/.local/share/studio-infrastructure/exports/<night>
+```
+
+To stop a unit, note its replicas, then scale it to zero. Do not deploy meanwhile, since a deploy starts
+it again:
+
+```bash
+kubectl get deploy -n workspace-kaneo
+kubectl scale -n workspace-kaneo deploy --all --replicas=0
 ```
 
 ### PostgreSQL
 
-The dump creates the roles and databases, so it needs an empty server. Stop the pod,
-move `pgdata/` aside, start the pod, which creates an empty one, then load:
+The dump creates the roles and databases, so it needs an empty server. With the
+unit stopped, move its `pgdata/` aside. Start the database alone
+(`kubectl scale -n workspace-kaneo deploy/kaneo-postgres --replicas=1`), which creates an
+empty one, then load:
 
 ```bash
 age -d -i "$IDENTITY_FILE" kaneo-postgres.pgdumpall.sql.gz.age | gunzip \

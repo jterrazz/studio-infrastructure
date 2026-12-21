@@ -78,7 +78,7 @@ tag.
 ## Consequences
 
 - Adding a platform service is adding its folder
-  ([Add a service](../guides/add-a-service.md)).
+  ([Add a service](../../src/kubernetes/services/README.md#add-a-service)).
 - A release's name and namespace are the identity of its live data, and both come
   from the folder. Renaming one creates a new release and orphans the volume the
   old one bound.

@@ -64,7 +64,7 @@ itself inside the cluster.
 - `dns_records` must never become a list of services. That is what put the
   hostnames in two files.
 - DNS has exactly three owners, listed in
-  [Networking](../concepts/networking.md#who-writes-each-dns-record).
+  [Networking](../../src/kubernetes/services/networking/README.md#who-writes-each-dns-record).
 
 ## Revisions
 

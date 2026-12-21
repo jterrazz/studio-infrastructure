@@ -3,10 +3,6 @@
 How to replace a secret without an outage. The founder creates and stores every value.
 An agent can do the rest without ever seeing one.
 
-> Before: [Secrets](../concepts/secrets.md). Where each one lives:
-> [the secrets reference](../reference/secrets.md) and
-> [the consoles](../reference/outside.md).
-
 ## The order that never fails
 
 1. **Create** the new value at its issuer. Keep the old one valid.
@@ -15,7 +11,14 @@ An agent can do the rest without ever seeing one.
 4. **Prove** the reader works with it.
 5. **Revoke** the old value at its issuer. Until then, nothing is rotated.
 
-If a credential leaked, revoke it first and accept the outage.
+### If it leaked
+
+1. **Revoke it at its issuer, now.** The service stops, and that is accepted.
+2. **Create and store** the new value, then make its reader take it.
+3. **End what the old one opened**: a token already issued can outlive the revocation. For an MCP client,
+   change its identity too. For CI's SSH key or a registry account, remove the old one by hand.
+4. **Look at what it was used for**, in the issuer's log, since the leak.
+5. **Remove it from where it leaked.** Git history and logs keep it: consider it public.
 
 ## 1. Rotate by kind
 
@@ -29,7 +32,7 @@ before a restart, check that the new version arrived.
 | `CLOUDFLARE_TUNNEL_TOKEN` | restart `cloudflared` in `networking-cloudflared` | public sites answer |
 | `CLOUDFLARE_RECORDS_TOKEN` | restart `external-dns` in `networking-external-dns`, then deploy the platform | a full sync without error |
 | `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | deploy the platform | the tunnel task succeeds |
-| `CLOUDFLARE_SECURITY_TOKEN` | deploy the platform | [the edge](check-the-edge.md#prove-it) |
+| `CLOUDFLARE_SECURITY_TOKEN` | deploy the platform | [the edge](../../src/kubernetes/policy/README.md#the-edge) |
 | `CLOUDFLARE_DNS01_TOKEN` | deploy the platform, then restart cert-manager | a new certificate reaches Ready |
 | Registry accounts | [two accounts overlap](#2-rotate-the-registry-accounts) | a push and a pull |
 | CI's SSH key | [the old key must be removed by hand](#3-rotate-cis-ssh-key) | the Deploy job connects |
@@ -47,7 +50,7 @@ Before you revoke a Cloudflare token, `GET /accounts/{id}/tokens/verify` must an
 | The node's Tailscale client | the admin console | store the pair in `/host`, then `make deploy` |
 | `studio-host` | Infisical, the identity's client secrets | replace it in the Mac's `.env` and in this repository's Actions secrets, then deploy |
 | OpenKnowledge's `GH_TOKEN` | GitHub, fine-grained, contents of `jterrazz/studio-knowledge` only | store it, restart, and look at its `github-sync` check |
-| Slack's bot token or webhook | the **Studio** app | [Connect alert monitors](connect-alert-monitors.md) |
+| Slack's bot token or webhook | the **Studio** app | store it, then restart `studio-alerts` for the token ([Slack](../reference/outside.md#slack)) |
 
 ## 2. Rotate the registry accounts
 

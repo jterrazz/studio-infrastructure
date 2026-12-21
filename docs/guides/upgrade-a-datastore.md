@@ -4,8 +4,6 @@ How to move a PostgreSQL to a new major version without losing a row: dump, star
 empty server of the new version, load, compare every count. The old data stays aside as
 the way back.
 
-> Before: [Back up and restore](back-up-and-restore.md). Next: [Release](release.md).
-
 This is for a **major** version of PostgreSQL only. A minor version is an ordinary image
 change. ClickHouse and Redis upgrade in place, within the limits of
 [ADR-019](../decisions/019-openpanel-datastores-run-supported-versions.md).

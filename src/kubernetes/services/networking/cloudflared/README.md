@@ -106,7 +106,7 @@ kubectl logs -n networking-cloudflared deploy/cloudflared --tail=30 | grep -E 'R
 ## Alerts
 
 This check counts in the
-[public verdict](../../../../../docs/concepts/health.md#the-public-verdict), with
+[public verdict](../../telemetry/README.md#the-public-verdict), with
 the critical checks of the applications.
 
 ### tunnel-connected

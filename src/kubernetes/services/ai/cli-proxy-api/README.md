@@ -15,7 +15,7 @@ would need its own key, its own bill and its own rotation.
 With it, an application writes `consumes: [cli-proxy-api]` and receives
 `OPENAI_BASE_URL` and `OPENAI_API_KEY`, the two variables its SDK already reads.
 The key is a public placeholder; the real login stays here. The concept is
-[Gateways](../../../../../docs/concepts/gateways.md#the-model-door).
+[Gateways](../README.md#the-model-door).
 
 It runs the image published by
 [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI), unmodified, so it is

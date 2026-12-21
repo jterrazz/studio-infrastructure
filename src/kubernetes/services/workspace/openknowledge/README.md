@@ -72,7 +72,7 @@ roll back:
 - **`/mcp` has no password at the front door**, so it is left off the tailnet
   route (`except: [/mcp]`). That exclusion is necessary: a network policy filters
   ports, not paths. The gateway checks each client's identity
-  ([Gateways](../../../../../docs/concepts/gateways.md#the-tool-door)).
+  ([Gateways](../../ai/README.md#the-tool-door)).
 - **The server may reach any internet address.** It needs GitHub, and the network
   policy does not filter by domain.
 

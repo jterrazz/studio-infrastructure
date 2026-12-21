@@ -28,25 +28,23 @@ it.
 
 ## Where to read
 
+The explanation of a folder is that folder's README. `docs/` holds what crosses them.
+
 | Need | Read |
 | --- | --- |
-| The map of the manual | `docs/README.md` |
 | How it fits together | `docs/concepts/architecture.md` |
-| What a unit is | `docs/concepts/units.md` |
-| How things are named | `docs/concepts/names.md` |
-| Who may talk to whom | `docs/concepts/connections.md` |
-| Models and MCP tools | `docs/concepts/gateways.md` |
-| What an application owes | `docs/reference/deploy-contract.md` |
-| Every `manifest.yaml` key | `docs/reference/manifest.md` |
-| Add a service or an application | `docs/guides/add-a-service.md`, `docs/guides/add-an-application.md` |
-| Add a check, an alert or an MCP server | `docs/guides/add-a-check.md`, `docs/guides/add-an-alert.md`, `docs/guides/expose-an-mcp.md` |
-| What an edit owes before a commit | `docs/guides/develop.md` |
-| What proves a change | `docs/guides/test.md` |
-| Something is broken | `docs/guides/respond-to-an-alert.md`, `docs/guides/operate.md` |
-| Where a secret lives | `docs/reference/secrets.md` |
-| Back up, restore, rotate, upgrade, rebuild | `docs/README.md` lists the guides |
+| What a unit is, and how things are named | `src/kubernetes/README.md` |
+| Every `manifest.yaml` key, and who may talk to whom | `src/kubernetes/charts/manifest/README.md` |
+| Add a service | `src/kubernetes/services/README.md` |
+| Put an application on the platform, its image included | `docs/guides/add-an-application.md` |
+| What the platform grants an application | `src/kubernetes/policy/README.md` |
+| Models and MCP tools | `src/kubernetes/services/ai/README.md` |
+| Health, alerts, dashboards | `src/kubernetes/services/telemetry/README.md`, `docs/guides/add-an-alert.md`, the `studio-grafana` skill |
+| What an edit owes before a commit, and what proves it | `docs/guides/develop.md`, `docs/guides/test.md` |
+| Something is broken | `docs/guides/operate.md` |
+| Where a secret lives | `docs/concepts/security.md` |
+| Back up, restore, rotate, upgrade, rebuild | `docs/README.md` lists the procedures |
 | Why a choice was made | `docs/decisions/` |
-| Dashboards and alert rules | the `studio-grafana` skill |
 
 ## Commands
 

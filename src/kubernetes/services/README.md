@@ -1,34 +1,39 @@
-# Adding a service
+# The tools
 
-How to bring a third-party tool onto the cluster: one folder with one manifest,
-deployed when the pull request merges. The founder's own code follows
-[another guide](add-an-application.md).
+Other people's software, chosen because one person can run it. Each tool has a folder, filed under
+what it brings to the cluster: its **capability**. The tool's own README says why it is here, what it
+costs and what to do when it alerts.
 
-> Before: [Units](../concepts/units.md). Next: [Add a check](add-a-check.md),
-> [Add an alert](add-an-alert.md).
+## What each brings
 
-Copy an existing neighbour rather than starting from nothing. Every key is in
-[the manifest reference](../reference/manifest.md).
+| Capability | Brings | Tools |
+| --- | --- | --- |
+| [`networking`](networking/README.md) | the two ways in, DNS, certificates | [traefik](networking/traefik/README.md), [cloudflared](networking/cloudflared/README.md), [external-dns](networking/external-dns/README.md), [cert-manager](networking/cert-manager/README.md) |
+| [`telemetry`](telemetry/README.md) | metrics, logs, traces, health, alerts | [grafana](telemetry/grafana/README.md), [victoria-metrics](telemetry/victoria-metrics/README.md), [victoria-logs](telemetry/victoria-logs/README.md), [victoria-traces](telemetry/victoria-traces/README.md), [otel-collector](telemetry/otel-collector/README.md), [kube-state-metrics](telemetry/kube-state-metrics/README.md), [health](telemetry/health/README.md) |
+| [`ai`](ai/README.md) | the doors to models and tools, the agents' control plane | [cli-proxy-api](ai/cli-proxy-api/README.md), [agentgateway](ai/agentgateway/README.md), [paperclip](ai/paperclip/README.md) |
+| `workspace` | where the founder and AI agents plan and write | [kaneo](workspace/kaneo/README.md), [openknowledge](workspace/openknowledge/README.md) |
+| `analytics` | product analytics for the public sites | [openpanel](analytics/openpanel/README.md) |
+| `secrets` | each unit's secrets, from Infisical | [infisical](secrets/infisical/README.md) |
+| `registry` | images, and the published chart | [zot](registry/zot/README.md) |
+| `agents` | the two readers of the machine itself. Not AI agents | [node-exporter](agents/node-exporter/README.md), [node-logs](agents/node-logs/README.md) |
 
-```mermaid
-flowchart LR
-  F["services/&lt;capability&gt;/&lt;service&gt;/<br/>manifest.yaml"] --> C["The manifest chart"]
-  C --> W["Workloads, volumes, Secret"]
-  C --> N["Routes, network policies"]
-  C --> R["Record: identity, flows, checks"]
-```
+A capability is not a layer: none is installed before another. For
+workloads, volumes and hosts, run `make -s generate VIEW=services`.
 
-No list of services exists. The folder alone gives the release, the namespace,
-the secrets path and the Grafana folder. Only two facts are written elsewhere,
-because the platform decides them: a budget or privilege beyond the default
-(step 1), and what a private route answers to a stranger (step 5).
+## Add a service
 
-## 1. Choose its place
+Copy a neighbour rather than starting from nothing. The founder's own code follows
+[another guide](../../../docs/guides/add-an-application.md). The folder alone gives the release, the
+namespace, the secrets path and the Grafana folder. Written elsewhere: a budget or privilege beyond the
+default (step 1), its volume's directory in `src/kubernetes/charts/manifest/tests/storage_test.yaml`, what a private route
+answers to a stranger (step 5), and the chart's version (step 6).
+
+### 1. Choose its place
 
 Create `src/kubernetes/services/<capability>/<service>/`.
 
 - **The capability** is what the tool brings. Prefer
-  [an existing one](../concepts/architecture.md#what-runs).
+  [an existing one](#what-each-brings).
 - **The service** takes the software's name, never its role: `grafana`, not
   `dashboards`.
 
@@ -41,7 +46,7 @@ The namespace becomes `<capability>-<service>`. Add a line to
 
 Justify that line in the pull request. It is a grant.
 
-## 2. Fill the folder
+### 2. Fill the folder
 
 ```text
 <service>/
@@ -55,7 +60,7 @@ Justify that line in the pull request. It is a grant.
 The README is required. Its `## Alerts` section is the runbook, and
 `make check` fails without it.
 
-## 3. Say how it runs
+### 3. Say how it runs
 
 | The tool ships | Write | Example |
 | --- | --- | --- |
@@ -66,13 +71,13 @@ The README is required. Its `## Alerts` section is the runbook, and
 - **Pin an image by tag and digest**: `name:tag@sha256:...`, the digest of the
   multi-architecture index.
 - **Write only what differs from the upstream default**
-  ([Develop](develop.md#editing-config)).
+  ([Develop](../../../docs/guides/develop.md#editing-config)).
 - **A workload runs as uid 1000 with no privilege.** If the image cannot, add a
   `securityContext` with a comment that says why.
 - **A chart that defines resource types other units use** needs `crds: true`. It
   is then installed first.
 
-## 4. Declare its data
+### 4. Declare its data
 
 ```yaml
 storage:
@@ -99,24 +104,26 @@ storage:
    exported each night. Write
    `backup: none` only for what can be rebuilt, such as a cache.
 
-## 5. Declare its secrets, flows and health
+### 5. Declare its secrets, flows and health
 
 - **Secrets**: list the keys each workload reads. The founder creates them in
   Infisical, under `/services/<capability>/<service>`.
 - **Flows**: `exposes` says who may reach it, `consumes` what it uses. Both ends
-  must agree ([Connections](../concepts/connections.md)).
+  must agree ([Connections](../charts/manifest/README.md#connections)).
 - **A private host**: `host: <service>.internal.jterrazz.com`, `to: [tailnet]`.
   Then add its line to `src/kubernetes/policy/private-routes.yaml`: what it
-  answers to someone without access. The live tests fail while the file and the
+  answers to someone without access, such as
+  `workspace-kaneo/kaneo-web: [GET, /api/workspace, 401]`. The live tests fail while the file and the
   routes differ, so update it as well when a route is renamed or removed.
-- **A public host in a new zone** needs [two more steps](develop.md#network).
+- **A public host in a new zone** needs [two more steps](../../../docs/guides/develop.md#network).
 - **Health**: `probes` for Kubernetes, `checks` for the prober. An internal tool's
-  check is a `warning` ([Add a check](add-a-check.md)).
+  check is a `warning` ([Add an alert](../../../docs/guides/add-an-alert.md#declare-a-check)). The free
+  check of a route or MCP endpoint needs its README entry too, named after the connection.
 
-## 6. Raise the chart's version
+### 6. Raise the chart's version
 
 The chart carries the catalog of services, so a new service is a new chart
-version. Raise it as described in [Develop](develop.md#before-you-commit), then:
+version. Raise it as described in [Develop](../../../docs/guides/develop.md#before-you-commit), then:
 
 ```bash
 make generate    # refresh the catalog
@@ -126,16 +133,16 @@ make diff        # must show this service, and nothing else
 
 Read a snapshot's difference before you accept it with `helm unittest -u`.
 
-## Prove it
+### Prove it
 
-Merge, follow the deploy ([Release](release.md)), then check that:
+Merge, follow the deploy ([Release](../../../docs/guides/release.md)), then check that:
 
 - `kubectl get records -n <capability>-<service>` shows its Record;
 - `kubectl get infisicalsecret -n <capability>-<service>` is `Ready`;
 - Studio OS shows the unit with its checks green;
 - `make test VANTAGE=auto` passes, its routes included.
 
-## If it goes wrong
+### If it goes wrong
 
 | Symptom | Cause | Gesture |
 | --- | --- | --- |

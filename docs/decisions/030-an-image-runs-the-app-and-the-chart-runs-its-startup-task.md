@@ -30,7 +30,7 @@ task, before the application and in the same image.
    resources. The list becomes the container's `command`, so no shell is involved.
    Empty, the default, renders nothing. An environment's list replaces the base
    one.
-2. **The image follows [the Dockerfile standard](../reference/dockerfile.md)**:
+2. **The image follows [the Dockerfile standard](../guides/add-an-application.md#the-image)**:
    three stages, a distroless runtime, `USER 1000:1000`, an exec-form
    `ENTRYPOINT`, an allowlist `.dockerignore` and no `HEALTHCHECK`.
 

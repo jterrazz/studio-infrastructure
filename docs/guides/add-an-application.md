@@ -2,11 +2,7 @@
 
 How to put the founder's own code on the cluster. The application stays in its
 own repository and deploys itself; this repository only grants it a place. For a
-third-party tool, [add a service](add-a-service.md) instead.
-
-> Before: [The boundary](../concepts/boundary.md). Next:
-> [Add a check](add-a-check.md). Exact terms:
-> [the deploy contract](../reference/deploy-contract.md).
+third-party tool, [add a service](../../src/kubernetes/services/README.md#add-a-service) instead.
 
 ```mermaid
 sequenceDiagram
@@ -28,33 +24,22 @@ sequenceDiagram
    `signews-api`. The name becomes its image, namespace, volume and secrets
    folder.
 2. **Build an image that only starts the application**
-   ([Dockerfile](../reference/dockerfile.md)). A migration is declared in the
+   ([the rules](#the-image)). A migration is declared in the
    manifest as `migrate`, not run by the image.
-3. **Write `.infrastructure/manifest.yaml`:**
-
-   ```yaml
-   apiVersion: studio.jterrazz.com/v2
-   kind: Application
-   identity: { name: my-app, title: My app, description: Serves the public site. }
-   runtime:
-     my-app: { port: 3000, resources: { cpu: 50m, memory: 256Mi } }
-
-   health:
-     probes: { my-app: { ready: /health } }
-   environments:
-     prod:
-       deploy: release
-       connections:
-         exposes: [{ name: web, kind: http, host: my-app.jterrazz.com, to: [internet] }]
-   ```
+3. **Write `.infrastructure/manifest.yaml`**, starting from
+   [the complete example](../../README.md#the-one-file).
 
    The workload has the application's name, so CI knows where to put the image it
    built. `deploy: push` ships on every push to `main`, `deploy: release` on a
    `v*` tag.
-4. **Add a deploy workflow** that calls the shared one of
-   [studio-actions](https://github.com/jterrazz/studio-actions), with
-   `permissions: { contents: read, id-token: write }` and no secret.
-5. **Write a README with an `## Alerts` section**: the runbook its checks link
+4. **Add `.github/workflows/deploy.yaml`, under that exact name.** The API server refuses
+   any other caller. It calls the shared `deploy.yaml` of
+   [studio-actions](https://github.com/jterrazz/studio-actions) at a full commit, with
+   `permissions: { contents: read, id-token: write }`, the application's name as
+   `image-name`, and no secret.
+5. **Provide `make build`, `make lint` and `make test`**, whatever the language. The
+   pipeline runs them.
+6. **Write a README with an `## Alerts` section**: the runbook its checks link
    to. Dashboards and rules, if any, go in `.infrastructure/telemetry/`.
 
 ## 2. In this repository
@@ -71,21 +56,16 @@ applications:
         tunnel: [my-app.jterrazz.com]
 ```
 
-| Key | Grants |
-| --- | --- |
-| `instances` | a namespace per environment, and when each ships. It matches `deploy:` |
-| `routes` | the hosts it may answer for: `tunnel` for the internet, `websecure` for the tailnet |
-| `quota` | more memory or volumes than the default |
-| `grants` | a special right: `records` lists every Record, `checked-units` reaches the units to check, `gateway-mcp` mounts a one-hour credential for the MCP gateway |
-| `repository` | the repository that deploys it, only when the names differ |
+`instances` must match `deploy:` in the manifest. More memory, or a special right, is another line:
+[what an application can be granted](../../src/kubernetes/policy/README.md#what-an-application-can-be-granted).
 
 Two cases need more:
 
 - **A private host** also needs a line in
   `src/kubernetes/policy/private-routes.yaml`: what it answers to someone without
   access.
-- **A service it calls** must name it in its own `to`. Contracts open to all
-  applications, such as `telemetry`, already do. Otherwise add the name, publish a
+- **A service it calls** must name it in its own `to`. Only `telemetry` is open to
+  every application. For any other, `cli-proxy-api` included, add the name, publish a
   new chart version, then move the application's pin to it.
 
 Merge and deploy this first. Never copy the application's manifest here.
@@ -94,10 +74,11 @@ Merge and deploy this first. Never copy the application's manifest here.
 
 - **Infisical**: create `/applications/<app>` in `studio-infrastructure`, in each
   environment, with the keys the manifest lists.
-- **GitHub**: create an environment that deploys only from `main` or a `v*` tag.
+- **GitHub**: create one environment per environment of the manifest, under the same name
+  (`prod`), that deploys only from `main` or a `v*` tag.
   Without that rule, any branch could join the private network.
 - **Better Stack**: add a monitor if the application is public
-  ([Connect alert monitors](connect-alert-monitors.md)).
+  ([Better Stack](../reference/outside.md#better-stack)).
 
 ## 4. Its data, if any
 
@@ -126,6 +107,17 @@ Ship it the way its manifest says: a push to `main`, or a `v*` tag. The pipeline
 renders the manifest, builds the image, signs a
 statement of its digest, then installs it.
 
+## What the application gets
+
+- **A namespace per environment**, created by the platform before the first release.
+- **Addresses, without writing them.** `consumes: [telemetry]` or `[cli-proxy-api]` injects the
+  address. Every service but telemetry must also name the application in its `to`
+  ([Connections](../../src/kubernetes/charts/manifest/README.md#connections)).
+- **Checks, a dashboard entry and alerts** from what its manifest declares
+  ([Health](../../src/kubernetes/services/telemetry/README.md#health)).
+- **A nightly export of its production data**, unless it declines it ([Data](../concepts/data.md)).
+- **Early refusals.** Its own CI renders its manifest with the same chart before it builds anything.
+
 ## Prove it
 
 - The Deploy run is green.
@@ -144,3 +136,90 @@ statement of its digest, then installs it.
 | The pod waits for its volume | the directory does not exist | step 4 |
 | `InfisicalSecret` is not `Ready` | the folder is missing in that environment | the founder creates it. Staging and prod are separate |
 | CI cannot join the tailnet | the branch or tag is not admitted | deploy from `main` or a `v*` tag |
+| The chart is refused for its digest | the pinned version and digest do not match | correct the pin. A published version never changes |
+| A renamed application finds no data | the new name is a second application | move its data first, then remove the old one |
+
+## The image
+
+The image starts the
+application and does nothing else: the chart runs the rest, as uid 1000, with the probes, the
+volumes and the migration the manifest declares
+([ADR-030](../decisions/030-an-image-runs-the-app-and-the-chart-runs-its-startup-task.md)).
+
+| Rule | Why |
+| --- | --- |
+| **Three stages**: production dependencies, build, runtime | the final image holds no compiler and no development tool, so there is less to attack and to scan |
+| **A distroless runtime** | no shell and no package manager. It has glibc, which prebuilt native modules expect |
+| **`USER 1000:1000`**, as numbers | the identity the cluster runs it as, in a form Kubernetes can verify |
+| **`ENTRYPOINT` in exec form**, without a shell or `npm start` | the application receives the stop signal itself. A wrapper swallows it, and the pod is killed after its delay. The application must handle `SIGTERM` |
+| **No startup task** | a migration is `migrate:` in the manifest. If it fails, the new version waits, and the application does not crash in a loop |
+| **An allow-list `.dockerignore`**: `*`, then `!` each input | no `.env`, `.git` or credential can slip into the image |
+| **No `HEALTHCHECK`** | Kubernetes ignores it. The manifest declares the probes |
+
+Runtime images: `oven/bun:<minor>-distroless`,
+`gcr.io/distroless/nodejs<major>-debian13:nonroot`, or
+`gcr.io/distroless/base-nossl-debian13:nonroot` for a binary. Build on the same Debian release, so
+that a native module built there loads.
+
+The OCI labels, the SBOM and the provenance are the build action's
+(`studio-actions`), not the Dockerfile's.
+
+### A template
+
+A Bun app on a single `package.json`; a workspace member copies the workspace
+manifests and installs with `--filter <member>`.
+
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM oven/bun:1.4 AS deps
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --production --ignore-scripts
+
+FROM oven/bun:1.4 AS build
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+COPY . .
+RUN bun run build
+
+FROM oven/bun:1.4-distroless AS runtime
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+USER 1000:1000
+ENV NODE_ENV=production PORT=3000
+EXPOSE 3000
+ENTRYPOINT ["/usr/local/bin/bun", "dist/index.js"]
+```
+
+```gitignore
+*
+!package.json
+!bun.lock
+!tsconfig.json
+!src/
+```
+
+```yaml
+# .infrastructure/manifest.yaml: the migration, as an argv
+runtime:
+  example-api:
+    migrate: ["/usr/local/bin/bun", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+```
+
+On Node, the runtime is `gcr.io/distroless/nodejs24-debian13:nonroot`, the
+build stages `node:24-trixie-slim`, and the entrypoint starts with
+`/nodejs/bin/node`.
+
+### Traps
+
+- **Native libraries.** Distroless carries glibc and little else. A prebuilt
+  engine that links more (Prisma 6's engines link OpenSSL, libgcc_s, zlib,
+  zstd) gets those libraries copied from a build stage of the same Debian
+  release; `ldd` in that stage names them.
+- **Writable paths.** The image's files belong to root unless copied with
+  `--chown=1000:1000`. A process that writes beside its binary needs that
+  directory owned by 1000; data belongs on the chart's `storage:` volume.
+- **A tool that downloads on first run** (Prisma's engines) is run once in the
+  build, or it tries to write into a `node_modules` it does not own.

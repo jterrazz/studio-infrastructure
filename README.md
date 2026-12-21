@@ -1,13 +1,34 @@
 # studio-infrastructure
 
-The whole infrastructure of a one-person studio, on one Mac mini. A single
-k3s cluster runs three public products, the tools the founder and their AI
-agents work in, and the telemetry that watches it all.
+**Write one file, get a production.** An application says what it is in one
+`manifest.yaml`. It gets its address, its DNS record, its secrets, a closed network, a
+nightly backup, health checks and alerts.
 
-It is built for one goal: **one person can understand it, and agents can operate
-it without relying on that person's memory.** One kind of file describes everything
-that runs. What surrounds it is derived from that file. Every rule a machine can
-check is checked by one.
+This repository is everything a one-person studio runs, on one Mac mini: its public
+products, the tools the founder and their AI agents work in, and what watches over them.
+It is built so that **one person can understand it, and agents can operate it without
+relying on that person's memory.**
+
+## What it gives
+
+- **Ship without asking.** Each application deploys itself from its own repository. The
+  platform only grants it a place and a hostname.
+- **Nothing is open by default.** The machine has no port on the internet. Two units talk
+  only if [both say so](src/kubernetes/charts/manifest/README.md#why-two-signatures).
+- **Data outlives everything else.** It stays on the Mac when the cluster is destroyed and
+  rebuilt. Every night is exported, encrypted, and proved by a weekly restore.
+- **One message when something needs you.** Each unit says what healthy means. One prober
+  checks it every minute, and an alert asks for an action or does not exist.
+- **Agents that work safely.** They reach models and tools through two doors that hold the
+  credentials and decide who may call what.
+- **A platform that rebuilds from this repository.** Applications are then replayed from a
+  recorded list. What lives in vendors' accounts is [written down](docs/reference/outside.md).
+
+**What it does not give: a second machine.** When the Mac stops, everything stops, and the
+backups share its disk. That is a choice: a few minutes of outage are acceptable, a lost
+row is not ([Principles](docs/concepts/principles.md)).
+
+## How it looks
 
 ```mermaid
 flowchart LR
@@ -17,7 +38,7 @@ flowchart LR
   subgraph mac["One Mac mini"]
     subgraph k3s["k3s, in a Linux VM"]
       door["Traefik"]
-      door --> services["Services<br/>third-party tools"]
+      door --> services["Services<br/>other people's tools"]
       door --> apps["Applications<br/>the founder's code"]
     end
     data[("Data on the Mac's disk")]
@@ -29,20 +50,9 @@ flowchart LR
   apps --- data
 ```
 
-## How it works, in five questions
+## The one file
 
-| Question | Answer | Read |
-| --- | --- | --- |
-| **Run**: what runs, and where? | One virtual machine. Everything on it is a *unit*: one folder, one `manifest.yaml` | [Units](docs/concepts/units.md) |
-| **Reach**: who can talk to what? | No port is open to the internet. A flow exists only when both ends declare it | [Networking](docs/concepts/networking.md) |
-| **Protect**: what must never leak or be lost? | Each unit reads its own secrets. Data outlives the cluster and is exported every night | [Security](docs/concepts/security.md) |
-| **Change**: how does a change reach production? | Two roads: this repository deploys the platform, each application deploys itself | [Delivery](docs/concepts/delivery.md) |
-| **Observe**: how do we know it works? | Each unit declares what healthy means. One prober checks, and an alert asks for an action | [Health](docs/concepts/health.md) |
-
-## What a unit looks like
-
-This is a complete application. Its `.infrastructure/manifest.yaml` is all it
-writes to run here:
+This is a complete application:
 
 ```yaml
 apiVersion: studio.jterrazz.com/v2
@@ -61,9 +71,22 @@ environments:
       exposes: [{ name: web, kind: http, host: my-app.jterrazz.com, to: [internet] }]
 ```
 
-The namespace, route, DNS record, network policies, probes and alert follow
-from it. The platform only has to
-[grant the hostname](docs/guides/add-an-application.md#2-in-this-repository).
+One chart turns it into everything the cluster needs. The founder's code and a vendor's
+database tool are described by the same file.
+
+## The repository
+
+| Folder | What it is for |
+| --- | --- |
+| [`src/ansible/`](src/ansible/README.md) | **the machine**: from a bare Mac to a running cluster |
+| [`src/kubernetes/`](src/kubernetes/README.md) | **what runs on it**: how a folder becomes a running unit |
+| [`src/kubernetes/charts/manifest/`](src/kubernetes/charts/manifest/README.md) | the contract: every key of the file, and what it produces |
+| [`src/kubernetes/policy/`](src/kubernetes/policy/README.md) | who may do what |
+| [`src/kubernetes/host/`](src/kubernetes/host/README.md) | what belongs to no single tool: disks, backups, public errors |
+| [`src/kubernetes/services/`](src/kubernetes/services/README.md) | the tools, and what each brings |
+| `specs/` | the questions asked of the live platform after every deploy ([Test](docs/guides/test.md)) |
+| `tools/` | the scripts behind `make`; `make help` lists them |
+| [`docs/`](docs/README.md) | what crosses every folder: principles, security, data, procedures, decisions |
 
 ## Use it
 
@@ -74,16 +97,12 @@ make test VANTAGE=auto    # question the live platform
 make help                 # everything else
 ```
 
-Merging a change that touches the platform deploys it. `make deploy` builds the
-machine itself, from the cluster Mac only ([Release](docs/guides/release.md)).
+Merging a change that touches the platform deploys it.
 
-## Where to go next
-
-| You want to | Start with |
+| You want to | Go to |
 | --- | --- |
-| discover the project | [A tour of the estate](docs/start/tour.md), twenty minutes, nothing to install |
-| understand why it is built this way | [Principles](docs/concepts/principles.md), then [Architecture](docs/concepts/architecture.md) |
+| understand how it all fits | [Architecture](docs/concepts/architecture.md) |
 | put an application on it | [Add an application](docs/guides/add-an-application.md) |
-| change the platform | [Your first change](docs/start/first-change.md) |
-| fix something | [Respond to an alert](docs/guides/respond-to-an-alert.md) |
-| find anything else | [The manual](docs/README.md) |
+| add a tool | [Services](src/kubernetes/services/README.md#add-a-service) |
+| change the platform | [Develop](docs/guides/develop.md) |
+| fix something, now | [Operate](docs/guides/operate.md) |

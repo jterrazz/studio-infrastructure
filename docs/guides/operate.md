@@ -1,13 +1,103 @@
 # Operating
 
-What to type when the cluster is broken or surprising: how to reach it, which
-symptom points at which cause, and the few objects that need a gesture by hand.
+What to do when an alert arrives, or when something is broken and nothing said so. Start here, whatever
+the message.
 
-> An alert named the problem? Start with its runbook, through
-> [Respond to an alert](respond-to-an-alert.md). This page owns what belongs to
-> no single unit: access, the node, DNS, Helm, the registry, the CI runners.
+## An alert arrived
 
-## 1. Reach the cluster
+**If the message has a runbook link, open it.** It gives the first gesture and what
+proves recovery. Note when the failure began and the last known success.
+
+Otherwise, find the alert by its name with `make -s generate VIEW=alerts`. If it is not there, who sent the message tells where to look.
+
+```mermaid
+flowchart TD
+  N["A message"] --> W{"Who sent it?"}
+  W -->|"Better Stack"| E{"Which one?"}
+  E -->|"several sites"| M["Everything public<br/>fails"]
+  E -->|"one site"| U1["One unit<br/>fails"]
+  E -->|"a heartbeat"| H["A heartbeat<br/>was missed"]
+
+  W -->|"Studio, for a unit"| U2["One unit<br/>fails"]
+  W -->|"Studio, DatasourceError<br/>or DatasourceNoData"| D["The telemetry<br/>fails"]
+  W -->|"a workflow"| C["A workflow<br/>failed"]
+```
+
+Trust the layer that saw the failure. A green result elsewhere does not cancel it.
+
+### Everything public fails
+
+Work from the outside in. Ask `https://health.jterrazz.com/healthz`:
+
+| Answer | Look at |
+| --- | --- |
+| nothing, or a Cloudflare error | the Mac, then the virtual machine, then the tunnel |
+| `503` without a timestamp, or `stale` | the prober |
+| `503`, `failing` | one unit |
+| `200` | the path of that site alone: DNS, route, certificate |
+
+The commands are [below](#match-the-symptom).
+
+### One unit fails
+
+1. **Read its entry** in the unit's README, under Alerts.
+2. **Open the unit in Studio OS.** The failing `service` check is the symptom. A
+   failing `detail` check is often the cause.
+3. **Check that the result is fresh.** A check that vanished after a prober restart
+   is not a healthy one.
+4. **Call the unit yourself**, from inside the cluster, before you change anything.
+
+### The telemetry itself fails
+
+- **`DatasourceError`**: a query failed. Check that VictoriaMetrics or VictoriaLogs
+  answers and that Grafana reaches it, then look at the rule.
+- **`DatasourceNoData`**: a measure disappeared. Look at what produces it.
+- **Rules did not follow a deploy**: compare the rules in Grafana with the files.
+  Give the sidecar time to load them before you clean up anything.
+
+### A workflow failed
+
+Open the linked run and read the first failed job. A run that was skipped or
+cancelled also matters if you expected a release.
+
+If the Deploy job had passed before the failure, look at the live platform before you
+rerun. Nothing is rolled back automatically.
+
+### A heartbeat was missed
+
+| Heartbeat | Expects | Look at, in order |
+| --- | --- | --- |
+| **Alerting** | a sign every 5 minutes, with 15 of grace | the prober, Grafana's rules, `studio-alerts`, the cluster's DNS, the bot's access to both Slack channels |
+| **Infrastructure** | a sign every day, with 2 hours of grace | the last scheduled **Watch** run and its three jobs. Check that it ran at all |
+
+While **Alerting** was silent, other messages may have been lost. Read the checks in
+Studio OS as well.
+
+A manual run of Watch resets **Infrastructure** only with `renew_heartbeat`. Use it
+to replace a missed run, not to hide one.
+
+### Silence only with an end
+
+For planned work, create one silence in Grafana with:
+
+- an end time;
+- the narrowest filter that covers the work;
+- the pull request's link as its comment.
+
+There are no quiet hours. A silence without an end outlives its reason.
+
+### Confirm recovery
+
+Confirm recovery where the failure was seen:
+
+- the Slack message turned green, with a reply in its thread;
+- the check is green in Studio OS, with a fresh date;
+- or Better Stack sent its recovery.
+
+A green pipeline does not prove a publication: look at the newest public item. Then
+record the impact, the fix and the evidence, without any credential.
+
+## Reach the cluster
 
 From the cluster's Mac, this always works. It needs neither the tailnet nor a
 kubeconfig.
@@ -23,7 +113,7 @@ set to a client file of your own, on this Mac too, and the helm-diff plugin. The
 `orb` SSH alias is defined in `~/.orbstack/ssh/config`, which the inventory
 names explicitly.
 
-## 2. Take the three readings
+## Take the three readings
 
 What the cluster says of itself, what a client sees, what a deploy would
 change.
@@ -36,7 +126,7 @@ make diff-live                                    # what the next platform deplo
 ./tools/deliver/helmfile.sh diff -l name=grafana   # one release
 ```
 
-## 3. Match the symptom
+## Match the symptom
 
 | Symptom | Likely cause | First gesture |
 | --- | --- | --- |
@@ -46,6 +136,7 @@ make diff-live                                    # what the next platform deplo
 | A public host answers 404 from Cloudflare's tunnel | the route left its manifest, the record stayed | [remove the record](#remove-a-public-route) |
 | Certificates not Ready after k3s churn | cert-manager's webhook and cainjector lost the API | restart all three deployments (below) |
 | The tunnel is down | cloudflared lost its edge connections | `kubectl logs -n networking-cloudflared deploy/cloudflared --tail=30` and look for `Registered` |
+| One unit times out calling another | the flow lacks a signature, or the caller pins an older chart | compare `to` and `consumes` ([Connections](../../src/kubernetes/charts/manifest/README.md#connections)) |
 | Fleet-wide `ImagePullBackOff` | the node no longer resolves the registry to a `100.x` address | `getent hosts registry.internal.jterrazz.com ; tailscale status` on the node |
 | One pod of an old environment cannot pull | its digest was collected 24 h after its tag moved | redeploy the application ([garbage collection](#registry-garbage-collection)) |
 | Pods get `EAI_AGAIN`, the node resolves fine | an upstream resolver refuses the cluster | [DNS on the node](#dns-on-the-node) |
@@ -194,8 +285,7 @@ public host goes away, delete its two records in Cloudflare:
 
 ## CI runners
 
-Private repositories run their jobs in virtual machines on the agents' Mac
-([how it works](../reference/ci-runners.md)). Sign in there as the account that owns the
+Private repositories run their jobs in virtual machines on the agents' Mac. Sign in there as the account that owns the
 service. It starts at login, so after a reboot someone must log in.
 
 **First, let the work continue.** In the blocked repository, set the Actions variable
@@ -226,9 +316,12 @@ launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.jterrazz.studio-ci
 Expect `PROVISIONED`, `READY`, then `TESTED`. Set `STUDIO_RUNNER` back to `studio-vm`, only in a private
 repository the runner knows, and check that the next job has its own runner, and that the log shows its disk removed.
 
+How a job gets its machine, the monthly allowance and the exporter are in
+[the host's README](../../src/kubernetes/host/README.md#ci-runners).
+
 ## Prove it
 
-The cluster is back when the three readings of step 2 are quiet and the
+The cluster is back when [the three readings](#take-the-three-readings) are quiet and the
 public verdict agrees:
 
 ```bash
@@ -245,4 +338,4 @@ curl -s -o /dev/null -w '%{http_code}\n' https://health.jterrazz.com/healthz   #
 | The VM itself must be rebuilt | [Repave the cluster](repave-the-cluster.md) |
 | A credential leaked or expired | [Rotate a credential](rotate-a-credential.md) |
 | A deploy must be rolled back | [Release](release.md#if-it-goes-wrong) |
-| An alert is firing | [Respond to an alert](respond-to-an-alert.md) |
+| An alert is firing | [Respond to an alert](#an-alert-arrived) |

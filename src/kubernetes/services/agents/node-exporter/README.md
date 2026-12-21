@@ -62,7 +62,7 @@ It runs on the node's own network and reads the node's files. The scripts write 
 
 - **The `node_backup` role** creates the textfile directory, and its scripts write there.
 - **The address comes from OrbStack.** Check the target if the
-  [host changes](../../../../../docs/concepts/node.md#what-was-rejected).
+  [host changes](../../../../ansible/README.md#what-this-position-costs).
 
 ## Alerts
 

@@ -111,7 +111,7 @@ diagnosis.
 - **The prober remembers critical identities only while it runs.** Verify coverage
   after a restart and after changing a Record.
 
-[Alerting](../concepts/alerting.md) also covers independent rules, external
+[Alerting](../../src/kubernetes/services/telemetry/README.md#alerts) also covers independent rules, external
 monitors and the limits of a heartbeat.
 
 ## Revisions

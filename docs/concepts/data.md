@@ -4,9 +4,6 @@ Data is the one thing this infrastructure may never lose. A release can be
 down for minutes and a graph can lose its history. A row of a product's
 database cannot disappear.
 
-> **Protect** · [Security](security.md) · [Secrets](secrets.md) · **Data** ·
-> next: [Delivery](delivery.md)
-
 ## Where the bytes are
 
 ```mermaid
@@ -59,7 +56,7 @@ flowchart LR
 
 The export finds the volumes by itself: a new one is saved without being
 registered. All copies are encrypted, and the node cannot read them back
-([Secrets](secrets.md#the-one-that-cannot-be-replaced)). A failed night, a
+([Security](security.md#the-one-that-cannot-be-replaced)). A failed night, a
 missed one and a proof older than eight days each raise an alert.
 
 ## What may be lost

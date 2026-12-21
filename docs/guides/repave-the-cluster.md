@@ -4,9 +4,6 @@ How to delete the virtual machine and rebuild the whole cluster from this reposi
 The data stays on the Mac. Everything is down for a full deploy, then for the redeploy
 of every application.
 
-> Before: [The node](../concepts/node.md),
-> [Back up and restore](back-up-and-restore.md). Next: [Operate](operate.md).
-
 Do it when the machine is damaged beyond what a deploy repairs, or to prove that the
 repository still rebuilds the estate. For one broken release or service, use
 [Operate](operate.md).

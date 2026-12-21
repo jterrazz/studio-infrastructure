@@ -51,7 +51,7 @@ DNS has three writers, and this is one of them:
   granted in `src/kubernetes/policy/applications.yaml`. Admission refuses a route
   for any other host.
 - **`status.jterrazz.com` has no route here.** See the
-  [status page history](../../../../../docs/reference/outside.md#slack-and-better-stack).
+  [status page history](../../../../../docs/reference/outside.md#better-stack).
 
 ## What was rejected
 
@@ -76,7 +76,7 @@ DNS has three writers, and this is one of them:
   before upstream removes the flag.
 - **A new public zone has no protection by default.** The DNS token covers every
   zone of the account, but the zone also needs
-  [the edge's filters](../../../../../docs/concepts/networking.md#what-the-edge-filters).
+  [the edge's filters](../../../policy/README.md#the-edge).
 
 ## Not in code
 

@@ -26,7 +26,7 @@ Its Grafana folder is `Host`, its namespace `host` and its Infisical folder
 The helmfile installs one release, `host`, with the
 [`manifest` chart](../charts/manifest/README.md) that renders every unit. The
 chart turns the files of `telemetry/` into ConfigMaps that Grafana loads. It
-also publishes a [Record](../../../docs/reference/glossary.md) with the two
+also publishes a [Record](../charts/manifest/README.md#the-record) with the two
 checks.
 
 ```mermaid
@@ -83,9 +83,8 @@ it, and links to this one for the rest.
   second way to ship a dashboard.
 - **A unit under `services/telemetry`.** Grafana would have shown the node as a
   part of its own stack.
-- **A critical alert for each component.** Before 16 December 2026, 44 checks
-  out of 69 were critical, so the word sorted nothing
-  ([ADR-044](../../../docs/decisions/044-only-actionable-service-failures-notify.md)).
+- **A critical alert for each component.** The word then sorts nothing
+  ([Alerts](../services/telemetry/README.md#alerts)).
 - **One disk rule for both disks.** The first gesture differs, so there are two:
   `host-node-disk` and `host-mac-disk`.
 
@@ -93,7 +92,7 @@ it, and links to this one for the rest.
 
 - **Everything here dies with the machine.** On 15 December 2026 a drop in
   voltage reset the Mac for 22 minutes, and no rule could say so. The external
-  monitor speaks then ([Alerting](../../../docs/concepts/alerting.md)).
+  monitor speaks then ([Alerting](../services/telemetry/README.md#alerts)).
 - **A missing series is not a breach.** Most rules report "no data" when their
   source stops. An alert once claimed that an export was 30 hours old while the
   series had no point at all.
@@ -107,7 +106,7 @@ it, and links to this one for the rest.
 ## Not in code
 
 - **The Mac's disk** appears in the VM at `/mnt/mac`, a share made by OrbStack.
-  If the [host changes](../../../docs/concepts/node.md#what-was-rejected), check
+  If the [host changes](../../ansible/README.md#what-this-position-costs), check
   that path in both disk rules and in the dashboard.
 - **The backup figures** are files written by timers on the node,
   `studio-export` and `studio-snapshot`. No pod is involved: read their journal
@@ -117,8 +116,132 @@ it, and links to this one for the rest.
 - **Exports share the disk of the data.** Read the
   [recovery limits](../../../docs/guides/back-up-and-restore.md#what-exists)
   before counting on them after a disk failure.
-- **The error budget** is in [Objectives](../../../docs/reference/slo.md): 99.5%
+- **The error budget** is in [Public error budgets](#public-error-budgets): 99.5%
   of requests without a server error over 30 days, for each public journey.
+
+## CI runners
+
+How private repositories get a machine for each job. To repair the service, see
+[Operate](../../../docs/guides/operate.md#ci-runners).
+
+### The life of a job
+
+1. A job queues in a private repository. The controller, on the Mac, asks
+   GitHub for a runner registration valid for that one job.
+2. It boots a virtual machine on a fresh disk. The machine mounts nothing from
+   the Mac, and its network blocks the Mac and private ranges. A deploy joins
+   the tailnet from inside, with the job's own identity.
+3. The job runs. The machine and its disk are deleted.
+
+The log shows these events, in order: `boot`, `jit` (registration), `busy`, `discarded`. At most four
+machines run at once, and one image scan. A public repository never gets one: a stranger's pull request can
+change the job it runs.
+
+A job's name carries behaviour: `Scan ·`, with the space after it, reserves the scan slot, and recovery finds Plan, Build and Deploy by name.
+Test a partial rerun before you rename one.
+
+Studio OS says **Online** when the service runs and a machine is online or none is needed. It does not prove the
+next one will boot. **Unknown** means GitHub refused, or the report is older than three minutes.
+
+### The monthly allowance
+
+The exporter estimates how much of the included Actions minutes is used: the
+month's cost of private repositories, at GitHub's [standard Linux
+rate](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+of USD 0.006 a minute. A warning leaves at 80%.
+
+- The default allowance is the Free plan's: 2,000 minutes, or USD 12. For
+  Pro, set `included-minutes` in the runner directory to 3000.
+- It is an estimate. A repository renamed, deleted or made public during the
+  month shifts it away from GitHub's own meter.
+- The spending limit of zero is set in GitHub and cannot be verified here.
+- Without billing access, usage is missing and the runner rows stay.
+
+### Install the exporter
+
+Once the runner itself works:
+
+1. Create an Ed25519 key at `~/.config/studio-ci-runner/metrics`. Put its
+   public half in `src/kubernetes/host/hooks/converge.yml` and deploy.
+2. Run `python3 tools/ci/install.py` on the Mac.
+3. `launchctl list com.jterrazz.studio-ci-metrics` must show exit status zero,
+   and Studio OS a current reading.
+
+If GitHub refuses usage, the founder runs `python3
+~/.config/studio-ci-runner/vm/authorize.py` again on that Mac and keeps the
+device code private. The permissions are the [GitHub
+App's](../../../docs/reference/outside.md#the-github-app).
+
+## Public error budgets
+
+How many failed requests each public site may have in a month. The number helps decide what to fix first. It is not
+a promise to a customer.
+
+Each production journey targets **99.5% of requests answered without a 5xx
+over the trailing 30 days**: five errors per thousand requests. The dashboard
+shows the successful fraction and the fraction of the error budget that
+remains; a negative remainder means the budget is spent.
+
+99.9% was rejected: on one machine, a single restart breaks it.
+
+### The journeys
+
+| Journey | Product | Public host | Traefik route names counted |
+| --- | --- | --- | --- |
+| `signews-api` | signews-api | `signews.jterrazz.com` | `0`, `api`, `public` |
+| `signews-mobile` | signews-api | `signews-next.jterrazz.com` | `1`, `api-next`, `public-next` |
+| `signews-web` | signews-web | `sig.news` | `0`, `web` |
+| `jterrazz-web` | jterrazz-web | `www.jterrazz.com` | `0`, `www` |
+
+Several names per journey because a route was renamed while its counters
+kept their history: the rule sums the former and the current names. After a
+route rename, check these aliases against the rendered public routes. The two
+API hosts stay separate journeys: the App Store build still calls
+`signews-next.jterrazz.com`, with far less traffic.
+
+Staging, redirects on other hosts, calls inside the cluster and MCP are left
+out.
+
+### How it is measured
+
+The source is `traefik_service_requests_total`, per route, in prod namespaces.
+
+- Sum the increases per journey before dividing, never average ratios.
+- An absent error counter means zero errors only when the total exists.
+- No request at all means unknown, not healthy.
+
+### What warns
+
+| Rule | Fires when | Severity |
+| --- | --- | --- |
+| `host-ingress-errors-burning` | 5xx exceed 3% over both the last six hours and the last thirty minutes, with at least twenty errors in six hours | warning, one per journey |
+| `host-ingress-series-missing` | a journey's request counter is absent for fifteen minutes, confirmed five minutes | warning |
+
+Three percent is six times the allowed rate. The two windows keep an old
+burst from warning for hours and a short blip from warning at all; the floor
+of twenty errors keeps a handful of failures on a quiet night from reading as
+an outage. Recovery needs either window to clear, or the count to fall under
+twenty.
+
+A fast and a slow burn-rate pair was rejected: traffic is too uneven between
+journeys (millions of requests a week on one, hundreds on another) for two
+tiers to carry meaning. No objective is set on latency or freshness for the
+same reason: a threshold is the right shape at this volume.
+
+### What it cannot see
+
+- **Low traffic hides a total outage.** With no request there is no ratio.
+  Better Stack checks the [monitored URLs](../../../docs/reference/outside.md#better-stack)
+  every three minutes. The retiring `signews-mobile` journey has no external
+  monitor.
+- **A machine that is off serves no 5xx.** Downtime before Traefik (the Mac,
+  the tunnel, Cloudflare) is invisible here, and so are Cloudflare cache hits.
+- **A 4xx counts as an answer**, even when the user cannot finish a journey.
+- **A successful pipeline is not a publication.** Freshness is a check of
+  signews-api, not a budget.
+
+Review the budgets monthly beside the external monitor's time availability
+where available. The two numbers answer different questions.
 
 ## Alerts
 
@@ -129,8 +252,8 @@ Every rule links to its entry below. Three habits serve them all:
 3. Confirm recovery on fresh samples, not on a cleared message.
 
 The general method is
-[Respond to an alert](../../../docs/guides/respond-to-an-alert.md). The full
-list is [Alerts](../../../docs/reference/alerts.md).
+[Respond to an alert](../../../docs/guides/operate.md#an-alert-arrived). For the
+full list, run `make -s generate VIEW=alerts`.
 
 ### host-admission-denied
 

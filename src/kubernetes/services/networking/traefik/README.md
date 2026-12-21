@@ -104,7 +104,7 @@ dashboard Host > Ingress reads both.
 
 The prober does not pass through Traefik, so these checks are the only view of the
 door from the inside. Confirm a public outage from outside first
-([Alerting](../../../../../docs/concepts/alerting.md)).
+([Alerting](../../telemetry/README.md#alerts)).
 
 ### process-up
 
