@@ -22,7 +22,7 @@ One Free account, three zones: `jterrazz.com`, `sig.news`, `spwn.sh`.
 | Object | Owner |
 | --- | --- |
 | The tunnel's alias and its one rule; the two private wildcards | the deploy, role `controller_dns` |
-| The firewall rule, the rate limit, the account's allow list | the deploy, from `src/kubernetes/policy/cloudflare.yaml` |
+| The firewall rules, the rate limit, the account's allow list | the deploy, from `src/kubernetes/policy/cloudflare.yaml` |
 | Each public host's record | external-dns. It never deletes one |
 | The zones, their TLS mode Full (Strict), the tunnel `studio-infrastructure` | the founder |
 | Access: default deny. Both private wildcards stay unpublished | the founder |

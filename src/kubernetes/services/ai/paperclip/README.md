@@ -62,8 +62,8 @@ server:
 ## What was rejected
 
 - **One company per brand.** The founder talks to one agent and never switches
-  spaces, so one company, `JTE`, holds every brand. What a brand is lives in a
-  dossier (the `studio-brands` skill), not in a role.
+  spaces, so one company, `Factory`, holds every brand. What a brand is lives in
+  its own folder of `studio-os`, not in a role.
 - **Paperclip's own Tailscale connection.** It joined as an untagged device with
   the founder's rights. The node is already on the tailnet under its own tag.
 - **A public API address for remote agents** (`PAPERCLIP_API_URL`). The server
@@ -99,32 +99,16 @@ server:
 
 ### The agent company
 
-The organisation (v4.1, applied on 2026-12-13) follows what the founder keeps
-correcting, not trades:
+The private `studio-os` repository declares the company: its agents, models,
+instructions, projects and routines. Its guide previews the difference with this
+instance, then applies it with a board key. A change made in the UI shows up as a
+difference at the next preview.
 
-```text
-Chief of Staff (Fable)            the founder's one interlocutor, the sync bus to the owners
-├─ Vision                         one for every brand
-├─ Architecture (Fable)           thinking: boundaries
-│  ├─ State of the Art
-│  └─ Design
-├─ Release (Opus)                 doing
-│  ├─ Platform
-│  └─ Builder                     a pool of 3 (channel build-product, maxConcurrency 3)
-├─ Proof (Opus)                   keeping: tests and gates
-│  ├─ Structure & Naming
-│  └─ Simplicity
-└─ Memory
-```
-
-- **No role belongs to a brand.** Each agent first reads the dossier of the
-  project it works on. Only Vision amends a dossier. The Chief of Staff names the
-  owner on the ticket.
-- **On 2026-12-16 no agent was running.** The records behind the UI showed 12
-  paused and six terminated, all on the `claude_local` adapter.
-- **The instructions and skills live in this instance alone.** No versioned copy
-  was found in the studio repositories reviewed. Verify the source of a package
-  before importing it over them.
+- **No role belongs to a brand.** The Chief of Staff is the founder's one
+  interlocutor and names the owner on the task.
+- **Two things live in this instance alone**: the model accounts the founder
+  connects, and the history of the work.
+- **The former company stays paused.** It keeps its history and runs nothing.
 
 ### The agent workstation
 
@@ -146,16 +130,6 @@ founder's own account, with its files, its keys and its full GitHub access.
 
 **Check it** after any change, from the `agent` account. The internet answers. The
 Macs, the cluster's hosts, `sudo`, a push and any other private repository are refused.
-
-### Work on the instance through its API
-
-- **Before an import, rename `Structure & Naming`** to `Structure and Naming`,
-  and back afterwards. An import matches agents by the slug of their name, and
-  `&` changes it.
-- **An import never overwrites an existing `AGENTS.md`.** Send the file with PUT
-  to `/agents/:id/instructions-bundle/file`, with its `baseHash`.
-- **A new agent arrives as `paperclip_runner`.** Patch it to `claude_local`.
-- **Update a channel with POST** on its own path. PATCH answers 404.
 
 ### Data and secrets
 

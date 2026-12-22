@@ -6,6 +6,12 @@ rulesets:
       expression: '(ends_with(http.host, ".internal.jterrazz.com") or ends_with(http.host, ".staging.jterrazz.com"))'
       action: block
       enabled: true
+    - ref: signews_crawlers
+      description: Challenge the hosting network whose browsers inflate the SigNews audience
+      # outside: AS132203 is Tencent's cloud. The rule reaches every zone, so the host keeps it on one site.
+      expression: '(http.host eq "sig.news" and ip.src.asnum eq 132203 and not cf.client.bot)'
+      action: managed_challenge
+      enabled: true
   http_ratelimit:
     - ref: request_burst
       description: Limit bursts per client address
