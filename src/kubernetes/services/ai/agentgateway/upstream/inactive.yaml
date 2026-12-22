@@ -137,7 +137,7 @@ servers:
 # invariant: a plain HTTP route of the gateway, for a reader that needs an API and not a tool.
 # Activating one, in one pull request, once `credential.key` exists in `credential.folder`:
 #   1. `route` moves, whole, to `routes` in policy.yaml. Its `policies` gain `jwtAuth: *clients`,
-#      and the MCP door's `jwtAuth:` becomes `jwtAuth: &clients`: one key set for both;
+#      the MCP door's own: one key set for both;
 #   2. `credential.key` joins `secretFiles` in manifest.yaml, under /secrets/;
 #   3. the entry leaves this file, and `routes` stays as an empty list;
 #   4. `make generate`, `make check`, then `make test`, which calls the route on a fake GitHub.

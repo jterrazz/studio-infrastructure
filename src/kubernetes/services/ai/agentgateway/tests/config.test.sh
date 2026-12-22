@@ -198,17 +198,20 @@ check "the prober's rule is tools/list alone" equals "$prober" ""
 expected_os=$(cat <<'RULES'
 jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_tasks", "get_task_relations"]
 jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_list_projects"]
+jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "openpanel" && mcp.tool.name in ["get_analytics_overview"]
 RULES
 )
 check "studio-os has only the reviewed read operations" equals \
     "$(grep -F '"studio-os"' <<<"$call_rules" || true)" "$expected_os"
 # invariant: a plain HTTP route never widens in silence. It waits in inactive.yaml or serves from
-# config.yaml, whole, with the one rule reviewed here and the clients' own token policy.
+# config.yaml, whole, with the one rule reviewed for it here and the clients' own token policy.
 served=$(yq -o=json '[.routes[] | select(.name != "health")]' "$CONFIG")
 waiting=$(yq -o=json '[.routes[].route]' "$INACTIVE")
-route=$(jq -s 'add' <<<"$served$waiting")
-observed=$(jq -r '[.[].name] | join(" ")' <<<"$route")
-check "github-rest is the one proxied route, active or waiting, never both" equals "$observed" "github-rest"
+proxied=$(jq -s 'add | sort_by(.name)' <<<"$served$waiting")
+observed=$(jq -r '[.[].name] | join(" ")' <<<"$proxied")
+check "each reviewed route is active or waiting, never both, and no other exists" equals \
+    "$observed" "github-rest signews-articles"
+route=$(jq '[.[] | select(.name == "github-rest")]' <<<"$proxied")
 expected_github=$(cat <<'RULE'
 jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path.matches("^/github/repos/jterrazz/[A-Za-z0-9_-][A-Za-z0-9._-]*/(actions/runs(/[0-9]+(/jobs)?)?|actions/workflows/[A-Za-z0-9_-][A-Za-z0-9._-]*/runs|actions/jobs/[0-9]+|deployments(/[0-9]+(/statuses)?)?|commits(/[A-Za-z0-9_-][A-Za-z0-9._-]*(/pulls)?)?)$$")
 RULE
@@ -219,6 +222,13 @@ check "github-rest admits studio-os alone, for the reviewed GET paths" equals \
 observed=$(jq -r '.[] | [.policies.backendAuth.key.file, (.backends[] | .host, (.policies.backendTLS | tojson))] | join(" ")' <<<"$route")
 check "github-rest sends its own read token to GitHub over TLS, nowhere else" equals \
     "$observed" "/secrets/GITHUB_READ_TOKEN api.github.com:443 {}"
+route=$(jq -c '.[] | select(.name == "signews-articles")' <<<"$proxied")
+expected_signews='jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path == "/signews/articles"'
+observed=$(jq -r '.policies.authorization.rules[] | to_entries[] | select(.key == "allow").value' <<<"$route")
+check "signews-articles admits studio-os alone, for GET on one path" equals "$observed" "$expected_signews"
+observed=$(jq -r '[(.policies | has("backendAuth")), (.policies.requestHeaderModifier.remove | index("Authorization") != null), .policies.urlRewrite.authority.full, .policies.urlRewrite.path.prefix, (.backends[] | .host, (.policies.backendTLS | tojson))] | join(" ")' <<<"$route")
+check "signews-articles sends no credential, over TLS, to the public API alone" equals \
+    "$observed" "false true signews.jterrazz.com /api signews.jterrazz.com:443 {}"
 door=$(yq -o=json '.mcp.policies.jwtAuth' "$CONFIG")
 observed=$(jq -c --argjson door "$door" '[.[] | select(.policies.jwtAuth != $door) | .name]' <<<"$served")
 check "an active route judges the same tokens as the MCP door" equals "$observed" "[]"
@@ -237,7 +247,7 @@ check "agents get only the approved Kaneo reads and task writes" equals "$kaneo_
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
 
 check "openpanel grants agents exactly the reviewed tools" equals \
-    "$(grep -F 'mcp.tool.target == "openpanel"' <<<"$call_rules" || true)" \
+    "$(grep -F 'mcp.tool.target == "openpanel"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openpanel" && mcp.tool.name in ["list_projects", "list_dashboards", "list_reports", "get_report_data", "list_event_names", "get_analytics_overview", "get_rolling_active_users", "get_top_pages", "get_page_performance", "get_page_conversions", "get_entry_exit_pages", "get_top_referrers", "get_country_breakdown", "get_device_breakdown", "get_funnel", "get_retention_cohort", "get_weekly_retention_series", "get_user_last_seen_distribution", "get_user_flow"]'
 check "betterstack grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "betterstack"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \

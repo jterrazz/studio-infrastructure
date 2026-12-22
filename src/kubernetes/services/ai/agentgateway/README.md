@@ -69,7 +69,7 @@ and never passes the client's token on to a tool server.
 | --- | --- |
 | `mcp-client-founder` | every tool of the four cluster servers, and the same remote tools as the agents |
 | `mcp-client-agents` | an allow list by exact tool name, below |
-| `studio-os` | read Kaneo task lists and relations, and in Paperclip the connection, pending approvals, tasks, agents and projects |
+| `studio-os` | read Kaneo task lists and relations; in Paperclip the connection, pending approvals, tasks, agents and projects; in OpenPanel `get_analytics_overview` alone |
 | `studio-prober` | list the tools, and call none |
 
 The agents' list, exact in [the policy](upstream/policy.yaml), covers:
@@ -102,6 +102,20 @@ its own.
 Paperclip's connection response includes the user and their permissions. Studio
 OS keeps only the company ID, for its approval and task requests. Task search
 returns the identifiers of agents and projects; the two lists give their names.
+
+### The SigNews route
+
+Studio OS shows what SigNews published, and has no internet access.
+`/signews/articles` is a plain HTTP route to the public list at
+`https://signews.jterrazz.com/api/articles`, not an MCP server.
+
+- **The caller** sends the token it already uses for `/studio/mcp`. Only
+  `studio-os` of `studio-os-prod` is admitted. Any other client gets 403; a
+  missing or invalid token gets 401.
+- **The gateway** drops that token and sends no credential: the list is public.
+- **Only `GET /signews/articles` passes**, with any query. Any other method, or
+  path under `/signews`, gets 403 and never reaches SigNews. That includes a
+  single article, `/signews/articles/<id>`.
 
 ### The GitHub route
 
@@ -289,7 +303,9 @@ python3 ~/codex/founder/paperclip-mcp.py "$INFISICAL_PROJECT_ID"
 
 **[OpenPanel](https://github.com/Openpanel-dev/openpanel/blob/v2.3.0/apps/public/content/docs/mcp/index.mdx)**
 serves MCP from its API workload. Its bearer is the MCP token shown under API
-Clients.
+Clients. That client covers every project, so each call must name its
+`projectId`. The policy limits the tools a client calls, not the projects it
+reads.
 
 **[Better Stack](https://betterstack.com/docs/mcp/tools/)** lists its incident
 tools without one that writes a comment. A second target,
@@ -331,8 +347,8 @@ real call by hand before creating their key.
 
 ### Check who may do what
 
-`tests/authorization.py` calls every client's tools and the GitHub route, waiting
-or active. It starts the pinned image with the committed rules, a disposable
+`tests/authorization.py` calls the Paperclip and OpenPanel tools as every client,
+and each HTTP route, waiting or active. It starts the pinned image with the committed rules, a disposable
 signing key and fake upstreams, without a network. It needs Docker and runs under
 `make test`.
 

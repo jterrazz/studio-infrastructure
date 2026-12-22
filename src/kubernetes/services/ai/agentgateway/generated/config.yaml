@@ -34,7 +34,7 @@ mcp:
     # hazard: the key is the cluster's: rebuilt without /var/lib/rancher/k3s/server/tls/service.key,
     # the cluster signs with another, and every client gets 401 until this JWKS is the new one
     # (`kubectl get --raw /openid/v1/jwks`; specs/specs/policy/agentgateway compares them).
-    jwtAuth:
+    jwtAuth: &clients
       mode: strict
       issuer: https://kubernetes.default.svc.cluster.local
       # invariant: the audience identifies the verifier independently of its DNS name.
@@ -80,6 +80,8 @@ mcp:
             # application.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_tasks", "get_task_relations"]'
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_list_projects"]'
+            # value: the visitors, sessions and page views of one project over a range. No other analytics.
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "openpanel" && mcp.tool.name in ["get_analytics_overview"]'
             # invariant: the prober can list tools but cannot call them.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
   # invariant: the home group (/home/mcp) is not served while every server of it is inactive: a
@@ -99,3 +101,24 @@ routes:
     matches: [{path: {exact: /health}}]
     policies:
       directResponse: {body: "ok", status: 200}
+  # value: the OS reads the public list of SigNews articles without internet access.
+  - name: signews-articles
+    gateways: main
+    matches: [{path: {pathPrefix: /signews}}]
+    policies:
+      # invariant: the MCP door's clients, issuer and audience.
+      jwtAuth: *clients
+      authorization:
+        rules:
+          # invariant: one identity, one method, one path. The prefix match above gives every other
+          # path under it to this rule, which refuses it.
+          - allow: >-
+              jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path == "/signews/articles"
+      urlRewrite: {authority: {full: signews.jterrazz.com}, path: {prefix: /api}}
+      requestHeaderModifier:
+        set: {User-Agent: "studio-agentgateway"}
+        # invariant: the API is public: no credential goes there, the caller's least of all.
+        remove: [Authorization, X-HTTP-Method-Override]
+    backends:
+      - host: signews.jterrazz.com:443
+        policies: {backendTLS: {}}
