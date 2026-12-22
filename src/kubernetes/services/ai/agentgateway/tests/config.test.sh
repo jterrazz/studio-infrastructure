@@ -198,7 +198,6 @@ check "the prober's rule is tools/list alone" equals "$prober" ""
 expected_os=$(cat <<'RULES'
 jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_tasks", "get_task_relations"]
 jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_list_projects"]
-jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "openpanel" && mcp.tool.name in ["get_analytics_overview"]
 RULES
 )
 check "studio-os has only the reviewed read operations" equals \
@@ -247,7 +246,7 @@ check "agents get only the approved Kaneo reads and task writes" equals "$kaneo_
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
 
 check "openpanel grants agents exactly the reviewed tools" equals \
-    "$(grep -F 'mcp.tool.target == "openpanel"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \
+    "$(grep -F 'mcp.tool.target == "openpanel"' <<<"$call_rules" || true)" \
     'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "openpanel" && mcp.tool.name in ["list_projects", "list_dashboards", "list_reports", "get_report_data", "list_event_names", "get_analytics_overview", "get_rolling_active_users", "get_top_pages", "get_page_performance", "get_page_conversions", "get_entry_exit_pages", "get_top_referrers", "get_country_breakdown", "get_device_breakdown", "get_funnel", "get_retention_cohort", "get_weekly_retention_series", "get_user_last_seen_distribution", "get_user_flow"]'
 check "betterstack grants agents exactly the reviewed tools" equals \
     "$(grep -F 'mcp.tool.target == "betterstack"' <<<"$call_rules" | grep -F mcp-client-agents || true)" \

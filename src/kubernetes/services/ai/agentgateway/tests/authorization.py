@@ -38,8 +38,12 @@ WRITES = {
     "paperclip_update_task",
     "paperclip_call_api",
 }
-OVERVIEW = "get_analytics_overview"
-ANALYTICS = {OVERVIEW, "list_projects", "get_top_pages", "get_funnel"}
+ANALYTICS = {
+    "get_analytics_overview",
+    "list_projects",
+    "get_top_pages",
+    "get_funnel",
+}
 UNREVIEWED = {"get_analytics_overview_v2", "Get_Analytics_Overview", "query_events"}
 
 
@@ -280,7 +284,8 @@ def verify(result):
     everything = tools("paperclip", READS | WRITES) | tools(
         "openpanel", ANALYTICS | UNREVIEWED
     )
-    studio_os = tools("paperclip", READS) | tools("openpanel", {OVERVIEW})
+    # invariant: no OpenPanel tool, the analytics overview included.
+    studio_os = tools("paperclip", READS)
     grants = {
         "studio-os": (studio_os, studio_os),
         "agents": (agents, agents),

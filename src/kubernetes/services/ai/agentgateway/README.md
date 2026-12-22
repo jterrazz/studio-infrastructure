@@ -69,7 +69,7 @@ and never passes the client's token on to a tool server.
 | --- | --- |
 | `mcp-client-founder` | every tool of the four cluster servers, and the same remote tools as the agents |
 | `mcp-client-agents` | an allow list by exact tool name, below |
-| `studio-os` | read Kaneo task lists and relations; in Paperclip the connection, pending approvals, tasks, agents and projects; in OpenPanel `get_analytics_overview` alone |
+| `studio-os` | read Kaneo task lists and relations, and in Paperclip the connection, pending approvals, tasks, agents and projects |
 | `studio-prober` | list the tools, and call none |
 
 The agents' list, exact in [the policy](upstream/policy.yaml), covers:
@@ -303,9 +303,7 @@ python3 ~/codex/founder/paperclip-mcp.py "$INFISICAL_PROJECT_ID"
 
 **[OpenPanel](https://github.com/Openpanel-dev/openpanel/blob/v2.3.0/apps/public/content/docs/mcp/index.mdx)**
 serves MCP from its API workload. Its bearer is the MCP token shown under API
-Clients. That client covers every project, so each call must name its
-`projectId`. The policy limits the tools a client calls, not the projects it
-reads.
+Clients.
 
 **[Better Stack](https://betterstack.com/docs/mcp/tools/)** lists its incident
 tools without one that writes a comment. A second target,

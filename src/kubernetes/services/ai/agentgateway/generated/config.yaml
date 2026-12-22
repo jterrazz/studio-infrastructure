@@ -80,8 +80,6 @@ mcp:
             # application.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_tasks", "get_task_relations"]'
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_list_projects"]'
-            # value: the visitors, sessions and page views of one project over a range. No other analytics.
-            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "openpanel" && mcp.tool.name in ["get_analytics_overview"]'
             # invariant: the prober can list tools but cannot call them.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
   # invariant: the home group (/home/mcp) is not served while every server of it is inactive: a
