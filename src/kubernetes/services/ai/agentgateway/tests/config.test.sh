@@ -203,12 +203,14 @@ RULES
 check "studio-os has only the reviewed read operations" equals \
     "$(grep -F '"studio-os"' <<<"$call_rules" || true)" "$expected_os"
 # invariant: a plain HTTP route never widens in silence. It waits in inactive.yaml or serves from
-# config.yaml, whole, with the one rule reviewed here and the clients' own token policy.
+# config.yaml, whole, with the one rule reviewed for it here and the clients' own token policy.
 served=$(yq -o=json '[.routes[] | select(.name != "health")]' "$CONFIG")
 waiting=$(yq -o=json '[.routes[].route]' "$INACTIVE")
-route=$(jq -s 'add' <<<"$served$waiting")
-observed=$(jq -r '[.[].name] | join(" ")' <<<"$route")
-check "github-rest is the one proxied route, active or waiting, never both" equals "$observed" "github-rest"
+proxied=$(jq -s 'add | sort_by(.name)' <<<"$served$waiting")
+observed=$(jq -r '[.[].name] | join(" ")' <<<"$proxied")
+check "each reviewed route is active or waiting, never both, and no other exists" equals \
+    "$observed" "github-rest signews-articles"
+route=$(jq '[.[] | select(.name == "github-rest")]' <<<"$proxied")
 expected_github=$(cat <<'RULE'
 jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path.matches("^/github/repos/jterrazz/[A-Za-z0-9_-][A-Za-z0-9._-]*/(actions/runs(/[0-9]+(/jobs)?)?|actions/workflows/[A-Za-z0-9_-][A-Za-z0-9._-]*/runs|actions/jobs/[0-9]+|deployments(/[0-9]+(/statuses)?)?|commits(/[A-Za-z0-9_-][A-Za-z0-9._-]*(/pulls)?)?)$$")
 RULE
@@ -219,6 +221,13 @@ check "github-rest admits studio-os alone, for the reviewed GET paths" equals \
 observed=$(jq -r '.[] | [.policies.backendAuth.key.file, (.backends[] | .host, (.policies.backendTLS | tojson))] | join(" ")' <<<"$route")
 check "github-rest sends its own read token to GitHub over TLS, nowhere else" equals \
     "$observed" "/secrets/GITHUB_READ_TOKEN api.github.com:443 {}"
+route=$(jq -c '.[] | select(.name == "signews-articles")' <<<"$proxied")
+expected_signews='jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path == "/signews/articles"'
+observed=$(jq -r '.policies.authorization.rules[] | to_entries[] | select(.key == "allow").value' <<<"$route")
+check "signews-articles admits studio-os alone, for GET on one path" equals "$observed" "$expected_signews"
+observed=$(jq -r '[(.policies | has("backendAuth")), (.policies.requestHeaderModifier.remove | index("Authorization") != null), .policies.urlRewrite.authority.full, .policies.urlRewrite.path.prefix, (.backends[] | .host, (.policies.backendTLS | tojson))] | join(" ")' <<<"$route")
+check "signews-articles sends no credential, over TLS, to the public API alone" equals \
+    "$observed" "false true signews.jterrazz.com /api signews.jterrazz.com:443 {}"
 door=$(yq -o=json '.mcp.policies.jwtAuth' "$CONFIG")
 observed=$(jq -c --argjson door "$door" '[.[] | select(.policies.jwtAuth != $door) | .name]' <<<"$served")
 check "an active route judges the same tokens as the MCP door" equals "$observed" "[]"

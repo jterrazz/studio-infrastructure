@@ -103,6 +103,20 @@ Paperclip's connection response includes the user and their permissions. Studio
 OS keeps only the company ID, for its approval and task requests. Task search
 returns the identifiers of agents and projects; the two lists give their names.
 
+### The SigNews route
+
+Studio OS shows what SigNews published, and has no internet access.
+`/signews/articles` is a plain HTTP route to the public list at
+`https://signews.jterrazz.com/api/articles`, not an MCP server.
+
+- **The caller** sends the token it already uses for `/studio/mcp`. Only
+  `studio-os` of `studio-os-prod` is admitted. Any other client gets 403; a
+  missing or invalid token gets 401.
+- **The gateway** drops that token and sends no credential: the list is public.
+- **Only `GET /signews/articles` passes**, with any query. Any other method, or
+  path under `/signews`, gets 403 and never reaches SigNews. That includes a
+  single article, `/signews/articles/<id>`.
+
 ### The GitHub route
 
 Studio OS follows a run to its deployment and pull requests, and has no internet
@@ -331,8 +345,8 @@ real call by hand before creating their key.
 
 ### Check who may do what
 
-`tests/authorization.py` calls every client's tools and the GitHub route, waiting
-or active. It starts the pinned image with the committed rules, a disposable
+`tests/authorization.py` calls the Paperclip and OpenPanel tools as every client,
+and each HTTP route, waiting or active. It starts the pinned image with the committed rules, a disposable
 signing key and fake upstreams, without a network. It needs Docker and runs under
 `make test`.
 

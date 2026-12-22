@@ -1,4 +1,4 @@
-"""Play GitHub, Paperclip and every client beside the gateway. Read cases, print what happened."""
+"""Play every upstream and every client beside the gateway. Read cases, print what happened."""
 
 import http.client
 import json
@@ -28,8 +28,8 @@ class Upstream(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
-    def paperclip(self, message):
-        CREDENTIALS.add(self.headers["Authorization"])
+    def tool_server(self, target, message):
+        CREDENTIALS.add((target, self.headers["Authorization"]))
         method = message.get("method")
         if "id" not in message:
             return self.answer(202)
@@ -42,10 +42,12 @@ class Upstream(BaseHTTPRequestHandler):
         elif method == "tools/list":
             schema = {"type": "object"}
             result = {
-                "tools": [{"name": n, "inputSchema": schema} for n in CASES["tools"]]
+                "tools": [
+                    {"name": n, "inputSchema": schema} for n in CASES["tools"][target]
+                ]
             }
         else:
-            CALLS.append(message["params"]["name"])
+            CALLS.append(f"{target}_{message['params']['name']}")
             result = {"content": [{"type": "text", "text": "done"}]}
         self.answer(200, {"jsonrpc": "2.0", "id": message["id"], "result": result})
 
@@ -54,7 +56,7 @@ class Upstream(BaseHTTPRequestHandler):
         if self.path.startswith("/mcp/"):
             if self.command != "POST":
                 return self.answer(405)
-            return self.paperclip(json.loads(body))
+            return self.tool_server(self.path.split("/")[2], json.loads(body))
         SEEN.append(
             {
                 "path": self.path,
@@ -110,18 +112,16 @@ def ready():
 
 
 def client(token):
-    prefix = "paperclip_"
     listed = [tool["name"] for tool in rpc(token, "tools/list", {}).get("tools", [])]
     CALLS.clear()
     called = [
         name
-        for name in CASES["tools"]
-        if rpc(token, "tools/call", {"name": prefix + name, "arguments": {}}).get(
-            "content"
-        )
+        for target, tools in CASES["tools"].items()
+        for name in (f"{target}_{tool}" for tool in tools)
+        if rpc(token, "tools/call", {"name": name, "arguments": {}}).get("content")
     ]
     return {
-        "listed": sorted(name.removeprefix(prefix) for name in listed),
+        "listed": sorted(listed),
         "called": sorted(called),
         "reached": sorted(CALLS),
     }

@@ -14,7 +14,16 @@ from pathlib import Path
 
 UNIT = Path(__file__).resolve().parent.parent
 UPSTREAM = 9000
-TOKENS = {"PAPERCLIP": "fixture-paperclip", "GITHUB": "fixture-github"}
+TOKENS = {
+    "PAPERCLIP": "fixture-paperclip",
+    "OPENPANEL": "fixture-openpanel",
+    "GITHUB": "fixture-github",
+}
+# Each route's public prefix, with the host, path prefix and credential its upstream must receive.
+ROUTES = {
+    "/github": ("api.github.com", "", f"Bearer {TOKENS['GITHUB']}"),
+    "/signews": ("signews.jterrazz.com", "/api", None),
+}
 READS = {
     "paperclip_connection",
     "paperclip_pending_approvals",
@@ -29,6 +38,13 @@ WRITES = {
     "paperclip_update_task",
     "paperclip_call_api",
 }
+ANALYTICS = {
+    "get_analytics_overview",
+    "list_projects",
+    "get_top_pages",
+    "get_funnel",
+}
+UNREVIEWED = {"get_analytics_overview_v2", "Get_Analytics_Overview", "query_events"}
 
 
 def run(*args, **options):
@@ -95,11 +111,17 @@ def configuration(issuer):
         config["routes"].append(entry["route"])
 
     studio = next(e for e in config["mcp"]["endpoints"] if e["path"] == "/studio/mcp")
-    studio["targets"] = [t for t in studio["targets"] if t["name"] == "paperclip"]
-    studio["targets"][0]["mcp"].update(host="127.0.0.1", port=UPSTREAM)
+    studio["targets"] = [
+        t for t in studio["targets"] if t["name"] in ("paperclip", "openpanel")
+    ]
+    for target in studio["targets"]:
+        target["mcp"].update(
+            host="127.0.0.1", port=UPSTREAM, path=f"/mcp/{target['name']}"
+        )
 
-    github = next(r for r in config["routes"] if r["name"] == "github-rest")
-    github["backends"] = [{"host": f"127.0.0.1:{UPSTREAM}"}]
+    for route in config["routes"]:
+        if "backends" in route:
+            route["backends"] = [{"host": f"127.0.0.1:{UPSTREAM}"}]
     return config
 
 
@@ -167,9 +189,43 @@ def cases(issuer, stranger, door):
         (method, run_path, studio_os, 403)
         for method in ("POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
     ]
-    rows += [("GET", run_path, token, 403) for token in others.values()]
+    articles = "/signews/articles"
     rows += [
-        ("GET", run_path, token, 401)
+        ("GET", path, studio_os, 200)
+        for path in (
+            articles,
+            f"{articles}?limit=20&country=fr&cursor=a%2Bb%3D",
+            f"{articles}?path=/api/ready",
+        )
+    ]
+    rows += [
+        ("GET", path, studio_os, 403)
+        for path in (
+            "/signews",
+            "/signews/",
+            "/signews/ready",
+            "/signews/api/articles",
+            f"{articles}/",
+            f"{articles}/12",
+            f"{articles}-drafts",
+            f"{articles}/../ready",
+            f"{articles}/%2e%2e/ready",
+            f"{articles}%2f..%2fready",
+            f"{articles}%0a",
+            "/signews//articles",
+            "/signews/../github/user",
+            f"/signews/ready?x={articles}",
+        )
+    ]
+    rows += [
+        (method, articles, studio_os, 403)
+        for method in ("POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
+    ]
+    reads = (run_path, articles)
+    rows += [("GET", path, token, 403) for path in reads for token in others.values()]
+    rows += [
+        ("GET", path, token, 401)
+        for path in reads
         for token in (
             "",
             "forged",
@@ -181,7 +237,10 @@ def cases(issuer, stranger, door):
     return {
         "routes": rows,
         "clients": {"studio-os": studio_os, **others},
-        "tools": sorted(READS | WRITES),
+        "tools": {
+            "paperclip": sorted(READS | WRITES),
+            "openpanel": sorted(ANALYTICS | UNREVIEWED),
+        },
         "upstream": UPSTREAM,
         "tokens": TOKENS,
     }
@@ -198,24 +257,37 @@ def verify(result):
         label = f"{row['method']} {row['path']}"
         expect(label, row["status"], row["expected"])
         reached = row["expected"] == 200
-        expect(f"{label} reaches GitHub", bool(row["seen"]), reached)
+        expect(f"{label} reaches its upstream", bool(row["seen"]), reached)
+        if not reached:
+            continue
+        prefix = next(p for p in ROUTES if row["path"].startswith(f"{p}/"))
+        host, root, credential = ROUTES[prefix]
         for seen in row["seen"]:
-            expect(f"{label} path", seen["path"], row["path"].removeprefix("/github"))
-            expect(
-                f"{label} token", seen["authorization"], f"Bearer {TOKENS['GITHUB']}"
-            )
-            expect(f"{label} host", seen["host"], "api.github.com")
+            path = root + row["path"].removeprefix(prefix)
+            expect(f"{label} path", seen["path"], path)
+            expect(f"{label} token", seen["authorization"], credential)
+            expect(f"{label} host", seen["host"], host)
             expect(f"{label} override", seen["override"], None)
 
-    agents = {
-        "paperclip_search_tasks",
-        "paperclip_read_task",
-        "paperclip_list_agents",
-        "paperclip_add_comment",
-    }
-    everything = READS | WRITES
+    def tools(target, names):
+        return {f"{target}_{name}" for name in names}
+
+    agents = tools(
+        "paperclip",
+        {
+            "paperclip_search_tasks",
+            "paperclip_read_task",
+            "paperclip_list_agents",
+            "paperclip_add_comment",
+        },
+    ) | tools("openpanel", ANALYTICS)
+    everything = tools("paperclip", READS | WRITES) | tools(
+        "openpanel", ANALYTICS | UNREVIEWED
+    )
+    # invariant: no OpenPanel tool, the analytics overview included.
+    studio_os = tools("paperclip", READS)
     grants = {
-        "studio-os": (READS, READS),
+        "studio-os": (studio_os, studio_os),
         "agents": (agents, agents),
         "founder": (everything, everything),
         "prober": (everything, set()),
@@ -225,11 +297,14 @@ def verify(result):
         got = result["mcp"][name]
         expect(f"{name} lists", got["listed"], sorted(listed))
         expect(f"{name} calls", got["called"], sorted(callable_))
-        expect(f"{name} reaches Paperclip with", got["reached"], sorted(callable_))
+        expect(f"{name} reaches a server with", got["reached"], sorted(callable_))
     expect(
-        "Paperclip receives",
+        "each server receives its own credential",
         result["credentials"],
-        [f"Bearer {TOKENS['PAPERCLIP']}"],
+        [
+            ["openpanel", f"Bearer {TOKENS['OPENPANEL']}"],
+            ["paperclip", f"Bearer {TOKENS['PAPERCLIP']}"],
+        ],
     )
     return failures
 
@@ -246,6 +321,7 @@ def main():
         for path, value in {
             "app/config.yaml": json.dumps(config),
             "secrets/GITHUB_READ_TOKEN": TOKENS["GITHUB"],
+            "secrets/OPENPANEL_MCP_TOKEN": TOKENS["OPENPANEL"],
             "secrets/UI_HTPASSWD": "fixture:{SHA}fixture",
             "run/paperclip/access-token": TOKENS["PAPERCLIP"],
         }.items():
