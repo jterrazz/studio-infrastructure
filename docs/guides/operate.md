@@ -349,3 +349,9 @@ shows its disk removed.
 
 How a job gets its machine, the monthly allowance and the exporter are in
 [the host's README](../../src/kubernetes/host/README.md#ci-runners).
+
+## Next
+
+- [Everything is down](everything-is-down.md): the checks to run in order when no site answers.
+- [Release](release.md): how a fix goes online, and how to undo it.
+- [Add an alert](add-an-alert.md): be warned the next time.

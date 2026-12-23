@@ -79,8 +79,9 @@ firewall that runs before k3s' own rules, and only sshd listens on every address
 - **That script is the only place that spells `tailscale up`**, and two flags
   matter. `--accept-dns=true` lets the node resolve `*.ts.net` names.
   `--snat-subnet-routes=false` overrides a default that tailscaled 1.102 began to
-  apply to every forwarded packet: klipper-lb then saw 10.42.0.1 instead of a
-  tailnet source and dropped every connection (seen 2026-09-19).
+  apply to every forwarded packet: klipper-lb then saw the pod network's
+  own gateway instead of a tailnet source and dropped every connection (seen
+  2026-09-19).
 - **fail2ban and auditd are absent on purpose.** fail2ban would guard a public
   SSH port that does not exist. auditd needs `CAP_AUDIT_*`, which the hypervisor
   withholds.

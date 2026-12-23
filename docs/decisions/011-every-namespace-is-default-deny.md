@@ -41,8 +41,8 @@ declares its own flows in its manifest.
   network, cannot be protected by a policy at all. The kubelet's probes also come
   from the node and are never filtered, so a workload that admits nothing still
   passes them.
-- **The API server has two private addresses.** Pods dial 10.43.0.1:443, which
-  becomes the node's 6443. Egress to it uses `anywhere` with no exception and
+- **The API server has two private addresses.** Pods dial the API's address
+  inside the cluster, on port 443, which becomes the node's 6443. Egress to it uses `anywhere` with no exception and
   lists both ports, since which one is judged depends on the network plugin.
 - **Do not tidy that into "everything except private ranges".** The Infisical
   operator could no longer write Secrets while still fetching them, which looks

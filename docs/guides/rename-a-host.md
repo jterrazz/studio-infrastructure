@@ -96,3 +96,8 @@ You should see:
 | An application cannot render the new variable | its chart version is too old | move its version first |
 | An MCP client gets 401 on the new name | its token was made for the old one | make a new token |
 | The old name still gets requests | a caller is not on the list | search the unit's own logs for that address |
+
+## Next
+
+- [Release](release.md): how each of these steps goes online.
+- [Run a migration window](run-a-migration-window.md): when the move also takes something down.

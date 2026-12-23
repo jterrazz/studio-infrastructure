@@ -149,8 +149,9 @@ check-secrets:
 # hazard: `--package` plus the bin name: npm infers `typescript` from the short form, which
 # collides with a dependency (ADR-020).
 check-docs:
-	version=$$(jq -er '.devDependencies["@jterrazz/typescript"]' specs/package.json) && \
-		npx --yes --package="@jterrazz/typescript@$$version" -- typescript check
+	typescript=$$(jq -er '.devDependencies["@jterrazz/typescript"]' specs/package.json) && \
+	documentation=$$(jq -er '.devDependencies["@jterrazz/documentation"]' specs/package.json) && \
+		npx --yes --package="@jterrazz/typescript@$$typescript" --package="@jterrazz/documentation@$$documentation" -- typescript check
 
 check-specs: specs/node_modules/.install
 	cd specs && npm run schema && npx typescript check

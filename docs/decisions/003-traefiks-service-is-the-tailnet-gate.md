@@ -38,7 +38,7 @@ deploy waits for Traefik's installation.
   `{.spec.loadBalancerSourceRanges}` is not empty.
 - **`allocateLoadBalancerNodePorts: false`.** By default such a Service also
   opens NodePorts on every node address, which the source range does not filter.
-  A request there arrives from 10.42.0.1, which `private-access` admitted: every
+  A request there arrives from the pod network's own gateway, which `private-access` admitted: every
   private route answered the Mac and every other OrbStack machine, among them
   Grafana, OpenPanel and the model gateway that takes no key (audit of
   2026-10-24). klipper-lb never used them.
@@ -108,7 +108,8 @@ pod too. No source range can tell them apart, so the port does.
 - tailscaled must not hide the source of forwarded traffic
   (`--snat-subnet-routes=false`,
   [ADR-006](006-the-host-has-no-public-inbound-path.md)). Otherwise klipper-lb
-  sees 10.42.0.1 instead of a tailnet source and drops every connection.
+  sees the pod network's own gateway instead of a tailnet source and drops every
+  connection.
 
 ## Revisions
 

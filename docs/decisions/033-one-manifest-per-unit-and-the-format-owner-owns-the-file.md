@@ -3,6 +3,10 @@
 **Status:** Accepted
 **Date:** 2026-12-15
 
+Supersedes [ADR-010](010-every-workload-renders-through-two-charts.md),
+[ADR-025](025-dashboards-and-alerts-ship-as-files-in-dot-infrastructure.md) and
+[ADR-029](029-an-app-is-declared-strictly-reads-its-own-secrets-and-is-reached-by-consent.md).
+
 ## Context
 
 Describing what runs took too many files, in too many shapes.

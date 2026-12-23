@@ -111,3 +111,8 @@ writes, do not go back blindly**: they would be lost. Reconcile them first.
 | `the load reported errors` | a real error | read the `.errors` file beside the dump. Go back unless the fix is obvious |
 | `row counts differ` | a partial load, or a writer was running | read `.counts.diff`. The writers are still down |
 | `no prepared dump` | `prepare` ran on another machine, or its files are gone | the old folder still holds the data: go back |
+
+## Next
+
+- [Back up and restore](back-up-and-restore.md): prove that a new backup restores before you clean up.
+- [Data](../concepts/data.md): where a volume lives, and why it outlives the machine.

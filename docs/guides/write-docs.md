@@ -1,66 +1,78 @@
-# Write a page people finish
+# Write docs
 
-Write for someone smart who arrived today. They will read the first two lines,
-look at the picture, and decide whether to stay.
+Write a page here without giving the machine away, and without breaking the alert catalogue.
 
-## One page, one job
+How to write, from the first line to the length of a page, is the same in all our repositories:
+read [Write a page people finish](https://github.com/jterrazz/package-documentation/blob/main/docs/guides/write-docs.md)
+first. This guide adds what is particular to this repository.
 
-| The reader asks          | Folder       | The page gives                        | Length     |
-| ------------------------ | ------------ | ------------------------------------- | ---------- |
-| What is this like?       | `start/`     | Something on screen in minutes        | 300 words  |
-| How does it work, why?   | `concepts/`  | One idea, told through one example    | 400 to 800 |
-| How do I do this?        | `guides/`    | Steps, each with its visible result   | 200 to 600 |
-| What is the exact value? | `reference/` | Tables that can be scanned            | As needed  |
-| Why did we choose this?  | `decisions/` | The choice, the options, what we lose | 200 to 600 |
+## Never print what helps an attacker
 
-A page that needs two rows is two pages.
+This repository is public and describes a machine that runs. A page is copied within minutes, so
+deleting a line later does not take it back.
 
-## The first lines carry the page
+| Never print | Write instead |
+| --- | --- |
+| A private address | what it is: "the pod network's own gateway" |
+| An account name or an e-mail address | the role: "the maintainer", "CI's account" |
+| Where a key is kept | that a key is needed, and which command reads it |
+| A weak point that is still open | the limit, without the way in: "one copy, not offsite yet" |
 
-Say what the reader gets. No "this page describes", no warning, no history.
+The left column belongs in the private repository. `make check-secrets` catches a credential, but
+no check recognises a weak point. Read your page once as a stranger who wants in.
 
-| Instead of                                            | Write                                                        |
-| ----------------------------------------------------- | ------------------------------------------------------------ |
-| Use this guide to verify the contract of a connector. | A connector lets Studio OS read one outside tool. Add yours. |
-| An unavailable source is reported as a gap.           | If GitHub is down, the page says "GitHub unavailable".       |
-| A plan confers no authority to apply.                 | `plan` changes nothing. `apply` does, after you confirm.     |
+Examples use invented names, such as `example-api`, and invented data.
 
-## Sentences
+## Write an alert entry the generator can read
 
-- **One idea each.** About fifteen words. Vary the length so it sounds spoken.
-- **People and things do the work.** "The prober asks the site", never "verification
-  of the site is performed".
-- **A reason beside every rule.** "One owner, because two people each believe the
-  other checked." A rule without its reason gets broken by the next odd case.
-- **A real example before the general case.** A name, a number, a command, an output.
-- **Define a word the first time, in the sentence that needs it.**
-- **Say a limit once**, where it bites. Repeated caution hides the product.
+Each rule and each check has one entry, under `## Alerts` in the README of the unit that owns it.
+The Slack message of a rule links to it, so it is read on a phone, in the middle of a problem.
 
-## Titles tell the story
+```markdown
+### host-export-missed
 
-Read only the titles, top to bottom. They should already explain the page.
-"The disk outlives the machine" works. "Persistence model" does not.
+Why: a night without an export means a loss tomorrow costs two days of data, and
+the timer fails silently.
 
-## Show it
+Respond: read the export's journal on the node and run it by hand. Recovery is the
+last-run panel advancing.
+```
 
-- A picture when the subject is a screen. Light and dark, webp, invented data.
-- A text schema when things connect: one idea, under 40 columns, so it fits a phone.
-- A table to compare or look up, two or three short columns. Never for a story.
-- A command with the output to expect, so the reader knows it worked.
-- At most one callout per page, for what a skimmer must not miss.
+`tools/generate/alerts-reference.py` reads these entries to build the catalogue, and refuses one
+that breaks its shape:
 
-## This repository is public
+- **The heading is the exact name** of the rule or check. It is also the link's address, so a
+  reworded heading sends the reader nowhere.
+- **One paragraph starts with `Why:`**, in 300 characters at most and without a `|`, because it
+  becomes one cell of a table.
+- **One paragraph starts with `Respond:`**. It gives the first thing to do, then what shows that it
+  is over.
+- **An entry without its rule or check is refused**, since no message leads to it.
 
-Write for a stranger, and protect the machine. Never add a private address, an account
-name, where a key is kept or a weak point that is still open. Those go in the private
-repository. A public page may say "one copy, not offsite yet". It does not say where.
+Print the catalogue with `make -s generate VIEW=alerts`. It is never written to a page.
 
-## End with one next step
+## Keep pictures in one folder
 
-One to three links, each saying what the reader finds there.
+Pictures and the logo live in `docs/_assets/`. The logo is `logo.svg`, and only the root README
+shows it.
 
-## Before you propose it
+- **A picture is a pair**, `<name>-light.webp` and `<name>-dark.webp`, shown through one
+  `<picture>`. Copy the one at the top of [Release](release.md).
+- **An animated picture also has a still pair**, `<name>-still-light.webp` and
+  `<name>-still-dark.webp`, for readers who asked their device for less motion. The root README
+  shows how.
 
-1. Run every command on the page.
-2. Read it on a phone.
-3. Ask someone who has not seen it to explain it back.
+## Check it
+
+```bash
+make check-docs      # layout, prose and links
+make check-alerts    # the alert rules, and every Why: and Respond:
+make check-secrets   # no credential in the files
+```
+
+Each one ends without an error. Then run every command of your page, and read it on a phone.
+
+## Next
+
+- [Add an alert](add-an-alert.md): decide whether a failure deserves a message, then write it.
+- [Develop](develop.md#writing-documentation): when a page should exist at all.
