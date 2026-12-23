@@ -62,7 +62,7 @@ Studio OS, on the private network. Other paths answer 404, and other methods 405
 - **`ok` too early.** A restarted prober has forgotten which critical checks existed. Trust
   the answer once it has found them again.
 
-The founder sets the monitor, **Studio health**, in
+The monitor, **Studio health**, is set by hand in
 [Better Stack](../../../../../docs/reference/outside.md#better-stack).
 
 ## Alerts

@@ -4,7 +4,7 @@ The one door between the studio's applications and a language model. It holds th
 application needs a key of its own.
 
 It runs [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI), unmodified. Applications reach it inside the
-cluster, and the founder on the private network at `https://cli-proxy-api.internal.jterrazz.com`.
+cluster, and you reach it on the private network at `https://cli-proxy-api.internal.jterrazz.com`.
 
 ## Why it is here
 
@@ -21,7 +21,7 @@ The variables carry the client's names and not the tool's, so nobody has to tran
 ## How it works
 
 ```text
- signews-api      Founder
+ signews-api        You
       │              │
   ┌───┴──────────────┴───┐
   │    cli-proxy-api     │
@@ -127,7 +127,7 @@ list holds `claude-*` models.
 
 ### web
 
-Why: the founder can no longer reach the management panel, which is the first way to repair the login. It usually fails for the same reason as `models-listed`.
+Why: you can no longer reach the management panel, which is the first way to repair the login. It usually fails for the same reason as `models-listed`.
 
 Respond: as for `models-listed`. Recovered when the management page opens from
 the tailnet.

@@ -6,7 +6,7 @@ journeys: a visitor opens a page, a change reaches production, and something bre
 ## The whole picture
 
 ```text
- Visitors             Founder, CI
+ Visitors               You, CI
      │                     │
  Cloudflare         private network
      │ tunnel              │
@@ -28,7 +28,7 @@ Six words are enough for the rest. [All the others are here](../reference/words.
 
 - **Unit**: one thing that is described and watched, with its own `manifest.yaml`.
 - **Service**: a unit made of someone else's software, such as Grafana. It is described here.
-- **Application**: a unit made of the founder's code. It is described in its own repository.
+- **Application**: a unit made of the studio's own code. It is described in its own repository.
 - **Platform**: the machine and its services.
 - **Tailnet**: the private network, on Tailscale.
 - **Record**: what a unit publishes about itself in the cluster.
@@ -125,7 +125,7 @@ application's own pull request.
 | [studio-actions](https://github.com/jterrazz/studio-actions)  | The pipelines every application calls           | Pins the version of the chart             |
 | [studio-alerts](https://github.com/jterrazz/studio-alerts)    | Turns an alert into one Slack message           | Receives Grafana's alerts                 |
 | `studio-prober`                                               | Runs every health check                         | Reads the Records                         |
-| `studio-os`                                                   | Shows everything to the founder                 | Reads the Records and the metrics         |
+| `studio-os`                                                   | Shows you everything                            | Reads the Records and the metrics         |
 | `studio-ci`                                                   | Starts a fresh runner for each private build    | Sends its figures, which can raise alerts |
 
 The products have their own too: `signews-api`, `signews-web`, `jterrazz-web` and `spwn-web`. The

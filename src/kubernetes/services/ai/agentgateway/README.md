@@ -35,7 +35,7 @@ gateway checks the client's token by itself, against the cluster's public key, a
 
 | Client | In `studio` |
 | --- | --- |
-| the founder's assistant | every tool of the four cluster servers, and the same remote tools as the agents |
+| the maintainer's personal assistant | every tool of the four cluster servers, and the same remote tools as the agents |
 | the agents' client | an exact list of names: search and edit knowledge, read analytics, work on tasks, answer an incident, read Cloudflare |
 | Studio OS | read tasks, their relations, pending approvals, agents and projects |
 | the prober | list the tools, and call none |
@@ -67,7 +67,7 @@ admits.
 - **It runs no tool itself**, so a server that only works as a local process cannot join.
 - **Clients are on the private network or in the cluster.** Assistants that call from the internet stay outside.
 - **Its web page changes nothing.** A change is a pull request.
-- **The group `home`**, for the founder's mail, calendar and files, waits for its credentials.
+- **The group `home`**, for personal mail, calendar and files, waits for its credentials.
 
 ## Expose an MCP server
 
@@ -99,11 +99,11 @@ This opens the port to the gateway alone, and adds a free check that lists the t
 
 1. **Open this side.** Add the service to `connections.consumes` in `manifest.yaml`. Not for a remote server.
 2. **Name the target** in `upstream/policy.yaml`. A remote server gives its address there, as `mcp.host`.
-3. **Say who may call it**: one `mcpAuthorization` rule per client, the founder's included. For the agents, list exact
+3. **Say who may call it**: one `mcpAuthorization` rule per client, the personal assistant included. For the agents, list exact
    tool names.
 4. **Watch it.** Add one stable tool to `requiredTools` of the `studio-tools` check. The gateway drops a dead server
    without an error, and only this notices.
-5. **Give it its credential**, if it needs one. The founder stores it in Infisical, under
+5. **Give it its credential**, if it needs one. The maintainer stores it in Infisical, under
    `/services/ai/agentgateway`. Mount it with `secretFiles` and name the file in `backendAuth`.
 
 In the policy, write a literal `$` twice, because the gateway expands variables there.
@@ -120,16 +120,16 @@ make check       # the manifests, the policy and the waiting list agree
 
 To try every client against every rule, with fake servers and no network, run `tests/authorization.py`. It needs Docker.
 
-After the deploy, the founder's assistant lists the new tools, the agents' lists only what its rule names, a request
+After the deploy, the personal assistant lists the new tools, the agents' lists only what its rule names, a request
 without a token gets 401, and `studio-tools` is green.
 
 ### Activate a server
 
 A server that has no credential yet waits in `upstream/inactive.yaml`, with its rules, its key, where to create that key
-and the narrowest rights. Nothing reads that file. Once the founder has created the key, one pull request activates it:
+and the narrowest rights. Nothing reads that file. Once the key exists, one pull request activates it:
 
 1. Move its `target` and `rules` into its group in `upstream/policy.yaml`. For `home`, add the group first.
-2. Add a rule that lets the founder's assistant use it.
+2. Add a rule that lets the personal assistant use it.
 3. Mount its key with `secretFiles` in `manifest.yaml`, unless the server holds it itself.
 4. Do what its `manifest:` line says: a `consumes`, or a new unit.
 5. Add one of its tools to `requiredTools`, then delete its entry from `upstream/inactive.yaml`.
@@ -193,8 +193,8 @@ Every credential is a key of `/services/ai/agentgateway` in Infisical. What each
 **Paperclip's grant works once.** `renew` marks it spent, exchanges it, then saves its successor. Using a spent one
 again revokes everything, so both of its directories are left out of the backups.
 
-**After a restore, a lost disk or an interrupted exchange**, the founder gives consent again: a new client, approved in
-the browser and stored in Infisical. Only the founder renews the Paperclip and Kaneo logins. Never share a login code
+**After a restore, a lost disk or an interrupted exchange**, consent must be given again: a new client, approved in
+the browser and stored in Infisical. Only the maintainer does this, and renews the Paperclip and Kaneo logins. Never share a login code
 or approve a connection for someone else.
 
 ### Operations
@@ -219,7 +219,7 @@ configuration never expired
 
 ## Alerts
 
-Only the founder and the assistants use this gateway, and they notice an outage by using it. So every alert is a
+Only one person and the assistants use this gateway, and they notice an outage by using it. So every alert is a
 warning: it saves the diagnosis.
 
 ### gateway-answers
@@ -242,15 +242,15 @@ restart the Deployment. Recovered when it returns to one.
 Why: assistants have silently lost a server. The gateway drops a dead one without an error, so this check lists the tools and requires a known one from each server, including the three incident actions.
 
 Respond: find the missing prefix, then check that server and its credential. If
-an exchange with Paperclip was interrupted, the founder must
+an exchange with Paperclip was interrupted, the maintainer must
 [give consent again](#studio-targets). Recovered when every required tool is
 listed.
 
 ### agentgateway-kaneo-expiry
 
-Why: the founder and the assistants will lose access to Kaneo's boards within 48 hours, or the workload that renews the session has stopped reporting.
+Why: you and the assistants will lose access to Kaneo's boards within 48 hours, or the workload that renews the session has stopped reporting.
 
 Respond: check that `renew` runs and that Kaneo answers. If the session no longer
-extends, the founder signs in to Kaneo again with the private renewal script, which
+extends, the maintainer signs in to Kaneo again with the private renewal script, which
 stores the new session in Infisical as `KANEO_MCP_TOKEN`. Recovered when the time
 left goes up.

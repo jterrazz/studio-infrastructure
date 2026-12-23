@@ -52,7 +52,7 @@ A `Registered` line means a connection was accepted.
 
 ## Set up by hand, once
 
-In Cloudflare, under Zero Trust, Networks, Tunnels, the founder creates a **Cloudflared**
+In Cloudflare, under Zero Trust, Networks, Tunnels, the maintainer creates a **Cloudflared**
 tunnel named `studio-infrastructure`, then stores its token in Infisical. The deploy does
 the rest and overwrites any change made in the console.
 

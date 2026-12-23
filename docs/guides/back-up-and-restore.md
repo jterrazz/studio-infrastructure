@@ -229,7 +229,7 @@ mkdir -p "$target/$gateway/rotation" "$target/$gateway/access"
 
 The snapshot leaves three things to do:
 
-1. **The MCP gateway starts without its logins.** The founder
+1. **The MCP gateway starts without its logins.** The maintainer
    [signs in again](../../src/kubernetes/services/ai/agentgateway/README.md#studio-targets).
    An old login state could revoke the current one, so it is never restored.
 2. **The registry is empty.** On an empty disk, start `zot` first, publish the chart

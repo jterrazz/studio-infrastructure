@@ -80,4 +80,4 @@ Then delete the old namespaces and lift the freeze.
 | Public sites answer 502 or 404 | the tunnel works, but Traefik has no endpoint or route | check its endpoints, and the network rule that admits `cloudflared` |
 | A pod waits for its volume | the volume still names its old claim | attach it again. Never delete it |
 | Helm refuses a field | something else wrote it | roll back that release alone, and settle who owns the field |
-| Counts differ | something wrote during the move | stop the unit, keep both states, and let the founder decide. Never restore an old export over it |
+| Counts differ | something wrote during the move | stop the unit, keep both states, and let the maintainer decide. Never restore an old export over it |

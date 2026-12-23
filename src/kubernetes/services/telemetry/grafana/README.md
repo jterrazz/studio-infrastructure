@@ -82,7 +82,7 @@ never writes to Slack.
 
 ### ui-answers
 
-Why: Grafana or its database does not answer. No rule is evaluated and no dashboard opens, so the founder has lost both the screen and the alerts.
+Why: Grafana or its database does not answer. No rule is evaluated and no dashboard opens, so you have lost both the screen and the alerts.
 
 Respond: read the pod's log for a migration or SQLite error, then check the data volume.
 Recovered when `/api/health` says `database: ok` and a dashboard opens. `/healthz` proves

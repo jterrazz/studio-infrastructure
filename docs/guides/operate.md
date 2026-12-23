@@ -32,7 +32,7 @@ If one check is red and another green, believe the red one: they test different 
 ### One unit fails
 
 1. **Read its entry** in the unit's README, under Alerts.
-2. **Open the unit in Studio OS**, the founder's private dashboard. The failing `service`
+2. **Open the unit in Studio OS**, a private dashboard. The failing `service`
    check is the symptom. A failing `detail` check is often the cause.
 3. **Check that the result is fresh.** A check that vanished after a prober restart
    is not a healthy one.

@@ -80,7 +80,7 @@ move, the same images took 1.2 GB. The four workarounds were deleted too.
 Before 16 December 2026, 44 checks out of 69 were marked critical. With so many, the word no longer
 helped anyone decide what to look at first.
 
-Each check then had to answer one question: what does the founder do on reading it? Critical now
+Each check then had to answer one question: what would you do on reading it? Critical now
 means that someone outside is being harmed, or that a loss nobody can undo is close. An internal tool that is
 down can wait until morning. A fact that asks for nothing is a graph.
 

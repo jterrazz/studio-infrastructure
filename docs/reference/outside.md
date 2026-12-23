@@ -10,7 +10,7 @@ Read it before you touch a console, and update it in the same change.
 - **One credential, one job**, named `studio-<job>`. A leak then costs one thing
   ([ADR-047](../decisions/047-a-cloudflare-token-belongs-to-the-account-and-does-one-job.md)).
 - **It belongs to the account**, never to a person, where the vendor allows it.
-- **Its value goes from the console to Infisical**, typed by the founder. No agent, chat,
+- **Its value goes from the console to Infisical**, typed by the maintainer. No agent, chat,
   pull request or log sees it.
 - **A signed identity beats a stored key**, wherever the vendor accepts one.
 - **What the deploy can own, it owns**, and it overwrites edits made in the console
@@ -25,8 +25,8 @@ One Free account, three zones: `jterrazz.com`, `sig.news`, `spwn.sh`.
 | The tunnel's alias and its one rule; the two private wildcards | the deploy, role `controller_dns` |
 | The firewall rules, the rate limit, the account's allow list | the deploy, from [`cloudflare.yaml`](../../src/kubernetes/policy/README.md#the-edge) |
 | Each public host's record | external-dns, which never deletes one |
-| The zones, TLS mode Full (Strict), the tunnel `studio-infrastructure` | the founder |
-| Access: denies by default. Both private wildcards stay unpublished | the founder |
+| The zones, TLS mode Full (Strict), the tunnel `studio-infrastructure` | the maintainer |
+| Access: denies by default. Both private wildcards stay unpublished | the maintainer |
 
 Tokens are in the account's settings, under **Account API Tokens**. One found under a
 personal profile is not ours.
@@ -45,13 +45,13 @@ reader keeps working. The tunnel itself runs with a sixth credential,
 
 ## Tailscale
 
-The tailnet is the only private way in. The founder edits its policy in the console, and a
+The tailnet is the only private way in. The maintainer edits its policy in the console, and a
 [redacted copy](../../src/kubernetes/policy/README.md#the-private-network) is here for
 reviewers.
 
 | From | To | Ports |
 | --- | --- | --- |
-| the founder (`group:admins`) | their own devices and the cluster | all |
+| administrators (`group:admins`) | their own devices and the cluster | all |
 | `tag:ci`, a job on `main` or a release | `tag:cluster` | 22, 443, 6443 |
 | `tag:ci-deploy`, an application's deploy | `tag:cluster` | 6443 |
 | `tag:cluster` | the agents' Mac | 22 |
@@ -69,7 +69,7 @@ The node joins with an OAuth client that gives `tag:cluster`. Its pair is in `/h
 
 ## Infisical
 
-A Free account. The founder alone writes values.
+A Free account. Only the maintainer writes values.
 
 | Project | Environments | Read by |
 | --- | --- | --- |
@@ -98,7 +98,7 @@ checked. One message marked `[TEST]` must arrive.
 ## Better Stack
 
 The only watcher that survives the machine. It writes to `#alerts-critical` through its own
-Slack app, invited in that channel, and to the founder by email, at once and at any hour.
+Slack app, invited in that channel, and to the maintainer by email, at once and at any hour.
 **Email is what still works when Slack does not.** There is no maintenance window.
 
 The token `studio-mcp` serves the MCP gateway. It can write, and the gateway allows reads and

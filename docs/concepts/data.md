@@ -63,7 +63,7 @@ A failed night, a missed one and a proof older than eight days each raise an ale
 | --- | --- |
 | Metrics (30 days), traces (30 days or 8 GiB), logs (90 days) | useful, owed to nobody. Only the snapshot holds them |
 | The registry's images | rebuilt from their repositories. In no copy at all |
-| The MCP gateway's login state | in no copy: an old one could revoke the live one. The founder signs in again |
+| The MCP gateway's login state | in no copy: an old one could revoke the live one. The maintainer signs in again |
 | Grafana's own database | in the nightly export, not in the snapshot |
 | Queues and caches | rebuilt by whoever writes them |
 | Staging | holds nothing a user owns |

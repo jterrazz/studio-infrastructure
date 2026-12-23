@@ -8,7 +8,7 @@ Mac mini serves the lot.
 - **[SigNews](https://sig.news)** groups world events and breaks them into dated facts: what
   was reported, when and where. AI writes it, and it is in alpha. A website and an API, which
   the mobile app calls too.
-- **[jterrazz.com](https://jterrazz.com)** is the founder's site: essays, practical guides
+- **[jterrazz.com](https://jterrazz.com)** is a personal site: essays, practical guides
   and experiments on AI and software.
 - **[spwn.sh](https://spwn.sh)** presents Spwn, open-source software to create and manage the
   machines your AI agents work on. Only its site is served from here.
@@ -39,8 +39,8 @@ Other people's software, run as it ships wherever possible. Each name opens its 
   use tools, and decides who may call what. Chosen over ToolHive, which needed an operator and
   14 resource types
   ([why](../decisions/038-agentgateway-is-the-one-mcp-door-and-a-client-is-a-serviceaccount.md)).
-- **[Paperclip](../../src/kubernetes/services/ai/paperclip/README.md)** is where the founder
-  directs the agents: who owns a task, and what runs on a schedule.
+- **[Paperclip](../../src/kubernetes/services/ai/paperclip/README.md)** is where you
+  direct the agents: who owns a task, and what runs on a schedule.
 
 ### A place to plan and write
 
@@ -83,13 +83,13 @@ Other people's software, run as it ships wherever possible. Each name opens its 
 
 ## Three programs of our own
 
-The founder's own code, for what the tools do not do:
+Our own code, for what the tools do not do:
 
 - **studio-prober** asks every service whether it is well, every minute.
 - **[studio-alerts](https://github.com/jterrazz/studio-alerts)** keeps one Slack message per
   problem, up to date until it is solved. Grafana cannot edit a message it has sent
   ([why](../decisions/028-an-alert-is-one-slack-message-that-resolves-in-place.md)).
-- **Studio OS** shows the founder all of this on one screen.
+- **Studio OS** shows you all of this on one screen.
 
 ## Two Macs
 

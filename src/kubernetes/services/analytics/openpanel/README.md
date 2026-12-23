@@ -1,6 +1,6 @@
 # OpenPanel
 
-What visitors read on the founder's sites, and what makes them stay. It runs here, so their visits are not handed to
+What visitors read on the studio's sites, and what makes them stay. It runs here, so their visits are not handed to
 an analytics company.
 
 | Address | For |
@@ -101,7 +101,7 @@ kubectl exec -n analytics-openpanel deploy/openpanel-clickhouse -- \
 
 ## Alerts
 
-One rule and six checks. All are warnings, since only the founder reads this
+One rule and six checks. All are warnings, since only you read this
 data.
 
 ### openpanel-events-missing
@@ -121,7 +121,7 @@ check. Recovered when it answers `ready: true` and new events arrive.
 
 ### dashboard-answers
 
-Why: the founder cannot read the data. Collection may still work. The founder would notice by using it; the alert saves the diagnosis.
+Why: you cannot read the data. Collection may still work. You would notice by using it; the alert saves the diagnosis.
 
 Respond: check the dashboard pod's events, then the API. Do not print the
 dashboard's raw log: it is private. Recovered when the dashboard opens.

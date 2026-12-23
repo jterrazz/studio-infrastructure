@@ -8,14 +8,14 @@ read. Do not open new work there.
 
 ## Why it is here
 
-[Kaneo](https://kaneo.app) gave the founder and the assistants one shared list of what was open, who did it and by
+[Kaneo](https://kaneo.app) gave the studio and its assistants one shared list of what was open, who did it and by
 when, in one small image and one database. The work then moved to the tool that also runs
 the agents. The boards remain for their history.
 
 ## How it works
 
 ```text
- Founder      agentgateway
+   You        agentgateway
     │              │ /api/mcp
  ┌──┴──────────────┴──┐
  │ kaneo              │
@@ -51,18 +51,18 @@ Infisical, environment `prod`, `/services/workspace/kaneo`: `POSTGRES_PASSWORD`,
 
 ## Alerts
 
-Only the founder and the agents use it, so every alert is a warning.
+Only you and the agents use it, so every alert is a warning.
 
 ### web-answers
 
-Why: the founder cannot open the boards. The page itself is not served, even if the API still answers.
+Why: you cannot open the boards. The page itself is not served, even if the API still answers.
 
 Respond: read how nginx started in the pod's log, then check that `/` returns
 HTML. Recovered when the board opens.
 
 ### api-answers
 
-Why: the founder and the agents cannot read or change tasks, while a board already open in a browser can still look normal.
+Why: you and the agents cannot read or change tasks, while a board already open in a browser can still look normal.
 
 Respond: read the database migration in the pod's log, then `/api/health`.
 Recovered when it answers `status: ok` and a project opens after a sign-in.

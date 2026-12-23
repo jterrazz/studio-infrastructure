@@ -19,7 +19,7 @@ The first yes wins.
 
 | Question | Write |
 | --- | --- |
-| 1. Is it visible only from outside the machine? | an outside monitor, added by the founder |
+| 1. Is it visible only from outside the machine? | an outside monitor, added by the maintainer |
 | 2. Can only a deploy change it? | a test in `specs/` |
 | 3. Does one unit keep its promise? | [a check](#declare-a-check), in its manifest |
 | 4. Is it a trend, a ratio, log lines, or one culprit among many? | [a rule](#write-a-rule), for Grafana |

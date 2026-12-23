@@ -1,6 +1,6 @@
 # Paperclip
 
-Where the founder runs a team of AI agents. It remembers who owns a task, what runs on a schedule and which credential
+Where you run a team of AI agents. It remembers who owns a task, what runs on a schedule and which credential
 an agent may use, whatever conversation the work came from.
 
 It is private, at `https://paperclip.internal.jterrazz.com`, and every user signs in. The software is
@@ -9,13 +9,13 @@ It is private, at `https://paperclip.internal.jterrazz.com`, and every user sign
 ## Why it is here
 
 A conversation with an agent ends, and its memory with it. A team needs a memory outside any one of them. Paperclip is
-that memory, and also the studio's one list of missions. It runs on the founder's own machine, so its data is kept and
+that memory, and also the studio's one list of missions. It runs on a machine of our own, so its data is kept and
 exported with the rest.
 
 ## How it works
 
 ```text
- Founder       agentgateway
+   You         agentgateway
     │               │ /mcp/paperclip
  ┌──┴───────────────┴──┐
  │ paperclip           │
@@ -28,8 +28,8 @@ exported with the rest.
  └─────────────────────┘
 ```
 
-**The agents do not run here.** They run in a virtual machine on the second Mac, away from the cluster and from the
-founder's files. For each run, the server:
+**The agents do not run here.** They run in a virtual machine on the second Mac, away from the cluster and from
+personal files. For each run, the server:
 
 1. opens an ssh connection over the private network;
 2. copies the workspace over;
@@ -49,14 +49,14 @@ Both are exported every night.
 - **Agents reach the internet and no private address**: not the Macs, the cluster, or
   [agentgateway](../agentgateway/README.md). A tool server for them needs its own reviewed opening.
 - **Paperclip is also a tool server.** Its MCP endpoint is left off its web address and admits the gateway alone.
-- **The agents' organisation is not in this repository.** Their roles and instructions belong to the founder's private
+- **The agents' organisation is not in this repository.** Their roles and instructions are kept in private
   tools.
 
 ## What was rejected
 
 - **Agents in the pod.** They would share the server's memory limit and lack their tools. An agent bound to no machine
   runs exactly there, so bind every agent to the virtual machine.
-- **Paperclip's own connection to the private network.** It joined with the founder's rights. The node already has its
+- **Paperclip's own connection to the private network.** It joined with the maintainer's rights. The node already has its
   own, narrower ones.
 - **A public address for remote agents** (`PAPERCLIP_API_URL`). The server already carries their calls.
 - **An HTTP probe.** Paperclip refuses a call to the pod's address with a 403, so the probe runs `curl` inside.
@@ -102,12 +102,12 @@ kubectl exec -n ai-paperclip deploy/paperclip -- curl -fsS http://127.0.0.1:3100
 
 ## Alerts
 
-Only the founder and their agents use Paperclip, so every alert is a warning.
+Only you and your agents use Paperclip, so every alert is a warning.
 Never decide a pending approval while responding.
 
 ### api-healthy
 
-Why: no agent run starts and no schedule fires while the server is not ready. The founder would notice by using it; the alert saves the diagnosis.
+Why: no agent run starts and no schedule fires while the server is not ready. You would notice by using it; the alert saves the diagnosis.
 
 Respond: compare the readiness of the server and of PostgreSQL, then read the
 last rollout and the volume's events. Recovered when `/api/health` answers

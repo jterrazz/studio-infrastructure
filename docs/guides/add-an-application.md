@@ -4,7 +4,7 @@ From a repository with some code to a live address, in seven steps. After that, 
 application ships by itself: this repository only gives it a place.
 
 **What you need**: write access to both repositories, a shell on the cluster's Mac, and the
-founder for step 5. Without them, [Try it](../start/try-it.md) shows on your own computer what
+maintainer for step 5. Without them, [Try it](../start/try-it.md) shows on your own computer what
 the platform makes of a manifest.
 
 For someone else's software,
@@ -164,7 +164,7 @@ orb -m studio-infrastructure -u root kubectl get namespace my-app-prod
 
 ## 5. Create its secrets and its environment
 
-These live in consoles, so the founder does them.
+These live in consoles, so the maintainer does them.
 
 - **Infisical**, where secrets are kept: a folder `/applications/my-app` in the project
   `studio-infrastructure`, with the keys the manifest names. Do it in each environment.
@@ -198,10 +198,10 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://my-app.jterrazz.com/health
 **You should see**: `200`. The DNS record is written during the first deploy, so give a new
 name a moment. Then:
 
-- Studio OS, the founder's dashboard, shows the application with its checks green.
+- Studio OS, a private dashboard, shows the application with its checks green.
 - `make test VANTAGE=auto` passes here, its address included.
-- For a public site, the founder adds an
-  [outside monitor](../reference/outside.md#better-stack). It still works when the Mac does not.
+- A public site also gets an
+  [outside monitor](../reference/outside.md#better-stack), added by hand. It still works when the Mac does not.
 - For a database, read the next [nightly export](back-up-and-restore.md) and check that it is
   in it.
 
@@ -220,7 +220,7 @@ command. [Build an image](build-an-image.md) has the template, the reasons and t
 | The pipeline refuses an address before it builds | it is not granted on `main` here | step 3, then merge |
 | `exceeded quota`, on `persistentvolumeclaims` | no volume is granted | add the `quota` of step 3 |
 | The pod waits for its volume | the directory does not exist | step 4 |
-| `make volumes` finds no such directory, for a brand new application | step 3 was merged first, so its namespace exists | the founder checks that the namespace is empty and that no volume points there, and deletes it. Then step 4, then run **Main** by hand to create it again |
+| `make volumes` finds no such directory, for a brand new application | step 3 was merged first, so its namespace exists | the maintainer checks that the namespace is empty and that no volume points there, and deletes it. Then step 4, then run **Main** by hand to create it again |
 | `consumes` fails to render | the service does not name the application, or the chart version is too old | step 3, last row |
 | `InfisicalSecret` is not `Ready` | the folder is missing in that environment | step 5. Staging and prod are separate |
 | CI cannot join the private network | that branch or tag is not allowed | ship from `main` or a `v*` tag |

@@ -237,7 +237,7 @@ time of the last success advances.
 
 ### host-export-stale
 
-Why: the last complete nightly export is over 30 hours old. A loss now would cost more than a day of data, which the founder does not accept.
+Why: the last complete nightly export is over 30 hours old. A loss now would cost more than a day of data, which is not acceptable.
 
 Respond: read the journal of `studio-export` on the node. Compare the night's
 index with the volumes that should be in it, then run `make backup MODE=export`.

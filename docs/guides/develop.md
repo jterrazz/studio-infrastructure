@@ -148,10 +148,10 @@ by hand, in groups tested together.
 
 ## How a decision is made
 
-Agents propose. A second one challenges the proposal with evidence. The founder decides.
+Agents propose. A second one challenges the proposal with evidence. The maintainer decides.
 
 A choice that shapes the repository becomes a [decision record](../decisions/). An agent writes it
-as `Proposed`, and only the founder writes `Accepted`. After that it is history: it says what was
+as `Proposed`, and only the maintainer writes `Accepted`. After that it is history: it says what was
 chosen that day and why. If the choice changes, a new record replaces it.
 
 A large change follows one path: list what runs, design, challenge, rehearse, then

@@ -76,7 +76,7 @@ The critical checks are also summed up in one public answer, for the monitor out
 
 ## Alerts
 
-One question sorts everything: **what does the founder do on reading it?**
+One question sorts everything: **what would you do on reading it?**
 
 | Severity | When | Where |
 | --- | --- | --- |
