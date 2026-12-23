@@ -1,7 +1,7 @@
 # cert-manager
 
-Obtains and renews the certificates of the private sites. Thanks to it, a tool that only
-the founder can reach still opens with no browser warning
+Obtains and renews the certificates of the private sites. Thanks to it, a tool on
+the private network still opens with no browser warning
 ([upstream](https://cert-manager.io)).
 
 ## Why it is here

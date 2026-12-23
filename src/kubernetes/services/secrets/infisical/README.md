@@ -35,7 +35,7 @@ only the names of the keys it needs. The operator fetches the values, from insid
   come from a separate project, `studio-ci`.
 
 [Security](../../../../../docs/concepts/security.md#secrets) follows a secret from end to end. What
-the founder sets in the vault is in
+is set by hand in the vault is in
 [Outside the repository](../../../../../docs/reference/outside.md#infisical).
 
 ## Its limits
@@ -44,7 +44,7 @@ the founder sets in the vault is in
   environment or shape.
 - **It cannot serve what is installed before it.** The deploy reads those few secrets itself
   ([ADR-015](../../../../../docs/decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
-- **It never writes to Infisical.** The founder alone sets the values.
+- **It never writes to Infisical.** Only the maintainer sets the values.
 - **Its own identity is broader than one unit.** The vault's plan cannot limit it to a folder
   ([what the gates do not cover](../../../../../docs/concepts/security.md#what-the-gates-do-not-cover)).
 

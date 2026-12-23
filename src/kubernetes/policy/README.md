@@ -97,7 +97,7 @@ To change a rule:
    ansible-playbook playbooks/platform.yml --tags controller_edge --check --diff
    ```
 
-   Stop on a permission error: the founder reviews the token `studio-security`. Never use a DNS token instead.
+   Stop on a permission error: the maintainer reviews the token `studio-security`. Never use a DNS token instead.
 3. **Merge**, and follow the deploy. The same preview must then report no change.
 4. **Ask a public address for a private name.** It must answer 403:
 
@@ -108,12 +108,12 @@ To change a rule:
 
 If real visitors are blocked, revert the change in git and deploy the revert.
 
-**No private address goes through the edge today**, and Cloudflare Access denies by default. Before one ever does, the founder
+**No private address goes through the edge today**, and Cloudflare Access denies by default. Before one ever does, the maintainer
 configures an identity provider and requires a second factor on both private wildcards.
 
 ## The private network
 
-The founder edits Tailscale's policy in its console. `tailscale.json` lets a reviewer read it.
+The maintainer edits Tailscale's policy in its console. `tailscale.json` lets a reviewer read it.
 
 **Never paste it as it is**: it holds placeholders for two logins and three addresses. Replace them in a private copy, compare
 it with the live policy, run its tests in the console, then save. Keep the real values out of git.

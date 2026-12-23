@@ -42,7 +42,7 @@ mine".
 - **A new domain has no protection by default.** Add it to
   [the edge's filters](../../../policy/README.md#the-edge) too.
 
-The founder creates each domain in Cloudflare. The token that writes records is listed in
+The maintainer creates each domain in Cloudflare. The token that writes records is listed in
 [Outside the repository](../../../../../docs/reference/outside.md#cloudflare).
 
 ## Alerts

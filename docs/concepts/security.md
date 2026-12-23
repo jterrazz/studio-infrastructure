@@ -18,7 +18,7 @@ Someone on the internet asks for a page.
    tools before the request reaches the Mac
    ([the edge](../../src/kubernetes/policy/README.md#the-edge)).
 3. **Two doors that never cross.** Traefik has one entrance for the tunnel and one for the
-   tailnet, the founder's private network. Grafana is only on the second.
+   tailnet, our private network. Grafana is only on the second.
 4. **A closed room.** The visitor reaches one application, which runs without root. It can
    call only the units that named it, and that it named itself
    ([ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md)).
@@ -51,7 +51,7 @@ No secret is in this repository. They live in Infisical, a hosted vault whose fo
 mirror the repository.
 
 ```text
- The founder types a value
+ A value is typed by hand
             │
  Infisical, the vault
    /applications/signews-api
@@ -81,7 +81,7 @@ through the operator:
 - **CI jobs** prove which repository they are, then read the registry accounts from
   `studio-ci`. It is a separate project because its reader comes from outside.
 
-The founder alone writes values. An agent can check names, compare hashes and run the steps
+Only the maintainer writes values. An agent can check names, compare hashes and run the steps
 around a secret, without ever seeing one. To list each key and its reader:
 `make -s generate VIEW=secrets`.
 
@@ -137,12 +137,12 @@ compares the node with a public security benchmark.
 - **The consoles are trusted.** No test reads who holds which vendor token
   ([Outside the repository](../reference/outside.md)).
 - **The vault does not split everything.** Its plan cannot limit an identity to one folder.
-  The deploy and the operator share `studio-host`, a risk the founder accepted.
-- **The applications partly trust each other.** They have one owner, and share the account
+  The deploy and the operator share `studio-host`, a risk the maintainer accepted.
+- **The applications partly trust each other.** They belong to one person, and share the account
   that pushes images. A published chart version cannot be overwritten.
 - **Going out is narrowed, not closed.** A unit that asks for `internet` can call any
   public address.
-- **The founder can bypass the checks on `main`.** There is no second person to approve.
+- **The maintainer can bypass the checks on `main`.** There is no second person to approve.
 
 ## What was rejected
 

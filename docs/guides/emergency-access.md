@@ -52,7 +52,7 @@ Before a planned rebuild, rehearse this chain while the old machine still runs.
 | Missing | Do | Do not |
 | --- | --- | --- |
 | **GitHub** | diagnose from a local checkout you trust. A local deploy also needs Infisical, the registry and the pinned tools | deploy without checking that CI is idle |
-| **Infisical** | leave everything running: the units already have their secrets. The founder recovers the account | rotate, rebuild or restart. Opening a backup needs a key from Infisical |
+| **Infisical** | leave everything running: the units already have their secrets. The maintainer recovers the account | rotate, rebuild or restart. Opening a backup needs a key from Infisical |
 | **The data, or its mount** | stop. Restore on an isolated target and compare the counts | create empty volumes over a disk you do not understand |
 
 ## Prove it

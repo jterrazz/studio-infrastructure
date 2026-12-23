@@ -24,7 +24,7 @@ The folders are grouped by what they bring, called a **capability**.
 
 You write one folder. The platform gives it a release, a namespace, a place for its secrets and a Grafana folder.
 
-This is for someone else's software. The founder's own code follows
+This is for someone else's software. The studio's own code follows
 [another guide](../../../docs/guides/add-an-application.md). Copy a neighbour rather than starting from nothing.
 
 **Four things live outside the folder:** a larger budget (step 1), the volume's directory (step 4), what a private
@@ -105,7 +105,7 @@ storage:
 
 | Subject | Write |
 | --- | --- |
-| Secrets | the names each workload reads. The founder creates them in Infisical, under `/services/<capability>/<service>` |
+| Secrets | the names each workload reads. The maintainer creates them in Infisical, under `/services/<capability>/<service>` |
 | Connections | `exposes` for who may reach it, `consumes` for what it uses. [Both sides name each other](../charts/manifest/README.md#connections) |
 | A private address | `host: <service>.internal.jterrazz.com`, `to: [tailnet]`, and a line in `src/kubernetes/policy/private-routes.yaml` |
 | A public address in a new zone | [a few more steps](../../../docs/guides/develop.md) |
@@ -146,6 +146,6 @@ Merge, follow [the deploy](../../../docs/guides/release.md), then check four thi
 | The helmfile fails on `identity.name` | it differs from the folder | make them equal |
 | The pod stays `ContainerCreating`, with a hostPath error | the directory does not exist | step 4, for a new service only. Otherwise data is missing: stop |
 | The pod restarts on a permission error | the image cannot run as user 1000, or does not own its directory | a `securityContext` with its reason, or `chown` the directory |
-| `InfisicalSecret` is not `Ready` | the folder or a key is missing | the founder creates it |
+| `InfisicalSecret` is not `Ready` | the folder or a key is missing | the maintainer creates it |
 | A consumer's render fails | this service does not name it in `to` | add it, then step 6 |
 | The render refuses a shared directory | two volumes overlap | choose a path under the unit's own root |

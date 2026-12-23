@@ -63,7 +63,7 @@ health: {}                           # how it is judged
 environments: {}                     # an Application's: what differs in each
 ```
 
-A **Service** is someone else's tool, an **Application** is the founder's code, and the **Host** is the machine
+A **Service** is someone else's tool, an **Application** is the studio's own code, and the **Host** is the machine
 itself. The kind limits the rest:
 
 | Section | `Host` | `Service` | `Application` |
@@ -333,7 +333,7 @@ Application sees a change to a Service once it uses a chart version that contain
 ## health
 
 Two readers ask two questions. Kubernetes asks **"should I restart or wait?"** and reads `probes`. The prober asks
-**"does it do its job?"** every minute, reads `checks`, and warns the founder.
+**"does it do its job?"** every minute, reads `checks`, and warns you.
 
 | `probes.<workload>` key | Holds |
 | --- | --- |

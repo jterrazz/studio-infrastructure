@@ -3,7 +3,7 @@
 Replace a secret without an outage. If it leaked, go straight to
 [If it leaked](#if-it-leaked).
 
-The founder creates and stores every value. An agent can do the rest without ever seeing one.
+Only the maintainer creates and stores the values. An agent can do the rest without ever seeing one.
 
 ## The order that never fails
 

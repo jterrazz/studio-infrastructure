@@ -6,8 +6,8 @@ need each.
 | Program | Gives | To |
 | --- | --- | --- |
 | [cli-proxy-api](cli-proxy-api/README.md) | a language model | applications |
-| [agentgateway](agentgateway/README.md) | tools: the knowledge base, analytics, tasks, monitoring | the founder's assistants, and Studio OS |
-| [paperclip](paperclip/README.md) | tasks, schedules and credentials | the founder's team of agents |
+| [agentgateway](agentgateway/README.md) | tools: the knowledge base, analytics, tasks, monitoring | personal assistants, and Studio OS |
+| [paperclip](paperclip/README.md) | tasks, schedules and credentials | a team of agents |
 
 The first two are **doors**. Each holds the credentials of what is behind it, so an application or an assistant
 never sees them. A key copied into seven places is rotated in none.

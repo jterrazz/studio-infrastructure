@@ -17,7 +17,7 @@
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/_assets/hero-dark.webp"><img src="docs/_assets/hero-light.webp" width="100%" alt="On the left, a manifest of about twenty lines. On the right, what the platform adds: an address, a DNS record, a secret, a closed network, a disk, a nightly backup and a health check"></picture>
 </p>
 
-One founder runs several small public products, and the tools they and their AI
+One person runs several small public products, and the tools they and their AI
 agents work with. All of it lives on one machine, described in this repository.
 
 **An application says what it is in one file. The platform gives it an address,
@@ -25,8 +25,8 @@ its secrets, a closed network, backups and alerts.**
 
 ## Why it exists
 
-A studio of one has no operations team. Nobody is on call but the founder, and
-AI agents do much of the work. What only lives in somebody's memory is lost by the
+A studio of one has no operations team. One person is on call, and AI agents do
+much of the work. What only lives in somebody's memory is lost by the
 next session.
 
 So the rule here is simple: **one person can understand it, and an agent can operate
@@ -57,7 +57,7 @@ minutes of outage are acceptable here. A lost row is not.
 ## How it works
 
 ```text
- Visitors             Founder, CI
+ Visitors               You, CI
      │                     │
  Cloudflare         private network
      │ tunnel              │

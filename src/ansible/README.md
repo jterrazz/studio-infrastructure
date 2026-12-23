@@ -20,8 +20,8 @@ rebuild it from here: the data stays on the Mac.
 ## Why a virtual machine on a Mac
 
 The studio needs one Linux machine and a stable disk. A rented server did the job until May
-2026, for a monthly rent and with a public address to defend. A Mac mini the founder already
-owned does it too.
+2026, for a monthly rent and with a public address to defend. A Mac mini we already owned
+does it too.
 
 OrbStack starts a Linux machine in seconds and shares a folder with macOS. That folder is what
 lets data outlive the machine

@@ -16,8 +16,7 @@ guess most of the repository.
 ## Why one Mac
 
 The studio needs one Linux machine and a stable disk. A rented server did that job until May 2026,
-with a monthly rent and a public address to defend. A Mac mini the founder already owned does it
-too.
+with a monthly rent and a public address to defend. A Mac mini we already owned does it too.
 
 The price is clear: when the Mac stops, everything stops. More machines would bring availability
 that these products do not need, and more state for one person to look after.

@@ -20,7 +20,7 @@ lists them.
 | Kind | What it is | Its manifest lives in |
 | --- | --- | --- |
 | `Service` | someone else's tool | `services/<capability>/<tool>/` |
-| `Application` | the founder's code | `.infrastructure/`, in its own repository |
+| `Application` | the studio's own code | `.infrastructure/`, in its own repository |
 | `Host` | the machine, the cluster and the public entrance, seen as one. It runs nothing | `host/` |
 
 Who wrote the code decides, not how important it is. The relay that sends alerts is an application,

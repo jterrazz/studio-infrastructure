@@ -1,6 +1,6 @@
 # OpenKnowledge
 
-The notes that the founder and their AI assistants share. People edit the pages in a browser, assistants through
+The notes you share with your AI assistants. People edit the pages in a browser, assistants through
 tools, and every page is a plain Markdown file in a git repository.
 
 The editor is private, at `https://openknowledge.internal.jterrazz.com`, behind a password. Assistants come through
@@ -15,7 +15,7 @@ People want an editor and assistants want tools, and both must write to the same
 ## How it works
 
 ```text
- Founder       agentgateway
+   You         agentgateway
     │ password      │ /mcp
  ┌──┴───────────────┴──┐
  │ front door          │
@@ -99,16 +99,16 @@ In Infisical, under `/services/workspace/openknowledge`:
 
 - `GH_TOKEN`, a fine-grained GitHub token that reads and writes the contents of `jterrazz/studio-knowledge` and nothing
   else. Git offers it to that address alone.
-- `WEB_HTPASSWD`, the editor's password line, made with `htpasswd -nB founder`. The founder keeps the password.
+- `WEB_HTPASSWD`, the editor's password line, made with `htpasswd -nB founder`. The maintainer keeps the password.
 
 ## Alerts
 
-Four checks, no alert rule. All are warnings, since only the founder and the
+Four checks, no alert rule. All are warnings, since only you and the
 agents use it.
 
 ### editor-ready
 
-Why: neither the founder nor the agents can open a page. The check reads the server directly, past the front door and its password.
+Why: neither you nor the agents can open a page. The check reads the server directly, past the front door and its password.
 
 Respond: read the log of `openknowledge-server`. A pod held in `Init` means the
 clone failed at startup. Recovered when `/readyz` says `ready: true` and a page
@@ -134,7 +134,7 @@ Respond: check that the front door forwards `/mcp`, then that the server reaches
 
 ### web
 
-Why: either the founder cannot reach the editor, or its lock is open. The check expects a 401 without a password, which proves both at once.
+Why: either you cannot reach the editor, or its lock is open. The check expects a 401 without a password, which proves both at once.
 
 Respond: a 200 means the lock is open: treat it as a security fault. A 503 means
 the front door did not start: check `WEB_HTPASSWD`. Recovered when a request

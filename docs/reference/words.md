@@ -10,7 +10,7 @@ The words this repository uses in its own way, one sentence and one example each
   else. [See one](../start/try-it.md).
 - **Service**: a unit made of someone else's software, described here. Example: Kaneo, the task
   board.
-- **Application**: a unit made of the founder's code, described in its own repository. Example:
+- **Application**: a unit made of the studio's own code, described in its own repository. Example:
   `signews-api`.
 - **Host**, with a capital: the unit that watches the machine itself, such as its disk and its
   backups. It runs no program.
@@ -19,14 +19,13 @@ The words this repository uses in its own way, one sentence and one example each
 - **Platform**: the machine and its services, without the applications. Merging here deploys the
   platform.
 - **Estate**: the platform and the applications together. If the Mac stops, the whole estate stops.
-- **Studio OS**: the founder's private screen, which shows the estate. Example: which units are broken
-  now.
+- **Studio OS**: a private screen, which shows the estate. Example: which units are broken now.
 - **Record**: what a unit publishes about itself in the cluster. `my-app`'s Record says "check me at
   `/health`".
 
 ## Who may reach what
 
-- **Tailnet**: the private network of the founder's devices and of CI jobs, on Tailscale. Grafana opens there
+- **Tailnet**: the private network of our own devices and of CI jobs, on Tailscale. Grafana opens there
   and nowhere else.
 - **Tunnel**: the line the cluster opens to Cloudflare, and that visitors come down. No port is open
   on the Mac.

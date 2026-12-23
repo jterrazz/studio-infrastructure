@@ -1,6 +1,6 @@
 # Networking
 
-Visitors reach the products, and only the founder's devices reach the tools. Both happen
+Visitors reach the products, and only our own devices reach the tools. Both happen
 on a Mac that has no open port on the internet.
 
 [Architecture](../../../../docs/concepts/architecture.md) follows one visitor from
@@ -17,7 +17,7 @@ everything. So the machine calls out, and nothing calls in
 
 | | Public | Private |
 | --- | --- | --- |
-| For | visitors | the founder's devices, CI |
+| For | visitors | our own devices, CI |
 | Comes through | a tunnel to Cloudflare | Tailscale, a private network |
 | Arrives on | Traefik's `tunnel` door | Traefik's `websecure` door |
 | Certificate | Cloudflare's | ours, one per private zone |
