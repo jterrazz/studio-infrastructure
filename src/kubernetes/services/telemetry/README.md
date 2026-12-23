@@ -1,156 +1,149 @@
-# Telemetry, health and alerts
+# How the studio knows something is wrong
 
-How we know it works. Every unit's metrics, logs and traces land in three stores on the machine. Each unit
-says what healthy means, one prober checks it, and a message leaves only when someone has something to do.
+At three in the morning, Signews stops answering. Nobody is watching a screen. A few
+minutes later, one Slack message says who is affected and what to do first. When it is
+over, the same message turns green.
 
-## The path of a signal
+## Three questions, three roads
 
-```mermaid
-flowchart LR
-  app["An application<br/>consumes: telemetry"] -- "OpenTelemetry" --> col["otel-collector"]
-  pods["Every pod's output"] --> reader["node-logs"]
-  scraped["Pods that declare scrape,<br/>the machine, the cluster"] --> vm
-
-  col --> vt[("Traces<br/>30 days or 8 GiB")]
-  col --> vl[("Logs<br/>90 days")]
-  col --> vm[("Metrics<br/>30 days")]
-  reader --> vl
-
-  vm --> graf["Grafana"]
-  vl --> graf
-  vt --> graf
+```text
+ ┌ the Mac ──────────────────────────┐
+ │         every unit                │
+ │     │                 ▲           │
+ │     │ metrics,        │ are you   │
+ │     ▼ logs, traces    │ well?     │
+ │  3 stores ◄───── studio-prober    │
+ │     │                 │           │
+ │  Grafana              │ verdict   │
+ │     │ alert           ▼           │
+ │  studio-alerts   health page      │
+ └─────┼─────────────────▲───────────┘
+       ▼                 │ every 3 min
+     Slack ◄────── Better Stack ► email
 ```
 
-A unit gets this without writing any code: its logs, the request rate, errors and latency of its routes, its
-memory and restarts. An application that wants more writes `consumes: [telemetry]` and sends OpenTelemetry,
-without knowing which store receives it.
+1. **What is happening?** Each unit's metrics, logs and traces go to three stores.
+2. **Is it healthy?** `studio-prober` asks every unit, every minute.
+3. **Is anyone there?** Better Stack, outside the Mac, asks one public page. If the Mac
+   dies, it is the one left to say so.
 
-- **Three stores of one design** replaced Prometheus, Loki and Tempo, on a machine short of memory
-  ([ADR-005](../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
-- **Traces stay local.** They can hold whole prompts and answers, so the collector has no way out to the internet
-  ([ADR-051](../../../../docs/decisions/051-traces-stay-local.md)).
-- **Dashboards and rules are files**, in the folder of the unit they describe. Nothing is saved from Grafana's
-  interface, and its folders mirror the repository.
-- **One dashboard answers one reader.** `service.json`: does it work, and where does it break? `business.json`: does it
-  produce what it should?
+A **unit** is one tool or one application, described by one `manifest.yaml`.
 
-### Where to look first
+## What every unit gives without trying
 
-| Question | Open in Grafana |
-| --- | --- |
-| Is a public site failing? | Host / Ingress |
-| What is wrong with one unit? | Host / Workload, on its namespace |
-| Why did something not start? | Host / Cluster |
-| Are the disks and backups fine? | Host / Node |
-| Is a private CI job stuck? | Host / Runners |
-| Are the checks themselves running? | studio-prober / Checks |
+A unit deployed today is watched today, with no code: its logs, its memory, its restarts,
+and the requests, errors and delays of its routes. An application that writes
+`consumes: [telemetry]` can also send its own measures and traces.
+
+| Kind | Answers | Kept in | For |
+| --- | --- | --- | --- |
+| Metrics | how much, how often? | [VictoriaMetrics](victoria-metrics/README.md) | 30 days |
+| Logs | what did it say? | [VictoriaLogs](victoria-logs/README.md) | 90 days |
+| Traces | where did this request lose time? | [VictoriaTraces](victoria-traces/README.md) | 30 days, 8 GiB at most |
+
+[Grafana](grafana/README.md) draws all three. The stores are one family because three small
+programs that work alike suit a machine short of memory
+([ADR-005](../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
+
+**Traces stay on the Mac.** They can hold whole conversations with a model, so the
+[collector](otel-collector/README.md) that receives them has no way out to the internet.
+
+**Dashboards and rules are files**, kept beside the unit they describe. A change made in
+Grafana's interface is lost.
 
 ## Health
 
-"Healthy" used to be written in three places, and a tool nobody had listed could die unseen. Now the unit declares it,
-and nothing on the path holds a list of units
+Only the unit knows what "healthy" means for it, so it says so in its manifest, as a
+**check**: "my API answers", "my last sync is under 15 minutes old". The prober finds the
+checks by itself. No list of units has to be kept up to date
 ([ADR-035](../../../../docs/decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md)).
 
-```mermaid
-flowchart LR
-  M["manifest.yaml<br/>health.checks"] --> R["Record"]
-  R --> P["studio-prober<br/>every 60 s"]
-  P -- "calls" --> U["The unit"]
-  P --> V[("Metrics")]
+Most web routes get one for free. A check only reads, calls only its own unit and carries
+no password.
 
-  V --> G["Grafana<br/>one rule for every check"] --> S["Slack"]
-  V --> O["Studio OS"]
-  P --> H["health.jterrazz.com"] --> X["External monitor"]
-```
+**A check is not a probe:**
 
-| | Asked by | Question | If it fails |
-| --- | --- | --- | --- |
-| **Probe** | Kubernetes | restart this container? send it traffic? | Kubernetes acts |
-| **Check** | the prober | should someone be told? | a person acts |
+| | Asked by | If it fails |
+| --- | --- | --- |
+| **Probe** | Kubernetes | Kubernetes restarts the container, or stops sending it traffic |
+| **Check** | the prober | a person is told |
 
-A probe judges its own process and nothing else. One that also tests the database restarts a healthy process, and turns
-one outage into two.
+A probe judges its own process and nothing else. If it also tested the database, a slow
+database would restart a healthy application: two outages instead of one.
 
-**Some checks are free.** Most routes get one, and so does each MCP endpoint: a new unit is watched before its author has
-written a line about health.
-
-A check can be trusted because it only reads, calls only its own unit, and holds no secret of that unit. The API server and
-admission refuse anything else.
-
-### The public verdict
-
-The machine cannot report its own death. So all critical checks are reduced to one answer that an external monitor reads, at
-`https://health.jterrazz.com/healthz`.
-
-| Answer | Means |
-| --- | --- |
-| `200`, `ok` | fresh results, and no critical service check is failing |
-| `503`, `failing` | a critical service check is |
-| `503`, `stale` | the prober has no fresh result, or a critical check it knew has disappeared |
-| `503`, no timestamp | the relay cannot reach the prober, or the prober has not finished its first cycle |
-| nothing | the Mac, the tunnel or the relay is down |
+The critical checks are also summed up in one public answer, for the monitor outside.
+[health](health/README.md) explains it.
 
 ## Alerts
 
-One question sorts every fact: **what does the founder do on reading it?**
+One question sorts everything: **what does the founder do on reading it?**
 
-| Severity | When | Channel |
+| Severity | When | Where |
 | --- | --- | --- |
 | `critical` | someone outside is harmed now, or something irreversible is hours away | `#alerts-critical`, with a mention |
-| `warning` | a drift, a shrinking margin, an internal tool down. Tomorrow is soon enough | `#alerts-warning` |
-| none | it calls for no gesture | a panel in Grafana |
+| `warning` | it can wait until tomorrow: a slow drift, an internal tool down | `#alerts-warning` |
+| none | there is nothing to do | a panel in Grafana |
 
-A message that asks for nothing teaches its reader to ignore the channel. Before 16 December 2026, 44 checks out of 69 were
-critical, and the word sorted nothing
+`critical` is rare on purpose. In December 2026, 44 checks out of 69 were critical, and the
+word no longer meant anything. In this repository, one check and three rules still are
 ([ADR-044](../../../../docs/decisions/044-only-actionable-service-failures-notify.md)).
 
-**An alert names a symptom.** Four causes are admitted, because waiting for the symptom would be too late: a resource filling,
-a deadline approaching, a measure gone silent, a culprit nobody owns.
-
-### Four layers
-
-No layer sees everything, so each fact goes to the one that can.
-
-| Layer | Sees | Cannot see |
-| --- | --- | --- |
-| **External monitor**, every 3 min | the public sites as a visitor, a dead machine | the cause, anything private |
-| **Checks**, every minute | whether each unit does its job | DNS, certificates, the tunnel |
-| **Rules** in Grafana | trends, ratios, log lines, one culprit among many | its own death |
-| **CI**, on each change and every morning | routes, privacy and permissions, as deployed | what breaks in between |
+An alert names what people suffer, not its cause. Four causes are allowed, because waiting
+would be too late: a resource filling up, a deadline approaching, a measure gone silent, a
+culprit that belongs to nobody.
 
 ### The road of a message
 
-```mermaid
-flowchart LR
-  subgraph machine["The machine"]
-    rules["Grafana<br/>rules and checks"] --> relay["studio-alerts"]
-  end
-  relay --> slack["Slack"]
-  ci["A failed workflow"] --> slack
+1. **Something fails.** A check fails, or a **rule** in Grafana does: a trend, a ratio, a
+   line in the logs.
+2. **Grafana waits**, usually five minutes, so that a blink wakes nobody.
+3. **`studio-alerts` writes to Slack.** One incident is one message. It is edited as things
+   change and turns green at the end, which Grafana cannot do by itself.
 
-  monitor["Better Stack"] --> slack
-  monitor --> email["Email"]
-  relay -. "Alerting: alive, every 5 min" .-> monitor
-  ci2["Watch"] -. "Infrastructure: verified, every day" .-> monitor
-```
+A failed check takes about seven minutes to reach you.
 
-- **One incident, one message.** The relay edits it as things change and turns it green at the end. Grafana cannot edit a Slack
-  message, which is why the relay exists.
-- **The road is watched from outside.** If the alert chain or the daily tests go quiet, Better Stack writes, by email too.
-- **A check takes about seven minutes to reach you**: a cycle of the prober, five minutes of confirmation, then up to two more for
-  Grafana.
+**The road itself is watched.** The alert chain sends Better Stack a sign of life every five
+minutes, and the daily tests send one every day. If either goes quiet, Better Stack writes to
+Slack and by email. A failed workflow writes to Slack directly.
 
-The rule behind every check is in the `studio-prober` repository, not here. An application's runbooks are in its own
-README. To list every platform alert with its runbook, run `make -s generate VIEW=alerts`. To add one:
-[Add an alert](../../../../docs/guides/add-an-alert.md). One just arrived:
-[Operate](../../../../docs/guides/operate.md).
+### Who can see what
+
+No watcher sees everything, so there are four.
+
+| Watcher | Sees | Misses |
+| --- | --- | --- |
+| **Better Stack**, every 3 min | the public sites as a visitor, a dead Mac | the cause, anything private |
+| **Checks**, every minute | whether each unit does its job | DNS, certificates, the tunnel |
+| **Rules** in Grafana | trends, logs, one culprit among many | its own death |
+| **CI**, each change and each morning | routes and permissions, as deployed | what breaks in between |
+
+## Where to look first
+
+| Question | In Grafana |
+| --- | --- |
+| Is a public site failing? | Host > Ingress |
+| What is wrong with one unit? | Host > Workload, on its namespace |
+| Why did something not start? | Host > Cluster |
+| Are the disks and backups fine? | Host > Node |
+| Is a private CI job stuck? | Host > Runners |
+| Are the checks themselves running? | studio-prober > Checks |
 
 ## What can go wrong
 
-- **Blind without knowing.** If a store stops, graphs empty and alerts go quiet. Each store has its own checks, and a missing
-  series is an alert, never a zero.
-- **A check proves only what it reads.** The model gateway's lists the models; it does not prove the subscription answers.
-- **A restarted prober has forgotten** which critical checks existed. Look at the coverage after each of its releases.
-- **A message can be lost** if Slack refuses it and the alert clears before Grafana tries again.
-- **A living heartbeat proves less than it seems.** It shows the relay can read Slack, not that a message was written.
-- **Little traffic hides an outage.** With no request there is no error ratio. That is unknown, not healthy.
+- **Silence can look like health.** If a store stops, graphs empty and rules go quiet. So
+  each store has its own checks, and a measure that disappears is treated as a problem.
+- **A check proves only what it reads.** The model gateway's lists the models. It does not
+  prove that one answers.
+- **A restarted prober has forgotten which critical checks existed.** After a release, look
+  at what it covers.
+- **A message can be lost** if Slack refuses it and the alert clears before the next try.
+- **A sign of life proves little.** It shows that the relay can read Slack, not that a
+  message was written.
+- **No visitor, no error rate.** That is unknown, not healthy.
+
+## Next
+
+- An alert just arrived: [Operate](../../../../docs/guides/operate.md).
+- You want to be warned of something: [Add an alert](../../../../docs/guides/add-an-alert.md).
+- You want the list: `make -s generate VIEW=alerts` prints every platform alert, its reason
+  and its runbook. An application's alerts are in its own README.

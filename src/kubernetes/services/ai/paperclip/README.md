@@ -1,171 +1,104 @@
 # Paperclip
 
-The control plane from which the founder runs their AI agents. It holds the
-agents' organisation, their tasks, their schedules and their credentials in one
-place, whatever conversation they come from.
+Where the founder runs a team of AI agents. It remembers who owns a task, what runs on a schedule and which credential
+an agent may use, whatever conversation the work came from.
 
-It is private, at `https://paperclip.internal.jterrazz.com`, and every user signs
-in. The software is [Paperclip](https://paperclip.ing), under the MIT licence.
+It is private, at `https://paperclip.internal.jterrazz.com`, and every user signs in. The software is
+[Paperclip](https://paperclip.ing), under the MIT licence.
 
 ## Why it is here
 
-A team of agents needs a memory outside any one conversation: who owns a ticket,
-what runs on a schedule, which credential an agent may use. Paperclip is that
-memory. It runs on the founder's own machine, so its data and secrets are kept
-and exported with the rest of the estate.
-
-It is a third-party tool, run as it ships, so it is a Service
-([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
+A conversation with an agent ends, and its memory with it. A team needs a memory outside any one of them. Paperclip is
+that memory, and also the studio's one list of missions. It runs on the founder's own machine, so its data is kept and
+exported with the rest.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  U["Founder, tailnet"] --> P["paperclip<br/>UI, API, scheduler"]
-  P --> DB[("paperclip-postgres")]
-  P --- H[("volume home")]
-  P -->|"ssh"| M["agent-mac<br/>relays only"]
-  M -->|"ssh"| W["VM paperclip-agents<br/>where agents run"]
-  G["agentgateway"] -->|"/mcp/paperclip"| P
+```text
+ Founder       agentgateway
+    │               │ /mcp/paperclip
+ ┌──┴───────────────┴──┐
+ │ paperclip           │
+ │ pages, API, schedule│── PostgreSQL
+ └──────────┬──────────┘
+            │ ssh
+ ┌──────────┴──────────┐
+ │ a separate machine, │
+ │ where agents run    │
+ └─────────────────────┘
 ```
 
-| Workload | Role |
-| --- | --- |
-| `paperclip` | the server: UI, API and scheduler. It migrates its database on start and drives the agents over ssh |
-| `paperclip-postgres` | PostgreSQL 18, reached by `paperclip` alone |
+**The agents do not run here.** They run in a virtual machine on the second Mac, away from the cluster and from the
+founder's files. For each run, the server:
 
-**The agents do not run in the pod.** They run in the agent workstation, a Linux
-VM on the second Mac, named `agent-mac` in the tailnet policy. The Mac only
-relays: its forced command opens every session inside the VM. For each run, the
-server:
-
-1. opens an ssh connection across the tailnet;
+1. opens an ssh connection over the private network;
 2. copies the workspace over;
 3. starts the agent's command-line tool there;
-4. relays the agent's calls to Paperclip's API back through that connection.
-
-## Boundaries
-
-- **People** need the tailnet, then a sign-in.
-- **The server reaches one private machine**: `agent-mac`, on port 22. The
-  tailnet policy grants the cluster's tag the same host and port.
-- **Agents reach the internet and no private address**: not the Macs, the
-  tailnet, the cluster or [agentgateway](../agentgateway/README.md). Paperclip's
-  own API comes through the ssh connection. An MCP server for them needs its own
-  reviewed opening.
-- **Paperclip is also a tool server.** Its MCP endpoint, `/mcp/paperclip`, is
-  left off its web route and admits the gateway alone.
-- **Agents never push or merge** without the founder.
-- **Spwn is out of bounds** for this company (spwn, spwn-web, spwn-motion,
-  studio-fleet): another agent builds it.
-
-## What was rejected
-
-- **One company per brand.** The founder talks to one agent and never switches
-  spaces, so one company, `Factory`, holds every brand. What a brand is lives in
-  its own folder of `studio-os`, not in a role.
-- **Paperclip's own Tailscale connection.** It joined as an untagged device with
-  the founder's rights. The node is already on the tailnet under its own tag.
-- **A public API address for remote agents** (`PAPERCLIP_API_URL`). The server
-  already relays their calls.
-- **Agents in the pod.** They would run under the server's memory limit, without
-  the workstation's tools. An agent with no environment does exactly that, so
-  every agent is bound to the workstation.
-- **An HTTP probe.** The hostname guard refuses a call to the pod's address with
-  a 403, so the probe runs `curl` inside the container.
-
-## What can go wrong
-
-- **Losing the `home` volume loses every credential.** Its
-  `home/instances/default/secrets/master.key` encrypts each secret stored in the
-  UI. A restore without that key brings back secrets nobody can read.
-- **`/health` proves nothing.** The app answers 200 with its HTML page on any
-  path it does not know. Read `/api/health` and its JSON.
-- **A new PostgreSQL major needs a dump and a restore**, never an image swap
-  ([Upgrade a datastore](../../../../../docs/guides/upgrade-a-datastore.md)).
-- **A deploy stops the runs in progress**, after 30 seconds of grace. The image
-  weighs 3.4 GB, so a new version is a long first download.
-- **A new address for the workstation is three edits**: the `hosts` line of the
-  tailnet policy, the `agent-ssh` address in this manifest, and the environment's
-  host in the UI.
-- **Every run fails at its environment test** when the VM is off, or Spwn is
-  closed on the Mac. Start `paperclip-agents` in Spwn, which also starts it with
-  the Mac.
-- **Claude agents fail their environment test** without the two
-  `PAPERCLIP_ACPX_PROVIDER_PACKAGE_*` variables (upstream bug #18557). Remove
-  them once the image contains the fix, #20710.
-
-## Not in code
-
-### The agent company
-
-The private `studio-os` repository declares the company: its agents, models,
-instructions, projects and routines. Its guide previews the difference with this
-instance, then applies it with a board key. A change made in the UI shows up as a
-difference at the next preview.
-
-- **No role belongs to a brand.** The Chief of Staff is the founder's one
-  interlocutor and names the owner on the task.
-- **Two things live in this instance alone**: the model accounts the founder
-  connects, and the history of the work.
-- **The former company stays paused.** It keeps its history and runs nothing.
-
-### The agent workstation
-
-Set up by hand, and moved into a VM on 2026-12-21. Until then the agents ran as the
-founder's own account, with its files, its keys and its full GitHub access.
-
-| What | Where, and why |
-| --- | --- |
-| Paperclip environment | ssh driver, the Mac's account on `agent-mac` port 22, strict host key, network `direct` |
-| Key | ed25519 `paperclip-environment`, stored in the environment; its public half is in the Mac's `authorized_keys` |
-| Relay | that line carries `restrict` and a forced command, so the key opens the VM and nothing on the Mac |
-| Machine | the Spwn VM `paperclip-agents`: Ubuntu 24.04, 6 CPU, 10 GB, started with the Mac |
-| Account | `agent`, without sudo; the VM's administrator is another account, which it cannot read |
-| Workspaces | `~/workspaces`, also reachable at the path the environment already named |
-| Studio OS | a clone in `~/studio-os`; its deploy key reads that one repository and pushes nowhere |
-| Claude | Claude Code in `/usr/local/bin`, not logged in: Paperclip injects `CLAUDE_CODE_OAUTH_TOKEN` |
-| Engine | `engine: cli` on every agent; the default ACP engine needs Paperclip's patched `claude-agent-acp` on the host |
-| Node 24, Bun | `/usr/local/bin`: Paperclip runs a Node script on the host before each run |
-
-**Check it** after any change, from the `agent` account. The internet answers. The
-Macs, the cluster's hosts, `sudo`, a push and any other private repository are refused.
-
-### Data and secrets
+4. carries the agent's calls back to Paperclip through that same connection.
 
 | Volume | Size | Holds |
 | --- | --- | --- |
-| `postgres` | 2Gi | the database, in a `pgdata/` subfolder |
-| `home` | 20Gi | the master key, the uploads, the agents' workspaces, and the server's own hourly database dumps, kept 7 days |
+| `postgres` | 2Gi | the database (PostgreSQL 18), reached by the server alone |
+| `home` | 20Gi | the master key, uploads, workspaces, and the server's own hourly database dumps, kept 7 days |
 
-Both are under `/srv/studio/volumes/services/ai/paperclip/` and exported every
-night.
+Both are exported every night.
 
-The secrets are in Infisical, environment `prod`, under `/services/ai/paperclip`.
-Generate each random value independently.
+## Its limits
+
+- **The server reaches one private machine**, on the ssh port alone.
+- **Agents reach the internet and no private address**: not the Macs, the cluster, or
+  [agentgateway](../agentgateway/README.md). A tool server for them needs its own reviewed opening.
+- **Paperclip is also a tool server.** Its MCP endpoint is left off its web address and admits the gateway alone.
+- **The agents' organisation is not in this repository.** Their roles and instructions belong to the founder's private
+  tools.
+
+## What was rejected
+
+- **Agents in the pod.** They would share the server's memory limit and lack their tools. An agent bound to no machine
+  runs exactly there, so bind every agent to the virtual machine.
+- **Paperclip's own connection to the private network.** It joined with the founder's rights. The node already has its
+  own, narrower ones.
+- **A public address for remote agents** (`PAPERCLIP_API_URL`). The server already carries their calls.
+- **An HTTP probe.** Paperclip refuses a call to the pod's address with a 403, so the probe runs `curl` inside.
+
+## What can go wrong
+
+- **Losing the `home` volume loses every credential.** Its `home/instances/default/secrets/master.key` encrypts each
+  secret stored in Paperclip. A restore without that key brings back secrets nobody can read.
+- **`/health` proves nothing.** The application answers 200 with a page on any path it does not know. Read
+  `/api/health` and its JSON.
+- **Every run fails at its environment test** when the agents' virtual machine is off. Start it.
+- **A new address for that machine is three edits**: the private network's policy, `agent-ssh` in this manifest, and the
+  environment's host in Paperclip.
+- **A deploy stops the runs in progress**, after 30 seconds. The image weighs 3.4 GB, so a new version is a long first
+  download.
+- **Claude agents fail their environment test** without the two `PAPERCLIP_ACPX_PROVIDER_PACKAGE_*` variables (upstream
+  bug #18557). Remove them once the image contains the fix, #20710.
+- **A new PostgreSQL major needs a dump and a restore**, never an image swap
+  ([Upgrade a datastore](../../../../../docs/guides/upgrade-a-datastore.md)).
+
+## Not in code
+
+In Infisical, environment `prod`, under `/services/ai/paperclip`. Generate each random value on its own.
 
 | Key | Used for |
 | --- | --- |
 | `POSTGRES_PASSWORD` | the database's own password |
-| `DATABASE_URL` | the server's connection; contains that password and the host `paperclip-postgres` |
+| `DATABASE_URL` | the server's connection. It contains that password and the host `paperclip-postgres` |
 | `BETTER_AUTH_SECRET` | user sessions |
 | `PAPERCLIP_AGENT_JWT_SECRET` | the tokens with which agents call the API |
 | `PAPERCLIP_TOOL_ACTION_SIGNING_SECRET` | tool actions that wait for an approval |
 
-Model keys and subscriptions are set in the UI, under Secrets, and encrypted with
-the master key.
+Model credentials are set in Paperclip itself, under Secrets, and encrypted with the master key.
 
-### Operations
+- **First user.** The first browser to open a new instance claims it ("Claim this instance"), so do it at once. The
+  `bootstrap-ceo` command does not work in the container.
+- **Upgrade.** Change the image's tag and digest. The server migrates its database when it starts.
 
 ```bash
 kubectl logs -n ai-paperclip deploy/paperclip --tail=50
 kubectl exec -n ai-paperclip deploy/paperclip -- curl -fsS http://127.0.0.1:3100/api/health
 ```
-
-- **First user.** The first browser to open a new instance claims it ("Claim this
-  instance"). The `bootstrap-ceo` command does not work in the container.
-- **Upgrade.** Change the image tag and digest. The server migrates its database
-  on start.
 
 ## Alerts
 

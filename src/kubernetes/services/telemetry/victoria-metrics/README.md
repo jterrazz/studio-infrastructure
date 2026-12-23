@@ -1,83 +1,57 @@
 # VictoriaMetrics
 
-The store of every metric, kept 30 days, and the collector that fetches them. Almost every
-dashboard, alert rule and metric check reads it.
-
-It has no page of its own. Read it in Grafana, with the PromQL language
+The store of every number: memory, requests, errors, backup dates. It fetches most of them itself,
+once a minute, and keeps them 30 days
 ([upstream](https://docs.victoriametrics.com/victoriametrics/)).
+
+Read it in [Grafana](../grafana/README.md), with the PromQL language.
 
 ## Why it is here
 
-One program collects, stores and answers queries, and holds the whole estate in a few
-hundred megabytes of memory. It replaced a Prometheus that used too much memory, and wrote
-too often for a VM whose disk is a share of the Mac
+Almost every dashboard, rule and check starts here. One program collects, stores and answers, in a
+few hundred megabytes of memory. It replaced Prometheus, which used too much memory and wrote too
+often to the Mac's shared folder
 ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
 
 ## How it works
 
-```mermaid
-flowchart LR
-  T["pods that declare scrape"] -->|"every minute"| S[("victoria-metrics<br/>30 days")]
-  K["kubelet and cAdvisor"] -->|"every minute"| S
-  C["otel-collector"] -->|"writes, 8428"| S
+- **A unit asks to be measured.** It writes `scrape: /metrics` on an entry of `exposes`, with
+  `victoria-metrics` in its `to`. The next reading includes it.
+- **Applications can also push**, through the [collector](../otel-collector/README.md).
+- **Once a minute is enough.** No panel reads finer, and every measure is a write to the disk.
 
-  S -->|"8428, everything"| G["Grafana"]
-  S --> A["vmauth<br/>8427, queries only"]
-  A --> P["studio-prober"]
-  A --> O["studio-os"]
-```
+**It has two doors**, because anyone who can write can also delete:
 
-- **A unit agrees to be measured.** It writes `scrape: /metrics` on an entry of `exposes`
-  whose `to` names `victoria-metrics`. The chart marks the pods and opens the flow. Targets
-  are found while running, so this unit may call anywhere. Each namespace guards its own
-  door.
-- **Two doors.** Port 8428 accepts queries, writes and deletions with no key, so only the
-  collector and Grafana may use it. On port 8427, a small proxy called vmauth passes queries
-  and refuses the rest. The prober and Studio OS read there.
-- **One measure per minute.** No panel reads finer, and each one is a write to the Mac's
-  share
-  ([ADR-008](../../../../../docs/decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
-- **No series about the Kubernetes API server.** k3s mixes 65,000 of them with the kubelet's,
-  and nothing reads them. Only `kubelet_*` is kept from that page.
+| Port | Accepts | For |
+| --- | --- | --- |
+| 8428 | everything | the collector and Grafana |
+| 8427 | questions only | the prober and Studio OS |
 
-## Boundaries
+A small proxy, vmauth, guards the second one.
 
-- **It is reachable from inside the cluster alone.** It has no hostname.
-- **It deletes by age only.** A limit in size would shorten the 30 days without a word.
-- **A target that stops answering is not its problem.** The rule
+## Its limits
+
+- **It is reachable only inside the cluster.**
+- **It deletes by age, never by size.** A size limit would shorten the 30 days without a word.
+- **A unit that stops answering is not its problem.** The rule
   [`host-scrape-target-down`](../../../host/README.md#host-scrape-target-down) names it.
-
-## What was rejected
-
-- **Prometheus.** It is heavier, and needs a separate receiver for what is pushed.
-- **OTLP between the collector and the store.** It brings nothing that the present protocol,
-  remote write, does not.
-- **A measure every 15 seconds.** Four times the writes, for no reader.
-- **Readers on the writing port.** Until vmauth existed, any reader could delete series.
-- **A nightly export** (`backup: none`). Losing the history is accepted. Going blind without
-  knowing it is not, and the checks are there for that.
+- **It has no nightly backup.** Losing history is accepted, going blind without knowing is not. The
+  monthly snapshot is its only copy
+  ([Data](../../../../../docs/concepts/data.md)).
+- **It ignores the API server's own series.** There are 65,000, and nothing reads them.
 
 ## What can go wrong
 
-- **A new scrape setting has no effect.** The store reads its settings once, at start,
-  unless `promscrape.configCheckInterval` is set. The deploy looked green while the old jobs
-  kept running (25 October 2026).
-- **A target is counted twice, or not at all.** A pod with several ports would give one
-  target per port, so the `keep_if_equal` rule keeps one. Do not remove its `if` guard:
-  kube-state-metrics and node-exporter would disappear, with their dashboards.
-- **The store starts empty** if the claim named in `upstream/values.yaml`
-  (`victoria-metrics-data`) no longer matches the volume in the manifest.
-- **A full disk makes it read-only.** New measures are refused, and every metric check goes
-  stale within minutes.
-
-## Not in code
-
-- **The data** is on the Mac's share, in
-  `/srv/studio/volumes/services/telemetry/victoria-metrics/data`. It survives a rebuild of the
-  VM. The monthly snapshot is its only copy.
-- **Its memory limit has room to spare.** It used about 320Mi for 20,000 samples a minute on
-  25 October 2026. The rest is for merges.
-- **30 days is a choice.** 13 months would show yearly trends, and cost disk.
+- **The store starts empty** if the claim named in `upstream/values.yaml`, `victoria-metrics-data`,
+  no longer matches the volume in the manifest.
+- **A new collection setting has no effect.** It is read once, at start, unless
+  `promscrape.configCheckInterval` is set. Without it, a deploy looked green while the old settings
+  kept running.
+- **A unit is counted twice, or not at all.** A pod with several ports would be read once per port, so
+  the `keep_if_equal` rule keeps one. Do not remove its `if` guard: kube-state-metrics and
+  node-exporter would disappear, with their dashboards.
+- **A full disk makes it read-only.** New measures are refused, and every metric check goes stale
+  within minutes.
 
 ## Alerts
 

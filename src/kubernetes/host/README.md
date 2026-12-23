@@ -1,255 +1,132 @@
 # host
 
-The unit for everything that belongs to no single service: the machine, the
-cluster and the public entrance. It runs nothing. It gives the estate five
-shared dashboards, the alert rules that name a culprit, and two checks.
+What watches the machine itself: disk space, memory, backups, certificates and errors on the
+public sites. It runs no program. It holds five dashboards, the alert rules nobody else could
+own, and two checks.
 
 When someone says "something is wrong on the machine", start here.
 
 ## Why it is here
 
-A dashboard or a rule belongs to the unit it describes
-([ADR-027](../../../docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
-A full disk, a crash loop or an overdue backup describes no single service.
-Those files once sat at the root of the repository, attached to a service that
-did not exist. Grafana then showed them in the wrong folder.
-
-The host is now a unit like any other: one folder, one `manifest.yaml`, of
-`kind: Host`
+A rule belongs to the unit it describes. A full disk or a late backup describes no single tool,
+so those files once hung at the root of the repository, under a service that did not exist. The
+host is now a unit like any other: one folder, one `manifest.yaml`, of `kind: Host`
 ([ADR-033](../../../docs/decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)).
-Its Grafana folder is `Host`, its namespace `host` and its Infisical folder
-`/host`
-([ADR-041](../../../docs/decisions/041-grafana-folders-mirror-the-tree-and-are-derived.md)).
 
 ## How it works
 
-The helmfile installs one release, `host`, with the
-[`manifest` chart](../charts/manifest/README.md) that renders every unit. The
-chart turns the files of `telemetry/` into ConfigMaps that Grafana loads. It
-also publishes a [Record](../charts/manifest/README.md#the-record) with the two
-checks.
-
-```mermaid
-flowchart LR
-  NE["node-exporter<br/>disk, memory, backups, CI runners"] --> VM[("VictoriaMetrics")]
-  KSM["kube-state-metrics<br/>pods, Jobs, volumes"] --> VM
-  CM["cert-manager<br/>certificate expiry"] --> VM
-  TR["Traefik<br/>requests per route"] --> VM
-  AU["Kubernetes audit file"] --> VL[("VictoriaLogs")]
-
-  VM --> RULES["Grafana rules"]
-  VL --> RULES
-  VM --> DASH["Dashboards"]
-  RULES --> RELAY["studio-alerts"] --> SLACK["Slack"]
-
-  REC["Record host<br/>two checks"] --> PROBER["studio-prober"] --> VM
+```text
+ Node      disk, memory, backups
+ Cluster   pods, jobs, volumes
+ Traefik   requests per site
+ Audit     refused requests
+             │
+ VictoriaMetrics, VictoriaLogs
+      │                 │
+ Dashboards      Grafana rules
+                        │
+                 studio-alerts
+                        │
+                      Slack
 ```
 
-| File | Holds |
+| Rules in `telemetry/alerts/` | Watch |
 | --- | --- |
-| `telemetry/alerts/node.yaml` | disk of the VM, disk of the Mac, memory, the three-day projection |
-| `telemetry/alerts/workloads.yaml` | restarts, unavailable workloads, lost scrapes, memory kills, Jobs |
-| `telemetry/alerts/certificates.yaml` | expiry of each certificate cert-manager issued |
-| `telemetry/alerts/backups.yaml` | the monthly snapshot, the nightly export, the weekly restore |
-| `telemetry/alerts/ingress.yaml` | errors on the public routes, and their missing counters |
-| `telemetry/alerts/audit.yaml` | requests refused by Kubernetes admission |
-| `telemetry/alerts/ci.yaml` | the CI runners and the GitHub Actions allowance |
-| `telemetry/dashboards/` | `host-cluster`, `host-ingress`, `host-node`, `host-runners`, `host-workload` |
-| `hooks/` | the restricted account on the node that receives the CI figures from the Mac |
-| `tests/*.cases.yaml` | invented series that `make check-alerts` replays against the rules |
+| `node.yaml` | both disks, memory, and a disk about to fill |
+| `workloads.yaml` | restarts, missing replicas, lost metrics, memory kills, jobs |
+| `certificates.yaml` | the expiry of each certificate |
+| `backups.yaml` | the nightly export, the monthly snapshot, the weekly restore |
+| `ingress.yaml` | errors on the public sites, and their missing counters |
+| `audit.yaml` | requests refused by Kubernetes admission |
+| `ci.yaml` | the CI runners and the GitHub Actions allowance |
 
-`host-workload` is the generic dashboard. A unit ships only what is specific to
-it, and links to this one for the rest.
+The dashboards are in `telemetry/dashboards/`. **Host > Workload** works for any unit, so each
+unit ships only what is specific to it. `make check-alerts` replays invented figures from
+`tests/` against the rules.
 
-## Boundaries
+- **A rule names its culprit**: a pod, a certificate, a disk. What a unit can say about itself is
+  that unit's own check, never a rule here.
+- **Three rules are critical.** The two disks, because a full one corrupts data and stops
+  everything at once. `host-ingress-unavailable`, because visitors are being refused now. The
+  rest can wait for the morning.
 
-- **A fact is a rule or a check, never both.** A rule here names its culprit
-  with a label: a pod, a certificate, a mount point. What a unit can say about
-  itself is that unit's own check.
-- **A cause stays a warning.** A workload with no replica is a cause. The
-  symptom is its unit's check, which carries the severity.
-- **Three rules are critical.** The two disk rules, because a full disk
-  corrupts SQLite and stops everything at once. `host-ingress-unavailable`,
-  because visitors are being refused now.
-- **Names are derived from the place.** The release, the Record and the rule
-  prefix are `host`. A dashboard is `host-<kind>`. A rule group has the name of
-  its file.
-- **Nothing else lives in its namespace.** A helmfile test refuses a second
-  release in `host`.
+## Its limits
 
-## What was rejected
-
-- **Dashboards at the root of the repository.** They had no owner, and made a
-  second way to ship a dashboard.
-- **A unit under `services/telemetry`.** Grafana would have shown the node as a
-  part of its own stack.
-- **A critical alert for each component.** The word then sorts nothing
-  ([Alerts](../services/telemetry/README.md#alerts)).
-- **One disk rule for both disks.** The first gesture differs, so there are two:
-  `host-node-disk` and `host-mac-disk`.
-
-## What can go wrong
-
-- **Everything here dies with the machine.** On 15 December 2026 a drop in
-  voltage reset the Mac for 22 minutes, and no rule could say so. The external
-  monitor speaks then ([Alerting](../services/telemetry/README.md#alerts)).
-- **A missing series is not a breach.** Most rules report "no data" when their
-  source stops. An alert once claimed that an export was 30 hours old while the
-  series had no point at all.
-- **A query that fails is reported as an error**, once per data source. A broken
-  query produced 48 alerts on 15 December 2026, one per container.
-- **The ingress rules read route names.** Renaming a public route changes the
-  name their queries match. `host-ingress-series-missing` notices.
-- **The rules' identities changed once.** The unit was called `platform` until
-  15 December 2026. Grafana's alert history under the old names is lost.
-
-## Not in code
-
-- **The Mac's disk** appears in the VM at `/mnt/mac`, a share made by OrbStack.
-  If the [host changes](../../ansible/README.md#what-this-position-costs), check
-  that path in both disk rules and in the dashboard.
-- **The backup figures** are files written by timers on the node,
-  `studio-export` and `studio-snapshot`. No pod is involved: read their journal
-  on the node.
-- **A power cut** can stop the VM with its databases open. See
-  [power protection](../../../docs/reference/outside.md#the-machines).
-- **Exports share the disk of the data.** Read the
-  [recovery limits](../../../docs/guides/back-up-and-restore.md#what-exists)
-  before counting on them after a disk failure.
-- **The error budget** is in [Public error budgets](#public-error-budgets): 99.5%
-  of requests without a server error over 30 days, for each public journey.
+- **Everything here dies with the machine.** Then the outside monitor speaks
+  ([Better Stack](../../../docs/reference/outside.md#better-stack)).
+- **A missing figure is not a failure.** Most rules report "no data" when their source stops. One
+  alert once claimed an export was 30 hours old, when the measure had no point at all.
+- **A broken query alerts once per container.** One produced 48 alerts on 15 December 2026.
+- **The ingress rules read route names.** Rename a public route and their queries no longer match.
+  `host-ingress-series-missing` notices.
+- **The Mac's disk is seen through a share**, at `/mnt/mac`. After an OrbStack change, check that
+  path in both disk rules and in the dashboard.
+- **The backup figures are files** written on the node by `studio-export` and `studio-snapshot`.
+  No pod is involved: read their journal on the node.
 
 ## CI runners
 
-How private repositories get a machine for each job. To repair the service, see
-[Operate](../../../docs/guides/operate.md#ci-runners).
+Each private job gets a computer of its own, used once.
 
-### The life of a job
-
-1. A job queues in a private repository. The controller, on the Mac, asks
-   GitHub for a runner registration valid for that one job.
-2. It boots a virtual machine on a fresh disk. The machine mounts nothing from
-   the Mac, and its network blocks the Mac and private ranges. A deploy joins
-   the tailnet from inside, with the job's own identity.
+1. A job waits in a private repository. The controller, on the agents' Mac, asks GitHub for a
+   registration valid for that one job.
+2. It starts a virtual machine on a fresh disk. The machine cannot see the Mac's files, the Mac or
+   any private network. A deploy joins the tailnet from inside, with the job's own identity.
 3. The job runs. The machine and its disk are deleted.
 
-The log shows these events, in order: `boot`, `jit` (registration), `busy`, `discarded`. At most four
-machines run at once, and one image scan. A public repository never gets one: a stranger's pull request can
-change the job it runs.
+At most four machines run at once, and one image scan. **A public repository never gets one**: a
+stranger's pull request can change the job it runs.
 
-A job's name carries behaviour: `Scan ·`, with the space after it, reserves the scan slot, and recovery finds Plan, Build and Deploy by name.
-Test a partial rerun before you rename one.
+- **Some job names carry behaviour.** `Scan ·`, with the space after it, reserves the scan slot,
+  and recovery finds Plan, Build and Deploy by name. Test a partial rerun before you rename one.
+- **"Online" in Studio OS does not prove the next machine will boot.** "Unknown" means GitHub
+  refused, or the report is over three minutes old.
 
-Studio OS says **Online** when the service runs and a machine is online or none is needed. It does not prove the
-next one will boot. **Unknown** means GitHub refused, or the report is older than three minutes.
+GitHub's own runners cost minutes. The allowance is 2,000 a month on the Free plan, and spending
+beyond it is blocked. The figure here is an estimate, from the month's cost at GitHub's
+[Linux rate](https://docs.github.com/en/billing/concepts/product-billing/github-actions). A
+repository renamed, deleted or made public during the month shifts it.
 
-### The monthly allowance
-
-The exporter estimates how much of the included Actions minutes is used: the
-month's cost of private repositories, at GitHub's [standard Linux
-rate](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
-of USD 0.006 a minute. A warning leaves at 80%.
-
-- The default allowance is the Free plan's: 2,000 minutes, or USD 12. For
-  Pro, set `included-minutes` in the runner directory to 3000.
-- It is an estimate. A repository renamed, deleted or made public during the
-  month shifts it away from GitHub's own meter.
-- The spending limit of zero is set in GitHub and cannot be verified here.
-- Without billing access, usage is missing and the runner rows stay.
-
-### Install the exporter
-
-Once the runner itself works:
-
-1. Create an Ed25519 key at `~/.config/studio-ci-runner/metrics`. Put its
-   public half in `src/kubernetes/host/hooks/converge.yml` and deploy.
-2. Run `python3 tools/ci/install.py` on the Mac.
-3. `launchctl list com.jterrazz.studio-ci-metrics` must show exit status zero,
-   and Studio OS a current reading.
-
-If GitHub refuses usage, the founder runs `python3
-~/.config/studio-ci-runner/vm/authorize.py` again on that Mac and keeps the
-device code private. The permissions are the [GitHub
-App's](../../../docs/reference/outside.md#the-github-app).
+To repair the service: [Operate](../../../docs/guides/operate.md#ci-runners).
 
 ## Public error budgets
 
-How many failed requests each public site may have in a month. The number helps decide what to fix first. It is not
-a promise to a customer.
+Each public site aims for **99.5% of requests answered without a server error over 30 days**: five
+errors allowed per thousand. The dashboard shows how much of that is left. It helps decide what to
+fix first, and promises nothing to a customer. 99.9% was rejected: on one machine, a single restart
+breaks it.
 
-Each production journey targets **99.5% of requests answered without a 5xx
-over the trailing 30 days**: five errors per thousand requests. The dashboard
-shows the successful fraction and the fraction of the error budget that
-remains; a negative remainder means the budget is spent.
-
-99.9% was rejected: on one machine, a single restart breaks it.
-
-### The journeys
-
-| Journey | Product | Public host | Traefik route names counted |
-| --- | --- | --- | --- |
-| `signews-api` | signews-api | `signews.jterrazz.com` | `0`, `api`, `public` |
-| `signews-mobile` | signews-api | `signews-next.jterrazz.com` | `1`, `api-next`, `public-next` |
-| `signews-web` | signews-web | `sig.news` | `0`, `web` |
-| `jterrazz-web` | jterrazz-web | `www.jterrazz.com` | `0`, `www` |
-
-Several names per journey because a route was renamed while its counters
-kept their history: the rule sums the former and the current names. After a
-route rename, check these aliases against the rendered public routes. The two
-API hosts stay separate journeys: the App Store build still calls
-`signews-next.jterrazz.com`, with far less traffic.
-
-Staging, redirects on other hosts, calls inside the cluster and MCP are left
-out.
-
-### How it is measured
-
-The source is `traefik_service_requests_total`, per route, in prod namespaces.
-
-- Sum the increases per journey before dividing, never average ratios.
-- An absent error counter means zero errors only when the total exists.
-- No request at all means unknown, not healthy.
-
-### What warns
-
-| Rule | Fires when | Severity |
+| Journey | Address | Route names counted |
 | --- | --- | --- |
-| `host-ingress-errors-burning` | 5xx exceed 3% over both the last six hours and the last thirty minutes, with at least twenty errors in six hours | warning, one per journey |
-| `host-ingress-series-missing` | a journey's request counter is absent for fifteen minutes, confirmed five minutes | warning |
+| `signews-api` | `signews.jterrazz.com` | `0`, `api`, `public` |
+| `signews-mobile` | `signews-next.jterrazz.com` | `1`, `api-next`, `public-next` |
+| `signews-web` | `sig.news` | `0`, `web` |
+| `jterrazz-web` | `www.jterrazz.com` | `0`, `www` |
 
-Three percent is six times the allowed rate. The two windows keep an old
-burst from warning for hours and a short blip from warning at all; the floor
-of twenty errors keeps a handful of failures on a quiet night from reading as
-an outage. Recovery needs either window to clear, or the count to fall under
-twenty.
+A journey has several names because its route was renamed while its counters kept their history.
+After a rename, check them against the public routes the charts render.
 
-A fast and a slow burn-rate pair was rejected: traffic is too uneven between
-journeys (millions of requests a week on one, hundreds on another) for two
-tiers to carry meaning. No objective is set on latency or freshness for the
-same reason: a threshold is the right shape at this volume.
+**The alert waits for 3%**, six times the allowed rate, over both six hours and thirty minutes. Two
+windows, so neither an old burst nor a short blip warns. It also needs twenty errors, so a few
+failures on a quiet night do not look like an outage. Finer tiers were rejected, because one journey
+has millions of requests a week and another hundreds.
 
-### What it cannot see
+**What it cannot see:**
 
-- **Low traffic hides a total outage.** With no request there is no ratio.
-  Better Stack checks the [monitored URLs](../../../docs/reference/outside.md#better-stack)
-  every three minutes. The retiring `signews-mobile` journey has no external
-  monitor.
-- **A machine that is off serves no 5xx.** Downtime before Traefik (the Mac,
-  the tunnel, Cloudflare) is invisible here, and so are Cloudflare cache hits.
-- **A 4xx counts as an answer**, even when the user cannot finish a journey.
-- **A successful pipeline is not a publication.** Freshness is a check of
-  signews-api, not a budget.
+- **An outage with no visitors.** Without a request there is no ratio: that is unknown, not healthy.
+- **A machine that is off**, a broken tunnel, or a page served from Cloudflare's cache.
+- **A 4xx**, which counts as an answer even when the visitor is stuck.
 
-Review the budgets monthly beside the external monitor's time availability
-where available. The two numbers answer different questions.
+The outside monitor covers the first two, except for `signews-mobile`, which is being retired.
+Compare both once a month.
 
 ## Alerts
 
-Every rule links to its entry below. Three habits serve them all:
+Every alert links to its entry below. Three habits serve them all:
 
-1. Treat the VM and the Mac as two machines.
+1. Treat the virtual machine and the Mac as two machines.
 2. Read the culprit the alert names before acting.
-3. Confirm recovery on fresh samples, not on a cleared message.
+3. Confirm recovery on fresh figures, not on a cleared message.
 
 The general method is
 [Respond to an alert](../../../docs/guides/operate.md#an-alert-arrived). For the
@@ -262,14 +139,10 @@ Why: Kubernetes refused a request that breaks a platform rule. Either a release 
 Respond: search VictoriaLogs for `"studio-audit admission-denied"` and compare
 its time with the last deploy. If no deploy explains it, treat it as an attempt.
 
-The node filters the Kubernetes audit file every minute. Only the decision, the
-time, the status and hashes of the actor, the target and the audit ID leave it.
-The Mac keeps 30 days under `~/.local/state/studio-infrastructure/audit`, on the
-same machine and with the same trust as the rest.
-
-If the cursor is missing after a rotation, forwarding stops. Investigate the gap
-before resuming it. `systemctl status studio-audit.service` on the node proves
-that it runs again.
+The node filters the Kubernetes audit file every minute, and sends hashes rather
+than names. The Mac keeps 30 days of it. If the filter loses its place after a
+rotation, it stops. Investigate the gap before you resume it. Then
+`systemctl status studio-audit.service` on the node proves that it runs again.
 
 ### host-node-disk
 
@@ -281,7 +154,7 @@ Respond: free space before restarting anything. Look at the images
 
 ### host-mac-disk
 
-Why: this disk holds the volumes and every scheduled backup, so a full one threatens the data and its copies together. Critical because the loss would be irreversible. The rule sent 2,299 notifications in October 2026.
+Why: this disk holds the volumes and every scheduled backup, so a full one threatens the data and its copies together. Critical because the loss would be irreversible.
 
 Respond: on the Mac, compare the size of `volumes` and `backups` under
 `~/.local/share/studio-infrastructure`. Check the nightly exports, and look for
@@ -290,7 +163,7 @@ room. Recovered when the free share stays above 10%.
 
 ### host-node-memory
 
-Why: every workload shares this memory. Under 8% available, the kernel is about to kill a process, and it picks the victim. This warning leaves time to choose instead.
+Why: every workload shares this memory. Under 8% available, the system is about to kill a program of its own choosing. This warning leaves you time to choose instead.
 
 Respond: open Host > Node and sort the workloads by resident memory. If one has
 grown, review its limit. If all have grown, the VM is too small. Recovered when
@@ -306,7 +179,7 @@ alert clears by itself when the trend flattens.
 
 ### host-pod-crashloop
 
-Why: a container restarted more than three times in thirty minutes. Its unit's check can still pass between two restarts, so users may see failures that no check reports. The rule names the pod and the container.
+Why: a container restarted more than three times in thirty minutes. Its unit's check can still pass between two restarts, so users may see failures that no check reports. The alert names the pod and the container.
 
 Respond: read the log of the previous container (`kubectl logs --previous`), then
 why it ended (`kubectl describe pod`). Recovered when the restart count has not
@@ -330,7 +203,7 @@ removed on purpose disappears from the list, so compare with what you expect.
 
 ### host-container-oom-killed
 
-Why: a container was killed for exceeding its memory limit. One kill passes under the restart threshold, and the node's memory looks fine. On 15 December 2026 Grafana's alert loader died this way and no rule saw it.
+Why: a container was killed for exceeding its memory limit. One kill is too few for the restart rule, and the node's memory looks fine. Grafana's alert loader once died this way unseen.
 
 Respond: compare the container's peak memory with its limit, and read its
 previous log. Raise the limit in the unit's manifest or values, never by hand.
@@ -383,14 +256,15 @@ with no failure.
 
 Why: a backup that cannot be restored protects nothing. An export can succeed with a wrong key, a broken archive or missing rows. No restore has been proven for eight days, or the last drill failed.
 
-Respond: check the LaunchAgent on the Mac, then run the
-[weekly drill](../../../docs/guides/back-up-and-restore.md#2-prove-a-night-restores).
+Respond: check the LaunchAgent on the Mac, then start `weekly.py` as in
+[the weekly drill](../../../docs/guides/back-up-and-restore.md#2-prove-a-night-restores).
+`make restore-test` alone does not renew the proof.
 Recovered when the proof has a new date and the rule is healthy. A failed drill
 clears the proof at once.
 
 ### host-export-missed
 
-Why: no export has even started for 26 hours, so the data of the day has no copy. The timer or its process is broken, which the two other export rules cannot tell from a slow night.
+Why: no export has finished for 26 hours, even with failures, so the data of the day has no copy. The timer or its process is broken, which the two other export rules cannot tell from a slow night.
 
 Respond: run `systemctl status studio-export.timer` on the node, then look for a
 run still in progress. Do not start another one before that: two exports compete

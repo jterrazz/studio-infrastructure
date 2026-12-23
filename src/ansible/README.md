@@ -1,87 +1,84 @@
 # The machine
 
-From a bare Mac to a running cluster. One Mac mini runs one Debian virtual machine, which
-runs k3s, a small Kubernetes. The machine can be deleted and rebuilt from here while the
-data stays on the Mac.
+From a bare Mac to a running cluster, with one command. You can delete the machine and
+rebuild it from here: the data stays on the Mac.
+
+```text
+ Mac mini, macOS
+ ┌────────────────────────────────┐
+ │  Data folder ◄──────┐          │
+ │  volumes, exports   │ shared   │
+ │                     │          │
+ │  ┌ Virtual machine, Debian ─┐  │
+ │  │  firewall, ssh, tailnet  │  │
+ │  │  k3s, a small Kubernetes │  │
+ │  │  backup timers           │  │
+ │  └──────────────────────────┘  │
+ └────────────────────────────────┘
+```
 
 ## Why a virtual machine on a Mac
 
 The studio needs one Linux machine and a stable disk. A rented server did the job until May
 2026, for a monthly rent and with a public address to defend. A Mac mini the founder already
-owned does it too. OrbStack starts a Linux machine in seconds and shares a folder with macOS:
-that folder is what lets data outlive the machine
+owned does it too.
+
+OrbStack starts a Linux machine in seconds and shares a folder with macOS. That folder is what
+lets data outlive the machine
 ([ADR-004](../../docs/decisions/004-one-orbstack-vm-is-the-only-target.md)).
 
-```mermaid
-flowchart TB
-  subgraph mac["Mac mini (macOS)"]
-    data[("~/.local/share/studio-infrastructure<br/>volumes, exports, backups")]
-    subgraph vm["VM studio-infrastructure, Debian 13 arm64"]
-      guard["Firewall, sshd, Tailscale"]
-      k3s["k3s, single node, SQLite"]
-      timers["Timers: export, snapshot, image prune"]
-    end
-  end
-
-  data -. "linked at /srv/studio/volumes" .- vm
-```
-
-- **The Mac is trusted.** It is root on the machine, and holds the data and the deploy
-  credentials.
-- **k3s keeps its state in SQLite.** One process, one file, no quorum
-  ([ADR-007](../../docs/decisions/007-k3s-runs-single-node-on-sqlite.md)). It brings Traefik
-  and CoreDNS, which the platform configures rather than replaces.
-- **There is no second target.** The machine's existence is the only state.
+A second node was rejected: it would add ways to fail, and no availability. So k3s keeps its
+state in SQLite, one process and one file, rather than etcd, which is made for several nodes
+([ADR-007](../../docs/decisions/007-k3s-runs-single-node-on-sqlite.md)).
 
 ## Two playbooks, two owners
 
 `make deploy` creates the machine if it is absent, then runs both.
 
-| Playbook | Covers | Run by |
+| Playbook | Sets up | Applied by |
 | --- | --- | --- |
-| `host.yml` | packages, sshd, firewall, DNS, tailnet, k3s, backup timers | a person, from the Mac |
-| `platform.yml` | CoreDNS, the DNS records no unit owns, the edge rules, then every release | CI on merge, or the Mac |
+| `host.yml` | packages, ssh, firewall, DNS, tailnet, k3s, backup timers | a person, from the Mac |
+| `platform.yml` | the cluster's DNS, the tunnel, the edge rules, the first Secrets, the tools, the CI figures, then every release | CI on merge, or the Mac |
 
-**CI never runs the host playbook.** It restarts sshd and Tailscale, which would cut the
-connection it runs over. Merge a change to a host role, then apply it with `make deploy`.
+**CI never applies the host playbook.** It restarts ssh and Tailscale, which would cut the
+connection it runs over. So merge a change to a host role, then apply it with `make deploy`.
 
-A role's prefix says where it acts: `machine_` the virtual machine, `node_` the system inside
-it, `controller_` the computer that runs Ansible, `platform_` the cluster. Settings are in
-`inventories/group_vars/all/`, one file per concern.
+**Every morning, CI runs both in check mode.** Nothing changes, but any difference between
+the machine and this repository fails the run.
 
-The machine never clones this repository. Each deploy sends it an archive of
-`src/kubernetes/`, runs the helmfile there and removes it. Every morning, CI runs both
-playbooks in check mode: any change they would make fails the run.
+The machine never clones this repository. Each deploy sends it `src/kubernetes/`, installs
+from there and removes it.
 
-## What a rebuild erases
+## Find a role
 
-| Kept, on the Mac | Lost, then recreated |
+| Prefix | Acts on |
 | --- | --- |
-| every volume on the share, the registry's images, exports, snapshots | k3s and all its releases |
-| | the cluster's signing key, so every token it issued |
-| | the machine's SSH key and tailnet identity |
-| | Grafana's own database. Its dashboards are files, and return |
+| `machine_` | the virtual machine |
+| `node_` | the system inside it |
+| `controller_` | the computer that runs Ansible, and the vendors it calls |
+| `platform_` | the cluster |
 
-The procedure is [Repave the cluster](../../docs/guides/repave-the-cluster.md).
+Settings are in `inventories/group_vars/all/`, one file per subject.
 
 ## What this position costs
 
-- **A disk flush is expensive.** Each becomes a full sync on the Mac, so storage is tuned to
-  flush less often
+- **Writing safely to disk is slow.** Each flush becomes a full sync on the Mac, so storage is
+  tuned to flush less often
   ([ADR-008](../../docs/decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
-- **The share does not enforce file ownership.** The modes on the Mac's side are the
+- **The shared folder ignores Linux file owners.** The permissions on the Mac's side are the
   protection.
-- **DNS has its own configuration.** Quad9, a public resolver, began refusing this network, and
-  for three weeks one alert in three never reached Slack. The cluster now has its own resolver
-  file ([ADR-040](../../docs/decisions/040-the-cluster-resolves-through-its-own-resolv-conf.md)).
-- **Power is a wall socket.** On 15 December 2026, an undervoltage stopped everything for 22
-  minutes. There is no UPS yet.
+- **The cluster needs its own DNS settings.** A public resolver began refusing this network,
+  and for three weeks one alert in three never reached Slack
+  ([ADR-040](../../docs/decisions/040-the-cluster-resolves-through-its-own-resolv-conf.md)).
+- **When the Mac stops, everything stops**
+  ([Everything is down](../../docs/guides/everything-is-down.md)).
 - **Every new OrbStack image needs a review** of `tools/deliver/deploy.sh` and of the roles
   `node_base` and `node_resolved`, which repair its quirks.
 
-A second node or etcd was rejected: a quorum of one adds failure modes and no availability.
-
 ## Prove it
 
-`make test VANTAGE=node` questions the live machine. How it answers each control of the CIS
-benchmark is beside those tests, in [k3s controls](../../specs/specs/node/k3s/README.md).
+`make test VANTAGE=node`, run on the Mac, questions the live machine.
+[k3s controls](../../specs/specs/node/k3s/README.md) shows how it answers a public security
+benchmark.
+
+To delete the machine and start again: [Repave the cluster](../../docs/guides/repave-the-cluster.md).

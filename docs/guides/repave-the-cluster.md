@@ -1,22 +1,34 @@
 # Repave the cluster
 
-How to delete the virtual machine and rebuild the whole cluster from this repository.
-The data stays on the Mac. Everything is down for a full deploy, then for the redeploy
-of every application.
+Delete the virtual machine and rebuild the whole cluster from this repository. The data
+stays on the Mac. Everything is down for a full deploy, then for the redeploy of every
+application.
 
 Do it when the machine is damaged beyond what a deploy repairs, or to prove that the
 repository still rebuilds the estate. For one broken release or service, use
 [Operate](operate.md).
 
+```text
+ 1. record what runs
+ 2. prove the backups
+ 3. stop the workloads      outage starts
+ 4. leave the private network
+    destroy, create, deploy
+ 5. renew trust
+    redeploy the applications
+```
+
+Run everything on the cluster's Mac, at the root of this repository.
+
 ## What survives
 
-| | |
+| What happens | To what |
 | --- | --- |
 | **Survives**, on the Mac | every volume there, the registry's images, exports, snapshots |
 | **Comes back with the deploy** | k3s and every platform release |
 | **Comes back with each application's pipeline** | every application |
 | **Comes back by hand** | Grafana's own database, from an export, if you want its history |
-| **Is replaced** | the machine's SSH key, the cluster's certificate authority and its signing key |
+| **Is replaced** | the machine's SSH key, its identity on the private network, the cluster's certificate authority and its signing key |
 
 The last line matters most: everything that trusted the old keys must learn the new
 ones (steps 4 and 5).
@@ -48,10 +60,13 @@ Both commands only read. Stop if they differ.
 
 1. Check that last night's export restores: `make restore-test`.
 2. Check that the export includes Grafana, if you want its history.
-3. Read the snapshot you would fall back on, to the end:
+3. Read the snapshot you would fall back on, to the end. Do it in
+   [a shell that holds the key](back-up-and-restore.md#open-a-shell-that-holds-the-key),
+   which sets `IDENTITY_FILE`:
 
    ```bash
    set -euo pipefail
+   SNAPSHOT=~/.local/share/studio-infrastructure/backups/snapshot-<date>.tar.gz.age
    age -d -i "$IDENTITY_FILE" "$SNAPSHOT" | tar -tzf - > /dev/null
    ```
 
@@ -69,22 +84,48 @@ orb -m studio-infrastructure -u root /usr/local/bin/k3s-killall.sh
 
 1. **Check that every expected volume is on the Mac**, the registry's included. No
    snapshot holds that one.
-2. **Destroy, create, deploy.** Grafana's directory is on the machine's own disk, so it
-   is the one directory to create by hand:
+2. **Leave the private network, before you destroy.** The new machine asks for the name
+   `studio-infrastructure`. If the old one still holds it, the new one becomes
+   `studio-infrastructure-2`, and the deploy points every private name at the wrong machine.
+
+   ```bash
+   orb -m studio-infrastructure -u root tailscale logout
+   ```
+
+   Then open the Tailscale console: **no `studio-infrastructure` device may remain**. Remove
+   it there if it does, or if the old machine no longer starts.
+
+   To give up at this point, `systemctl start tailscale-autoauth.service` on the machine
+   signs it in again.
+3. **Destroy and create.** Neither command touches the data on the Mac.
 
    ```bash
    make destroy CONFIRM=studio-infrastructure
    orbctl create -a arm64 debian:trixie studio-infrastructure
+   ```
 
+4. **Deploy.** Grafana's directory is on the machine's own disk, so it is the one directory
+   to create by hand:
+
+   ```bash
    grafana=src/kubernetes/services/telemetry/grafana/manifest.yaml
    directory=$(yq -er '.storage.data.path' "$grafana")
    orb -m studio-infrastructure -u root install -d -o 472 -g 472 "$directory"
    make deploy
    ```
 
-3. **Restore Grafana's database** now, if you want its history. The deploy has just started
+5. **Check the name it took:**
+
+   ```bash
+   orb -m studio-infrastructure -u root tailscale status --json | jq -r .Self.DNSName
+   ```
+
+   Expect `studio-infrastructure.`, then the network's own name. If you read
+   `studio-infrastructure-2`, repair [the identity collision](operate.md#tailscale-identity-collision)
+   before you continue.
+6. **Restore Grafana's database** now, if you want its history. The deploy has just started
    Grafana, so stop it first.
-4. **Give the MCP gateway the new signing key**, then new tokens to its clients
+7. **Give the MCP gateway the new signing key**, then new tokens to its clients
    ([how](../../src/kubernetes/services/ai/agentgateway/README.md)). Until then it
    accepts the old tokens and refuses the new.
 
@@ -118,7 +159,8 @@ every data count before you let traffic in. Record the fleet again once everythi
 ## Prove it
 
 ```bash
-helm list -A --failed          # empty
+orb -m studio-infrastructure -u root \
+  env KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm list -A --failed   # empty
 kubectl get pv                 # every volume Bound, with Retain
 make test VANTAGE=auto
 make test VANTAGE=node
@@ -130,10 +172,10 @@ tools.
 
 ## If it goes wrong
 
-| Symptom | Cause | Gesture |
+| Symptom | Cause | What to do |
 | --- | --- | --- |
 | No private host answers | the machine joined the network as `studio-infrastructure-2` | [the identity collision](operate.md#tailscale-identity-collision) |
-| Every MCP client gets 401 | the gateway still has the old key, or the clients their old tokens | step 4 |
+| Every MCP client gets 401 | the gateway still has the old key, or the clients their old tokens | step 4, last item |
 | A pod with data stays Pending | its directory is missing on the Mac | restore it. Never create it empty |
 | `orbctl create` fails, or the machine has no DNS | OrbStack's image changed | read the comments in `tools/deliver/deploy.sh` and in the roles `node_base` and `node_resolved` |
 | An application is absent | its deploy failed, or was refused | read its run, then step 5 |

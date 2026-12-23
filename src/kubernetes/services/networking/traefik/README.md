@@ -1,110 +1,74 @@
 # Traefik
 
-The door of the cluster: it receives every web request, public or private, and
-hands it to the right service. Each unit gets a hostname from it by declaring a
-route, with no web server of its own to expose.
-
-k3s installs and runs it, in `kube-system`. This unit only declares its
-connections and its settings (`runtime.bundled`).
+The door of the cluster. Every web request, public or private, arrives here and leaves
+for the right unit ([upstream](https://traefik.io/traefik/)).
 
 ## Why it is here
 
-k3s ships Traefik ([upstream](https://traefik.io/traefik/)), and replacing it buys
-nothing on one node. What matters is its settings, because its Service is also the
-gate of the private network: it admits the tailnet's addresses, `100.64.0.0/10`,
-and no others
-([ADR-003](../../../../../docs/decisions/003-traefiks-service-is-the-tailnet-gate.md)).
+k3s, the small Kubernetes we run, already ships Traefik. Another controller would be one
+more thing to upgrade, for nothing on a single machine. k3s installs it in `kube-system`.
+This folder holds only its settings.
 
-As a unit, the door is declared, checked and shown like everything behind it.
+Those settings matter. Traefik's Service is also the gate of the private network: it
+accepts Tailscale's address range and no other
+([ADR-003](../../../../../docs/decisions/003-traefiks-service-is-the-tailnet-gate.md)).
 
 ## How it works
 
-There are two doors for two kinds of visitor. The `to` of a route picks one. A
-request from the internet can therefore never reach a private route.
-
-```mermaid
-flowchart LR
-  T["Tailnet client"] -->|"443"| LB["k3s load balancer<br/>tailnet addresses only"]
-  LB --> WS["websecure<br/>private routes"]
-  CF["Cloudflare edge"] -->|"outbound tunnel"| CFD["cloudflared"]
-  CFD -->|"8090"| TU["tunnel<br/>public routes"]
-
-  WS --> R1["Route<br/>to: tailnet"]
-  TU --> R2["Route<br/>to: internet"]
-  R1 --> S["Service of a unit"]
-  R2 --> S
+```text
+ visitors          private network
+    │                     │
+ cloudflared              │ 443
+    │ 8090                │
+ ┌──┴─────────┬───────────┴──┐
+ │  tunnel    │   websecure  │
+ │  public    │   private    │
+ │  routes    │   routes     │
+ └──┬─────────┴───────────┬──┘
+    └────── the unit ─────┘
 ```
 
-| Entrypoint | For | TLS | Rate limit |
-| --- | --- | --- | --- |
-| `websecure`, 443 | the tailnet | here, with the wildcards of [cert-manager](../cert-manager/README.md) | none |
-| `tunnel`, 8090 | the internet, through cloudflared alone | at Cloudflare | per visitor address |
-| `web`, 80 | nobody: it redirects to `websecure` | | |
+A route belongs to one door only. A request from the internet can therefore never reach a
+private route.
 
-Both real doors compress answers and add security headers. The `tunnel` door has a
-Service of its own, `traefik-tunnel`, which the private network cannot reach.
+| Door | Encryption | Limit on requests |
+| --- | --- | --- |
+| `tunnel` | ends at Cloudflare | per visitor |
+| `websecure` | ends here, with [cert-manager](../cert-manager/README.md)'s certificates | none |
+| `web`, port 80 | none: it redirects to `websecure` | |
 
-**Every routed unit is measured for free.** Traefik counts requests, errors and
-durations per service and per route. It also writes one JSON line per request. The
-dashboard Host > Ingress reads both.
+**Every site is measured for free.** Traefik counts the requests, errors and delays of each
+route, and writes one log line per request. The dashboard Host > Ingress shows both.
 
-## Boundaries
+**The private door has no limit**, because the whole private network would share it.
+OpenKnowledge loads about 350 files at once and was once refused by its own page.
 
-- **A route stays in its namespace.** It can name only Services and Middlewares of
-  its own namespace, so no unit can publish another. The shared objects belong to
-  the `cluster` chart. Kubernetes Ingress objects are ignored.
-- **Checks do not pass through it.** They call each unit directly, so an outage of
-  Traefik does not make every unit look broken.
-- **The access log is anonymous.** It keeps no client address, no header and no
-  query string. A visitor's address or the token of a reset link must not sit in
-  the logs
+## Its limits
+
+- **A route can only point inside its own namespace**, so no unit can publish another.
+- **Health checks go around it.** They call each unit directly. If Traefik stops, Traefik
+  turns red, not the whole estate.
+- **The access log is anonymous.** No visitor address, header or query string: a query
+  can hold the token of a password reset
   ([ADR-027](../../../../../docs/decisions/027-a-dashboard-answers-one-audience-and-its-identity-is-derived.md)).
-
-## What was rejected
-
-- **Another ingress controller.** One more release to own, on a node k3s already
-  equips.
-- **NodePorts.** Their traffic arrives from an address inside the cluster, which
-  the private filter let through. Every private route answered the Mac and the
-  other OrbStack machines (audit of 24 October 2026). They are off, and the node's
-  firewall drops their range.
-- **A rate limit on the private door.** The whole tailnet would share one
-  allowance. OpenKnowledge loads about 350 modules, and was refused by its own page.
-- **Trusting Cloudflare's addresses for the visitor's real one.** Cloudflare never
-  talks to Traefik directly. Its two callers are pods, so the trusted range is the
-  pods' range.
 
 ## What can go wrong
 
-- **A setting that is ignored can open the ports.** The chart reads only
-  `service.spec`, and accepts unknown keys without a word. A k3s upgrade can bring
-  a new major version of the chart. Compare `upstream/helm-chart-config.yaml` with
-  its schema, then read `kubectl -n kube-system get svc traefik -o yaml`. It must
-  show a source range and no `nodePort`. A platform spec asserts both.
-- **A long upload is cut with a 499.** Pushing an image layer took longer than the
-  default 60 seconds, twice on 24 October 2026. `readTimeout` is now 10 minutes.
-- **A moved route leaves its host unanswered for about two seconds.** When you
-  rename a host, serve both names first
+- **A misspelled setting can open the ports.** Traefik's chart ignores a key it does not
+  know, silently. After a k3s upgrade, compare `upstream/helm-chart-config.yaml` with the
+  new chart. Then run `kubectl -n kube-system get svc traefik -o yaml`: it must show a
+  source range and no `nodePort`. A live test checks both.
+- **A long upload is cut with a 499.** Pushing a container image can take longer than the
+  default 60 seconds. `readTimeout` is 10 minutes for that reason.
+- **A renamed host goes silent for about two seconds.** Serve both names first
   ([Rename a host](../../../../../docs/guides/rename-a-host.md)).
-- **The image is pinned here, not by k3s.** v3.7.22 carries security fixes that
-  Rancher's mirror lacked. Drop the override when k3s ships that version.
-
-## Not in code
-
-- **How the settings arrive.** The `platform_dns` role applies
-  `upstream/helm-chart-config.yaml`, then waits for Traefik's install Job. k3s
-  merges the file into its own chart.
-- **The chart follows k3s.** Review both in the same change
-  ([ADR-007](../../../../../docs/decisions/007-k3s-runs-single-node-on-sqlite.md)).
-- **A retired host keeps a route for a while**, named `<unit>-retired-<label>`. Its
-  requests are counted during the
-  [cutover check](../../../../../docs/guides/rename-a-host.md#5-move-the-clients-then-look-for-others).
+- **The image is pinned here, not by k3s**, to get security fixes sooner. Remove the
+  override when k3s ships v3.7.22.
 
 ## Alerts
 
-The prober does not pass through Traefik, so these checks are the only view of the
-door from the inside. Confirm a public outage from outside first
-([Alerting](../../telemetry/README.md#alerts)).
+These checks are the only view of the door from the inside. Confirm a public outage from
+outside first ([who can see what](../../telemetry/README.md#who-can-see-what)).
 
 ### process-up
 

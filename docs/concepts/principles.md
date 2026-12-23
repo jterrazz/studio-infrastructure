@@ -1,104 +1,127 @@
 # Principles
 
-This infrastructure has one goal: **one person can understand it, and agents
-can operate it without relying on that person's memory.** Ten rules follow
-from that goal and from the situation below. Know them and the rest of the
-repository becomes predictable.
+**One person can understand it, and an agent can operate it without asking that person to
+remember.** Everything here serves that goal. Know the situation and the ten rules, and you can
+guess most of the repository.
 
 ## The situation
 
-- **One human.** No rotation, no second reviewer. Each notification costs the
-  founder's whole attention.
-- **Agents do most of the work.** What lives in someone's memory is lost at
-  the next session, so a rule has to live in a schema, a policy or a check.
-- **One machine.** The products, their telemetry and their alerting run on the
-  same Mac and die together.
-- **Small public products.** Signews, the portfolio and spwn have real
-  visitors, and none needs a second node.
-- **Downtime is acceptable, data loss is not.** A few minutes of outage is a
-  fair price for a simpler system. A lost row is not.
+- **One human.** Nobody else is on call. Each notification costs their whole attention.
+- **Agents do most of the work.** What stays in somebody's memory is lost at the next session. So
+  a rule lives in a file or in a check.
+- **Small public products.** They have real visitors, and none needs a second machine.
+- **Downtime is acceptable, data loss is not.** A few minutes of outage buy a simpler system. A
+  lost row buys nothing.
 
-## The rules
+## Why one Mac
+
+The studio needs one Linux machine and a stable disk. A rented server did that job until May 2026,
+with a monthly rent and a public address to defend. A Mac mini the founder already owned does it
+too.
+
+The price is clear: when the Mac stops, everything stops. More machines would bring availability
+that these products do not need, and more state for one person to look after.
+
+## Why Kubernetes on a single machine
+
+Kubernetes is made for large fleets, and no record says why it was first chosen here over
+something lighter. This is what it does today:
+
+- **Closed by default.** Network rules let two programs talk only if both name each other
+  ([ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md)).
+- **A guard on every write.** Admission is the step where the cluster accepts or refuses an
+  object. It stops an application from touching what belongs to another
+  ([ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md)).
+- **Applications that deploy themselves.** Seven repositories ship on their own, and none stores a
+  key to the cluster
+  ([ADR-017](../decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md)).
+- **A machine rebuilt from files.** Everything the cluster runs is described in git, so it can be
+  [deleted and rebuilt](../guides/repave-the-cluster.md).
+
+What it does not bring is a spare: with one node, nothing takes over. So the parts made for many
+machines are left out. Its state is one SQLite file, not a replicated store
+([ADR-007](../decisions/007-k3s-runs-single-node-on-sqlite.md)).
+
+## The ten rules
 
 ### 1. One machine is the only target
 
-There is one k3s node, in one virtual machine. Its existence is the only
-provisioning state. There is no `target` switch: a branch for a second
-target is code nobody runs until the day it is wrong
+The code supports one kind of machine. A second would go untested until the day it was needed
 ([ADR-004](../decisions/004-one-orbstack-vm-is-the-only-target.md)).
 
 ### 2. Choose downtime over risk to data
 
-A workload that writes to a volume stops before its successor starts, so a file
-never has two writers. A missing data directory blocks a pod instead of letting a
-database start empty. A move of live data is rehearsed, then done in one
-window ([Data](data.md)).
+A program that writes to a disk stops before its new version starts, so a file never has two
+writers. If its folder is missing, it refuses to start, because a database that starts empty looks
+healthy ([Data](data.md)).
 
 ### 3. Every fact has one home
 
-A value written by hand in two files will diverge. Each fact is written once
-and everything else derives it. The one deliberate repetition is consent: two
-parties sign the same flow, and neither signature can be generated from the
-other ([where a fact goes](../guides/develop.md#where-a-fact-goes)).
+A value written by hand in two files ends up with two values. A review in December 2026 found forty.
+Write it once and derive the rest. One repetition is wanted: for a connection, both sides name each
+other, so that neither can open it alone
+([where a fact goes](../guides/develop.md#where-a-fact-goes)).
 
 ### 4. One name finds everything
 
-A unit's place in the repository is also its namespace, its secrets folder,
-its dashboards folder and its data directory
-([Names](../../src/kubernetes/README.md#one-name-finds-everything)).
+Know that Grafana is `telemetry/grafana`, and you know where to find its files, its namespace, its
+secrets and its dashboards ([names](../../src/kubernetes/README.md#one-name-finds-everything)).
 
 ### 5. Whoever owns a format owns its file
 
-What we define is written in one strict `manifest.yaml`. What another tool
-defines stays in that tool's format: a dashboard is Grafana's JSON, chart
-values are the upstream chart's. Nothing is translated
-([a unit's folder](../../src/kubernetes/README.md#a-units-folder)).
+A Grafana dashboard stays a Grafana file, beside the manifest. We never invent our own version of it,
+so Grafana's documentation still applies.
 
 ### 6. A boundary is enforced, then proved
 
-A rule that depends on good behaviour is not a boundary. Each gate has one
-place that enforces it and one check that shows it still holds
-([Security](security.md)).
+A rule that relies on good behaviour is not a boundary. Each one has a place that enforces it, and a
+test that shows it still holds ([Security](security.md)).
 
-### 7. A mechanism names no unit
+### 7. The machinery knows no names
 
-The helmfile, the charts, the prober and the alert rule for checks contain no
-list of services. Adding a unit is adding a folder ([Policy](../../src/kubernetes/policy/README.md)).
+The deploy, the charts and the prober hold no list of services. They read the folders and the
+Records. A new tool is mostly a new folder
+([what it still needs elsewhere](../../src/kubernetes/services/README.md#add-a-service)).
 
 ### 8. Nothing stays for compatibility
 
-No former format, no alias kept just in case. A transition may exist with a
-written end. The estate is small enough to move at once, in a rehearsed
-window. Names that differ on purpose are
-[listed as exceptions](../../src/kubernetes/README.md#the-exceptions).
+No old format, no alias kept just in case. The estate is small enough to move in one go, after a
+rehearsal. The few odd names that remain are
+[listed with their reason](../../src/kubernetes/README.md#the-exceptions).
 
-### 9. A proof sits beside what it proves, and fails loudly
+### 9. A test that cannot run fails
 
-A chart's tests are in the chart, a tool's in its folder. A gate that cannot run
-fails; it never passes empty
+A green light that checked nothing is worse than a red one. Each test also sits beside what it
+proves, so the two change together
 ([ADR-020](../decisions/020-validation-gates-fail-loudly-and-pin-what-they-run.md)).
 
-### 10. An alert is a request for action
+### 10. An alert asks for something
 
-If nobody has anything to do, it is a panel, not a message
-([Alerts](../../src/kubernetes/services/telemetry/README.md#alerts)).
+If there is nothing to do, it is a graph and not a message. A channel that cries for nothing is a
+channel nobody reads ([Alerts](../../src/kubernetes/services/telemetry/README.md#alerts)).
 
 ## How it got here
 
-| When | What changed | Why |
-| --- | --- | --- |
-| 2025 | k3s on a rented server, deployed by Argo CD | a first cluster, built like a large one |
-| February 2026 | Argo CD removed, CI deploys | an always-on controller to replace one command |
-| May 2026 | the server leaves for a virtual machine on the Mac, behind a tunnel | no rent, no public address, data on a disk the founder owns |
-| July 2026 | the VictoriaMetrics family; every platform namespace denies by default | fewer moving parts; an audit had found that any pod could delete the metrics |
-| October 2026 | applications deploy as their GitHub identity | no cluster credential stored in seven repositories |
-| December 2026 | one manifest per unit, one tree of names, consent, Records, alerts redesigned | the same fact lived in up to five files, and they had drifted |
+- **August 2025.** A rented server runs k3s, deployed by Argo CD. A first cluster, built like a
+  large one.
+- **February 2026.** Argo CD goes, and CI deploys. A permanent controller was replacing one command.
+- **May 2026.** The rented server goes. The cluster moves to a virtual machine on the Mac, behind a
+  tunnel.
+- **July 2026.** Metrics, logs and traces move to one family of tools. Every platform namespace is
+  closed by default.
+- **October 2026.** Applications deploy with their GitHub identity. No stored key is left.
+- **December 2026.** One manifest per unit. The same fact had lived in up to five files, and they no
+  longer agreed.
 
 ## What was rejected
 
-- **A managed cloud, or several nodes.** They buy availability the products do
-  not need with state the founder would have to operate.
-- **GitOps (Argo CD, Flux).** With one cluster there is no fleet to
-  reconcile. CI runs one command, and a daily check looks for drift.
-- **Conventions without a gate.** The record on names had been revised five times,
-  each time for one more exception, before a check held them.
+- **A managed cloud, or several nodes.** More to operate, for availability nobody here needs.
+- **A tool that keeps the cluster in line with git, such as Argo CD or Flux.** With one cluster, one
+  command does it, and a daily check looks for drift.
+- **Naming conventions without a check.** The record on names was revised five times, each time for
+  one more exception, before a check held it.
+
+## Next
+
+- [Stories](stories.md): where several of these rules come from.
+- [Security](security.md) and [Data](data.md): the two subjects where they matter most.

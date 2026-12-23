@@ -1,60 +1,41 @@
 # VictoriaTraces
 
-The store of traces: the path of one request through the applications, step by step, kept up
-to 30 days. Open it to see where a slow or failed request spent its time.
-
-It has no page of its own. Read it in Grafana
+The store of traces. A trace follows one request through the applications, step by step. Open one to see
+where a slow or failed request spent its time
 ([upstream](https://docs.victoriametrics.com/victoriatraces/)).
+
+Read it in [Grafana](../grafana/README.md).
 
 ## Why it is here
 
-It replaced Tempo. Logs, metrics and traces now come from one family of tools, operated in the
-same way
+A log says what happened in one place. A trace says where the time went between places. It replaced Tempo,
+so that metrics, logs and traces are run in the same way
 ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
 
 ## How it works
 
-```mermaid
-flowchart LR
-  APP["applications"] --> C["otel-collector<br/>filters the content"]
-  C --> VT[("victoria-traces<br/>30 days or 8 GiB")]
-  VT --> G["Grafana"]
-```
+An application sends its traces to the [collector](../otel-collector/README.md), which
+[removes sensitive content](../otel-collector/README.md#trace-content) and writes them here. The store
+keeps 30 days, or less if they exceed 8 GiB.
 
-A trace is made of spans, one per step. The collector
-[removes sensitive content](../otel-collector/README.md#trace-content) before writing them.
-The store keeps 30 days, or less if they exceed 8 GiB.
+## Its limits
 
-## Boundaries
-
-- **The collector alone writes to it, and Grafana alone reads the traces.** VictoriaMetrics
+- **It is reachable only inside the cluster.** The collector writes, Grafana reads, and VictoriaMetrics
   collects its counters.
-- **It has no hostname and no login.** The NetworkPolicy alone protects it.
-- **It has no Kubernetes token.**
-- **A crash can lose the last five minutes.** Traces are the one signal where that is accepted.
-
-## What was rejected
-
-- **Tempo.** A second family to operate, for one signal.
-- **A check that traces arrive.** With no traffic there is no trace, and that is normal. A
-  check that fails every night teaches its reader to ignore it.
-- **Backing traces up** (`backup: none`). Old traces may be lost.
+- **It can hold conversations with models**, so it never sends anything out.
+- **Losing traces is accepted.** A crash can lose the last five minutes, and there is no nightly backup.
+  The monthly snapshot is its only copy.
+- **No check says "traces have stopped".** With no visitor there is no trace, and that is normal. An alarm
+  that rings every night teaches people to ignore it.
 
 ## What can go wrong
 
-- **An upgrade can break it.** Its chart is still at 0.1, so a minor version may change
-  anything. This is accepted for traces only.
-- **The store starts empty** if the claim named in `upstream/values.yaml`
-  (`victoria-traces-data`) no longer matches the volume in the manifest.
-- **A request has no trace, though the store is healthy.** Usually the application did not
-  send it, or the time range excludes it.
-
-## Not in code
-
-- **The data** is on the Mac's share, in
-  `/srv/studio/volumes/services/telemetry/victoria-traces/data`. The monthly snapshot is its
-  only copy.
-- **Conversations with models are stored here**, and stay inside the cluster.
+- **A request has no trace, though the store is healthy.** Usually the application did not send it, or the
+  time range excludes it.
+- **An upgrade can break it.** Its chart is still at 0.1, so any new version may change anything. We accept
+  that for traces only.
+- **The store starts empty** if the claim named in `upstream/values.yaml`, `victoria-traces-data`, no longer
+  matches the volume in the manifest.
 
 ## Alerts
 

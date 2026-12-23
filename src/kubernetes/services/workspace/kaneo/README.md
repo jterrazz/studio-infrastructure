@@ -1,58 +1,53 @@
 # Kaneo
 
-The founder's boards and tasks, at
-[kaneo.internal.jterrazz.com](https://kaneo.internal.jterrazz.com). AI agents
-read and update them through the MCP gateway.
+The studio's former task boards, kept as an archive. Since 22 December 2026, missions live in
+[Paperclip](../../ai/paperclip/README.md).
+
+It still runs, at [kaneo.internal.jterrazz.com](https://kaneo.internal.jterrazz.com), and its three boards can still be
+read. Do not open new work there.
 
 ## Why it is here
 
-The founder and the agents need one shared list of what is open, who does it
-and by when. [Kaneo](https://kaneo.app) offers it as one small image and one
-PostgreSQL database, with an MCP server of its own. This repository's own open
-work is there too, never in its files.
+[Kaneo](https://kaneo.app) gave the founder and the assistants one shared list of what was open, who did it and by
+when, in one small image and one database. The work then moved to the tool that also runs
+the agents. The boards remain for their history.
 
 ## How it works
 
-On start, one container migrates the database, then serves the board and its
-API with nginx on port 5173. One private route covers both.
-
-```mermaid
-flowchart LR
-  F(["Founder"]) -- "private route" --> K["kaneo<br/>nginx and API"]
-  A(["AI agents"]) --> G["agentgateway"]
-  G -- "/api/mcp" --> K
-  K --> P[("PostgreSQL 18")]
+```text
+ Founder      agentgateway
+    │              │ /api/mcp
+ ┌──┴──────────────┴──┐
+ │ kaneo              │
+ │ pages and API      │
+ └─────────┬──────────┘
+      PostgreSQL 18
 ```
 
-## Boundaries
+One container migrates the database when it starts, then serves the pages and the API on port 5173. Assistants reach it
+through the gateway, with a user session that [the gateway renews](../../ai/agentgateway/README.md#studio-targets). The
+2Gi volume `postgres` is exported every night.
 
-- **MCP is off the route.** Only the gateway reaches it, with a user session
-  that [the gateway's unit](../../ai/agentgateway/README.md#studio-targets)
-  renews.
-- **Registration is off the route too.** The first account becomes
-  administrator even when registration is disabled, so it was created from
-  inside the pod. Later registrations and guests are disabled.
+## Its limits
+
+- **Assistants go through the gateway.** The MCP endpoint is left off the web address.
+- **Nobody can sign up.** Registration and guests are disabled, and the sign-up path is left off the web address.
 - **It cannot reach the internet.**
-- **An anonymous read must fail.** A 200 on the board proves only that the HTML
-  is served; `/api/workspace` must answer 401.
+- **An anonymous read must fail.** A 200 on the page proves only that HTML is served. `/api/workspace` must answer 401.
+- **A file cannot be attached.** Uploads need a storage service that is not here.
 
 ## What can go wrong
 
-- **A migration fails at an upgrade.** The API stays unready. Restore the dump
-  taken before the upgrade, then the former image. Before any upgrade, prove that
-  a night's export restores
+- **A migration fails at an upgrade**, and the API stays unready. Restore the dump taken before the upgrade, then the
+  former image. Before any upgrade, prove that a night's export restores
   ([Back up and restore](../../../../../docs/guides/back-up-and-restore.md)).
-- **Attaching a file does not work.** Uploads need an S3 endpoint the browser can
-  reach, and there is none. Use text and links.
+- **A new PostgreSQL major needs a dump and a restore**, never an image swap
+  ([Upgrade a datastore](../../../../../docs/guides/upgrade-a-datastore.md)).
 
 ## Not in code
 
-Infisical, environment `prod`, `/services/workspace/kaneo`:
-
-- `POSTGRES_PASSWORD`, read by both workloads, and `AUTH_SECRET`. Generate each
-  with 32 random bytes. Changing the second ends every session.
-- `KANEO_FOUNDER_EMAIL` and `KANEO_FOUNDER_PASSWORD`, the founder's login. No
-  workload reads them.
+Infisical, environment `prod`, `/services/workspace/kaneo`: `POSTGRES_PASSWORD`, read by both workloads, and
+`AUTH_SECRET`. Generate each with 32 random bytes. Changing the second ends every session.
 
 ## Alerts
 

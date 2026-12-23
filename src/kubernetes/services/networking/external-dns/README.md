@@ -1,90 +1,49 @@
 # external-dns
 
-Writes the DNS record of every public site. When a manifest opens a route to the
-internet, its name starts to resolve with nobody opening Cloudflare's console.
-
-It is an operator ([upstream](https://kubernetes-sigs.github.io/external-dns/)):
-it watches the cluster's routes and serves no page.
+Writes the DNS record of every public site. Add `to: [internet]` to a manifest, deploy,
+and the name works seconds later. Nobody opens Cloudflare's console
+([upstream](https://kubernetes-sigs.github.io/external-dns/)).
 
 ## Why it is here
 
-A public name should exist because its route does. Until 25 October 2026, each
-name was typed into Cloudflare by hand. The list lived outside git and drifted
-from what the cluster served.
-
-Now `to: [internet]` in a manifest is the whole declaration. The chart renders the
-route, and this operator publishes its record
+A public name should exist because its route does. Names used to be typed into Cloudflare
+by hand, and that list drifted from what the cluster really served
 ([ADR-026](../../../../../docs/decisions/026-a-public-route-is-published-by-its-ingressroute.md)).
 
 ## How it works
 
-```mermaid
-flowchart LR
-  M["manifest.yaml<br/>to: internet"] --> C["manifest chart"]
-  C --> IR["IngressRoute<br/>target: tunnel.jterrazz.com"]
-  IR --> ED["external-dns"]
-  ED -->|"CNAME, proxied"| CF["Cloudflare DNS"]
+1. The manifest says `to: [internet]`.
+2. The chart creates the route and marks it as public.
+3. external-dns sees the mark and creates a record that points to `tunnel.jterrazz.com`.
 
-  CF --> AL["tunnel.jterrazz.com"]
-  AL --> TN["the tunnel"]
-```
+It acts as soon as a route changes. Every five minutes it also repairs what someone changed
+by hand. Beside each record it writes a second one, of type TXT, that says "this one is
+mine".
 
-- **It reads one annotation**, `external-dns.alpha.kubernetes.io/target`. The
-  chart writes it on public routes alone. Private routes are covered by the
-  wildcard of their zone.
-- **It acts as soon as a route changes.** Every five minutes it also repairs what
-  was changed by hand.
-- **It signs what it owns** with a TXT record beside each name
-  (`txtOwnerId: studio-infrastructure`).
+## Its limits
 
-## Boundaries
-
-DNS has three writers, and this is one of them:
-
-| Records | Written by |
-| --- | --- |
-| each public host | external-dns, from the route |
-| `*.internal`, `*.staging` and the alias `tunnel` | the `controller_dns` role |
-| names inside the cluster, and the private zones as pods see them | CoreDNS |
-
-- **It does not decide who may use a name.** The hosts of each application are
-  granted in `src/kubernetes/policy/applications.yaml`. Admission refuses a route
-  for any other host.
-- **`status.jterrazz.com` has no route here.** See the
-  [status page history](../../../../../docs/reference/outside.md#better-stack).
-
-## What was rejected
-
-- **Deleting records automatically** (`policy: sync`). If its source returns
-  nothing, it deletes every record it owns. Version 0.22 did that on its first
-  start, on 25 October 2026: every public site was down for about two minutes.
-  The policy is `upsert-only`, which creates and updates but never deletes.
-- **A list of public names in a file.** The route already states the fact, and a
-  fact has one home
-  ([ADR-016](../../../../../docs/decisions/016-every-fact-has-one-home.md)).
+- **It handles public sites only.** Private names have a wildcard, written by the deploy
+  ([who writes each record](../README.md#who-writes-each-dns-record)).
+- **It does not decide who may use a name.** That is granted in
+  `src/kubernetes/policy/applications.yaml`, and the cluster refuses any other host.
+- **It never deletes.** On 25 October 2026 an update found no route at its first start and
+  deleted every record it owned. All public sites were down for about two minutes. It may
+  now create and update, nothing more (`policy: upsert-only`).
 
 ## What can go wrong
 
-- **A removed route leaves its record behind.** This is the price of
-  `upsert-only`: the name still points to the tunnel, which answers 404. Delete the
-  record and its TXT twin by hand
+- **A removed site still resolves.** The name leads to a 404. Delete the record and its TXT
+  twin by hand
   ([Remove a public route](../../../../../docs/guides/operate.md#remove-a-public-route)).
-- **An upgrade could make it ignore every route.** Since version 0.22 it reads
-  annotations under a new prefix. Our routes carry the old one, so the flag
-  `--enable-legacy-annotation-prefix` is on. In a rehearsal on 15 December 2026 it
-  found 9 names with the flag and none without. Move the routes to the new prefix
-  before upstream removes the flag.
-- **A new public zone has no protection by default.** The DNS token covers every
-  zone of the account, but the zone also needs
-  [the edge's filters](../../../policy/README.md#the-edge).
+- **An upgrade could make it ignore every route.** Newer versions look for the mark under
+  another name. The flag `--enable-legacy-annotation-prefix` keeps the old one working: a
+  rehearsal found 9 names with it and none without. Move the routes to the new name before
+  the flag disappears.
+- **A new domain has no protection by default.** Add it to
+  [the edge's filters](../../../policy/README.md#the-edge) too.
 
-## Not in code
-
-- **The token** is `CLOUDFLARE_RECORDS_TOKEN`, shared with the `controller_dns`
-  role. It writes DNS records only. The tunnel's configuration needs another one.
-  See [Rotate a credential](../../../../../docs/guides/rotate-a-credential.md#1-rotate-by-kind).
-- **The zones** `jterrazz.com`, `sig.news` and `spwn.sh` are created in Cloudflare
-  by the founder.
+The founder creates each domain in Cloudflare. The token that writes records is listed in
+[Outside the repository](../../../../../docs/reference/outside.md#cloudflare).
 
 ## Alerts
 

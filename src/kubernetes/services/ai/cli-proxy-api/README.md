@@ -1,114 +1,85 @@
 # cli-proxy-api
 
-The one door between the studio's applications and a language model. It offers an
-OpenAI-compatible API and holds the estate's single Claude subscription login, so
-no application needs a provider key.
+The one door between the studio's applications and a language model. It holds the login to the model provider, so no
+application needs a key of its own.
 
-Applications reach it inside the cluster. The founder also reaches it from the
-tailnet, at `https://cli-proxy-api.internal.jterrazz.com`.
+It runs [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI), unmodified. Applications reach it inside the
+cluster, and the founder on the private network at `https://cli-proxy-api.internal.jterrazz.com`.
 
 ## Why it is here
 
-The founder pays for one Claude subscription. Without a gateway, each application
-would need its own key, its own bill and its own rotation.
+Without it, each application would hold a provider key, with its own bill and its own rotation, and no single place
+would show or stop the usage.
 
-With it, an application writes `consumes: [cli-proxy-api]` and receives
-`OPENAI_BASE_URL` and `OPENAI_API_KEY`, the two variables its SDK already reads.
-The key is a public placeholder; the real login stays here. The concept is
-[Gateways](../README.md#the-model-door).
+With it, an application writes `consumes: [cli-proxy-api]` in its manifest. It receives `OPENAI_BASE_URL` and
+`OPENAI_API_KEY`, the two variables its library already reads, and calls Claude through an OpenAI-compatible API. The
+key is a public placeholder. Today one application uses it: `signews-api`.
 
-It runs the image published by
-[CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI), unmodified, so it is
-a Service
-([ADR-037](../../../../../docs/decisions/037-third-party-tools-are-services-and-the-founders-code-is-an-application.md)).
+The variables carry the client's names and not the tool's, so nobody has to translate them. That choice is still a
+[proposal](../../../../../docs/decisions/050-gateway-variables-follow-the-client.md), though it is what runs.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  APP["signews-api"] -->|"OpenAI API, inside the cluster"| GW["cli-proxy-api"]
-  FD["Founder, tailnet"] -->|"API and management panel"| GW
-  GW -->|"access token"| CL["Claude"]
-  GW <-->|"login, refreshed by itself"| VOL[("volume data")]
+```text
+ signews-api      Founder
+      │              │
+  ┌───┴──────────────┴───┐
+  │    cli-proxy-api     │
+  │  login, on its disk  │
+  └──────────┬───────────┘
+             │ renewed by itself
+          Claude
 ```
 
-- **Models.** `GET /v1/models` lists every model of the provider, plus one alias
-  per family, such as `opus-latest`. An alias moves only by a commit in
-  `upstream/config.yaml`.
-- **The login** is an OAuth token in the volume. It is created once by hand, then
-  the proxy refreshes it. It survives every deploy.
-- **The log.** A call between pods never crosses Traefik, so the proxy's own log
-  is the only record of what callers received.
+- **Models.** `GET /v1/models` lists every model, plus one alias per family, such as `opus-latest`. An alias moves only
+  by a commit in `upstream/config.yaml`.
+- **The login** is created once by hand, then the proxy renews it. It survives every deploy.
+- **The log** is the only record of what callers received, because calls inside the cluster never cross Traefik.
 
-## Boundaries
+## Its limits
 
-- **No client key, on purpose** (`api-keys` is empty). Its boundary is the
-  network: the applications named in its `to`, and the tailnet route. Adding a
-  caller is one line in that `to`, plus the caller's own `consumes`.
-- **The management API has a password**, `MANAGEMENT_PASSWORD`. Five failures
-  from one address lock that address out for thirty minutes. Test it with
-  `tests/management.sh`, which starts a disposable copy of the pinned image, not
-  against the live service.
-- **It may reach any internet address.** It needs the provider and the download
-  of the management panel, and the network policy does not filter by domain.
-- **The image is pinned by digest.** This pod holds the model login, so a tag
-  published again must not reach it unreviewed.
-
-## What was rejected
-
-- **A provider key per application.** More secrets, more bills, and no single
-  place to see or stop the usage.
-- **Variables named after the tool.** Every client would have to translate them
-  for its SDK
-  ([ADR-050](../../../../../docs/decisions/050-gateway-variables-follow-the-client.md)).
-- **A redirect from the old host.** Callers POST with a body and do not follow
-  one ([Rename a host](../../../../../docs/guides/rename-a-host.md)).
+- **The network decides who may call**, not a key. To add a caller is one line in this unit's `to`, plus the caller's
+  own `consumes`.
+- **The management panel has a password**, and repeated failures lock the address out for a while. Test it with
+  `tests/management.sh`, which starts a disposable copy, never against the live service.
+- **It may reach any internet address.** It needs the provider and the download of its panel, and network rules do not
+  filter by domain.
+- **The image is pinned by digest.** This pod holds the login, so a tag published again must not reach it unreviewed.
 
 ## What can go wrong
 
-- **The provider refuses to refresh the login.** It shows twice, about four hours
-  apart. First the log carries refresh failures while callers still succeed.
-  Then the current access token expires, and callers get 503 `auth_unavailable`.
-- **An empty volume still looks ready.** Without a login, `/v1/models` answers
-  200 with an empty list. No `claude-*` model in the list means no login.
-- **`response_format` is dropped** on the way to Claude. The call succeeds and
-  returns prose. Put the schema instruction in the last user message: system
-  messages are ignored too. The `gateway` provider of `@jterrazz/intelligence`
-  does it.
-- **A rename cuts the callers.** On 2026-12-15 the proxy moved in one step and
-  signews-api in a later one, which failed for about three hours (`ENOTFOUND`).
-  Move both in the same window.
-- **Streamed responses use memory.** The pod was killed at 256Mi. The limit is
-  now 512Mi, with `GOMEMLIMIT` at about 90% of it.
-- **Token files readable by everyone.** They were found in mode 0644 and set to
-  0600 on 2026-12-15. A test of the node contract now checks their mode.
+- **The provider refuses to renew the login.** It shows twice, about four hours apart. First the log carries refusals
+  while callers still succeed. Then the current token expires, and callers get 503 `auth_unavailable`.
+- **An empty disk still looks ready.** Without a login, `/v1/models` answers 200 with an empty list. No `claude-*`
+  model means no login.
+- **`response_format` is dropped** on the way to Claude: the call succeeds and returns prose. System messages are
+  ignored too. Put the schema instruction in the last user message, as the `gateway` provider of
+  `@jterrazz/intelligence` does.
+- **A rename cuts the callers.** On 15 December 2026 the proxy moved first and `signews-api` later, which failed for
+  about three hours. Move both in the same window. A redirect does not help: callers POST and do not follow one
+  ([Rename a host](../../../../../docs/guides/rename-a-host.md)).
+- **Streamed answers use memory.** The pod was killed at 256Mi. The limit is now 512Mi, with `GOMEMLIMIT` at about 90%
+  of it.
 
 ## Not in code
 
-- `MANAGEMENT_PASSWORD`, in Infisical under `/services/ai/cli-proxy-api`.
-- The management panel, downloaded into the volume at run time
-  (`MANAGEMENT_STATIC_PATH`): the image's own folder is not writable by the user
-  the chart runs it as.
-- The image declares no user and sets its clock to Shanghai. Here it runs as uid
-  1000, in UTC.
+`MANAGEMENT_PASSWORD` is in Infisical, under `/services/ai/cli-proxy-api`. The panel is downloaded to the volume at run
+time.
 
 ### Log in to Claude
 
-A login is needed when the volume holds no working token: the volume is new, or
-Claude no longer accepts the refresh token. Both ways below write the same token
-to `/data`, and the running proxy picks it up without a restart.
+You need this when the disk is new, or when Claude no longer accepts the login. Both ways write the same token to
+`/data`, and the running proxy picks it up without a restart.
 
-**From the management panel**, in a browser on the tailnet:
+**From the management panel**, in a browser on the private network:
 
-1. Open `https://cli-proxy-api.internal.jterrazz.com/management.html` and sign in
-   with `MANAGEMENT_PASSWORD`.
+1. Open `https://cli-proxy-api.internal.jterrazz.com/management.html` and sign in with `MANAGEMENT_PASSWORD`.
 2. On the OAuth page, start the Claude login and approve it.
-3. Claude redirects to `http://localhost:54545/callback?code=...&state=...`. The
-   page fails to load, as expected: the listener is in the pod.
-4. Copy that whole address into the panel's callback field. The proxy exchanges
-   the code and writes the token.
+3. Claude redirects to `http://localhost:54545/callback?code=...&state=...`. The page fails to load, as expected: the
+   listener is in the pod.
+4. Copy that whole address into the panel's callback field. The proxy exchanges the code and writes the token.
 
-**From two terminals**, when the panel is unreachable:
+**From two terminals**, when the panel cannot be reached:
 
 1. Forward the callback port:
 
@@ -116,8 +87,7 @@ to `/data`, and the running proxy picks it up without a restart.
    kubectl -n ai-cli-proxy-api port-forward deploy/cli-proxy-api 54545:54545
    ```
 
-2. In the second terminal, start the login, then open the address it prints and
-   approve:
+2. In the second terminal, start the login, then open the address it prints and approve:
 
    ```bash
    kubectl -n ai-cli-proxy-api exec -it deploy/cli-proxy-api -c cli-proxy-api -- \

@@ -1,86 +1,68 @@
 # OpenTelemetry Collector
 
-The one address where applications send their logs, metrics and traces. It cleans them and
-writes each kind to its own store, so no application needs to know where its data goes.
-
-It speaks OTLP, the OpenTelemetry protocol
-([upstream](https://opentelemetry.io/docs/collector/)). What pods print to their console
-takes another road: [node-logs](../../agents/node-logs/README.md).
+The one address where applications send their metrics, logs and traces. It cleans them, then
+writes each kind to its own store ([upstream](https://opentelemetry.io/docs/collector/)).
 
 ## Why it is here
 
-An application writes `consumes: [telemetry]` in its manifest. It receives
-`OTEL_EXPORTER_OTLP_ENDPOINT` and the right to reach it, and nothing more. The stores can
-then change with no change in any application. That happened when the estate moved to the
-VictoriaMetrics family
+An application should not know where its data ends up. It writes `consumes: [telemetry]`,
+receives one address, `OTEL_EXPORTER_OTLP_ENDPOINT`, and sends everything there in the standard
+OpenTelemetry format.
+
+That has already paid off: the stores were all replaced once, and no application changed
 ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
 
 ## How it works
 
-```mermaid
-flowchart LR
-  APP["applications<br/>OTLP, 4318 http or 4317 grpc"] --> C["otel-collector"]
-
-  C -->|"metrics"| VM[("victoria-metrics")]
-  C -->|"logs"| VL[("victoria-logs")]
-  C -->|"traces"| VT[("victoria-traces")]
-```
-
-| Signal | Store | What happens on the way |
+| It receives | It writes to | On the way |
 | --- | --- | --- |
-| metrics | VictoriaMetrics | each resource attribute becomes a label, so staging and production stay apart |
-| logs | VictoriaLogs | grouped in batches |
-| traces | VictoriaTraces | reduced to a list of reviewed attributes |
+| metrics | [VictoriaMetrics](../victoria-metrics/README.md) | staging and production stay apart |
+| logs | [VictoriaLogs](../victoria-logs/README.md) | grouped in batches |
+| traces | [VictoriaTraces](../victoria-traces/README.md) | the content is filtered |
 
-It only receives what is sent to it. VictoriaMetrics collects the `/metrics` pages by
-itself.
+Two things take another road. What a pod prints goes through
+[node-logs](../../agents/node-logs/README.md). A `/metrics` page is read by VictoriaMetrics
+directly.
 
 ## Trace content
 
-Every duration and every error reaches the store. The content is filtered, because a trace
-can carry a credential:
+A trace can carry a password by accident: in an error message, or in an address. So every
+duration and every error is kept, but the content is filtered.
 
-- **A closed list of attributes is kept**: route templates, database operations, the model
-  called, its usage and its cost.
-- **Only chat spans keep the text** sent to a model and its answer. Web addresses inside it
-  are replaced by `[url]`.
-- **Events and status messages are removed.** Both are free text.
+- **Only listed fields pass**: the route, the database operation, the model called, its usage
+  and its cost.
+- **Only chat steps keep the text** sent to a model and its answer. Web addresses inside it
+  become `[url]`.
+- **Events and status messages are removed**, because they are free text.
 
-Operation names are not filtered. An application must use fixed names, with no user data
-in them.
+Names of operations are not filtered. An application must use fixed names, with no user data in
+them.
 
-### Model usage
+### What a model call costs
 
-A cost reported by the application is kept as it is. For Claude Haiku 5.5 without one, the
-collector estimates it in USD from the
-[price list](https://platform.claude.com/docs/en/about-claude/pricing), checked on 19
-December 2026.
+A cost sent by the application is kept as it is. For Claude Haiku 5.5 without one, the collector
+estimates it in USD from the
+[price list](https://platform.claude.com/docs/en/about-claude/pricing), checked on 19 December
+2026.
 
-- Input includes what is read from and written to the cache.
+- The input includes what is read from and written to the cache.
 - Cache writes are counted at the five-minute price.
 - Above 100,000 input tokens, the price for long prompts applies.
 - With no usage, or another model, the cost stays empty.
 
 This is an estimate, not what a subscription charges.
 
-## Boundaries
+## Its limits
 
-- **Every application may write to it**, on its two OTLP ports alone. A service must be
-  admitted by name.
-- **It has no internet access, no root, no host path and no right to read the cluster.**
-- **Ready does not mean useful.** Its health page says that the process started. Its checks
-  read what really reached the stores.
-
-## What was rejected
-
-- **Alloy**, another collector. One is enough
-  ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
-- **Collecting `/metrics` pages here.** The store does it.
+- **It has no internet access**, no administrator right, and no view of the machine or the
+  cluster.
+- **Any application may write to it.** A tool must be admitted by name.
+- **"Ready" only means that it started.** Its checks read what really reached the stores.
 
 ## What can go wrong
 
-- **A store is unreachable.** The data waits in queues in memory. Read the export counters
-  before restarting the pod: a restart loses what is queued.
+- **A store stops answering.** The data waits in memory. Read the export counters before you
+  restart the pod: a restart loses what is waiting.
 
 ## Alerts
 

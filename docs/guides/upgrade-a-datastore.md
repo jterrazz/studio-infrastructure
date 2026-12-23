@@ -1,8 +1,8 @@
 # Upgrade a datastore
 
-How to move a PostgreSQL to a new major version without losing a row: dump, start an
-empty server of the new version, load, compare every count. The old data stays aside as
-the way back.
+Move a PostgreSQL to a new major version without losing a row. A script dumps the data, you
+start an empty server of the new version, and the script loads it back and compares every
+count. The old data stays aside as the way back. The unit is down meanwhile.
 
 This is for a **major** version of PostgreSQL only. A minor version is an ordinary image
 change. ClickHouse and Redis upgrade in place, within the limits of
@@ -17,13 +17,6 @@ change. ClickHouse and Redis upgrade in place, within the limits of
 - **The dump is already proven.** It is the format of the nightly export, tested each
   week.
 
-```mermaid
-flowchart LR
-  A["prepare<br/>stop writers, dump,<br/>count, set data aside"] --> B["Start the new version<br/>empty, writers down"]
-  B --> C["restore<br/>load, count, compare"]
-  C --> D["Merge<br/>the image change"]
-```
-
 ## 1. Check the preconditions
 
 - `make restore-test` passes on last night's export.
@@ -35,7 +28,8 @@ flowchart LR
 
 ## 2. Prepare
 
-Give the namespace, the PostgreSQL deployment, then every deployment that writes to it.
+On the cluster's Mac, give the namespace, the PostgreSQL deployment, then every deployment
+that writes to it:
 
 ```bash
 ./tools/data/postgres-major.sh prepare workspace-kaneo kaneo-postgres kaneo
@@ -47,7 +41,7 @@ Give the namespace, the PostgreSQL deployment, then every deployment that writes
 | paperclip | `ai-paperclip`, `paperclip-postgres` | `paperclip` |
 | openpanel | `analytics-openpanel`, `openpanel-postgres` | `openpanel-api openpanel-worker openpanel-dashboard` |
 
-The script, in order:
+It ends with `data directory moved aside`. In order, the script:
 
 1. checks every foreign key, and stops there if a row breaks one. Such a row would dump
    without error and fail to load;
@@ -62,7 +56,8 @@ The dump and the counts are on the Mac, in
 ## 3. Start only the new database
 
 `prepare` leaves the database at zero replicas. Start it alone, with the exact image of the
-pull request:
+pull request. How to reach `kubectl` from the Mac is in
+[Operate](operate.md#reach-the-cluster).
 
 ```bash
 kubectl set image -n workspace-kaneo deploy/kaneo-postgres '*=<image>:<tag>@sha256:<digest>'
@@ -109,7 +104,7 @@ Once a new backup has been restored and nobody needs the way back, remove two th
 folder aside, give the old one its name back, and restore the old image. **After new
 writes, do not go back blindly**: they would be lost. Reconcile them first.
 
-| Message | Cause | Gesture |
+| Message | Cause | What to do |
 | --- | --- | --- |
 | `violation ... rows` | rows break a foreign key | repair them at the source, then `prepare` again. Nothing was stopped |
 | `the dump is truncated` | the dump was cut | the database is up, but the writers are stopped. Run `prepare` again, or start them. Never rerun it once the data folder has moved |
