@@ -85,4 +85,7 @@ A failed night, a missed one and a proof older than eight days each raise an ale
 - **A unit is renamed.** Its release name is the identity of its volume, so the new one would
   not find its data.
 
-To restore anything: [Back up and restore](../guides/back-up-and-restore.md).
+## Next
+
+- [Back up and restore](../guides/back-up-and-restore.md): take a copy, prove it, and bring one thing back.
+- [Upgrade a datastore](../guides/upgrade-a-datastore.md): the dump and restore a new major version takes.

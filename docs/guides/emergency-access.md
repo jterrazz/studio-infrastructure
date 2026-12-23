@@ -68,3 +68,8 @@ Only then resume deployments.
 Once a year, replay each case on a disposable machine, without production credentials or
 notifications. Record the date, the revision, how long recovery took, and what was
 missing.
+
+## Next
+
+- [Operate](operate.md): start from a symptom, once you are in.
+- [Back up and restore](back-up-and-restore.md): bring back data that is lost or damaged.

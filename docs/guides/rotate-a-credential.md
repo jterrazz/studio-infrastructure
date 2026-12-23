@@ -135,3 +135,8 @@ kubectl get infisicalsecret <name> -n <ns> -o yaml > "$TMPDIR/cr.yaml"
 kubectl delete -f "$TMPDIR/cr.yaml" && kubectl apply -f "$TMPDIR/cr.yaml"
 rm -f "$TMPDIR/cr.yaml"
 ```
+
+## Next
+
+- [Security](../concepts/security.md): how a secret reaches a program, and who can read it.
+- [What lives outside this repository](../reference/outside.md): the consoles where some credentials are made.

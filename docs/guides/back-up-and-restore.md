@@ -32,13 +32,22 @@ Infisical no copy can be opened.
 
 ```text
 exports/20261215T023000Z/
-├── index.tsv                                      one line per copy: ok, skipped or failed
-├── counts.tsv.age                                 the row counts read at the source
-├── kaneo-postgres.pgdumpall.sql.gz.age            PostgreSQL
-├── openpanel-clickhouse.clickhouse.tar.age        ClickHouse
-├── <app>-prod-data.<path>.sqlite.gz.age           one per SQLite database
-└── <app>-prod-data.files.tar.gz.age               the volume's other files
+├── index.tsv
+├── counts.tsv.age
+├── <volume>.pgdumpall.sql.gz.age
+├── <volume>.clickhouse.tar.age
+├── <volume>.<path>.sqlite.gz.age
+└── <volume>.files.tar.gz.age
 ```
+
+| File | Holds |
+| --- | --- |
+| `index.tsv` | one line per copy: ok, skipped or failed |
+| `counts.tsv.age` | the row counts read at the source |
+| `.pgdumpall.sql.gz.age` | PostgreSQL, as in `kaneo-postgres.pgdumpall.sql.gz.age` |
+| `.clickhouse.tar.age` | ClickHouse |
+| `.sqlite.gz.age` | one SQLite database. `<path>` is its place in the volume |
+| `.files.tar.gz.age` | the volume's other files |
 
 The export finds the volumes by itself. It chooses the method from what mounts
 them, and refuses to guess: a database that is not ready, or a file that changes
@@ -257,3 +266,8 @@ Snapshots contain traces, which can hold conversations. Treat them as private.
 | A file ends in `.partial` | the run was interrupted | ignore it, and use another night |
 | PostgreSQL prints other errors | the server was not empty | move `pgdata/` aside and start again |
 | Everything stayed down after a snapshot | the script was killed before it restarted k3s | `systemctl start k3s` on the node |
+
+## Next
+
+- [Data](../concepts/data.md): what may be lost, and why the copies are made this way.
+- [Emergency access](emergency-access.md): what to do when Infisical, which holds the key, is out of reach.

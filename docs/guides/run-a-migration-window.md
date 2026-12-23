@@ -81,3 +81,8 @@ Then delete the old namespaces and lift the freeze.
 | A pod waits for its volume | the volume still names its old claim | attach it again. Never delete it |
 | Helm refuses a field | something else wrote it | roll back that release alone, and settle who owns the field |
 | Counts differ | something wrote during the move | stop the unit, keep both states, and let the maintainer decide. Never restore an old export over it |
+
+## Next
+
+- [Stories](../concepts/stories.md): the window that taught us to move the way in first.
+- [Back up and restore](back-up-and-restore.md): take the copy, and prove that it restores.

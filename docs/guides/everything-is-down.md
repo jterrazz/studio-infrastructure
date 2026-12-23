@@ -142,3 +142,8 @@ then pick one:
 2. Better Stack says it recovered.
 3. In the morning, [take the three readings](operate.md#take-the-three-readings), and check
    that the newest export restores: `make restore-test`.
+
+## Next
+
+- [Operate](operate.md): the site is back, but one thing still fails.
+- [Stories](../concepts/stories.md): earlier failures, and what each one changed.
