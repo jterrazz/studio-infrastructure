@@ -1,46 +1,67 @@
-# What crosses the repository
+# Documentation
 
-The explanation of a folder is in that folder. This one holds only what belongs to none: the reasons,
-the system as a whole, and the procedures that touch several parts at once.
+Four ways in. Pick the one that sounds like you.
 
-**A page exists only if a reader would act wrongly without it**, and nothing else can say it: no code, no schema,
-no comment, no `make` view.
+## I am discovering it
 
-## Understand
+Read in this order. No access needed.
 
-| Page | Answers |
-| --- | --- |
-| [Architecture](concepts/architecture.md) | how it all fits: a request, a change and a failure, end to end |
-| [Principles](concepts/principles.md) | the situation that forced these choices, and the ten rules that follow |
-| [Security](concepts/security.md) | what keeps whom out, where secrets are, and what is not covered |
-| [Data](concepts/data.md) | where the bytes are, what survives, what may be lost |
+1. [What runs here](start/what-runs-here.md): the products, the tools, and why each one.
+2. [Try it](start/try-it.md): turn one file into a deployment, on your computer.
+3. [How it works](concepts/architecture.md): a visitor, a change and a failure, end to end.
+4. [Principles](concepts/principles.md): why one Mac, why Kubernetes, and ten rules.
+5. [Stories](concepts/stories.md): what went wrong, and what it changed.
 
-## Change
+## Something is wrong
 
-| Page | To |
-| --- | --- |
-| [Develop](guides/develop.md) | change this repository, and know where a fact goes |
-| [Test](guides/test.md) | prove a change, and know what nothing proves |
-| [Release](guides/release.md) | follow a merge to production |
-| [Add an application](guides/add-an-application.md) | put the founder's code on the platform |
-| [Add an alert](guides/add-an-alert.md) | declare a check, or write a rule |
-| [Rename a host](guides/rename-a-host.md) | move a hostname without breaking its clients |
-| [Run a migration window](guides/run-a-migration-window.md) | move something every unit depends on |
+| What you see                         | Read                                                   |
+| ------------------------------------ | ------------------------------------------------------ |
+| Every site is down                   | [Everything is down](guides/everything-is-down.md)     |
+| An alert arrived, or one thing fails | [Operate](guides/operate.md)                           |
+| The usual way in is closed           | [Emergency access](guides/emergency-access.md)         |
+| Data is lost or damaged              | [Back up and restore](guides/back-up-and-restore.md)   |
+| A secret leaked, or must change      | [Rotate a credential](guides/rotate-a-credential.md)   |
+| The machine must be rebuilt          | [Repave the cluster](guides/repave-the-cluster.md)     |
 
-## Repair
+## I am changing it
 
-| Page | When |
-| --- | --- |
-| [Operate](guides/operate.md) | an alert arrived, or something is broken |
-| [Emergency access](guides/emergency-access.md) | the normal way in is gone |
-| [Back up and restore](guides/back-up-and-restore.md) | data is lost, or a risky change is coming |
-| [Rotate a credential](guides/rotate-a-credential.md) | a secret must change, or leaked |
-| [Upgrade a datastore](guides/upgrade-a-datastore.md) | PostgreSQL changes major version |
-| [Repave the cluster](guides/repave-the-cluster.md) | the machine must be rebuilt |
+| I want to…                              | Read                                                       |
+| --------------------------------------- | ---------------------------------------------------------- |
+| Make a first change                     | [Develop](guides/develop.md)                               |
+| Prove it works                          | [Test](guides/test.md)                                     |
+| Put it online                           | [Release](guides/release.md)                               |
+| Add an application                      | [Add an application](guides/add-an-application.md)         |
+| Build a good container image            | [Build an image](guides/build-an-image.md)                 |
+| Add a tool                              | [Services](../src/kubernetes/services/README.md#add-a-service) |
+| Be warned of a problem                  | [Add an alert](guides/add-an-alert.md)                     |
+| Change an address                       | [Rename a host](guides/rename-a-host.md)                   |
+| Upgrade PostgreSQL                      | [Upgrade a datastore](guides/upgrade-a-datastore.md)       |
+| Move something everything depends on    | [Run a migration window](guides/run-a-migration-window.md) |
+| Write a page like these                 | [Write docs](guides/write-docs.md)                         |
 
-## Look up
+## I want to understand one subject
 
-| Page | Holds |
-| --- | --- |
-| [Outside the repository](reference/outside.md) | what is set in vendors' consoles, and no code can rebuild |
-| [Decisions](decisions/) | why each choice was made, on the day it was made |
+[Security](concepts/security.md) ·
+[Data](concepts/data.md) ·
+[Words](reference/words.md) ·
+[The manifest, key by key](../src/kubernetes/charts/manifest/README.md) ·
+[What lives outside this repository](reference/outside.md)
+
+## Why it is built this way
+
+Every important choice has a [decision record](decisions/), written the day it was made.
+Seven explain most of the rest:
+
+1. [One virtual machine is the only target](decisions/004-one-orbstack-vm-is-the-only-target.md)
+2. [Visitors come in through a tunnel](decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md)
+3. [One file describes one unit](decisions/033-one-manifest-per-unit-and-the-format-owner-owns-the-file.md)
+4. [Two units talk only if both agree](decisions/034-a-flow-exists-when-both-sides-consent.md)
+5. [Applications deploy with no stored password](decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md)
+6. [Every volume is exported every night](decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)
+7. [A unit says what healthy means](decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md)
+
+Three read like detective stories: [the disk that charged by the flush](decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md),
+[the memory bug that looked like a database](decisions/013-grafana-gets-768mi-and-configmap-only-reach.md) and
+[the resolver that refused us](decisions/040-the-cluster-resolves-through-its-own-resolv-conf.md).
+
+Records 010, 023, 025, 029 and 032 were replaced. Records 050 and 051 are still proposals.
