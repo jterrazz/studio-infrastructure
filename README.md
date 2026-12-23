@@ -101,14 +101,12 @@ the ten Kubernetes objects it becomes, on your own computer.
 
 ## What is in this repository
 
-| Folder                                                                 | What it holds                                         |
-| ---------------------------------------------------------------------- | ----------------------------------------------------- |
-| [`src/ansible/`](src/ansible/README.md)                                | The machine: from a bare Mac to a running cluster     |
-| [`src/kubernetes/`](src/kubernetes/README.md)                          | What runs on it                                       |
-| [`src/kubernetes/charts/manifest/`](src/kubernetes/charts/manifest/README.md) | The engine that turns one file into all the rest |
-| [`src/kubernetes/policy/`](src/kubernetes/policy/README.md)            | Who may do what                                       |
-| [`src/kubernetes/services/`](src/kubernetes/services/README.md)        | The tools, one folder each                            |
-| `specs/`                                                               | Tests that run against the live platform              |
-| `tools/`                                                               | The scripts behind `make`                             |
+- **[The machine](src/ansible/README.md)**, `src/ansible/`: from a bare Mac to a running cluster.
+- **[What runs on it](src/kubernetes/README.md)**, `src/kubernetes/`:
+  - [the engine](src/kubernetes/charts/manifest/README.md) that turns one file into all the rest;
+  - [the policy](src/kubernetes/policy/README.md), who may do what;
+  - [the tools](src/kubernetes/services/README.md), one folder each.
+- **The proofs**, `specs/`: tests that run against the live platform.
+- **The scripts** behind `make`, `tools/`.
 
 Merging a change that touches the platform deploys it. A change to these pages does not.
