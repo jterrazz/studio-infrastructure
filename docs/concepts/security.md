@@ -1,237 +1,158 @@
 # Security
 
-Protection is a series of gates, from the internet down to a single object in
-the cluster. Each is enforced in one place and proved by one check. This page
-maps them, and says plainly what they do not cover.
+Nothing on the internet can open a connection to this machine. Inside, being on the
+network gives no right either: two units talk only when each one names the other.
 
-## Who is kept apart
+Several databases here ask for no password. The network rules are what protects them, and
+that is why there are several barriers rather than one. Follow a visitor, an application
+and a secret to meet them all.
 
-- **The internet** may reach the public routes, nothing else.
-- **A device on the tailnet** (the founder, an agent, a CI job) may reach the
-  private routes, and the Kubernetes API with an identity it accepts.
-- **An application's deploy** may write in its own namespaces and data
-  directory, although it talks to the same API as the platform's deploy.
+## A visitor meets four barriers
 
-Several stores check no password by design, so each gate assumes the one
-before it can fail.
+Someone on the internet asks for a page.
 
-```mermaid
-flowchart TB
-  internet(["Internet"]) --> g1["1. No public address"]
-  g1 --> g2["2. Two entrances that cannot cross"]
-  g2 --> g3["3. Flows closed unless both ends consent"]
-  g3 --> g4["4. Pods without privileges"]
-  g4 --> g5["5. Admission: who may write what"]
-  g5 --> g6["6. One secrets folder per unit"]
-```
+1. **No address to attack.** The machine has no public one. It opens a tunnel to
+   Cloudflare from inside, and visitors come down that tunnel
+   ([ADR-002](../decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md)).
+2. **A filter at the edge.** Cloudflare limits bursts and refuses the names of private
+   tools before the request reaches the Mac
+   ([the edge](../../src/kubernetes/policy/README.md#the-edge)).
+3. **Two doors that never cross.** Traefik has one entrance for the tunnel and one for the
+   tailnet, the founder's private network. Grafana is only on the second.
+4. **A closed room.** The visitor reaches one application, which runs without root. It can
+   call only the units that named it, and that it named itself
+   ([ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md)).
 
-## The gates and their proofs
-
-Most proofs are tests under `specs/specs/`. A red one means a gate stopped
-holding.
-
-### On the machine
-
-| Gate | Holds | Enforced by | Proof |
-| --- | --- | --- | --- |
-| No public address | nothing on the internet can open a connection to the node | the VM's position ([ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md)) | `api/boundary/` |
-| Tailnet policy | which device reaches which port | the Tailscale console ([ADR-048](../decisions/048-the-tailnet-policy-grants-people-by-group-and-machines-by-tag.md)) | the policy's own tests, in the console |
-| Firewall | the tailnet reaches ports 22, 80, 443 and 6443 alone | role `node_firewall` | `node/firewall/` |
-| Listeners | nothing but sshd listens on every address | each component's own config | `node/listeners/` |
-| ssh | keys only | role `node_access` | `node/sshd/` |
-| Encryption at rest | Kubernetes Secrets are encrypted in k3s' database | the k3s config | `node/k3s/` |
-| File modes | the data root is private to its owner | role `node_storage` | `node/storage/` |
-
-[k3s controls](../../specs/specs/node/k3s/README.md) compares the node with the CIS
-benchmark.
-
-### At the entrances
-
-| Gate | Holds | Enforced by | Proof |
-| --- | --- | --- | --- |
-| Tunnel | public traffic arrives only through it | `cloudflared` ([ADR-002](../decisions/002-public-traffic-enters-through-a-cloudflare-tunnel.md)) | `api/routes/` |
-| Tailnet entrance | Traefik admits the tailnet range alone | Traefik's config ([ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md)) | `policy/traefik/` |
-| The split | a private route is never on the public entrance | the manifest chart ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)) | `policy/traefik/` |
-
-### In the cluster
-
-| Gate | Holds | Enforced by | Proof |
-| --- | --- | --- | --- |
-| Consent | no flow without both ends | network policies the chart renders ([ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md)) | `policy/network-policies/` |
-| Restricted pods | no root, no privilege, no host access, except `kube-system` and the two node agents by name | Pod Security and admission ([ADR-018](../decisions/018-pod-security-baseline-is-enforced-by-default.md)) | `node/k3s/`, `admission/host-access/` |
-| Ownership | an application writes only its own namespaces, routes, volumes and secrets | permissions and admission ([ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md)) | `admission/app-deployer-ownership/` |
-| Honest Records | a unit describes itself alone, and its checks dial itself alone | admission ([ADR-035](../decisions/035-a-unit-declares-its-health-one-prober-runs-it-and-records-are-only-listed.md)) | `admission/app-deployer-ownership/` |
-| Secret readers | only named operators list Secrets cluster-wide | permissions | `policy/rbac/` |
-| Budgets | one namespace cannot take the whole machine | quotas in `policy/cluster.yaml` | the cluster refuses the excess |
-
-Admission tests that need fixtures run on a throwaway cluster before a merge.
-Machine checks run after each platform deploy. The others run then and every
-morning.
+A device on the tailnet does not own the place either. It reaches four ports of the
+machine, and a CI job reaches fewer.
 
 ## Deploying without a stored credential
 
-An application's repository holds no key to the cluster. Its job presents the
-token GitHub signs for it, and the API server recognises the repository, the ref
-and the pinned shared workflow that is running
-([ADR-017](../decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md)).
+Each application deploys itself, and its repository holds no key to the cluster. A stolen
+key would be worth the whole machine, so there is none to steal.
 
-```mermaid
-sequenceDiagram
-  participant CI as Application job
-  participant GH as GitHub
-  participant API as Kubernetes API
-  participant ADM as Admission
+1. **The job asks GitHub who it is.** GitHub signs a token that names the repository, the
+   branch or tag, and the workflow that is running.
+2. **Kubernetes checks the signature.** It accepts `main` or a version tag, and only the
+   shared Deploy workflow, at a pinned commit
+   ([ADR-017](../decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md)).
+3. **Admission judges each object.** This is the check Kubernetes runs before it writes
+   anything. `signews-web` may update its own route. It may not claim Grafana's address, nor
+   read another application's secrets
+   ([ADR-039](../decisions/039-an-application-writes-only-what-its-own-manifest-renders.md)).
 
-  CI->>GH: ask for a signed token
-  GH-->>CI: repository X, on main or a version tag, running the shared Deploy
-  CI->>API: deploy, as github:jterrazz/X
-  API->>ADM: may X write this object, here?
-  ADM-->>API: yes, or the rule it breaks
-```
-
-Admission judges each object, whoever wrote it. It does not trust the chart,
-because nothing forces a deploy to use it.
+The chart that builds those objects is not trusted, because nothing forces a job to use it.
+[What a deploy may write](../../src/kubernetes/policy/README.md#what-its-deploy-may-write)
+has the full list.
 
 ## Secrets
 
-No secret is in this repository. Infisical, a hosted vault, holds them in a tree that mirrors it, and each unit receives its own
-folder and no other.
-
-A path written by its reader can be wrong, or point at someone else's folder.
-So a manifest lists the **keys** it needs and never where they are. The chart
-derives the folder from what the unit is, and admission refuses an application
-that asks for another
-([ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md)).
+No secret is in this repository. They live in Infisical, a hosted vault whose folders
+mirror the repository.
 
 ```text
-Project studio-infrastructure
-  /host                              the machine and the deploy
-  /services/<capability>/<service>   one service
-  /applications/<app>                one application, per environment
-Project studio-ci
-  /                                  what CI reads: registry accounts, the warning webhook,
-                                     and signing inputs under /spwn
+ The founder types a value
+            │
+ Infisical, the vault
+   /applications/signews-api
+            │ every 5 minutes
+ The operator, in the cluster
+            │ that folder, no other
+ A Secret, for signews-api alone
+            │ when the pod starts
+ signews-api
 ```
 
-`/host` is for a key no single unit owns. A key used only by the deploy still
-belongs to its unit's folder if it serves that unit. `studio-ci` is separate
-because its reader comes from outside: a job identified by GitHub.
+A manifest lists the **keys** it needs, never where they are. The folder comes from the
+unit's name, and admission refuses an application that asks for another. Nobody can
+mistype a path into someone else's secrets
+([ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md)). A tool's folder is
+`/services/<capability>/<tool>`, and `/host` holds what belongs to no single unit.
 
-### Three ways a secret travels
+A pod reads its secrets when it starts, so **a new value needs a restart**. Two other
+readers do not go through the operator:
 
-```mermaid
-flowchart LR
-  inf[("Infisical")]
-  inf -- "1. synced every 5 minutes" --> op["The operator"] --> sec["Secret in the<br/>unit's namespace"]
-  inf -- "2. read once per deploy" --> deploy["Ansible"] --> boot["What must exist before<br/>the operator does"]
-  inf -- "3. read with a GitHub identity" --> ci["CI jobs"]
-```
+- **The deploy** reads a few before it changes anything, because some must exist before
+  the operator does. It stops on a missing key
+  ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)). The list is
+  [`deploy-secrets.yml`](../../src/ansible/inventories/group_vars/all/deploy-secrets.yml).
+- **CI jobs** prove which repository they are, then read the registry accounts from
+  `studio-ci`. It is a separate project because its reader comes from outside.
 
-1. **To a unit.** The operator copies the unit's keys into its namespace. A pod
-   reads them when it starts, so a new value needs a restart.
-2. **To the deploy.** A few are needed before the operator runs, or by a tool
-   installed ahead of it
-   ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
-3. **To CI.** A job proves which repository it is and reads the registry
-   accounts. Nothing is stored in the repository.
-
-### Who can read what
-
-| Identity | Used by | Reads |
-| --- | --- | --- |
-| `studio-host` | the Mac, this repository's deploy, the operator | the whole of `studio-infrastructure`, and the registry accounts |
-| `studio-ci` | GitHub jobs on `main` or a version tag. It has no stored secret | `studio-ci` |
-
-The founder alone writes values. An agent never sees one: it checks names,
-compares hashes and runs the gestures around them.
+The founder alone writes values. An agent can check names, compare hashes and run the steps
+around a secret, without ever seeing one. To list each key and its reader:
+`make -s generate VIEW=secrets`.
 
 ### The one that cannot be replaced
 
-Backups are encrypted to a public key kept in this repository. The private
-half, `BACKUP_AGE_IDENTITY`, is in `/host` and **exists nowhere else**. Lose
-access to that Infisical account and every backup is unreadable. Any other
-credential can be issued again.
+Any credential can be issued again, except one: the private key that opens the backups. The
+machine encrypts them with the public half, so it cannot read them back. Without the
+private half, every backup is noise. It is never used by a unit or a deploy, only to verify
+or restore.
 
-Two consequences remain open. The operator's identity can read that key, a risk
-[accepted for now](#what-the-gates-do-not-cover), and an
-independent copy of it is still to be made.
+### What GitHub stores
 
-### What the deploy reads
+An application's repository needs no secret to deploy. This one has four Actions secrets,
+because its deploy also configures the machine and the vendors.
 
-The role `controller_secrets` runs first, on the Mac or the CI runner. It reads each
-folder once and stops on a missing key, before anything changes
-([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)).
-
-It writes three Secrets the operator does not own: `cloudflare-api-token` for cert-manager,
-`infisical-credentials` in `secrets-infisical` for the operator itself, and `registry-auth` for `zot`.
-
-| Key | Used to |
+| Secret | Read by |
 | --- | --- |
-| `CLOUDFLARE_DNS01_TOKEN` | issue certificates. Written for cert-manager, which starts before the operator |
-| `CLOUDFLARE_RECORDS_TOKEN` | write DNS records. external-dns reads it too |
-| `CLOUDFLARE_SECURITY_TOKEN` | write the [edge rules](../../src/kubernetes/policy/README.md#the-edge) |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | configure the tunnel |
-| `REGISTRY_PUSH_USERNAME`, `REGISTRY_PUSH_PASSWORD` | create the account CI pushes with |
-| `REGISTRY_PULL_USERNAME`, `REGISTRY_PULL_PASSWORD` | create the read-only account |
-| `TAILSCALE_OAUTH_CLIENT_ID`, `TAILSCALE_OAUTH_CLIENT_SECRET` | join the node to the private network. Read by a full `make deploy` only |
+| `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` | the deploy, and the daily check for drift |
+| `CI_DEPLOY_SSH_PRIVATE` | the same two, to reach the node |
+| `WATCH_HEARTBEAT_URL` | Watch, to report that the daily tests passed |
 
-`CLOUDFLARE_TUNNEL_TOKEN` is not in this list: `cloudflared` alone reads it, as a unit.
+## Every barrier has a test
 
-### What CI reads
+A rule nobody checks is a hope. Each test below is under `specs/specs/`, and a red one means
+a barrier stopped holding.
 
-| Secret | Where | Read by |
+| What must hold | Set by | Test |
 | --- | --- | --- |
-| `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` | this repository's Actions secrets | the deploy, as `studio-host` |
-| `CI_DEPLOY_SSH_PRIVATE` | this repository's Actions secrets | the deploy, to reach the node |
-| `WATCH_HEARTBEAT_URL` | this repository's Actions secrets | Watch, to report that it passed |
-| the registry accounts | `studio-ci` | image builds, the chart's publication |
-| `ALERTS_WARNING_WEBHOOK_URL` | `studio-ci` | the job that reports a failed workflow |
+| Nothing public reaches the node | its position ([ADR-006](../decisions/006-the-host-has-no-public-inbound-path.md)) | `api/boundary/` |
+| The tailnet reaches ports 22, 80, 443 and 6443 only | role `node_firewall` | `node/firewall/` |
+| Only sshd listens on every address | each tool's own settings | `node/listeners/` |
+| ssh takes keys, never passwords | role `node_access` | `node/sshd/` |
+| Secrets are encrypted in the cluster's database | role `node_k3s` | `node/k3s/` |
+| The data folder is private to its owner | role `node_storage` | `node/storage/` |
+| Public and private routes never mix | the manifest chart ([ADR-026](../decisions/026-a-public-route-is-published-by-its-ingressroute.md)), Traefik ([ADR-003](../decisions/003-traefiks-service-is-the-tailnet-gate.md)) | `api/routes/`, `policy/traefik/` |
+| No flow without both sides | network rules from the chart | `policy/network-policies/` |
+| No root, no privilege, except `kube-system` and two named node agents | Pod Security ([ADR-018](../decisions/018-pod-security-baseline-is-enforced-by-default.md)) | `node/k3s/`, `admission/host-access/` |
+| An application writes only what is its own, and speaks only for itself | permissions, admission | `admission/app-deployer-ownership/` |
+| Only named operators list Secrets everywhere | permissions | `policy/rbac/` |
 
-An application's repository needs no secret to deploy. Its job is recognised by the token
-GitHub signs for it.
+Which device reaches which port is set in Tailscale's console, and
+[tested there](../reference/outside.md#tailscale). Budgets in `policy/cluster.yaml` stop one
+unit from taking the whole machine.
 
-`~/.config/studio-infrastructure/.env`, readable by its owner alone, holds
-`INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET`. With them, the Mac reads
-`BACKUP_AGE_IDENTITY` in `/host` when someone verifies or restores a backup. The node has
-only its public half.
-
-To list the keys of this repository's services beside their readers, run `make -s generate VIEW=secrets`. To replace one:
-[Rotate a credential](../guides/rotate-a-credential.md).
+The admission tests run on a throwaway cluster before a merge. The machine's run after each
+platform deploy. The others run then and every morning. [k3s controls](../../specs/specs/node/k3s/README.md)
+compares the node with a public security benchmark.
 
 ## What the gates do not cover
 
-- **The Mac is trusted.** It is root on the node and holds the data, the
-  backups and the deploy credentials.
-- **The consoles are trusted.** No check reads who holds which token
+- **The Mac is trusted.** It runs the virtual machine and holds the data. Whoever controls
+  it controls everything.
+- **The consoles are trusted.** No test reads who holds which vendor token
   ([Outside the repository](../reference/outside.md)).
-- **One Infisical identity reads the whole tree**, for the deploy and for the
-  operator in the cluster, the backup key included. The founder accepted this
-  risk
-  ([ADR-049](../decisions/049-one-infisical-identity-reads-the-whole-tree.md)).
-- **Going out is narrowed, not closed.** A unit that consumes `internet` can
-  call any public address.
-- **The metrics store accepts writes without a key** from the units admitted
-  to it. The prober and Studio OS read through a separate read-only door;
-  Grafana does not yet.
-- **All repositories push with one registry account**, so one could overwrite
-  another's image. A published chart version cannot be overwritten.
-- **The founder can bypass branch protection.** `main` requires green checks
-  and refuses a force push; administrators are exempt.
+- **The vault does not split everything.** Its plan cannot limit an identity to one folder.
+  The deploy and the operator share `studio-host`, a risk the founder accepted.
+- **The applications partly trust each other.** They have one owner, and share the account
+  that pushes images. A published chart version cannot be overwritten.
+- **Going out is narrowed, not closed.** A unit that asks for `internet` can call any
+  public address.
+- **The founder can bypass the checks on `main`.** There is no second person to approve.
 
 ## What was rejected
 
-- **A deploy token per application.** Seven secrets to rotate, each worth the
-  cluster if it leaks.
-- **A login in front of every internal store.** Named consumers reach them
-  over policies already enforced.
+- **A deploy token per application.** Seven secrets to rotate, each worth the cluster if
+  it leaks.
+- **A login in front of every internal store.** The network rules already name who may
+  reach it.
 - **Encrypted secrets in git.** The history keeps every former value.
-- **A project per unit in Infisical.** More identities for one person to manage, and no
-  reader that needs the split.
+- **A vault project per unit.** More identities for one person to manage, and no reader
+  that needs the split.
 
-## What can go wrong
+## Next
 
-| Situation | What happens |
-| --- | --- |
-| A key is missing | the pod does not start, or the deploy stops at its first step |
-| A folder is missing in one environment | nothing syncs there, and an alert fires after 30 minutes |
-| A synced Secret is deleted by hand | it does not come back by itself ([the gesture](../guides/rotate-a-credential.md#a-deleted-managed-secret-does-not-come-back)) |
+- [Rotate a credential](../guides/rotate-a-credential.md): a secret leaked, or must change.
+- [Policy](../../src/kubernetes/policy/README.md): what each application was granted.

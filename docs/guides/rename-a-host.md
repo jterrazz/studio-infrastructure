@@ -1,45 +1,38 @@
 # Rename a host
 
-How to change a hostname that clients already call, without breaking one: serve
-both names, move every client, then remove the old name.
+Change an address that programs already call, without breaking one of them: serve both names, move
+every caller, then remove the old name.
 
-## First, should it be renamed?
-
-[Some hosts keep an odd name on purpose](../../src/kubernetes/README.md#the-exceptions). Never
-rename the registry, or a host compiled into a mobile build that people still use.
-
-If you control every client and can move them all at the same moment, one
-coordinated change is enough, without a transition. The gateways moved that way on
-18 December 2026. Step 1 still applies.
-
-## Why serve both names
-
-- **A plain rename breaks** any client that does not move in the same second. On 15
-  December 2026, an application called a name that no longer existed for three
-  hours.
-- **A redirect does not help a program.** A client that sends a `POST` with a
-  credential does not follow it. Keep redirects for pages people open.
-
-```mermaid
-flowchart LR
-  A["Deploy 1<br/>add a twin<br/>for the old name"] --> B["Deploy 2<br/>move the original<br/>to the new name"]
-  B --> C["Move every client"]
-  C --> E["Deploy 3<br/>remove the twin"]
+```text
+ deploy 1   old + a twin of old
+ deploy 2   new + the twin of old
+            move every caller
+ deploy 3   new
 ```
 
-## 1. List every client
+**A plain rename breaks** whoever does not move in the same second. In December 2026, an
+application called a name that no longer existed for three hours.
 
-Write down who calls the host before you touch a manifest.
+**A redirect does not save a program.** Many do not follow one when they send a `POST` with a
+credential. Keep redirects for pages people open.
 
-- **In the repositories**: search each for the host, and for the variable that
-  carries it.
-- **Outside**: agents' MCP configurations (`~/.claude.json` and others), developer
-  settings, agent briefs in Paperclip, links in manifests, bookmarks.
+## Should it be renamed?
+
+[Some odd names stay on purpose](../../src/kubernetes/README.md#the-exceptions). Never rename the
+registry, or an address inside a mobile application that people still use.
+
+If you control every caller and can move them all at once, do step 1, then one deploy.
+
+## 1. List every caller
+
+- **In the repositories**: search each for the address, and for the variable that carries it.
+- **Outside**: the settings of people's and agents' tools, links, bookmarks.
+
+You should end with a list you can tick off.
 
 ## 2. Add a twin for the old name
 
-In the unit's manifest, add a second entry for the **old** host, named
-`retired-<old label>`:
+In the unit's manifest, add a second entry for the **old** address, named `retired-<old label>`:
 
 ```yaml
 connections:
@@ -49,62 +42,57 @@ connections:
       kind: http
       host: old.internal.jterrazz.com
       to: [tailnet]
-      smoke: false        # our own checks must not count as clients
+      smoke: false        # our own checks must not count as callers
 ```
 
-For a private host, add the twin to `src/kubernetes/policy/private-routes.yaml` in the same
-change: the live tests require one entry per private route.
+For a private address, also add the twin to `src/kubernetes/policy/private-routes.yaml`.
 
-Deploy this alone. Nothing changes for a client. Doing steps 2 and 3 together costs
-about two seconds of 404 on the old name.
+Deploy this alone. Nothing changes for a caller. Done together with step 3, the old name would
+answer 404 for a moment.
 
 ## 3. Move the original to the new name
 
-Change the `host` of the original entry and deploy. Both names now answer.
+Change the `host` of the original entry, then deploy. **Both names now answer.**
 
-- If it is an application's host, grant the new name first, in
-  `src/kubernetes/policy/applications.yaml`. Keep the old one until step 6.
-- If it is private, its line in `private-routes.yaml` stays, since it names the route and not the
-  host.
+For an application, first grant the new name in `src/kubernetes/policy/applications.yaml`. Keep the
+old one until step 6.
 
 ## 4. Move what the name carries
 
-- **A variable injected by a contract.** Inject the old and the new one while
-  consumers move. This takes a new chart version.
-- **A token made for that name.** Change the accepted audience and renew each
-  client's token together.
-- **A provider and its consumer** always change in the same window.
+- **A variable the platform injects**: provide the old and the new one while callers move. This takes
+  a new [chart version](develop.md#before-you-commit).
+- **A token made for that name**: change the audience the service accepts, and renew each caller's
+  token, at the same time.
 
 ## 5. Move the clients, then look for others
 
-Update each client of step 1 and try it. Then look for one you missed. In Grafana's
-Explore, with VictoriaLogs, over seven days:
+Update each caller of step 1 and try it. Then look for one you missed. In Grafana's Explore, with
+VictoriaLogs, over seven days:
 
 ```text
 {k8s.namespace.name="kube-system"} KubernetesIngressRouteName:~"-retired-"
 | stats by (KubernetesIngressRouteNamespace, RequestHost) count() requests, max(_time) last_request
 ```
 
-`last_request` must stop advancing. Before you trust silence, check that logs are
-still arriving.
+`last_request` must stop moving. Before you trust that silence, check that other logs still arrive.
 
 ## 6. Remove the twin
 
-Delete the `retired-*` entry, its host grant and its private-route line. For a public
-host, [delete its DNS records by hand](operate.md#remove-a-public-route).
+Delete the `retired-*` entry, its grant and its private-route line. For a public address,
+[delete its DNS records by hand](operate.md#remove-a-public-route).
 
-## Prove it
+You should see:
 
-- The new name answers, and `make test VANTAGE=auto` passes.
-- The old private name answers 404, or the old public one no longer resolves.
-- `make diff` shows one route removed, and nothing else.
-- A search of the repositories finds the old name nowhere.
+- `make diff` removes one route, and nothing else;
+- the new name answers, and `make test VANTAGE=auto` passes;
+- the old private name answers 404, or the old public one no longer resolves;
+- no repository contains the old name.
 
 ## If it goes wrong
 
-| Symptom | Cause | Gesture |
+| What you see | Why | Do this |
 | --- | --- | --- |
-| The old name gives 404 for a moment | steps 2 and 3 were one deploy | harmless; split them next time |
-| An application cannot render the new variable | its pinned chart is too old | move its pin first |
-| An MCP client gets 401 on the new name | its token was made for the old one | mint a new one |
-| The old name still gets requests | a client is not on the list | search the unit's own logs for that host |
+| The old name gives 404 for a moment | steps 2 and 3 were one deploy | nothing. Split them next time |
+| An application cannot render the new variable | its chart version is too old | move its version first |
+| An MCP client gets 401 on the new name | its token was made for the old one | make a new token |
+| The old name still gets requests | a caller is not on the list | search the unit's own logs for that address |

@@ -1,65 +1,48 @@
 # VictoriaLogs
 
-The store of every log: what each pod prints and what applications send, kept 90 days. It
-is where to look when something broke and the reason is needed.
-
-It has no page of its own. Read it in Grafana, with the LogsQL language
+The store of every log: what each pod prints and what applications send, kept 90 days. Look here when
+something broke and you need to know why
 ([upstream](https://docs.victoriametrics.com/victorialogs/)).
+
+Read it in [Grafana](../grafana/README.md), with the LogsQL language.
 
 ## Why it is here
 
-It replaced Loki. It is one small process, from the same family as the stores for metrics
-and traces, and it indexes a few chosen fields instead of a set of labels per line
+One place to search, instead of asking each pod in turn, and it still answers after the pod is gone.
+It replaced Loki. It is one small process, of the same family as the other two stores
 ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
 
 ## How it works
 
-```mermaid
-flowchart LR
-  APP["applications"] --> C["otel-collector"] --> VL[("victoria-logs<br/>90 days")]
-  PODS["pod output, audit file"] --> N["node-logs"] --> VL
-  VL --> G["Grafana<br/>panels and rules"]
-```
+- **Pods write nothing special.** [node-logs](../../agents/node-logs/README.md) reads what they print and
+  sends it here. Applications may also send logs through the [collector](../otel-collector/README.md).
+- **Search by four fields first**: namespace, pod, container and `app`. They are indexed, so they are
+  fast.
+- **Web requests are already split into fields**, such as `RequestHost`, `DownstreamStatus` and
+  `Duration`. Filter on them directly.
 
-- **Four fields index the pods' logs**: namespace, pod, container and `app`. node-logs fixes
-  that list.
-- **Traefik's access log is already split into fields**, such as `RequestHost`,
-  `DownstreamStatus` and `Duration`. Filter on them directly.
+## Its limits
 
-## Boundaries
-
-- **It is not an audit trail.** Nothing legal or contractual may depend on it.
-- **It has no hostname and no login.** The NetworkPolicy alone protects it.
-- **It has no Kubernetes token.**
-
-## What was rejected
-
-- **Loki and its language, LogQL.** The datasource is named after this store, so that nobody
-  writes LogQL by mistake.
-- **A nightly export.** Losing old logs is acceptable. The monthly snapshot includes them.
-- **Using it as the audit log.** Its retention and its copies serve operations. An audit need
-  must be reviewed on its own before any identifying data is collected.
+- **It is not an audit trail.** Nothing legal or contractual may depend on it. Such a need is reviewed on
+  its own, before any identifying data is collected.
+- **It is reachable only inside the cluster**, by the units its manifest names.
+- **It has no nightly backup.** The monthly snapshot is its only copy
+  ([Data](../../../../../docs/concepts/data.md)).
+- **A crash loses up to a minute of lines.** It writes to disk every 60 seconds, to spare the Mac's shared
+  folder
+  ([ADR-008](../../../../../docs/decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
 
 ## What can go wrong
 
-- **Silence looks healthy.** The rules that read logs treat "no line" as "no problem". If
-  nothing arrives, they go quiet. The check `ingesting` says so.
-- **One lost source hides in the total.** The checks prove that logs arrive, not that those
-  of a given pod do. Search for that pod.
-- **Too many index fields.** Without the `VL-Stream-Fields` header, every attribute becomes
-  one and the index explodes.
-- **The store starts empty** if the claim named in `upstream/values.yaml`
-  (`victoria-logs-data`) no longer matches the volume in the manifest.
-- **A secret written to a log stays 90 days.** Stop it at the source, or in the collector.
-
-## Not in code
-
-- **The data** is on the Mac's share, in
-  `/srv/studio/volumes/services/telemetry/victoria-logs/data`. The monthly snapshot is its
-  only copy.
-- **A crash loses up to a minute of lines.** The store writes to disk every 60 seconds
-  instead of 5, to spare the share
-  ([ADR-008](../../../../../docs/decisions/008-storage-on-orbstack-spends-fsyncs-not-bytes.md)).
+- **Silence looks healthy.** The rules that read logs take "no line" for "no problem". The check
+  `ingesting` says when nothing arrives any more.
+- **One missing source hides in the total.** The checks prove that logs arrive, not that those of one pod
+  do. Search for that pod.
+- **A secret written to a log stays 90 days.** Stop it at the source, or in the reader.
+- **Too many indexed fields.** Without the `VL-Stream-Fields` header, every attribute becomes one and the
+  index explodes.
+- **The store starts empty** if the claim named in `upstream/values.yaml`, `victoria-logs-data`, no longer
+  matches the volume in the manifest.
 
 ## Alerts
 

@@ -1,139 +1,143 @@
-# Architecture
+# How it works
 
-How it all fits, in three journeys: a visitor's request, a change, and a failure that becomes a message. Then what exists
-around this repository, and the limits to know.
+One Mac mini, one Linux virtual machine, one small Kubernetes called k3s. Here it is in three
+journeys: a visitor opens a page, a change reaches production, and something breaks at night.
 
-## The picture
+## The whole picture
 
-```mermaid
-flowchart TB
-  visitor(["Visitors"]) --> edge["Cloudflare edge"]
-  people(["Founder, agents, CI"]) --> tailnet["Tailnet"]
-
-  subgraph mac["The cluster Mac"]
-    subgraph node["The node: a Debian VM in OrbStack"]
-      subgraph k3s["k3s"]
-        tunnel["cloudflared"] --> traefik["Traefik"]
-        traefik --> services["Services"]
-        traefik --> applications["Applications"]
-      end
-    end
-    disk[("Volumes and backups")]
-  end
-
-  edge -- "tunnel dialled from inside" --- tunnel
-  tailnet -- "private HTTPS" --> traefik
-  tailnet --> api["k3s API and ssh"]
-  services --- disk
-  applications --- disk
+```text
+ Visitors             Founder, CI
+     │                     │
+ Cloudflare         private network
+     │ tunnel              │
+ ┌───┴─────────────────────┴───┐
+ │ Mac mini                    │
+ │ ┌─────────────────────────┐ │
+ │ │ Linux VM, k3s           │ │
+ │ │  Traefik ─► products    │ │
+ │ │          └► tools       │ │
+ │ └────────────┬────────────┘ │
+ │       data and backups      │
+ └─────────────────────────────┘
 ```
 
-Nothing listens on a public address. The data is on the Mac, outside the virtual machine, so the machine can be destroyed and
-rebuilt around it.
+The data sits on the Mac, outside the virtual machine. So the machine can be deleted and rebuilt
+around it.
 
-**A few words are enough to read everything else:**
+Six words are enough for the rest. [All the others are here](../reference/words.md).
 
-| Word | Means here |
-| --- | --- |
-| **unit** | one folder, one `manifest.yaml`, one identity: a service, an application or the host |
-| **service** | someone else's tool, described in this repository |
-| **application** | the founder's code, described in its own repository |
-| **platform** | the machine and its services |
-| **estate** | the platform and the applications |
-| **capability** | what a tool brings, and the folder it is filed under |
-| **node** | the machine that runs k3s |
-| **the Host** | the unit for what no single tool owns. A lowercase host is a domain name |
-| **tailnet** | the founder's private network, on Tailscale |
-| **Record** | what a unit publishes about itself in the cluster |
-| **repave** | delete the machine and rebuild it, data kept |
+- **Unit**: one thing that is described and watched, with its own `manifest.yaml`.
+- **Service**: a unit made of someone else's software, such as Grafana. It is described here.
+- **Application**: a unit made of the founder's code. It is described in its own repository.
+- **Platform**: the machine and its services.
+- **Tailnet**: the private network, on Tailscale.
+- **Record**: what a unit publishes about itself in the cluster.
 
 ## A visitor opens sig.news
 
-```mermaid
-sequenceDiagram
-  participant V as Visitor
-  participant CF as Cloudflare
-  participant T as cloudflared
-  participant R as Traefik
-  participant W as signews-web
-
-  V->>CF: https://sig.news
-  CF->>T: down a tunnel the cluster opened
-  T->>R: on the public entrance
-  R->>W: the route for sig.news
-
-  W-->>V: the page, by the same way
+```text
+ browser
+    │  https://sig.news
+ Cloudflare
+    │  a tunnel, opened from inside
+ cloudflared
+    │  the public entrance
+ Traefik
+    │  the route for sig.news
+ signews-web
 ```
 
-1. **The name** leads to Cloudflare. Nobody typed that DNS record: `external-dns` wrote it when the route appeared.
-2. **The tunnel** was opened from inside, by a pod. The machine has no public address.
-3. **The route** exists because two parties agreed. The application's manifest asks for the hostname, and
-   `src/kubernetes/policy/applications.yaml` grants it.
+1. **The name leads to Cloudflare.** Nobody typed that DNS record. `external-dns` wrote it when
+   the route appeared.
+2. **The request comes down a tunnel.** `cloudflared` opened it from inside, so the machine needs
+   no public address.
+3. **Traefik finds the route.** It exists because two sides agreed: the application asked for the
+   name, and [this repository granted it](../../src/kubernetes/policy/README.md).
 
-A private tool such as Grafana takes the other entrance, which only the tailnet reaches and the tunnel cannot.
+A private tool such as Grafana uses another entrance, which only the tailnet reaches. The tunnel
+cannot get there, so a private page cannot become public through a wrong name.
 
 ## A change reaches production
 
-There are two roads. The platform is deployed by this repository when `main` changes. An application is deployed by its own
-repository, with a chart published from here. So the platform changes a service without asking seven repositories, and an
-application ships ten times a day without a commit here.
+There are two roads, so that neither waits for the other.
 
-```mermaid
-flowchart LR
-  subgraph here["This repository"]
-    pr["Pull request"] --> check["Check<br/>tests, then a rehearsal<br/>on a throwaway cluster"]
-    check --> deploy["Merge<br/>deploys the platform"]
-    deploy --> verify["Verify<br/>questions the live platform"]
-    deploy --> chart["Publish<br/>the chart"]
-  end
-
-  subgraph app["An application's repository"]
-    push["Push or tag"] --> render["Render with<br/>the pinned chart"]
-    render --> own["Deploy, as its<br/>GitHub identity"]
-  end
-
-  chart -. "a version it chooses" .-> render
+```text
+ The platform         An application
+ this repository      its own repository
+      │                     │
+ tests + rehearsal    its own tests
+      │                     │
+ merge to main        push, or a version
+      │                     │
+ deploy               deploy, with the
+      │               chart it chose
+ publish the chart
+      │
+ test the live result
 ```
 
-- **The deploy has no list of services.** It reads the folders.
-- **An application holds no key to the cluster.** Its job proves which repository it is, and admission judges each object it
-  writes ([Security](security.md#deploying-without-a-stored-credential)).
-- **A chart version is written once**, and applications pin it with its digest. A chart change therefore breaks an application, if at
-  all, in its own pull request.
+**The platform.** On a pull request, the tests run while the deploy is rehearsed on a throwaway
+cluster. After the merge, both run again. Then the platform is deployed, and the live result is
+tested, from the internet and from the private network. The deploy installs every folder it finds under
+`services/`, so there is no list to keep up to date.
+
+**An application.** It ships whenever it wants, with no commit here. It stores no key to the
+cluster: GitHub vouches for the job, and the cluster checks each object it writes
+([Security](security.md#deploying-without-a-stored-credential)).
+
+**The chart** joins the two roads. It is the template that turns a manifest into Kubernetes
+objects. Each application picks its version, so a new one can only break an application in that
+application's own pull request.
+
+[Follow a release, step by step](../guides/release.md).
 
 ## Something breaks at night
 
-```mermaid
-flowchart LR
-  manifest["Its manifest says<br/>what healthy means"] --> record["Its Record,<br/>in the cluster"]
-  record --> prober["studio-prober<br/>asks every minute"]
-  prober --> grafana["Grafana<br/>one rule for all checks"]
-  grafana --> relay["studio-alerts"] --> slack["One Slack message"]
-
-  prober --> healthz["health.jterrazz.com"]
-  healthz --> monitor["A monitor outside<br/>the machine"]
+```text
+ manifest       "healthy means /health
+    │            answers"
+ Record
+    │
+ studio-prober  asks every minute
+    │
+    ├► Grafana ─► studio-alerts ─► Slack
+    │
+    └► health.jterrazz.com
+               ▲
+        a monitor outside asks
 ```
 
-1. **The unit declared** what healthy means. The chart published it as a Record.
-2. **The prober** lists the Records and runs what it finds. A unit deployed yesterday is checked today; nobody registered it.
-3. **One message** leaves after five minutes of failure. It says who is affected and what to do first, and is edited until the end.
-4. **If the whole Mac died**, none of this would run. A monitor outside asks every three minutes, and writes by email.
+1. **The unit said what healthy means.** The chart published it as a Record.
+2. **The prober reads the Records and asks.** A unit deployed yesterday is checked today. Nobody
+   had to register it.
+3. **One Slack message arrives after about seven minutes.** Five of them confirm that it is not a
+   passing hiccup. The message says who is affected and what to do first, and it is updated until
+   the end.
+4. **If the whole Mac is dead, none of this runs.** So a monitor elsewhere asks every three
+   minutes, and writes to Slack and by email.
+
+[How alerts are sorted](../../src/kubernetes/services/telemetry/README.md#alerts).
 
 ## The repositories around this one
 
-| Repository | Its one job | What links it here |
-| --- | --- | --- |
-| [studio-actions](https://github.com/jterrazz/studio-actions) | the pipelines every application calls | pins the version and digest of the chart |
-| `studio-prober` | runs every health check | lists the Records |
-| [studio-alerts](https://github.com/jterrazz/studio-alerts) | turns an alert into one Slack message | receives Grafana's webhook |
-| `studio-os` | shows the estate to the founder | lists the Records, reads the metrics |
-| `studio-ci` | starts disposable runners for private repositories | none: it runs on the agents' Mac |
+| Repository                                                    | Its job                                         | Its link with this one                    |
+| ------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------- |
+| [studio-actions](https://github.com/jterrazz/studio-actions)  | The pipelines every application calls           | Pins the version of the chart             |
+| [studio-alerts](https://github.com/jterrazz/studio-alerts)    | Turns an alert into one Slack message           | Receives Grafana's alerts                 |
+| `studio-prober`                                               | Runs every health check                         | Reads the Records                         |
+| `studio-os`                                                   | Shows everything to the founder                 | Reads the Records and the metrics         |
+| `studio-ci`                                                   | Starts a fresh runner for each private build    | Sends its figures, which can raise alerts |
 
-The products are `signews-api`, `signews-web`, `jterrazz-web` and `spwn-web`.
+The products have their own too: `signews-api`, `signews-web`, `jterrazz-web` and `spwn-web`. The
+names without a link are private.
 
 ## The limits to know
 
-- **When the Mac stops, everything stops**, including what would report it. Only the outside monitor can tell.
-- **The volumes and their backups share one disk.** An offsite copy is still made by hand
-  ([Data](data.md#what-can-go-wrong)).
-- **One key opens every backup**, and exists in one place ([Security](security.md#the-one-that-cannot-be-replaced)).
+- **When the Mac stops, everything stops.** Only the outside monitor can tell.
+- **Live data and its backups are on one site.** There is no automatic offsite copy yet
+  ([Data](data.md)).
+
+## Next
+
+- [Principles](principles.md): why it has this shape.
+- [Stories](stories.md): the nights that shaped it.

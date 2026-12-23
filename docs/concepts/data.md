@@ -1,63 +1,61 @@
 # Data
 
-Data is the one thing this infrastructure may never lose. A release can be
-down for minutes and a graph can lose its history. A row of a product's
-database cannot disappear.
+A release can be down for minutes, and a graph can lose its history. A row in a product's
+database cannot disappear. So data lives outside the machine that uses it, and every copy
+is tested by restoring it.
 
-## Where the bytes are
+## The disk outlives the machine
 
-```mermaid
-flowchart TB
-  subgraph mac["The Mac's disk"]
-    volumes[("volumes/")]
-    copies[("exports/ and backups/")]
-  end
-  subgraph vm["The virtual machine"]
-    link["/srv/studio/volumes<br/>a link to the Mac"]
-    local["/var/lib/studio<br/>its own disk"]
-  end
-
-  link --- volumes
-  volumes -. "copied by" .-> copies
+```text
+ the Mac's disk
+ ├── volumes/   the live data
+ │      │ copied by the machine
+ ├── exports/   7 nights
+ └── backups/   3 snapshots
+        ▲
+        │ shared folder
+ the virtual machine
+ └── its own disk: Grafana's database
 ```
 
-The path says what survives. Under `/srv/studio/volumes`, data is on the Mac
-and outlives the machine. Under `/var/lib/studio`, it goes with it; Grafana's
-working database is there, since its dashboards are files in git.
+The virtual machine can be deleted and rebuilt. The files stay on the Mac, and the path in a
+manifest says which is which:
 
-## Why storage is never implicit
+| Path | If the machine is deleted |
+| --- | --- |
+| `/srv/studio/volumes` | the data stays. This is a link to the Mac's disk |
+| `/var/lib/studio` | the data goes too. Only Grafana's own database lives there, since its dashboards are files in git |
 
-Kubernetes normally creates a directory when something asks for one. That
-hides the only fact that matters, and a recreated claim silently gets an empty
-one. Here the chart does four things differently.
+## A missing folder is an error
 
-- **The directory is always written in the manifest**, never derived.
-- **A missing directory stops the pod.** On a machine that holds data, it is a
-  wrong path, not a new volume.
-- **Deleting a release, a claim or a namespace keeps the bytes.**
-- **A workload with a volume stops before its successor starts**, unless its
-  manifest says otherwise. A few seconds of outage, instead of two writers on
-  one file.
+Kubernetes can create a folder when something asks for one. That is dangerous here: with a
+typo in a path, a database would start empty beside its real data, and look healthy. So:
 
-## The copies
+- **The manifest always writes the folder's path.** It is never derived.
+- **A missing folder stops the pod.** On a machine that holds data, it means a wrong path.
+- **Deleting a release, a claim or a namespace keeps the files.**
+- **The old version stops before the new one starts**, unless the manifest says otherwise.
+  A few seconds of outage are better than two writers on one file.
 
-```mermaid
-flowchart LR
-  live[("Live volumes")] -- "every night, 02:30<br/>nothing stops" --> exp["Export<br/>7 nights kept"]
-  live -- "first Sunday, 03:30<br/>2 to 4 min of outage" --> snap["Snapshot<br/>3 kept"]
-  exp -- "every Wednesday" --> drill["Restore proof"]
-```
+## Two kinds of copy, and one proof
 
-| | What it is | Why |
+| | When (UTC) | What it gives |
 | --- | --- | --- |
-| **Export** | each volume copied the way its content allows: a SQL dump, ClickHouse's own backup, a safe SQLite copy, an archive of files | consistent without stopping anything, and restorable in a newer version ([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)) |
-| **Snapshot** | every volume on the Mac except the registry and the MCP gateway's login state, archived with the cluster stopped | one coherent state of all of them ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)) |
-| **Restore proof** | the last night loaded into throwaway databases, every row count compared with the source | a backup nobody has restored is a hypothesis |
+| **Export** | every night, 02:30 | each volume, copied the way its content allows: a SQL dump, ClickHouse's own backup, a safe SQLite copy, an archive of files. Nothing stops, and a newer version can load it ([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)) |
+| **Snapshot** | first Sunday of the month, 03:30 | the volumes at one same instant, in one archive, with the cluster stopped for 2 to 4 minutes. The registry and the MCP gateway's login state are left out ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)) |
+| **Restore proof** | every Wednesday | a recent night, loaded into throwaway databases, with every row count compared to the source |
 
-The export finds the volumes by itself: a new one is saved without being
-registered. All copies are encrypted, and the node cannot read them back
-([Security](security.md#the-one-that-cannot-be-replaced)). A failed night, a
-missed one and a proof older than eight days each raise an alert.
+The proof matters most: a backup nobody has restored is a hope.
+
+**A new volume is saved without being registered.** The export finds the volumes by itself. A
+production volume leaves it only by a line in its manifest, `backup: none`.
+
+**The copies are encrypted**, and the machine that writes them cannot read them back. Two
+files are not: each night's index, which lists volume names and sizes, and the temporary
+dump of a [manual PostgreSQL upgrade](../guides/upgrade-a-datastore.md#5-clean-up), to delete
+afterwards.
+
+A failed night, a missed one and a proof older than eight days each raise an alert.
 
 ## What may be lost
 
@@ -65,32 +63,26 @@ missed one and a proof older than eight days each raise an alert.
 | --- | --- |
 | Metrics (30 days), traces (30 days or 8 GiB), logs (90 days) | useful, owed to nobody. Only the snapshot holds them |
 | The registry's images | rebuilt from their repositories. In no copy at all |
-| The MCP gateway's OAuth state | in no copy: an old one could revoke the live grant. The founder consents again |
+| The MCP gateway's login state | in no copy: an old one could revoke the live one. The founder signs in again |
 | Grafana's own database | in the nightly export, not in the snapshot |
 | Queues and caches | rebuilt by whoever writes them |
 | Staging | holds nothing a user owns |
 
-A production volume leaves the export only by a line in its manifest,
-`backup: none`.
-
 ## What was rejected
 
-- **k3s' volume provisioner**: opaque paths, and an empty directory after a
-  recreation.
-- **Copying a running database's files.** Such a copy may restore to nothing.
-  If a database is not ready, its export fails instead.
-- **A key on the node** to encrypt backups. Whoever took the node could read
-  them.
+- **Kubernetes' own volume provisioner** (k3s ships one): unreadable paths, and an empty
+  folder after a recreation.
+- **Copying a running database's files.** Such a copy may restore to nothing. If a database
+  is not ready, its export fails instead.
+- **A key on the machine** to encrypt backups. Whoever took the machine could read them.
 
 ## What can go wrong
 
-- **The Mac's disk dies.** The volumes, exports and snapshots are all on it. A
-  verified night is copied to the second Mac by hand; an automatic offsite
-  copy does not exist yet. **This is the largest open risk.**
-- **A database changes major version.** The new server cannot read the old
-  files. It takes a dump and a restore:
-  [Upgrade a datastore](../guides/upgrade-a-datastore.md).
-- **A unit is renamed.** Its release name is the identity of its volume, so
-  the new one would not find its data.
+- **The Mac's disk dies.** The data and its copies share it. There is one site, and no
+  automatic offsite copy yet: this is the largest limit of the design.
+- **A database changes major version.** The new server cannot read the old files. It takes a
+  dump and a restore: [Upgrade a datastore](../guides/upgrade-a-datastore.md).
+- **A unit is renamed.** Its release name is the identity of its volume, so the new one would
+  not find its data.
 
 To restore anything: [Back up and restore](../guides/back-up-and-restore.md).

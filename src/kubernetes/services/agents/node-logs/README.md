@@ -1,56 +1,48 @@
 # node-logs
 
-Reads what every pod prints and sends it to VictoriaLogs. A unit's logs are therefore kept
-without a line of code in that unit.
-
-It is a second copy of the
-[OpenTelemetry Collector](../../telemetry/otel-collector/README.md), with another job.
+Reads what every pod prints and sends it to [VictoriaLogs](../../telemetry/victoria-logs/README.md). A unit's
+logs are kept without a line of code in that unit.
 
 ## Why it is here
 
-Reading other pods' files takes access to the machine: a host path, and root to
-open it. Receiving data from applications needs neither.
-
-One process used to do both. There are now two. The one that can touch the machine
-listens to no application, and the one that listens cannot touch the machine
+Reading other pods' files takes rights on the machine. Receiving data from applications takes none. One
+process used to do both. Now there are two: the one that can touch the machine listens to nobody, and the one
+that listens, the [collector](../../telemetry/otel-collector/README.md), cannot touch the machine
 ([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
 
-That is what the `agents` capability means. Its two namespaces, this one and
-[node-exporter](../node-exporter/README.md)'s, are the only ones where a pod may touch
-the host
+That is what the `agents` folder means: the two programs allowed to touch the machine, this one and
+[node-exporter](../node-exporter/README.md)
 ([ADR-018](../../../../../docs/decisions/018-pod-security-baseline-is-enforced-by-default.md)).
+They are not AI agents.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  F["/var/log/pods"] --> R["node-logs"]
-  A["/var/log/studio-audit"] --> R
-  K["Kubernetes API<br/>pod names and labels"] --> R
-  R --> V[("victoria-logs")]
-  R --- O[("read offsets,<br/>on the VM's disk")]
-```
+It runs the same program as the collector, with other settings. For each line, it:
 
-It adds each pod's identity, splits Traefik's access log into fields, and drops the
-lines where OpenPanel's dashboard prints its environment, secrets included. It also
-forwards the node's filtered
-[audit file](../../../host/README.md#host-admission-denied).
+1. reads it from `/var/log/pods`;
+2. adds the pod's name, namespace and container;
+3. splits Traefik's web requests into fields, so that they can be filtered;
+4. drops lines known to carry sensitive settings;
+5. sends the rest to VictoriaLogs.
 
-## Boundaries
+It also forwards the machine's filtered
+[audit file](../../../host/README.md#host-admission-denied), and remembers how far it has read, so a restart
+continues where it stopped.
 
-- **It reads logs, and writes only its read offsets.** The offsets say how far it has
-  read in each file.
-- **It has no application port and no way out to the internet.**
-- **One process at a time holds the offsets**, so it stops before its successor
-  starts.
+## Its limits
+
+- **It reads logs, and writes only its own bookmarks.**
+- **It accepts no data from applications and has no way out to the internet.**
+- **Only one copy runs at a time**, because two cannot share the bookmarks. The old one stops before the new
+  one starts.
 
 ## What can go wrong
 
-- **Logs stop.** Look at the pod, then at `permission denied` in its own log,
-  then at its access to VictoriaLogs. Keep the offsets: without them it reads
-  every file again from the start.
-- **A second node would lose its logs silently.** This is one Deployment for one
-  node. It would have to become a DaemonSet first.
+- **Logs stop.** Look at the pod, then at `permission denied` in its own log, then at its access to
+  VictoriaLogs. Keep the bookmarks in `/var/lib/studio/otelcol`: without them it reads every file again from
+  the start.
+- **A second machine would lose its logs silently.** This is one copy for one machine. It would first have to
+  become a DaemonSet, which runs one copy on each.
 
 ## Alerts
 

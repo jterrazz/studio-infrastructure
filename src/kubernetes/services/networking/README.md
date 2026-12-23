@@ -1,75 +1,69 @@
 # Networking
 
-There are two ways into the cluster, and neither is an open port. The public arrives through a tunnel
-the cluster dials out. Everyone else comes over the tailnet, a private network.
+Visitors reach the products, and only the founder's devices reach the tools. Both happen
+on a Mac that has no open port on the internet.
 
-The machine sits behind a home connection. Opening a port would publish that address and make a Mac an
-internet-facing server. With no inbound path, there is no firewall rule to get wrong
+[Architecture](../../../../docs/concepts/architecture.md) follows one visitor from
+click to page. Here are the four tools that make it possible.
+
+## Why there is no open port
+
+The Mac sits behind a home connection. Opening a port would publish that address and
+turn the Mac into an internet server, one wrong firewall rule away from exposing
+everything. So the machine calls out, and nothing calls in
 ([ADR-006](../../../../docs/decisions/006-the-host-has-no-public-inbound-path.md)).
 
-## The two ways in
+## Two ways in that never meet
 
-```mermaid
-flowchart LR
-  visitor(["Visitor"]) --> edge["Cloudflare edge<br/>filters, ends TLS"]
-  edge == "tunnel" ==> cfd["cloudflared"]
-  cfd --> tun["Traefik<br/>entrypoint: tunnel"]
-  tun --> pub["Public routes"]
-
-  peer(["Founder, agent, CI<br/>on the tailnet"]) --> web["Traefik<br/>entrypoint: websecure"]
-  web --> priv["Private routes"]
-```
-
-- **Public.** [cloudflared](cloudflared/README.md) keeps a connection open to Cloudflare from the inside.
-  Requests come down it, to an entrypoint nobody else can reach.
-- **Private.** A device on the tailnet resolves a private host to the node's tailnet address, and enters
-  [Traefik](traefik/README.md) by the other entrypoint, which admits the tailnet alone.
-
-**One word in a manifest picks the side**: `to: [internet]` or `to: [tailnet]`. Neither path reaches the
-other's entrypoint, so a DNS mistake cannot publish a private route.
-
-| Zone | Reached from | Certificate |
+| | Public | Private |
 | --- | --- | --- |
-| `*.internal.jterrazz.com`, `*.staging.jterrazz.com` | the tailnet | one wildcard each, issued here by [cert-manager](cert-manager/README.md) |
-| any other host | the internet | Cloudflare's, at the edge |
+| For | visitors | the founder's devices, CI |
+| Comes through | a tunnel to Cloudflare | Tailscale, a private network |
+| Arrives on | Traefik's `tunnel` door | Traefik's `websecure` door |
+| Certificate | Cloudflare's | ours, one per private zone |
+| In the manifest | `to: [internet]` | `to: [tailnet]` |
 
-**A name protects nothing.** A staging host exposed `to: [internet]` would be on the public entrance. The
-live tests look for exactly that. For every host and its audience, run `make -s generate VIEW=hosts`.
+The **tailnet** is that private network. One word in a manifest picks the side. A mistake
+in DNS cannot publish a private tool, because the public door does not know its route.
+
+**A name protects nothing.** `something.staging.jterrazz.com` looks private, but written
+`to: [internet]` it would be public. The live tests look for exactly that mistake.
+To list every host and who can reach it, run `make -s generate VIEW=hosts`.
+
+## Four tools, one job each
+
+| Tool | Job |
+| --- | --- |
+| [cloudflared](cloudflared/README.md) | keeps the tunnel to Cloudflare open |
+| [Traefik](traefik/README.md) | hands each request to the right unit |
+| [external-dns](external-dns/README.md) | writes the DNS record of each public site |
+| [cert-manager](cert-manager/README.md) | obtains the certificates of the private zones |
+
+Cloudflare also filters what reaches the tunnel. Those rules are
+[one file of the policy](../../policy/README.md#the-edge), applied at each deploy.
 
 ## Who writes each DNS record
 
-One writer each, so nobody wonders who will overwrite an edit.
+One writer per record, so nobody's change is overwritten by surprise.
 
 | Record | Writer | When |
 | --- | --- | --- |
-| a public host | [external-dns](external-dns/README.md), from the unit's route | seconds after the route exists |
-| the two private wildcards, the tunnel's alias | Ansible | every platform deploy |
-| certificate challenges | cert-manager | at each issue or renewal |
+| a public host | external-dns | seconds after its route exists |
+| `*.internal`, `*.staging`, the tunnel's alias | the platform deploy | every deploy |
+| the proof for a certificate | cert-manager | when it issues or renews |
 
-A new private host needs no DNS change: the wildcard covers it. **A removed public host needs one by
-hand**, because external-dns never deletes a record. A controller that can delete could empty a zone on
-one bad render ([how](../../../../docs/guides/operate.md#remove-a-public-route)).
-
-Inside the cluster, CoreDNS answers both private zones itself
-([ADR-012](../../../../docs/decisions/012-private-hostnames-are-wildcard-zones.md)).
-
-## What the edge filters
-
-Cloudflare blocks a request for a private name sent to a public address, and limits bursts from one
-address. The rules are [one file of the policy](../../policy/README.md#the-edge), rewritten at each deploy.
-
-## What was rejected
-
-- **A public address behind a firewall.** One wrong rule exposes everything.
-- **One certificate per host.** It published every private hostname in public certificate logs.
-- **TLS between the tunnel and Traefik.** That hop is inside the cluster, and nothing checked the
-  certificate.
+- **A new private host needs no DNS change.** The wildcard already covers it. Pods get the
+  same names from the cluster's own DNS server, CoreDNS
+  ([ADR-012](../../../../docs/decisions/012-private-hostnames-are-wildcard-zones.md)).
+- **A removed public host leaves its record behind.** Nothing deletes records
+  automatically, because one bad render could empty a zone.
+  [Remove it by hand](../../../../docs/guides/operate.md#remove-a-public-route).
 
 ## What can go wrong
 
-| Symptom | Likely cause |
+| You see | Look at |
 | --- | --- |
-| Public sites answer 530 or 502 | the tunnel or the machine is down |
-| A new public host does not resolve | its route does not exist yet, or external-dns cannot reach Cloudflare |
-| A private host is unreachable from a laptop | the laptop is off the tailnet, or its tailnet DNS is off |
-| Pods fail to resolve public names | an upstream resolver refuses the cluster ([DNS](../../../../docs/guides/operate.md#dns-on-the-node)) |
+| Every public site answers 530 or 502 | the tunnel, or the machine itself |
+| A new public host does not resolve | its route, then [external-dns](external-dns/README.md#alerts) |
+| A private host does not open on a laptop | is Tailscale on, with its DNS? |
+| Pods cannot resolve public names | [DNS on the node](../../../../docs/guides/operate.md#dns-on-the-node) |

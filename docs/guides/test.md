@@ -1,155 +1,140 @@
-# Testing
+# Test
 
-What proves a change, in which order, and what nothing proves. Four kinds of
-evidence exist, and each sees what the others cannot.
+Four kinds of test guard the platform. Each one sees something the others cannot.
 
-| Evidence | Command | Runs on | Cannot see |
+| It tests | Run | Where | It cannot see |
 | --- | --- | --- | --- |
-| **The tree** | `make check` | your checkout | an installation |
-| **Real engines** | `make test` | isolated containers | the real platform |
-| **A rehearsed deploy** | `make rehearse` | a disposable CI runner | real secrets, real data |
+| **The files** | `make check` | your computer | whether they install |
+| **The real programs** | `make test` | containers | the real platform |
+| **A rehearsed deploy** | CI does it | a throwaway cluster | real secrets, real data |
 | **The live platform** | `make test VANTAGE=…` | CI after a deploy, or a Mac | what breaks tomorrow |
 
-## 1. Run the tree-side checks
+For most changes, `make check` before the pull request is enough. CI does the rest.
 
-`make check` runs them all, and `make doctor` lists the tools they need.
+## Check the files
+
+`make check` needs no cluster. `make doctor` lists the tools it uses and which are missing. To
+run one part, name it:
 
 | Target | Proves |
 | --- | --- |
-| `check-versions` | derived tool requirements match `versions.yaml` |
-| `check-alerts` | each metric rule stays silent, fires and clears on invented data; every alert has a runbook |
-| `check-scripts` | ShellCheck, then the scripts' own tests, the nightly export included, on fakes |
+| `check-versions` | the tools in use match `versions.yaml` |
+| `check-alerts` | each metric rule stays quiet, fires and clears on invented data, and every alert says what to do |
+| `check-scripts` | the scripts pass ShellCheck and their own tests |
 | `check-yaml` | YAML style and structure |
-| `check-ansible` | lint, syntax, and roles run on invented input |
-| `check-charts` | derived files are fresh, names follow the grammar, both charts pass their tests, every release renders |
+| `check-ansible` | lint, syntax, and some roles run on invented input |
+| `check-charts` | generated files are fresh, names follow the rules, every release renders |
 | `check-workflows` | the workflows are valid and safe |
-| `check-secrets` | no credential in the tree |
-| `check-docs` | the manual's layout, prose and links |
-| `check-specs` | the live suite compiles and lints |
+| `check-secrets` | no credential in the files |
+| `check-docs` | the layout, prose and links of these pages |
+| `check-specs` | the live tests compile |
 
-**The chart renders nothing by default**, so CI only exercises what its
-fixtures reach, in `src/kubernetes/charts/manifest/ci/`. Each is invented and
-named for a shape: a public site, an API with storage, a relay. Nothing can
-detect a template branch without a fixture, so add the values that reach yours
-in the same change. Every real service is rendered as well.
+**Did you add a branch to the chart?** Add an example that reaches it, in
+`src/kubernetes/charts/manifest/ci/`. The chart renders nothing by default, so no test can notice
+a branch that no example uses. The examples are invented and named for a shape: a public site, an
+API with storage.
 
-## 2. Test an alert
+## Try the real programs
 
-An untested alert is a hypothesis. `make check-alerts` replays each metric rule
-on the series written beside it, in `<unit>/tests/<group>.cases.yaml`.
-`make test` then starts a real Grafana in containers and follows a
-notification to a test receiver. Writing the cases is
-[Add an alert](add-an-alert.md).
+`make test` starts real databases, a real Grafana and a real gateway in containers. It needs
+Docker.
+
+- **Backups**: it exports PostgreSQL and ClickHouse with the script the platform uses, restores
+  them, and checks that a falsified row count is refused.
+- **Alerts**: a rule fires in Grafana, and its message reaches a test receiver.
+- **Access**: the gateways refuse what they should.
+
+Real data is proved separately, by a
+[restore every week](back-up-and-restore.md#2-prove-a-night-restores).
 
 ## The rehearsed deploy
 
-When a change can move the platform, Check deploys it for real, on a throwaway
-cluster at production's k3s version: first the base tree, then yours on top
-([ADR-021](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md)).
+When a change can move the platform, CI deploys it for real, on a throwaway cluster with the same
+Kubernetes version. It installs today's platform first, then your change on top, as the real
+deploy will ([why](../decisions/021-the-deploy-is-tested-on-a-throwaway-k3d-cluster.md)).
 
 It proves that:
 
-- every release upgrades from the previous tree: schemas, Pod Security,
-  admission, immutable fields;
-- every volume keeps its binding, and every data directory its content;
-- the network policies block and admit what they should, also after the cluster
-  is killed and restarted;
-- the API server accepts the right GitHub identities and refuses the wrong
-  ones;
-- the admission rules refuse what an application may not write.
+- every release upgrades from the one before it;
+- every volume keeps its directory, and every directory its content;
+- the network lets through what it should and blocks the rest, even after a crash;
+- the right GitHub identities may deploy, and the wrong ones may not;
+- an application cannot write what its manifest would not produce.
 
-It does **not** prove that pods start. Its secrets are dummies, so most
-cannot.
+**It does not prove that programs start.** Its secrets are fake, so most of them cannot.
 
-`make rehearse` runs only on a disposable Linux arm64 machine: GitHub's, or one
-that says so with `DISPOSABLE_RUNNER=yes`. Never point it at a workstation or
-the node.
+`make rehearse` installs packages on the machine it runs on. It accepts only a disposable Linux
+arm64 machine. Never force it on a workstation or on the cluster's machine.
 
-## 3. Read the live platform
+## Question the live platform
 
-A green deploy is not a working site. The suite in `specs/` reads the live
-objects and checks them. Each route carries its own expectations, stamped by the
-chart, so a route added yesterday is tested today
-([ADR-022](../decisions/022-the-platform-contract-is-a-typescript-suite-run-from-two-vantages.md)).
+A green deploy is not a working site. The tests in `specs/` read what is installed, then check that
+it answers as declared. Each address carries its own expected answer, so one added yesterday is
+tested today ([why](../decisions/022-the-platform-contract-is-a-typescript-suite-run-from-two-vantages.md)).
 
-```bash
-make test VANTAGE=auto      # tailnet or internet, from this Mac's Tailscale
-make test VANTAGE=node      # the machine itself, through OrbStack
+They run from three places, called **vantages**:
+
+| Vantage | Stands | Proves |
+| --- | --- | --- |
+| `internet` | outside | public sites answer, private ones do not |
+| `tailnet` | on the private network | routes, permissions, certificates and health |
+| `node` | on the cluster's machine | sshd, firewall, encryption, DNS, file modes |
+
+Two are needed for the routes, because a machine inside the private network cannot prove that the
+internet stays out.
+
+```sh
+make test VANTAGE=auto      # inside or outside, whichever this Mac is
+make test VANTAGE=node      # on the cluster's Mac
 ```
 
-**Two vantages are needed.** A machine on the tailnet reaches the private hosts,
-so it can never prove that the internet cannot. CI runs both after each deploy
-and every day at 07:17 UTC.
+CI runs all three after each deploy, and the first two every day at 07:17 UTC. `internet` covers more
+when it can also read the cluster.
 
-| Folder in `specs/specs/` | Proves |
-| --- | --- |
-| `api/routes/` | public and private routes answer as declared; protected ones refuse without credentials |
-| `api/certificates/` | valid certificates, more than 21 days from expiry |
-| `api/boundary/` | from the internet, a private host is refused |
-| `policy/` | who may read Secrets, which entrance each route uses, namespaces, network policies, the MCP gateway's key |
-| `delivery/`, `secrets/`, `health/` | the running image is the declared one, secrets sync, workloads and volumes are ready |
-| `node/` | sshd, firewall, encryption, resolvers, file modes, kernel settings |
-| `admission/` | what an application is refused. On the throwaway cluster only |
+**One rule for a private address**: it needs a line in `src/kubernetes/policy/private-routes.yaml`,
+with what it answers to someone without access. The tests fail if the file and the live routes
+differ.
 
-**Every private route has one entry** in
-`src/kubernetes/policy/private-routes.yaml`, with the refusal it owes to someone
-without access. The suite fails if the file and the live routes differ. From the
-internet it asks two things: the private host never answers directly, and its
-name sent to a public address gets a 403.
+**Never try a wrong password on a live service** to see it refused. That can lock out everyone who
+shares the connection. An isolated copy tests it.
 
-Never repeat a failed login on the live model gateway: it would ban the proxy
-that every client shares. An isolated test covers that refusal.
-
-Run a subset with `cd specs && npx vitest --run <path>`. With
-`CLUSTER_KUBECTL=` empty, the suite uses your kubeconfig instead of `orb`.
-
-## 4. Test the backups for real
-
-`make test` starts the PostgreSQL and ClickHouse versions the cluster runs,
-exports them with the node's own script, restores the result, and checks that a
-falsified row count is refused. The proof on real data is weekly
-([Back up and restore](back-up-and-restore.md#2-prove-a-night-restores)).
+To run one part, use `cd specs && npx vitest --run <path>`. It reaches the cluster with your own
+kubeconfig, or through the `CLUSTER_KUBECTL` command.
 
 ## Where a test lives
 
-Beside what it proves ([where a fact goes](develop.md#where-a-fact-goes)).
+Beside what it proves.
 
-| What it proves | Location |
+| It proves | Put it in |
 | --- | --- |
-| a chart | `charts/<chart>/tests/`, fixtures in `charts/manifest/ci/` |
-| a unit's config or rules | `<unit>/tests/` |
+| a chart | `charts/<chart>/tests/`, examples in `charts/manifest/ci/` |
+| a unit's settings or rules | `<unit>/tests/` |
 | a script or a role | its own `tests/` folder |
 | the order of releases | `src/kubernetes/tests/` |
 | the live platform | `specs/specs/` |
 | an application's manifest | that application's repository |
 
-A real application's name appears in a test only when it is the policy under
-test.
-
-## Prove it
-
-A change is proved when four things are green:
-
-1. `make check`, on your machine;
-2. the pull request's Check;
-3. Verify from both vantages, at the end of the run on `main`;
-4. the checks of the units you touched, in Studio OS.
+Use an invented name. A real application appears in a test only when the test is about its own
+permission.
 
 ## What nothing proves
 
-- **That a deploy changes only what it should.** Read `make diff`, and
-  `make diff-live` from the tailnet.
-- **That a new check holds**, before the prober runs it on the live unit.
-- **That a template branch without a fixture works.**
-- **That an alert reaches Slack in production.** Test both heartbeats
-  separately ([Better Stack](../reference/outside.md#better-stack)).
+- **That a deploy changes only what it should.** Read `make diff`.
+- **That a new check holds.** The prober runs it for the first time on the live unit.
+- **That an alert reaches Slack in production.**
+  [Test the whole road](../reference/outside.md#test-the-whole-road) by hand.
 
 ## If it goes wrong
 
 | Red job | Read first |
 | --- | --- |
-| A job on the tree | the same `make` target, locally: identical output |
-| Upgrade test | the failing release at the end of the log. Usually an immutable field or an admission refusal |
-| Smoke · tailnet | compare the assertion's connection error with the run's **Diagnose tailnet connectivity** step: Tailscale, DNS and TLS as the runner saw them. Then run `make test VANTAGE=auto` from a Mac. If it passes, the fault is on the runner's side |
-| Smoke · internet, on the boundary | a private host exposed `to: [internet]` |
-| Host contract | the named spec in `specs/specs/node/`, then its role |
+| A check of the files | the same `make` target on your computer. It prints the same thing |
+| Upgrade test | the failing release, at the end of the log. Usually a field Kubernetes refuses to change, or a refused permission |
+| Smoke · tailnet | the failed line, then the step **Diagnose tailnet connectivity**: what the runner saw of the network, DNS and TLS. If `make test VANTAGE=auto` passes from a Mac, the fault is the runner's |
+| Smoke · internet, on the boundary | a private address was exposed to the internet. Treat it as urgent |
+| Host contract | the named test in `specs/specs/node/`, then its role |
+
+## Next
+
+- [Release](release.md): what happens once the tests pass.
+- [Add an alert](add-an-alert.md): what watches between two tests.

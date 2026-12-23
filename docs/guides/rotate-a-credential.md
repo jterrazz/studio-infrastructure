@@ -1,7 +1,9 @@
 # Rotate a credential
 
-How to replace a secret without an outage. The founder creates and stores every value.
-An agent can do the rest without ever seeing one.
+Replace a secret without an outage. If it leaked, go straight to
+[If it leaked](#if-it-leaked).
+
+The founder creates and stores every value. An agent can do the rest without ever seeing one.
 
 ## The order that never fails
 
@@ -23,8 +25,8 @@ An agent can do the rest without ever seeing one.
 ## 1. Rotate by kind
 
 A pod reads a secret when it starts, so it needs a **restart**. The deploy reads its own
-at each run, so it needs a **platform deploy**. Infisical syncs every five minutes:
-before a restart, check that the new version arrived.
+at each run, so it needs a **platform deploy**. Infisical syncs every five minutes: before a
+restart, check that the new version arrived.
 
 | Credential | Make its reader take it | Proof |
 | --- | --- | --- |
@@ -47,7 +49,7 @@ Before you revoke a Cloudflare token, `GET /accounts/{id}/tokens/verify` must an
 | --- | --- | --- |
 | A Cloudflare account token | the account's settings, Account API Tokens. Never your profile | store it, then the table above |
 | A Tailscale trust credential | the admin console, one per GitHub subject | nothing to store. Change its tag only after the policy's tests pass |
-| The node's Tailscale client | the admin console | store the pair in `/host`, then `make deploy` |
+| The node's Tailscale client | the admin console | store the pair in `/host`, then a full `make deploy`. A machine already connected uses it at its next sign-in |
 | `studio-host` | Infisical, the identity's client secrets | replace it in the Mac's `.env` and in this repository's Actions secrets, then deploy |
 | OpenKnowledge's `GH_TOKEN` | GitHub, fine-grained, contents of `jterrazz/studio-knowledge` only | store it, restart, and look at its `github-sync` check |
 | The gateway's `GITHUB_READ_TOKEN` | GitHub, fine-grained, owner `jterrazz`, the repositories Studio OS lists; read on Actions, Contents, Deployments and Pull requests | store it, then activate or prove the [GitHub route](../../src/kubernetes/services/ai/agentgateway/README.md#the-github-route) |
@@ -114,7 +116,7 @@ delete it.
 
 ## If it goes wrong
 
-| Symptom | Cause | Gesture |
+| Symptom | Cause | What to do |
 | --- | --- | --- |
 | The pod still uses the old value | it read it when it started | restart it |
 | The deploy still uses the old value | it read it before the change | deploy again |

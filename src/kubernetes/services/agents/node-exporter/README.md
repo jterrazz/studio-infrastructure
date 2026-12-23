@@ -1,68 +1,48 @@
 # node-exporter
 
-Measures the machine itself: processor, memory, disks and network. It also publishes what only
-the node knows, such as the date of the last successful backup.
-
-Nobody opens it. The rules of [host](../../../host/README.md) and the `Node` dashboard read it
+Measures the machine itself: processor, memory, disks and network. It also passes on what only the machine
+knows, such as the date of the last good backup
 ([upstream](https://github.com/prometheus/node_exporter)).
 
 ## Why it is here
 
-The whole estate shares one machine. If its disk fills up, databases are corrupted, and the
-Mac's disk is the real limit behind every volume. Someone must be told early.
-
-Backups run on the node, not in a pod. The simplest way for their scripts to publish a measure
-is to write a small file, which this exporter reads
-([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md),
-[ADR-031](../../../../../docs/decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)).
+Everything shares one machine. If its disk fills up, databases are damaged, so someone must be told early.
+The rules that do it belong to the [host](../../../host/README.md), and they read this exporter.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  N["/proc, /sys, disks"] --> E["node-exporter<br/>port 9100"]
-  B["studio-export, studio-snapshot<br/>timers on the node"] -->|"write .prom files"| F["textfile directory"]
-  F --> E
-  E --> VM[("victoria-metrics")]
-  VM --> R["rules of host"]
+```text
+ the machine      backup scripts
+      │                 │ a small file
+      └── node-exporter ┘
+               │ every minute
+        VictoriaMetrics
+               │
+        the host's rules
 ```
 
-It runs on the node's own network and reads the node's files. The scripts write in
-`/var/lib/node-exporter/textfile` after each run.
+Backups run on the machine, not in a pod. After each run, the script writes its result to a small file, and
+the exporter publishes it. That avoids running one more service for a few numbers
+([ADR-031](../../../../../docs/decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)).
 
-## Boundaries
+## Its limits
 
-- **It may touch the machine, by exception.** The `host-access` policy admits two service
-  accounts, this one and [node-logs](../node-logs/README.md)
+- **It may touch the machine, by exception.** Only this tool and [node-logs](../node-logs/README.md) can
   ([ADR-018](../../../../../docs/decisions/018-pod-security-baseline-is-enforced-by-default.md)).
-- **No NetworkPolicy protects it**, because it is on the node's network. It listens on the
-  node's address only.
+- **It listens on the machine's own address only.** On every interface, OrbStack would publish it on the Mac
+  too. The cluster's network rules do not apply to it.
 - **It cannot fake a backup.** It reads the scripts' files and cannot write them.
-- **It judges nothing about the node.** The rules of host do.
-
-## What was rejected
-
-- **Listening on every interface.** OrbStack would publish the port on every interface of the
-  Mac
-  ([ADR-006](../../../../../docs/decisions/006-the-host-has-no-public-inbound-path.md)).
-- **A Pushgateway for the backup scripts.** One more service to run, for a few numbers that a
-  file can carry.
-- **Repeating the chart's disk filters in our settings.** The program refuses an option given
-  twice.
 
 ## What can go wrong
 
-- **A healthy exporter can serve an old file.** If a backup script stops running, its date
-  stops moving. The rules of host judge that age. The check here only proves that the file can
-  be read.
+- **A healthy exporter can serve an old file.** If a backup script stops running, its date stops moving. The
+  host's rules judge that age. The check here proves only that the file can be read.
 - **A malformed file removes all its measures.** The backup rules then report "no data".
-- **Two disks are easy to confuse.** The VM's is `/`, the Mac's is `/mnt/mac`.
-
-## Not in code
-
-- **The `node_backup` role** creates the textfile directory, and its scripts write there.
-- **The address comes from OrbStack.** Check the target if the
-  [host changes](../../../../ansible/README.md#what-this-position-costs).
+- **Two disks are easy to confuse.** `/` is the virtual machine's. `/mnt/mac` is the Mac's, the real limit
+  behind every volume.
+- **The machine's address comes from OrbStack.** If that changes, check that it is still being read
+  ([what this position costs](../../../../ansible/README.md#what-this-position-costs)).
+- **It refuses an option given twice.** The chart already sets the disk filters: do not repeat them.
 
 ## Alerts
 

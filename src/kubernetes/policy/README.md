@@ -1,87 +1,93 @@
 # Policy
 
-What the platform allows. **Each line of these files is a grant**: review a pull request that adds one as you would a
-permission.
+Who may do what, in five short files. **Each line is a permission**, so review a pull request that adds one as you would hand
+over a key.
 
 | File | Decides |
 | --- | --- |
 | [`applications.yaml`](applications.yaml) | what each application may do |
-| [`cluster.yaml`](cluster.yaml) | budgets, exceptions to pod security, extra rights inside the cluster |
-| [`private-routes.yaml`](private-routes.yaml) | what each private route answers to someone without access |
-| [`cloudflare.yaml`](cloudflare.yaml) | what the edge blocks or challenges |
-| [`tailscale.json`](tailscale.json) | a redacted copy of the private network's policy |
+| [`cluster.yaml`](cluster.yaml) | memory and pod budgets, and the few exceptions to pod security |
+| [`private-routes.yaml`](private-routes.yaml) | what each private address answers to someone without a login |
+| [`cloudflare.yaml`](cloudflare.yaml) | what Cloudflare blocks or challenges before a request arrives |
+| [`tailscale.json`](tailscale.json) | a redacted copy of the private network's rules |
 
-## The platform and its applications
+## What an application can be granted
 
-The platform knows an application in two ways only: what it grants it, here, and what the application publishes about itself.
-It never holds a copy of its files.
+`signews-web` has the smallest useful grant: two environments and one public address.
 
-This repository once kept a copy of every application's manifest, to test the chart against them. Within a day they were stale, and
-a change in someone else's repository could turn this one red
-([ADR-042](../../../docs/decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
+```yaml
+signews-web:
+  instances: {prod: release, staging: push}
+  routes:
+    prod:
+      tunnel: [sig.news]
+```
 
-**A name of an application may appear here only where it is the platform's own decision**: in these files, in a service's `to`, in the
-MCP gateway's policy, in the config of `grafana` and `health`, which call the relay and the prober, and in `host/`, for the runners and the public
-error budgets. Anywhere else is a defect.
+| Key | Allows |
+| --- | --- |
+| `instances` | a namespace per environment, where its repository may deploy |
+| `routes` | answering for an address: `tunnel` for the internet, `websecure` for the private network |
+| `quota` | more memory than the default, or volumes. **Without it, an application has none** |
+| `grants: records` | listing what every unit publishes about itself, and nothing else |
+| `grants: checked-units` | reaching the ports that health checks name |
+| `grants: gateway-mcp` | a one-hour credential for the MCP gateway, in the production pod |
+| `repository` | another repository deploying this application |
 
-### What an application can be granted
+A route needs both sides: the address is granted here, and asked for in the application's own manifest. The three `grants`
+travel in the chart, so they take a new chart version and a new pin.
 
-| Key | Allows | Enforced by |
-| --- | --- | --- |
-| `instances` | a namespace per environment, where its repository may deploy | the namespaces and bindings the platform creates |
-| `routes` | answering for a host, on one entrance: `tunnel` for the internet, `websecure` for the tailnet | admission, `app-deployer-ownership` |
-| `quota` | more memory or volumes than the default | the namespace's quota |
-| `grants: records` | listing every Record, and nothing else | the role `record-reader` |
-| `grants: checked-units` | reaching the ports that checks name | network policies |
-| `grants: gateway-mcp` | a one-hour credential for the MCP gateway, in the production pod | admission, `mcp-reader` |
-| `repository` | another repository deploying this application | `app-deployer-ownership` |
+**Removing a line removes the right at the next deploy, with one exception.** Without its `instances` line, the namespace, its
+data **and the repository's right to deploy there** all stay. To revoke that right, delete the RoleBinding
+`app-namespace-admin` in the namespace. Retire the rest by hand.
 
-A route also needs the application's own manifest to ask for it. The special rights travel in the chart, so they take a new chart
-version and a new pin.
+## What its deploy may write
 
-**Removing a line removes the right at the next deploy, with one exception.** Without its `instances` line, the namespace, its data **and
-the repository's right to deploy there** all stay. To revoke that right, delete the RoleBinding `app-namespace-admin` in the namespace.
-Retire the rest by hand.
-
-### What its deploy may write
-
-An application's job holds no key. GitHub signs a token for it, and the API server accepts it when the repository belongs to the account,
-the job runs on `main` or a `v*` tag, its own workflow file is `.github/workflows/deploy.yaml`, and it calls the shared Deploy workflow at a pinned commit
-([ADR-017](../../../docs/decisions/017-app-repositories-deploy-as-their-github-oidc-identity.md)).
-
-That identity then writes only what its own manifest would render
+An application's job holds no key: GitHub vouches for it ([how](../../../docs/concepts/security.md#deploying-without-a-stored-credential)).
+Its workflow file must be `.github/workflows/deploy.yaml`. It may then write only what its own manifest would produce
 ([ADR-039](../../../docs/decisions/039-an-application-writes-only-what-its-own-manifest-renders.md)):
 
 | Object | Limit |
 | --- | --- |
-| Namespaces | only its own `<app>-<environment>`, which the platform created |
-| Images | only from its own path in the registry, by digest |
-| Routes | only the hosts granted for that environment and that entrance |
-| Volumes | only under `/srv/studio/volumes/applications/<app>/<environment>/` |
-| Secrets | only its own Infisical folder, and the registry's read-only account |
-| Network policies | only the shape the chart renders |
-| Its Record | only about itself, with checks that call only itself |
+| Namespaces | its own `<app>-<environment>`, which the platform created |
+| Images | from its own path in the registry, by digest |
+| Routes | the addresses granted for that environment and that entrance |
+| Volumes | under `/srv/studio/volumes/applications/<app>/<environment>/` |
+| Secrets | its own Infisical folder, and the registry's read-only account |
+| Network policies | the shape the chart renders |
+| Its Record | about itself, with checks that call only itself |
 
-Permissions and admission enforce this, not the chart: nothing forces a deploy to use the chart. The rules are in
+Kubernetes enforces this, not the chart, because nothing forces a deploy to use the chart. The rules are in
 `../charts/cluster/templates/`, under `rbac/` and `admission/`, and name no application.
+
+## The platform holds no copy of an application
+
+It knows two things about each one: what it grants, here, and what the application publishes about itself. This repository once
+copied every manifest to test the chart against them. Within a day the copies were stale, and a change in someone else's
+repository could turn this one red
+([ADR-042](../../../docs/decisions/042-the-platform-knows-an-application-only-by-its-grants-and-records.md)).
+
+**So an application's name appears here only where the platform decides something**: these files, a service's `to`, the MCP
+gateway's policy, the settings of `grafana` and `health`, and `host/`. Anywhere else is a defect.
 
 ## Private routes
 
-Every private route has one line in `private-routes.yaml`: the refusal it owes to someone without a login, or `tailnet` if it trusts the
-network. The live tests fail while the file and the routes differ.
+Every private route has one line in `private-routes.yaml`: the refusal it owes to someone without a login, or `tailnet` if it
+trusts the network. The live tests fail while the file and the routes differ.
 
 ## The edge
 
-`cloudflare.yaml` holds the rules Cloudflare applies before a request reaches the cluster. Each platform deploy rewrites them, and **removes
-any rule or account exemption that is not in the file**. An edit in the console lasts only until then.
+Each platform deploy rewrites Cloudflare's rules from `cloudflare.yaml`, and **removes any rule or exemption that is not in the
+file**. An edit in the console lasts only until then.
 
-The Free plan sets the limits: one rate rule per zone, counted over ten seconds, with a ten-second block. People behind one shared address
-share the allowance, so a low threshold can block a whole office.
+- **Private names are blocked**, so a private tool cannot be reached through the public side.
+- **Bursts are limited** to 100 requests in ten seconds per address, then blocked for ten. The Free plan sets that window, and
+  allows one such rule per zone. People behind one shared address share the allowance, so a lower limit could block a whole
+  office.
+- **One hosting network is challenged on `sig.news`** (`signews_crawlers`), because its automated browsers were counted as
+  readers. A person on that network sees Cloudflare's check, usually without a puzzle, then the page. Verified crawlers and
+  every other network are untouched. A browser that passes is still counted, so compare the audience after a change.
 
-**`signews_crawlers` challenges one hosting network, on `sig.news` only.** Browsers run from Tencent's cloud, AS132203, open single pages
-and count as readers. In the week to 21 December 2026 they sent about 97% of the audience events the collector accepted. A person on that
-network, through a VPN for example, sees Cloudflare's check, usually without a puzzle, then the page. Verified crawlers skip the rule, and
-every other network is untouched. A browser that passes the check is still counted, so compare the audience after a change.
+To change a rule:
 
 1. **Edit the file** on a branch, then run `make check`.
 2. **Preview**, on a machine that holds the deploy's identity, and read every deletion:
@@ -102,13 +108,15 @@ every other network is untouched. A browser that passes the check is still count
 
 If real visitors are blocked, revert the change in git and deploy the revert.
 
-**Before a private host ever goes through the edge**, the founder first configures an identity provider and requires a second factor on both
-private wildcards. None goes through it today, and Cloudflare Access denies by default.
+**No private address goes through the edge today**, and Cloudflare Access denies by default. Before one ever does, the founder
+configures an identity provider and requires a second factor on both private wildcards.
 
 ## The private network
 
-The founder edits the Tailscale policy in its console. `tailscale.json` lets a reviewer read it. **Never paste it as it is**: it holds
-placeholders for two logins and three addresses. Replace them in a private copy, compare it with the live policy, run its tests in the
-console, then save. Keep the real values out of git.
+The founder edits Tailscale's policy in its console. `tailscale.json` lets a reviewer read it.
 
-Who reaches what, and which credential gives each tag, is in [Outside the repository](../../../docs/reference/outside.md#tailscale).
+**Never paste it as it is**: it holds placeholders for two logins and three addresses. Replace them in a private copy, compare
+it with the live policy, run its tests in the console, then save. Keep the real values out of git.
+
+Who reaches what, and which credential gives each tag, is in
+[Outside the repository](../../../docs/reference/outside.md#tailscale).

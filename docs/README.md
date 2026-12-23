@@ -32,7 +32,7 @@ Read in this order. No access needed.
 | Put it online                           | [Release](guides/release.md)                               |
 | Add an application                      | [Add an application](guides/add-an-application.md)         |
 | Build a good container image            | [Build an image](guides/build-an-image.md)                 |
-| Add a tool                              | [Services](../src/kubernetes/services/README.md#add-a-service) |
+| Add a tool                              | `src/kubernetes/services/README.md`, "Add a service"        |
 | Be warned of a problem                  | [Add an alert](guides/add-an-alert.md)                     |
 | Change an address                       | [Rename a host](guides/rename-a-host.md)                   |
 | Upgrade PostgreSQL                      | [Upgrade a datastore](guides/upgrade-a-datastore.md)       |
@@ -44,8 +44,10 @@ Read in this order. No access needed.
 [Security](concepts/security.md) ·
 [Data](concepts/data.md) ·
 [Words](reference/words.md) ·
-[The manifest, key by key](../src/kubernetes/charts/manifest/README.md) ·
 [What lives outside this repository](reference/outside.md)
+
+Each folder of `src/` also explains itself in its own README. The one you will open most is
+`src/kubernetes/charts/manifest/`: every key of the file that describes a unit.
 
 ## Why it is built this way
 

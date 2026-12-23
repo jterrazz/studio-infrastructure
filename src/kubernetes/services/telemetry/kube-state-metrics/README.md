@@ -1,66 +1,44 @@
 # kube-state-metrics
 
-Turns the state of the cluster's objects into metrics: Deployments, pods, Jobs, volumes
-and the sync of each secret. Most alert rules and many checks read what it produces.
-
-Nobody opens it. VictoriaMetrics scrapes it on port 8080
+Turns the state of the cluster into numbers: "two copies wanted, none running", "this job
+failed", "this volume has no owner". Most alert rules read them
 ([upstream](https://github.com/kubernetes/kube-state-metrics)).
 
 ## Why it is here
 
-The kubelet knows how a container behaves. Only the Kubernetes API knows what was asked
-for. "Two replicas wanted, none available", "this Job failed" and "this volume is not
-bound" are facts of the API, and this exporter makes them readable
-([ADR-005](../../../../../docs/decisions/005-telemetry-runs-on-the-victoriametrics-family.md)).
+A container can say how it behaves. Only the Kubernetes API knows what was asked for. This
+exporter compares nothing and judges nothing. It makes the API's facts readable by a rule.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  API["Kubernetes API<br/>objects and their state"] --> KSM["kube-state-metrics"]
-  KSM --> VM[("victoria-metrics")]
-  VM --> R["rules of host and Infisical"]
-  VM --> C["checks: postgres, redis, volumes"]
-```
+It watches the API and shows the result as a page of metrics.
+[VictoriaMetrics](../victoria-metrics/README.md) reads that page every minute.
 
-It watches ten kinds of objects, those that a panel or a rule reads.
+- **Ten kinds of objects**, those that a panel or a rule uses. Watching every kind would store
+  series nobody reads.
+- **One extra kind, `InfisicalSecret`.** It says which secrets are declared and whether each
+  one is ready to sync. The rule
+  [`infisical-secret-not-synced`](../../secrets/infisical/README.md#infisical-secret-not-synced)
+  depends on it. Those series, `studio_infisical_*`, come from here and not from Infisical.
 
-It also watches one kind that is not standard, `InfisicalSecret`. From it come
-`studio_infisical_object` and `studio_infisical_sync`: which secrets are declared, and
-whether each one is ready to sync. The rule
-[`infisical-secret-not-synced`](../../secrets/infisical/README.md#infisical-secret-not-synced)
-reads them.
+Databases are checked this way too: the number of available copies comes from here, so nothing
+needs a network path into the database.
 
-## Boundaries
+## Its limits
 
-- **It never lists Secrets.** For an `InfisicalSecret` it reads the object and its
-  condition, never a value.
-- **It serves VictoriaMetrics alone.**
-- **It holds no state.** A restart loses one scrape at most.
-
-## What was rejected
-
-- **Watching every kind of object.** It stored series that no panel reads.
-- **A connection test on each database.** It would open a network flow to learn what the
-  database's own probe already says. Units read the number of available replicas here
-  instead.
-- **Scraping its own metrics**, on port 8081. Nobody reads them, so only 8080 is
-  annotated.
+- **It never lists Secrets.** For an `InfisicalSecret` it reads the state, never a value.
+- **It keeps nothing.** A restart loses one reading at most.
 
 ## What can go wrong
 
-- **Silence looks like health.** Some series, such as crash loops, exist only while
-  something is wrong. If this exporter stops, they are absent and the rules stay quiet.
-  The check `cluster-state-fresh` covers that.
-- **Many "missing workload" alerts arrive at once.** Suspect this exporter or its scrape
-  before the workloads.
+- **Its silence looks like health.** Some series, such as crash loops, exist only while
+  something is wrong. If this exporter stops, the rules stay quiet. The check
+  `cluster-state-fresh` covers that.
+- **Many "missing workload" alerts arrive at once.** Suspect this exporter before the
+  workloads.
 - **It loses the right to list `InfisicalSecret`.** The rule on secrets then goes silent.
-
-## Not in code
-
-- The `studio_infisical_*` series come from here, not from the Infisical operator.
-- Before removing a kind from the list, read the rules of
-  [host](../../../host/README.md). Some of them would never fire again.
+- **Someone removes a kind from the list.** Read the [host](../../../host/README.md) rules
+  first: some would never fire again.
 
 ## Alerts
 
