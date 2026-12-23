@@ -1,92 +1,72 @@
 # Registry
 
-The private store of container images, at `registry.internal.jterrazz.com`. Every
-application's deploy pushes its image here, and the node pulls it from here.
+The private store of container images. Every deploy of an application puts its image here, and the machine takes it
+from here.
 
-It holds the applications' images, the images this repository builds, and the
-published versions of the `manifest` chart. The software is Zot
-([upstream](https://zotregistry.dev)).
+It is at `registry.internal.jterrazz.com`. It also holds the images this repository builds and the published versions
+of the [`manifest` chart](../../../charts/manifest/README.md). The software is [Zot](https://zotregistry.dev).
 
 ## Why it is here
 
-Our images stay on the machine that runs them. They are never public, and no third
-party can limit how often we pull them. Building them and pulling upstream images
-still need the internet.
+The images stay on the machine that runs them. They are never public, and nobody can limit how often they are pulled.
+Building them still needs the internet.
 
-It is Zot because Zot deletes what nothing uses any more. The previous registry
-never did
+It is Zot because Zot deletes what nothing uses any more. The previous registry never did: on 23 September 2026 it held
+14 GB for ten tags. A month later Zot did the same work with 1.2 GB
 ([ADR-014](../../../../../docs/decisions/014-the-registry-collects-its-own-garbage.md)).
 
 ## How it works
 
-```mermaid
-flowchart LR
-  CI["Application CI<br/>on the tailnet"] -->|"pushes its image"| Z["Zot"]
-  INFRA["This repository's Main workflow"] -->|"publishes the chart"| Z
-  Z -->|"the pinned chart"| CI
-
-  Z -->|"pulls, read-only account"| K["containerd on the node"]
-  K --> P["Pods"]
+```text
+ an application's CI   this repository
+        │ image              │ chart
+   ┌────┴────────────────────┴───┐
+   │             Zot             │
+   └──────────────┬──────────────┘
+                  │ read only
+              the machine
+                  │
+                 pods
 ```
 
-- **Two accounts.** One writes, and has two names so that it can be rotated:
-  `deploy` and `deploy-next`. Any other account only reads. The node pulls with the
-  read-only one, through the Secret `registry-credentials` in each namespace that
-  needs it.
-- **A published chart version is final.** Under `charts/**`, a version can be
-  created and read, never changed or deleted. What an application pins cannot move.
-- **Cleaning is automatic.** It runs every 6 hours. An image goes 24 hours after it
-  loses its last tag, with its attestations.
-- **Deploys name an image by its digest**, a hash of its content. A running pod may
-  therefore use an image that no longer has a tag.
+- **A deploy names an image by its digest**, a hash of its content. What was tested is what runs.
+- **One account writes, another only reads.** The machine pulls with the second. The first has two names, `deploy` and
+  `deploy-next`, so that it can be replaced without stopping deploys.
+- **A published chart version is final.** It can be created and read, never changed or deleted, so what an application
+  pins cannot move.
+- **Cleaning is automatic**, every 6 hours. An image goes 24 hours after it loses its last tag.
 
-## Boundaries
+## Its limits
 
-- **Nothing is readable without an account.** `/v2/` answers 401, and containerd
-  relies on that answer to sign in.
-- **All repositories share the push account.** One of them could overwrite another's
-  image.
-- **It is not backed up** (`backup: none`). Every image can be rebuilt from its
-  repository, and a copy would add 3 GB each night. After a loss, rebuild every image
-  and publish the chart again.
+- **Nothing is readable without an account.** `/v2/` answers 401, and the machine relies on that answer to sign in.
+- **It is not backed up.** Every image can be rebuilt from its repository, and a copy would add 3 GB each night. After a
+  loss, rebuild every image and publish the chart again.
+- **Nothing removes a whole abandoned repository.** That is done by hand.
 
 ## What was rejected
 
-- **The former registry, distribution.** It never deletes by itself. On 23 September
-  2026 it held 14 GB for 10 tags. Cleaning it took a scheduled Job, a cache setting,
-  a read-only mode and an alert. Zot replaced all four on 24 October 2026, with
-  1.2 GB.
-- **A public registry.** Every deploy would depend on it, with pull limits, and the
-  images would leave the machine.
-- **Another hostname.** `registry` names the role, not the software. Every image
-  reference in every repository holds it, so it is never renamed.
-- **A tight memory limit.** Large layers then slow it until the upload times out. The
-  limit is 512Mi.
+- **A public registry.** Every deploy would depend on it, with pull limits, and the images would leave the machine.
+- **Another hostname.** `registry` names the role, not the software. Every image reference in every repository contains
+  it, so it is never renamed.
+- **A tight memory limit.** Large layers slow it until the upload times out. The limit is 512Mi.
 
 ## What can go wrong
 
-- **No pod can pull (`ImagePullBackOff`).** On the node, the registry's name must
-  resolve to a tailnet address, `100.x`. The check
-  [`images-pullable`](../../../host/README.md#images-pullable) sees the result.
-- **CI cannot reach it, though it is healthy.** On 16 December 2026 a slow network on
-  the runner's side failed a deploy. The cluster cannot see that path, but the
-  workflow reports its own failure. Do not retry a release until the registry can be
-  reached.
-- **An image without a tag lives 24 hours.** This matters in one case: a deploy
-  stops between two environments, and a pod of the old one restarts a day later on
-  a node that no longer has the image. Deploy the application again.
-- **A long push is cut.** Traefik must allow 10 minutes
-  ([Traefik](../../networking/traefik/README.md#what-can-go-wrong)).
+- **No pod can pull (`ImagePullBackOff`).** On the node, the registry's name must resolve to a private network address,
+  `100.x`. The check [`images-pullable`](../../../host/README.md#images-pullable) sees the result.
+- **CI cannot reach it, though it is healthy.** On 16 December 2026 a slow network on CI's side failed a deploy. The
+  cluster cannot see that path, but the workflow reports its own failure. Do not retry a release until the registry can
+  be reached.
+- **An image without a tag lives 24 hours.** It matters in one case: a deploy stops between two environments, and a pod
+  of the old one restarts a day later on a machine that no longer has the image. Deploy the application again.
+- **A long push is cut.** Traefik must allow 10 minutes ([Traefik](../../networking/traefik/README.md)).
 
 ## Not in code
 
-- **The accounts** are two pairs in the Infisical project `studio-ci`:
-  `REGISTRY_PUSH_*` and `REGISTRY_PULL_*`. The `platform_bootstrap` role hashes them
-  into the Secret `registry-auth`. To change them:
-  [Rotate the registry accounts](../../../../../docs/guides/rotate-a-credential.md#2-rotate-the-registry-accounts).
+- **The accounts** are two pairs in the Infisical project `studio-ci`: `REGISTRY_PUSH_*` and `REGISTRY_PULL_*`. The
+  `platform_bootstrap` role hashes them into the Secret `registry-auth`. To change them:
+  [Rotate a credential](../../../../../docs/guides/rotate-a-credential.md).
 - **The data** is in `/srv/studio/volumes/services/registry/zot/data`.
-- **An abandoned repository stays.** Nothing removes a whole one. Those of renamed or
-  archived applications were deleted by hand on 16 December 2026.
 
 ## Alerts
 
