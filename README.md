@@ -46,7 +46,7 @@ it without asking that person to remember.** Every choice follows from that.
   cluster stored anywhere.
 - **No door on the internet.** The machine calls out to Cloudflare. Nothing calls in.
 - **Data outlives the cluster.** Destroy the virtual machine and rebuild it: the data
-  stayed on the Mac.
+  stayed on the Mac's disk. That disk is the one thing to protect.
 - **An alert asks for something.** If there is nothing to do, there is no message.
 
 **What you do not get: a second machine.** When the Mac stops, everything stops. A few

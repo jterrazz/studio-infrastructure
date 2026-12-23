@@ -114,14 +114,16 @@ to a client file of your own, and the helm-diff plugin.
 What the cluster says of itself, what a client sees, what a deploy would change.
 
 ```bash
-kubectl get pod -A | grep -v Running ; helm list -A --failed
+kubectl get pod -A | grep -vE 'Running|Completed'
+orb -m studio-infrastructure -u root \
+  env KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm list -A --failed
 kubectl get certificate.cert-manager.io -A
 make test VANTAGE=auto                            # the platform contract, from this Mac
 make diff-live                                    # what the next platform deploy changes (tailnet)
 ./tools/deliver/helmfile.sh diff -l name=grafana   # one release
 ```
 
-They are quiet when no release has failed, every certificate is `Ready`, the tests pass and
+All is well when the two lists show only their header, no release has failed, every certificate is `Ready`, the tests pass and
 the difference is empty.
 
 ## Match the symptom

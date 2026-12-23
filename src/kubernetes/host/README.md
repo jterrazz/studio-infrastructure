@@ -256,14 +256,15 @@ with no failure.
 
 Why: a backup that cannot be restored protects nothing. An export can succeed with a wrong key, a broken archive or missing rows. No restore has been proven for eight days, or the last drill failed.
 
-Respond: check the LaunchAgent on the Mac, then run the
-[weekly drill](../../../docs/guides/back-up-and-restore.md#2-prove-a-night-restores).
+Respond: check the LaunchAgent on the Mac, then start `weekly.py` as in
+[the weekly drill](../../../docs/guides/back-up-and-restore.md#2-prove-a-night-restores).
+`make restore-test` alone does not renew the proof.
 Recovered when the proof has a new date and the rule is healthy. A failed drill
 clears the proof at once.
 
 ### host-export-missed
 
-Why: no export has even started for 26 hours, so the data of the day has no copy. The timer or its process is broken, which the two other export rules cannot tell from a slow night.
+Why: no export has finished for 26 hours, even with failures, so the data of the day has no copy. The timer or its process is broken, which the two other export rules cannot tell from a slow night.
 
 Respond: run `systemctl status studio-export.timer` on the node, then look for a
 run still in progress. Do not start another one before that: two exports compete

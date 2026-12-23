@@ -97,7 +97,7 @@ storage:
    orb -m studio-infrastructure -u root mkdir -p "$directory"
    ```
 
-3. **Decide its backup.** Every volume is exported each night. Write `backup: none` only for what can be rebuilt,
+3. **Decide its backup.** It is exported each night. Write `backup: none` only for what can be rebuilt,
    such as a cache. A path under `/srv/studio/volumes` survives a rebuild of the machine. One under
    `/var/lib/studio` does not.
 

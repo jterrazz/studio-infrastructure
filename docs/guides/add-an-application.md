@@ -55,13 +55,16 @@ environments:
 - **`deploy: release`** ships on a `v*` tag. `deploy: push` ships on every push to `main`.
 - **Every other key** is in [the manifest](../../src/kubernetes/charts/manifest/README.md).
 
-If it keeps data, add a volume. `path: .` means its own directory:
+If it keeps data, **merge these keys into the file above**. `path: .` means its own directory:
 
 ```yaml
 storage:
   data: { size: 1Gi, path: . }
 runtime:
-  my-app: { mounts: { data: /data } }
+  my-app:
+    port: 3000
+    resources: { cpu: 100m, memory: 256Mi }
+    mounts: { data: /data }
 ```
 
 **You should see**: the file render on your computer, with the commands of
@@ -122,11 +125,12 @@ Three cases need another line:
 
 | Your application | Also write |
 | --- | --- |
-| needs more than 512Mi of memory in all | a `quota` for `requests.memory` and `limits.memory` ([what can be granted](../../src/kubernetes/policy/README.md#what-an-application-can-be-granted)) |
+| requests more than 512Mi of memory, or has limits above 1Gi, all pods together | a `quota` for `requests.memory` and `limits.memory` ([what can be granted](../../src/kubernetes/policy/README.md#what-an-application-can-be-granted)) |
 | has a private address | the address under `websecure`, not `tunnel`, and a line in `policy/private-routes.yaml`: what it answers to someone without access |
 | calls a service, such as `cli-proxy-api` | its name in that service's `to`, in a [new chart version](develop.md#before-you-commit) that the application then uses. `telemetry` alone needs none of this |
 
 A rolling update runs the old and the new version together, so count the memory twice.
+The limit is twice the request unless the manifest says otherwise.
 
 **You should see**: `make check` pass. Do not merge yet if the application keeps data.
 
@@ -135,7 +139,7 @@ A rolling update runs the old and the new version together, so count the memory 
 A deploy never creates a data directory. If one is missing, it stops, because an empty disk in
 place of a full one is how data gets lost. So a person creates it, once.
 
-**Do this before you merge step 3.** The merge creates the application's namespace, and from
+**Do this before you merge step 3**, once for each environment that keeps data. The merge creates the application's namespace, and from
 then on the command below only checks. On the cluster's Mac, from the branch of step 3:
 
 ```sh

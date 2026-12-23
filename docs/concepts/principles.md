@@ -24,8 +24,8 @@ that these products do not need, and more state for one person to look after.
 
 ## Why Kubernetes on a single machine
 
-It is usually sold for large fleets. No record here says why it was first picked over something
-lighter. What the repository does show is what it is used for today:
+Kubernetes is made for large fleets, and no record says why it was first chosen here over
+something lighter. This is what it does today:
 
 - **Closed by default.** Network rules let two programs talk only if both name each other
   ([ADR-034](../decisions/034-a-flow-exists-when-both-sides-consent.md)).

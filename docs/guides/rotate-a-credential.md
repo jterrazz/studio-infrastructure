@@ -24,14 +24,15 @@ The founder creates and stores every value. An agent can do the rest without eve
 
 ## 1. Rotate by kind
 
-A pod reads a secret when it starts, so it needs a **restart**. The deploy reads its own
-at each run, so it needs a **platform deploy**. Infisical syncs every five minutes: before a
-restart, check that the new version arrived.
+A pod reads a secret when it starts. Infisical syncs every five minutes, then restarts by itself
+the workloads our chart runs. **Check that the pod is newer than the change**, and restart it if
+it is not. A tool installed from its own chart, such as external-dns, always needs you to restart
+it. The deploy reads its own secrets at each run, so it needs a **platform deploy**.
 
 | Credential | Make its reader take it | Proof |
 | --- | --- | --- |
-| A unit's secret | restart the workloads that read it | the unit's checks |
-| `CLOUDFLARE_TUNNEL_TOKEN` | restart `cloudflared` in `networking-cloudflared` | public sites answer |
+| A unit's secret | nothing for a workload of our chart, or a restart | a pod newer than the change, then the unit's checks |
+| `CLOUDFLARE_TUNNEL_TOKEN` | the same, for `cloudflared` in `networking-cloudflared` | public sites answer |
 | `CLOUDFLARE_RECORDS_TOKEN` | restart `external-dns` in `networking-external-dns`, then deploy the platform | a full sync without error |
 | `CLOUDFLARE_TUNNEL_ADMIN_TOKEN` | deploy the platform | the tunnel task succeeds |
 | `CLOUDFLARE_SECURITY_TOKEN` | deploy the platform | [the edge](../../src/kubernetes/policy/README.md#the-edge) |
@@ -118,7 +119,7 @@ delete it.
 
 | Symptom | Cause | What to do |
 | --- | --- | --- |
-| The pod still uses the old value | it read it when it started | restart it |
+| The pod still uses the old value | it started before the change arrived | restart it |
 | The deploy still uses the old value | it read it before the change | deploy again |
 | `infisical-secret-not-synced` fires | a folder or key is missing in that environment | create it. The manifest lists the names |
 | CI cannot log in to the registry | the old account went too early | add it again by hand, step 2 |

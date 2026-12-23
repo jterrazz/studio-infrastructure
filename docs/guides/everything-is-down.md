@@ -31,8 +31,8 @@ curl -i https://health.jterrazz.com/healthz
 
 | Answer | Meaning | Go to |
 | --- | --- | --- |
-| `200`, `"status":"ok"` | the platform is up | [one site fails](operate.md#one-unit-fails) |
-| `503`, `failing` | the way in works, one unit does not | [one unit fails](operate.md#one-unit-fails) |
+| `200`, `"status":"ok"` | no critical check fails. One site can still be down | [one site fails](operate.md#one-unit-fails) |
+| `503`, `failing` | the way in works, a critical check fails | [one unit fails](operate.md#one-unit-fails) |
 | `503`, `stale` or no date | the way in works, the prober has no result | [match the symptom](operate.md#match-the-symptom) |
 | `429` | you asked too often | wait a minute, ask again |
 | **nothing, or a Cloudflare error such as `530`** | the outage is real | step 2 |

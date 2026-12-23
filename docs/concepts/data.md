@@ -41,7 +41,7 @@ typo in a path, a database would start empty beside its real data, and look heal
 
 | | When (UTC) | What it gives |
 | --- | --- | --- |
-| **Export** | every night, 02:30 | each volume, copied the way its content allows: a SQL dump, ClickHouse's own backup, a safe SQLite copy, an archive of files. Nothing stops, and a newer version can load it ([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)) |
+| **Export** | every night, 02:30 | each production volume, except those that say `backup: none`, copied the way its content allows: a SQL dump, ClickHouse's own backup, a safe SQLite copy, an archive of files. Nothing stops, and a newer version can load it ([ADR-031](../decisions/031-every-volume-is-exported-nightly-without-stopping-anything.md)) |
 | **Snapshot** | first Sunday of the month, 03:30 | the volumes at one same instant, in one archive, with the cluster stopped for 2 to 4 minutes. The registry and the MCP gateway's login state are left out ([ADR-024](../decisions/024-the-monthly-snapshot-is-consistent-and-encrypted-to-a-public-key.md)) |
 | **Restore proof** | every Wednesday | a recent night, loaded into throwaway databases, with every row count compared to the source |
 
@@ -78,8 +78,8 @@ A failed night, a missed one and a proof older than eight days each raise an ale
 
 ## What can go wrong
 
-- **The Mac's disk dies.** The data and its copies share it. There is one site, and no
-  automatic offsite copy yet: this is the largest limit of the design.
+- **The Mac's disk dies.** Every live volume and every automatic copy is on it, so all of them are lost.
+  There is no automatic offsite copy yet: this is the largest limit of the design.
 - **A database changes major version.** The new server cannot read the old files. It takes a
   dump and a restore: [Upgrade a datastore](../guides/upgrade-a-datastore.md).
 - **A unit is renamed.** Its release name is the identity of its volume, so the new one would

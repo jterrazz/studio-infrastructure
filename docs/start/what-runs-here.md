@@ -44,7 +44,7 @@ Other people's software, run as it ships wherever possible. Each name opens its 
 
 ### A place to plan and write
 
-- **[Kaneo](../../src/kubernetes/services/workspace/kaneo/README.md)** holds the boards and
+- **[Kaneo](../../src/kubernetes/services/workspace/kaneo/README.md)** held the boards and
   tasks. One small image, one database.
 - **[OpenKnowledge](../../src/kubernetes/services/workspace/openknowledge/README.md)** is the
   shared wiki. People get an editor, agents get tools, and the pages stay plain files in git.

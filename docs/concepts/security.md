@@ -29,7 +29,7 @@ machine, and a CI job reaches fewer.
 ## Deploying without a stored credential
 
 Each application deploys itself, and its repository holds no key to the cluster. A stolen
-key would be worth the whole machine, so there is none to steal.
+key would be worth the whole machine, so an application stores none.
 
 1. **The job asks GitHub who it is.** GitHub signs a token that names the repository, the
    branch or tag, and the workflow that is running.
@@ -69,8 +69,10 @@ mistype a path into someone else's secrets
 ([ADR-036](../decisions/036-the-infisical-tree-mirrors-the-repository.md)). A tool's folder is
 `/services/<capability>/<tool>`, and `/host` holds what belongs to no single unit.
 
-A pod reads its secrets when it starts, so **a new value needs a restart**. Two other
-readers do not go through the operator:
+A pod reads its secrets when it starts. So when a value changes, the operator restarts the
+programs our chart runs. A tool installed from its own chart is restarted by hand
+([Rotate a credential](../guides/rotate-a-credential.md)). Two other readers do not go
+through the operator:
 
 - **The deploy** reads a few before it changes anything, because some must exist before
   the operator does. It stops on a missing key

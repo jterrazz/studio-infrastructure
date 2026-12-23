@@ -159,7 +159,8 @@ every data count before you let traffic in. Record the fleet again once everythi
 ## Prove it
 
 ```bash
-helm list -A --failed          # empty
+orb -m studio-infrastructure -u root \
+  env KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm list -A --failed   # empty
 kubectl get pv                 # every volume Bound, with Retain
 make test VANTAGE=auto
 make test VANTAGE=node

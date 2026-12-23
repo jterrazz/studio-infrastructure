@@ -1,6 +1,6 @@
 # Back up and restore
 
-Every night, each volume is copied and encrypted. Every week, one of those nights is loaded
+Every night, the production data is copied and encrypted. Every week, one of those nights is loaded
 back and counted. Here is how to do both by hand, and how to bring data back.
 
 | You need to | Go to |
@@ -18,7 +18,7 @@ Both copies are on the cluster's Mac, under `~/.local/share/studio-infrastructur
 
 | Copy | When (UTC) | Holds | Stops | Kept |
 | --- | --- | --- | --- | --- |
-| **Export**, in `exports/<date>/` | every night, 02:30 | each volume, one file per database | nothing | 7 nights |
+| **Export**, in `exports/<date>/` | every night, 02:30 | each production volume, one file per database | nothing | 7 nights |
 | **Snapshot**, in `backups/` | first Sunday, 03:30 | one archive of the volumes on the Mac, without the registry and the MCP gateway's login state | everything, 2 to 4 min | 3 |
 
 **They share one disk with the data.** Losing that disk loses all three. There is no
@@ -86,7 +86,8 @@ away: export again, and test again.
 
 **It also runs by itself**, every Wednesday at 08:15, the Mac's own time, on a night less
 than 24 hours old. An alert fires if it fails, or if the last proof is older than eight
-days. Only the weekly job renews that date, never a run by hand.
+days. `make restore-test` does not renew that date. Only `weekly.py` does, on its schedule or
+when you start it as below.
 
 To reinstall that weekly job, run this from its own copy of the repository, in
 `~/.local/share/studio-infrastructure/weekly`:
@@ -99,7 +100,7 @@ launchctl print "gui/$(id -u)/com.jterrazz.studio-restore"
 
 ## 3. Restore one thing from an export
 
-Rehearse on an isolated cluster if you can. In every case:
+Run `make restore-test` on that night first, or rehearse on an isolated cluster. Then:
 
 1. **Choose a proven night** and open its folder. Find the file in `index.tsv`.
 2. **Point `kubectl` at the right cluster** ([how](operate.md#reach-the-cluster)), and check it.

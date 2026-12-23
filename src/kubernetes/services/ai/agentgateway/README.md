@@ -108,10 +108,6 @@ This opens the port to the gateway alone, and adds a free check that lists the t
 
 In the policy, write a literal `$` twice, because the gateway expands variables there.
 
-**No credential yet?** Describe the server in `upstream/inactive.yaml` instead: rules, key, where to create it,
-narrowest rights. The comments at the top of that file say how to activate a server or a route later. The three Google
-servers there were tried against a fake login only, so make one real call by hand first.
-
 ### 3. Regenerate
 
 A service's new entry changes the catalog, so [raise the chart's version](../../../charts/manifest/README.md#versions)
@@ -126,6 +122,21 @@ To try every client against every rule, with fake servers and no network, run `t
 
 After the deploy, the founder's assistant lists the new tools, the agents' lists only what its rule names, a request
 without a token gets 401, and `studio-tools` is green.
+
+### Activate a server
+
+A server that has no credential yet waits in `upstream/inactive.yaml`, with its rules, its key, where to create that key
+and the narrowest rights. Nothing reads that file. Once the founder has created the key, one pull request activates it:
+
+1. Move its `target` and `rules` into its group in `upstream/policy.yaml`. For `home`, add the group first.
+2. Add a rule that lets the founder's assistant use it.
+3. Mount its key with `secretFiles` in `manifest.yaml`, unless the server holds it itself.
+4. Do what its `manifest:` line says: a `consumes`, or a new unit.
+5. Add one of its tools to `requiredTools`, then delete its entry from `upstream/inactive.yaml`.
+6. [Regenerate](#3-regenerate).
+
+A plain HTTP route follows the steps written above `routes` in that file. The three Google servers were tried against a
+fake login only, so make one real call by hand first.
 
 ### If it goes wrong
 

@@ -29,8 +29,8 @@ only the names of the keys it needs. The operator fetches the values, from insid
 - **Nobody writes the folder.** It comes from the unit's place in the repository: `/services/…` for
   a tool, `/applications/…` for an application
   ([ADR-036](../../../../../docs/decisions/036-the-infisical-tree-mirrors-the-repository.md)).
-- **A pod does not see a change until it restarts.** The Secret is updated, the running program is
-  not.
+- **A changed value restarts the programs that read it**, when our chart runs them. A tool
+  installed from its own chart keeps the old value until someone restarts it.
 - **A unit that pulls from our registry gets a second Secret**, `registry-credentials`. Its values
   come from a separate project, `studio-ci`.
 

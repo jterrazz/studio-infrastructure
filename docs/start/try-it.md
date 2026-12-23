@@ -116,7 +116,7 @@ before the night when the memory was needed.
 
 ## 5. Call a service that does not know you
 
-Kaneo is the task board. Ask to talk to it:
+Kaneo is one of the tools, a task board. Ask to talk to it:
 
 ```sh
 helm template my-app src/kubernetes/charts/manifest \
