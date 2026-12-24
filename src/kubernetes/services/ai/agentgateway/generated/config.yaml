@@ -78,7 +78,7 @@ mcp:
             # agent and project by identifier alone: the two lists give their names. The company
             # identifier comes from the current connection. Private project selection stays with the
             # application.
-            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_tasks", "get_task_relations"]'
+            - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "list_tasks", "get_task_relations"]'
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_list_projects"]'
             # invariant: the prober can list tools but cannot call them.
             - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'
