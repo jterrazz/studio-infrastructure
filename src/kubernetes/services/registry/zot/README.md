@@ -59,7 +59,9 @@ It is Zot because Zot deletes what nothing uses any more. The previous registry 
   be reached.
 - **An image without a tag lives 24 hours.** It matters in one case: a deploy stops between two environments, and a pod
   of the old one restarts a day later on a machine that no longer has the image. Deploy the application again.
-- **A long push is cut.** Traefik must allow 10 minutes ([Traefik](../../networking/traefik/README.md)).
+- **A long push or pull is cut.** Zot stops any transfer after 60 seconds unless `readTimeout` and `writeTimeout` say
+  otherwise, and a busy CI machine needs longer. Both are 10 minutes, and
+  [Traefik](../../networking/traefik/README.md) must allow the same.
 
 ## Not in code
 
