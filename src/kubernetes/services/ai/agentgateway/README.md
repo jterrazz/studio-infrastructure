@@ -54,12 +54,24 @@ dropped.
 
 ### The GitHub route
 
-`/github` will let Studio OS follow a run to its deployment and its pull requests, under the same rules. It waits in
+`/github` will let Studio OS follow a run to its deployment and its pull requests, and read the known flaws of its
+projects, under the same rules. It waits in
 `upstream/inactive.yaml` for its token, `GITHUB_READ_TOKEN`, and serves nothing until then. That file holds the paths it
 admits.
 
-- **Page with `page=`.** GitHub's own links name `api.github.com`, which the caller cannot reach.
+- **Page with `page=`.** GitHub's own links name `api.github.com`, which the caller cannot reach. Dependabot alerts and
+  advisories have no page number: take `after=` from the link, and send it to this route.
+- **Of a repository's files, only a `bun.lock` passes.** GitHub's alerts see only the direct packages of that file, so
+  Studio OS reads it and asks `/github/advisories`, a public list.
 - **A commit includes its diff**, so the token's list of repositories decides whose code Studio OS can see.
+
+### The GitGuardian route
+
+`/gitguardian` will let Studio OS count the exposed keys that are still open. Only the list of incidents passes, which
+never holds a key. It waits in `upstream/inactive.yaml` for its token, `GITGUARDIAN_READ_TOKEN`.
+
+- **Page with `cursor=`**, taken from the link, for the same reason.
+- **The address is that of the United States.** An account in Europe needs `api.eu1.gitguardian.com`.
 
 ## Its limits
 

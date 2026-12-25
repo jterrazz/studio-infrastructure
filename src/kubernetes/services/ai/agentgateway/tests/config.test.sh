@@ -209,10 +209,10 @@ waiting=$(yq -o=json '[.routes[].route]' "$INACTIVE")
 proxied=$(jq -s 'add | sort_by(.name)' <<<"$served$waiting")
 observed=$(jq -r '[.[].name] | join(" ")' <<<"$proxied")
 check "each reviewed route is active or waiting, never both, and no other exists" equals \
-    "$observed" "github-rest signews-articles"
+    "$observed" "gitguardian-incidents github-rest signews-articles"
 route=$(jq '[.[] | select(.name == "github-rest")]' <<<"$proxied")
 expected_github=$(cat <<'RULE'
-jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path.matches("^/github/repos/jterrazz/[A-Za-z0-9_-][A-Za-z0-9._-]*/(actions/runs(/[0-9]+(/jobs)?)?|actions/workflows/[A-Za-z0-9_-][A-Za-z0-9._-]*/runs|actions/jobs/[0-9]+|deployments(/[0-9]+(/statuses)?)?|commits(/[A-Za-z0-9_-][A-Za-z0-9._-]*(/pulls)?)?)$$")
+jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path.matches("^/github/(advisories|repos/jterrazz/[A-Za-z0-9_-][A-Za-z0-9._-]*/(actions/runs(/[0-9]+(/jobs)?)?|actions/workflows/[A-Za-z0-9_-][A-Za-z0-9._-]*/runs|actions/jobs/[0-9]+|deployments(/[0-9]+(/statuses)?)?|commits(/[A-Za-z0-9_-][A-Za-z0-9._-]*(/pulls)?)?|dependabot/alerts|git/trees/HEAD|contents/([A-Za-z0-9_-][A-Za-z0-9._-]*/)*bun[.]lock))$$")
 RULE
 )
 observed=$(jq -r '.[].policies.authorization.rules[] | to_entries[] | select(.key == "allow").value' <<<"$route")
@@ -221,6 +221,14 @@ check "github-rest admits studio-os alone, for the reviewed GET paths" equals \
 observed=$(jq -r '.[] | [.policies.backendAuth.key.file, (.backends[] | .host, (.policies.backendTLS | tojson))] | join(" ")' <<<"$route")
 check "github-rest sends its own read token to GitHub over TLS, nowhere else" equals \
     "$observed" "/secrets/GITHUB_READ_TOKEN api.github.com:443 {}"
+route=$(jq -c '.[] | select(.name == "gitguardian-incidents")' <<<"$proxied")
+expected_gitguardian='jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path == "/gitguardian/v1/incidents/secrets"'
+observed=$(jq -r '.policies.authorization.rules[] | to_entries[] | select(.key == "allow").value' <<<"$route")
+check "gitguardian-incidents admits studio-os alone, for GET on the list" equals \
+    "$observed" "$expected_gitguardian"
+observed=$(jq -r '[(.policies.backendAuth.key | .value.file, (.location | tojson)), .policies.urlRewrite.authority.full, (.backends[] | .host, (.policies.backendTLS | tojson))] | join(" ")' <<<"$route")
+check "gitguardian-incidents sends its own read token to GitGuardian over TLS, nowhere else" equals \
+    "$observed" '/secrets/GITGUARDIAN_READ_TOKEN {"header":{"name":"authorization","prefix":"Token "}} api.gitguardian.com api.gitguardian.com:443 {}'
 route=$(jq -c '.[] | select(.name == "signews-articles")' <<<"$proxied")
 expected_signews='jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path == "/signews/articles"'
 observed=$(jq -r '.policies.authorization.rules[] | to_entries[] | select(.key == "allow").value' <<<"$route")
