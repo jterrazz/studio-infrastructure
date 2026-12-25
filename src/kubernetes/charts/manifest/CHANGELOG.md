@@ -1,5 +1,9 @@
 # Manifest chart
 
+## 8.4.0
+
+The catalog lists the metrics external-dns and OpenPanel's worker offer to VictoriaMetrics.
+
 ## 8.3.0
 
 The catalog lists the metrics cloudflared offers to VictoriaMetrics.

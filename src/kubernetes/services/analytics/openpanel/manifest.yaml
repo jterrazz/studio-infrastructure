@@ -198,6 +198,13 @@ connections:
       smoke:
         path: /
         expect: "307,200"
+    # value: the depth of every queue and buffer, which only the worker knows.
+    # hazard: the same port serves Bull Board with no login, and it can delete a job: name no other reader.
+    - name: queues
+      kind: http
+      workload: openpanel-worker
+      scrape: /metrics
+      to: [victoria-metrics]
   consumes:
     # outside: enrichment and avatars from hosts nobody has enumerated; the datastores dial nothing.
     - name: internet
@@ -275,3 +282,13 @@ health:
       metric:
         query: min(kube_deployment_status_replicas_available{namespace="analytics-openpanel",deployment="openpanel-redis"})
         below: 1
+    # invariant: events of every site, waiting for the worker or for ClickHouse. The bot buffer stays
+    # out: it is written only once it holds 1000 rows.
+    # value: 500; none of 52,711 flushes in six days found more (2026-12-25).
+    - name: queue-drained
+      level: detail
+      severity: warning
+      for: 10m
+      metric:
+        query: max(group_events_waiting_count{namespace="analytics-openpanel"} + buffer_event_count{namespace="analytics-openpanel"})
+        above: 500

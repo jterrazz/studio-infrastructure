@@ -40,6 +40,11 @@ extraArgs:
   # routes' annotation to the new prefix before it goes.
   - --enable-legacy-annotation-prefix
 
+# invariant: scraped by annotation like every pod (ADR-005); manifest.yaml admits the reader.
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "7979"
+
 resources:
   requests:
     cpu: 10m
