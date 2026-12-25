@@ -110,11 +110,12 @@ mcp:
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "get_project", "list_project_columns", "list_tasks", "get_task", "get_task_by_ticket_id", "list_task_comments", "get_task_relations", "list_task_activity", "search", "create_task", "update_task", "update_task_status"]'
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-agents" && mcp.tool.target == "betterstack-comments" && mcp.tool.name in ["create_incident_comment"]'
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "mcp-client-founder" && mcp.tool.target == "betterstack-comments" && mcp.tool.name in ["create_incident_comment"]'
-        # invariant: the OS reads tasks and pending approvals, and writes nothing. A task names its
+        # invariant: the OS reads tasks and pending approvals. In Kaneo alone it also writes three
+        # things: a subtask, a status and a comment (studio-os, ADR-024). A task names its
         # agent and project by identifier alone: the two lists give their names. The company
         # identifier comes from the current connection. Private project selection stays with the
         # application.
-        - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "list_tasks", "get_task_relations"]'
+        - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "list_tasks", "get_task_relations", "list_task_comments", "create_task", "create_task_relation", "update_task_status", "create_task_comment"]'
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_list_projects"]'
         # invariant: the prober can list tools but cannot call them.
         - allow: 'jwt["kubernetes.io"].serviceaccount.name == "studio-prober" && mcp.methodName == "tools/list"'

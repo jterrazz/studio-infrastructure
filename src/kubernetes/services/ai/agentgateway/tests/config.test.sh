@@ -196,11 +196,11 @@ check "every call rule opens with a client the manifest renders or a granted app
 check "no call rule is a deny-list (no negation): a new tool is refused until named" equals "$denying" ""
 check "the prober's rule is tools/list alone" equals "$prober" ""
 expected_os=$(cat <<'RULES'
-jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "list_tasks", "get_task_relations"]
+jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "kaneo" && mcp.tool.name in ["list_workspaces", "list_projects", "list_tasks", "get_task_relations", "list_task_comments", "create_task", "create_task_relation", "update_task_status", "create_task_comment"]
 jwt["kubernetes.io"].serviceaccount.name == "studio-os" && mcp.tool.target == "paperclip" && mcp.tool.name in ["paperclip_connection", "paperclip_pending_approvals", "paperclip_search_tasks", "paperclip_read_task", "paperclip_list_agents", "paperclip_list_projects"]
 RULES
 )
-check "studio-os has only the reviewed read operations" equals \
+check "studio-os has only the reviewed reads and the three Kaneo writes" equals \
     "$(grep -F '"studio-os"' <<<"$call_rules" || true)" "$expected_os"
 # invariant: a plain HTTP route never widens in silence. It waits in inactive.yaml or serves from
 # config.yaml, whole, with the one rule reviewed for it here and the clients' own token policy.
