@@ -222,13 +222,13 @@ observed=$(jq -r '.[] | [.policies.backendAuth.key.file, (.backends[] | .host, (
 check "github-rest sends its own read token to GitHub over TLS, nowhere else" equals \
     "$observed" "/secrets/GITHUB_READ_TOKEN api.github.com:443 {}"
 route=$(jq -c '.[] | select(.name == "gitguardian-incidents")' <<<"$proxied")
-expected_gitguardian='jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path == "/gitguardian/v1/incidents/secrets"'
+expected_gitguardian='jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && ((request.method == "GET" && request.path.matches("^/gitguardian/v1/incidents/secrets(/[0-9]+(/notes)?)?$$")) || (request.method == "POST" && request.path.matches("^/gitguardian/v1/(scan|incidents/secrets/[0-9]+/(resolve|ignore|reopen|notes))$$")))'
 observed=$(jq -r '.policies.authorization.rules[] | to_entries[] | select(.key == "allow").value' <<<"$route")
-check "gitguardian-incidents admits studio-os alone, for GET on the list" equals \
+check "gitguardian-incidents admits studio-os alone, for the reviewed reads and writes" equals \
     "$observed" "$expected_gitguardian"
 observed=$(jq -r '[(.policies.backendAuth.key | .value.file, (.location | tojson)), .policies.urlRewrite.authority.full, (.backends[] | .host, (.policies.backendTLS | tojson))] | join(" ")' <<<"$route")
-check "gitguardian-incidents sends its own read token to GitGuardian over TLS, nowhere else" equals \
-    "$observed" '/secrets/GITGUARDIAN_READ_TOKEN {"header":{"name":"authorization","prefix":"Token "}} api.gitguardian.com api.gitguardian.com:443 {}'
+check "gitguardian-incidents sends its own token to GitGuardian over TLS, nowhere else" equals \
+    "$observed" '/secrets/GITGUARDIAN_TOKEN {"header":{"name":"authorization","prefix":"Token "}} api.gitguardian.com api.gitguardian.com:443 {}'
 route=$(jq -c '.[] | select(.name == "signews-articles")' <<<"$proxied")
 expected_signews='jwt["kubernetes.io"].namespace == "studio-os-prod" && jwt["kubernetes.io"].serviceaccount.name == "studio-os" && request.method == "GET" && request.path == "/signews/articles"'
 observed=$(jq -r '.policies.authorization.rules[] | to_entries[] | select(.key == "allow").value' <<<"$route")

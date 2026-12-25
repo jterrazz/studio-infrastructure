@@ -244,20 +244,66 @@ def cases(issuer, stranger, door):
         for path in (
             incidents,
             f"{incidents}?status=TRIGGERED&per_page=100&cursor=a%2Bb%3D",
+            f"{incidents}/12?with_occurrences=20",
+            f"{incidents}/12/notes?per_page=100",
         )
     ]
+    scan = "/gitguardian/v1/scan"
+    writes = (
+        scan,
+        f"{incidents}/12/resolve",
+        f"{incidents}/12/ignore",
+        f"{incidents}/12/reopen",
+        f"{incidents}/12/notes",
+    )
+    rows += [("POST", path, studio_os, 200) for path in writes]
     rows += [
         ("GET", path, studio_os, 403)
         for path in (
             "/gitguardian",
             "/gitguardian/v1/incidents",
             f"{incidents}/",
-            f"{incidents}/12",
+            f"{incidents}/12/",
+            f"{incidents}/twelve",
+            f"{incidents}/12/resolve",
+            f"{incidents}/12/notes/3",
+            f"{incidents}/12/activity-logs",
             f"{incidents}/../../api_tokens/self",
             f"{incidents}%0a",
+            scan,
+            "/gitguardian/v1/api_tokens",
+            "/gitguardian/v1/members",
+            "/gitguardian/v1/quotas",
+            "/gitguardian/v1/secrets",
             f"/gitguardian/v1/occurrences/secrets?x={incidents}",
         )
     ]
+    rows += [
+        ("POST", path, studio_os, 403)
+        for path in (
+            f"{incidents}/12",
+            f"{incidents}/12/share",
+            f"{incidents}/12/unshare",
+            f"{incidents}/12/assign",
+            f"{incidents}/12/grant_access",
+            f"{incidents}/12/resolve/",
+            f"{incidents}/12/resolve%0a",
+            f"{incidents}/12/../13/share",
+            f"{scan}/create-incidents",
+            "/gitguardian/v1/multiscan",
+            "/gitguardian/v1/api_tokens",
+            "/gitguardian/v1/invitations",
+            "/gitguardian/v1/secrets",
+            f"/gitguardian/v1/members?x={scan}",
+        )
+    ]
+    rows += [
+        (method, path, studio_os, 403)
+        for method in ("PUT", "PATCH", "DELETE")
+        for path in (f"{incidents}/12", f"{incidents}/12/notes/3", *writes)
+    ]
+    rows += [("POST", path, token, 403) for path in writes for token in others.values()]
+    rows += [("POST", path, "", 401) for path in writes]
     rows += [
         (method, incidents, studio_os, 403)
         for method in ("POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
@@ -361,7 +407,7 @@ def main():
         root = tmp / "root"
         for path, value in {
             "app/config.yaml": json.dumps(config),
-            "secrets/GITGUARDIAN_READ_TOKEN": TOKENS["GITGUARDIAN"],
+            "secrets/GITGUARDIAN_TOKEN": TOKENS["GITGUARDIAN"],
             "secrets/GITHUB_READ_TOKEN": TOKENS["GITHUB"],
             "secrets/OPENPANEL_MCP_TOKEN": TOKENS["OPENPANEL"],
             "secrets/UI_HTPASSWD": "fixture:{SHA}fixture",

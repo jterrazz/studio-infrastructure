@@ -67,8 +67,14 @@ admits.
 
 ### The GitGuardian route
 
-`/gitguardian` will let Studio OS count the exposed keys that are still open. Only the list of incidents passes, which
-never holds a key. It waits in `upstream/inactive.yaml` for its token, `GITGUARDIAN_READ_TOKEN`.
+`/gitguardian` will let Studio OS read the exposed keys, resolve, ignore or reopen one, add a note, and send a text to be
+searched for keys. It waits in `upstream/inactive.yaml` for its token, `GITGUARDIAN_TOKEN`. That file holds the paths it
+admits.
+
+- **Sharing, assigning, deleting, members and tokens are refused**, even if the token had the right.
+- **GitGuardian shows every change under the name of the token's owner.** Its scopes are `scan`, `incidents:read` and
+  `incidents:write`.
+- **A scan sends its text out of the cluster**, to GitGuardian.
 
 - **Page with `cursor=`**, taken from the link, for the same reason.
 - **The address is that of the United States.** An account in Europe needs `api.eu1.gitguardian.com`.

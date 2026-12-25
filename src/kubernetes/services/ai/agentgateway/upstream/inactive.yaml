@@ -181,12 +181,14 @@ routes:
   # value: the OS says which exposed keys are still open. The list holds no key, only its hash,
   # and the OS drops that.
   - credential:
-      key: GITGUARDIAN_READ_TOKEN
+      key: GITGUARDIAN_TOKEN
       folder: /services/ai/agentgateway
       create: >-
         https://dashboard.gitguardian.com/api/personal-access-tokens, or a service account at
         https://dashboard.gitguardian.com/api/service-accounts on a paid plan
-      scope: incidents:read; nothing else, `secrets:read` least of all
+      scope: >-
+        scan, incidents:read and incidents:write; nothing else, never incidents:share, secrets:read,
+        secrets:write or scan:create-incidents
     route:
       name: gitguardian-incidents
       gateways: main
@@ -194,12 +196,14 @@ routes:
       policies:
         authorization:
           rules:
-          # invariant: one identity, one method, one path. The list of incidents, never one of them.
+          # invariant: one identity, and each method with its own paths. No sharing, assigning or deleting.
           - allow: >-
               jwt["kubernetes.io"].namespace == "studio-os-prod" &&
               jwt["kubernetes.io"].serviceaccount.name == "studio-os" &&
-              request.method == "GET" &&
-              request.path == "/gitguardian/v1/incidents/secrets"
+              ((request.method == "GET" &&
+              request.path.matches("^/gitguardian/v1/incidents/secrets(/[0-9]+(/notes)?)?$$")) ||
+              (request.method == "POST" &&
+              request.path.matches("^/gitguardian/v1/(scan|incidents/secrets/[0-9]+/(resolve|ignore|reopen|notes))$$")))
         # hazard: an account in Europe answers at api.eu1.gitguardian.com, here and in `backends`.
         urlRewrite: {authority: {full: api.gitguardian.com}, path: {prefix: /}}
         requestHeaderModifier:
@@ -208,7 +212,7 @@ routes:
         # outside: GitGuardian reads `Token`, not `Bearer`.
         backendAuth:
           key:
-            value: {file: /secrets/GITGUARDIAN_READ_TOKEN}
+            value: {file: /secrets/GITGUARDIAN_TOKEN}
             location: {header: {name: authorization, prefix: "Token "}}
       backends:
       - host: api.gitguardian.com:443
