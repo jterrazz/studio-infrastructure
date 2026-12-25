@@ -187,7 +187,7 @@ moved for thirty minutes.
 
 ### host-deployment-unavailable
 
-Why: a workload that should run has had no replica for ten minutes, so whatever it serves is down. For a unit with no check, such as external-dns or the Infisical operator, this is the only signal.
+Why: a workload that should run has had no replica for ten minutes, so whatever it serves is down. For a unit with no check, such as the Infisical operator, this is the only signal.
 
 Respond: read the scheduling events, the readiness and the image pull of the
 named workload. If its unit's check fires too, it is one incident, not two.

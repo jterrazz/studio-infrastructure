@@ -49,6 +49,8 @@ To bring one back: [Back up and restore](../../../../../docs/guides/back-up-and-
 - **The public address serves `/api/track` alone.** The dashboard and the rest of the API stay on the private network.
 - **The databases are closed.** Only this unit's pods reach them, plus the prober on ClickHouse's HTTP port. They cannot
   reach the internet. The API, the worker and the dashboard can, on port 443, for enrichment and avatars.
+- **The worker admits VictoriaMetrics alone.** Its port also serves Bull Board, the queue library's page, which has no
+  login and can delete a job.
 - **Tools for assistants admit the gateway alone.**
 - **The session cookie stays on the dashboard's host** (`CUSTOM_COOKIE_DOMAIN`). Otherwise OpenPanel shares it with every
   host of `jterrazz.com`. `make test VANTAGE=tailnet` checks it.
@@ -101,7 +103,7 @@ kubectl exec -n analytics-openpanel deploy/openpanel-clickhouse -- \
 
 ## Alerts
 
-One rule and six checks. All are warnings, since only you read this
+One rule and seven checks. All are warnings, since only you read this
 data.
 
 ### openpanel-events-missing
@@ -133,6 +135,15 @@ Why: events from `www.jterrazz.com` may no longer be stored. The latest is over 
 Respond: read the failure reason. An old date points to the ingest or to a quiet
 site; a failed query points to ClickHouse. Recovered when the latest event is
 recent.
+
+### queue-drained
+
+Why: visitors' events pile up and never reach ClickHouse, for any site. Over 500 have waited for ten minutes, while the worker normally empties its queue every ten seconds. Nothing is lost yet.
+
+Respond: read the failure reason first. `threshold` means a real queue: check
+`clickhouse`, then the worker's log for a failed flush, then restart the worker.
+`absent` means that nobody measures it: check the worker's pod and its scrape.
+Recovered when the count falls back to a few events.
 
 ### clickhouse
 

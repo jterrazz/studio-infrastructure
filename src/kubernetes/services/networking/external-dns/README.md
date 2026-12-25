@@ -39,6 +39,8 @@ mine".
   another name. The flag `--enable-legacy-annotation-prefix` keeps the old one working: a
   rehearsal found 9 names with it and none without. Move the routes to the new name before
   the flag disappears.
+- **A refused record makes no noise in the pod's status.** It logs the refusal and tries
+  again for ever, still ready. The check below exists for that.
 - **A new domain has no protection by default.** Add it to
   [the edge's filters](../../../policy/README.md#the-edge) too.
 
@@ -47,9 +49,20 @@ The maintainer creates each domain in Cloudflare. The token that writes records 
 
 ## Alerts
 
-It has no check and no rule of its own. Only a lookup from outside proves that a
-record exists, and the external monitors already do that. A stopped pod raises
-`host-deployment-unavailable`, a rule of [host](../../../host/README.md#alerts).
+One check, on the date of the last complete pass. Whether a record exists is
+proved from outside, by the external monitors. A pod that keeps stopping raises
+`host-pod-crashloop` or `host-deployment-unavailable`, two rules of
+[host](../../../host/README.md#alerts).
+
+### records-synced
+
+Why: a new or repaired public name may never appear in DNS. external-dns still runs, but none of its passes has finished for half an hour. Names that already exist keep working.
+
+Respond: read the failure reason first. `threshold` means that its passes fail:
+read `Failed to do run once` in the pod's log, which names the zone or
+Cloudflare's error. `absent` means that nobody measures it: check the pod and
+its scrape, not the DNS. Recovered when the log says
+`All records are already up to date`.
 
 When a public name does not resolve, read three things in this order:
 

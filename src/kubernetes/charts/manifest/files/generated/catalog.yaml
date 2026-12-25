@@ -119,7 +119,13 @@
       app.kubernetes.io/instance: external-dns
     volumes: []
     volumePaths: []
-    exposes: []
+    exposes:
+      - name: metrics
+        to:
+          - victoria-metrics
+        port: 7979
+        selector:
+          app.kubernetes.io/instance: external-dns
 - metadata:
     name: grafana
   spec:
@@ -303,6 +309,13 @@
         port: 3000
         selector:
           app.kubernetes.io/name: openpanel-dashboard
+          studio.jterrazz.com/unit: openpanel
+      - name: queues
+        to:
+          - victoria-metrics
+        port: 3000
+        selector:
+          app.kubernetes.io/name: openpanel-worker
           studio.jterrazz.com/unit: openpanel
 - metadata:
     name: otel-collector
