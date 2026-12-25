@@ -18,10 +18,12 @@ TOKENS = {
     "PAPERCLIP": "fixture-paperclip",
     "OPENPANEL": "fixture-openpanel",
     "GITHUB": "fixture-github",
+    "GITGUARDIAN": "fixture-gitguardian",
 }
 # Each route's public prefix, with the host, path prefix and credential its upstream must receive.
 ROUTES = {
     "/github": ("api.github.com", "", f"Bearer {TOKENS['GITHUB']}"),
+    "/gitguardian": ("api.gitguardian.com", "", f"Token {TOKENS['GITGUARDIAN']}"),
     "/signews": ("signews.jterrazz.com", "/api", None),
 }
 READS = {
@@ -99,7 +101,7 @@ class Issuer:
 
 
 def configuration(issuer):
-    """The committed config with the waiting route activated as inactive.yaml says."""
+    """The committed config with the waiting routes activated as inactive.yaml says."""
     config = read("generated/config.yaml")
     door = config["mcp"]["policies"]["jwtAuth"]
     door["jwks"] = issuer.jwks()
@@ -154,6 +156,11 @@ def cases(issuer, stranger, door):
         f"{repository}/commits?sha=main",
         f"{repository}/commits/0a1b2c",
         f"{repository}/commits/0a1b2c/pulls",
+        f"{repository}/dependabot/alerts?state=open&per_page=100&after=a%2Bb%3D",
+        f"{repository}/git/trees/HEAD?recursive=1",
+        f"{repository}/contents/bun.lock",
+        f"{repository}/contents/apps/web/bun.lock",
+        "/github/advisories?ecosystem=npm&type=malware&affects=kit%401.0.0",
     ]
     refused = [
         "/github",
@@ -165,6 +172,16 @@ def cases(issuer, stranger, door):
         "/github/repos/stranger/example/actions/runs",
         "/github/repos/jterrazz-stranger/example/actions/runs",
         f"{repository}/contents/README.md",
+        f"{repository}/contents/bun.lock.txt",
+        f"{repository}/contents/bunxlock",
+        f"{repository}/contents/.hidden/bun.lock",
+        f"{repository}/contents/../actions/bun.lock",
+        f"{repository}/dependabot/alerts/1",
+        f"{repository}/dependabot/secrets",
+        f"{repository}/git/trees/main",
+        f"{repository}/advisories",
+        "/github/advisories/GHSA-aaaa-bbbb-cccc",
+        "/github/repos/stranger/example/contents/bun.lock",
         f"{repository}/actions/secrets",
         f"{repository}/actions/artifacts",
         f"{run_path}/12/logs",
@@ -221,7 +238,77 @@ def cases(issuer, stranger, door):
         (method, articles, studio_os, 403)
         for method in ("POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
     ]
-    reads = (run_path, articles)
+    incidents = "/gitguardian/v1/incidents/secrets"
+    rows += [
+        ("GET", path, studio_os, 200)
+        for path in (
+            incidents,
+            f"{incidents}?status=TRIGGERED&per_page=100&cursor=a%2Bb%3D",
+            f"{incidents}/12?with_occurrences=20",
+            f"{incidents}/12/notes?per_page=100",
+        )
+    ]
+    scan = "/gitguardian/v1/scan"
+    writes = (
+        scan,
+        f"{incidents}/12/resolve",
+        f"{incidents}/12/ignore",
+        f"{incidents}/12/reopen",
+        f"{incidents}/12/notes",
+    )
+    rows += [("POST", path, studio_os, 200) for path in writes]
+    rows += [
+        ("GET", path, studio_os, 403)
+        for path in (
+            "/gitguardian",
+            "/gitguardian/v1/incidents",
+            f"{incidents}/",
+            f"{incidents}/12/",
+            f"{incidents}/twelve",
+            f"{incidents}/12/resolve",
+            f"{incidents}/12/notes/3",
+            f"{incidents}/12/activity-logs",
+            f"{incidents}/../../api_tokens/self",
+            f"{incidents}%0a",
+            scan,
+            "/gitguardian/v1/api_tokens",
+            "/gitguardian/v1/members",
+            "/gitguardian/v1/quotas",
+            "/gitguardian/v1/secrets",
+            f"/gitguardian/v1/occurrences/secrets?x={incidents}",
+        )
+    ]
+    rows += [
+        ("POST", path, studio_os, 403)
+        for path in (
+            f"{incidents}/12",
+            f"{incidents}/12/share",
+            f"{incidents}/12/unshare",
+            f"{incidents}/12/assign",
+            f"{incidents}/12/grant_access",
+            f"{incidents}/12/resolve/",
+            f"{incidents}/12/resolve%0a",
+            f"{incidents}/12/../13/share",
+            f"{scan}/create-incidents",
+            "/gitguardian/v1/multiscan",
+            "/gitguardian/v1/api_tokens",
+            "/gitguardian/v1/invitations",
+            "/gitguardian/v1/secrets",
+            f"/gitguardian/v1/members?x={scan}",
+        )
+    ]
+    rows += [
+        (method, path, studio_os, 403)
+        for method in ("PUT", "PATCH", "DELETE")
+        for path in (f"{incidents}/12", f"{incidents}/12/notes/3", *writes)
+    ]
+    rows += [("POST", path, token, 403) for path in writes for token in others.values()]
+    rows += [("POST", path, "", 401) for path in writes]
+    rows += [
+        (method, incidents, studio_os, 403)
+        for method in ("POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
+    ]
+    reads = (run_path, articles, incidents)
     rows += [("GET", path, token, 403) for path in reads for token in others.values()]
     rows += [
         ("GET", path, token, 401)
@@ -320,6 +407,7 @@ def main():
         root = tmp / "root"
         for path, value in {
             "app/config.yaml": json.dumps(config),
+            "secrets/GITGUARDIAN_TOKEN": TOKENS["GITGUARDIAN"],
             "secrets/GITHUB_READ_TOKEN": TOKENS["GITHUB"],
             "secrets/OPENPANEL_MCP_TOKEN": TOKENS["OPENPANEL"],
             "secrets/UI_HTPASSWD": "fixture:{SHA}fixture",

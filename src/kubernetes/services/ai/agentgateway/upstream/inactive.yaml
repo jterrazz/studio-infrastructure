@@ -142,37 +142,4 @@ servers:
 #   3. the entry leaves this file, and `routes` stays as an empty list;
 #   4. `make generate`, `make check`, then `make test`, which calls the route on a fake GitHub.
 # Without step 1's `jwtAuth` the rule has no identity to read and refuses everyone.
-routes:
-  # value: the OS follows a run to its deployment and its pull requests without internet access.
-  # The token stays here: the gateway drops the caller's and sends its own.
-  - credential:
-      # invariant: never GITHUB_MCP_TOKEN, which writes issues and pull requests.
-      key: GITHUB_READ_TOKEN
-      folder: /services/ai/agentgateway
-      create: https://github.com/settings/personal-access-tokens/new (fine-grained)
-      scope: >-
-        resource owner jterrazz, the repositories Studio OS lists; Actions read, Contents read,
-        Deployments read, Pull requests read, and the Metadata read GitHub adds; nothing else
-    route:
-      name: github-rest
-      gateways: main
-      matches: [{path: {pathPrefix: /github}}]
-      policies:
-        authorization:
-          rules:
-          # invariant: one identity, one method, one owner, exact paths. No segment starts with a
-          # dot and none holds an escape, so a path cannot climb out of the owner's repositories.
-          # hazard: the doubled dollar is the end of the pattern (policy.yaml, first lines).
-          - allow: >-
-              jwt["kubernetes.io"].namespace == "studio-os-prod" &&
-              jwt["kubernetes.io"].serviceaccount.name == "studio-os" &&
-              request.method == "GET" &&
-              request.path.matches("^/github/repos/jterrazz/[A-Za-z0-9_-][A-Za-z0-9._-]*/(actions/runs(/[0-9]+(/jobs)?)?|actions/workflows/[A-Za-z0-9_-][A-Za-z0-9._-]*/runs|actions/jobs/[0-9]+|deployments(/[0-9]+(/statuses)?)?|commits(/[A-Za-z0-9_-][A-Za-z0-9._-]*(/pulls)?)?)$$")
-        urlRewrite: {authority: {full: api.github.com}, path: {prefix: /}}
-        requestHeaderModifier:
-          set: {User-Agent: "studio-agentgateway"}
-          remove: [X-HTTP-Method-Override]
-        backendAuth: {key: {file: /secrets/GITHUB_READ_TOKEN}}
-      backends:
-      - host: api.github.com:443
-        policies: {backendTLS: {}}
+routes: []
