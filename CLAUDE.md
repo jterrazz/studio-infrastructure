@@ -1,5 +1,8 @@
 # Agent brief
 
+**Read [the constitution](CONSTITUTION.md) first.** It says what the maintainer expects of this project, and it wins
+over the code and every other page. Never edit it: when a task goes against it, stop and ask.
+
 One k3s cluster on one Mac mini, deployed by one pipeline. Everything that runs is a **unit**: one folder,
 one `manifest.yaml`. **The explanation of a folder is its README.** Read the one of the folder you are about
 to change; [docs/README.md](docs/README.md) holds what crosses them.
