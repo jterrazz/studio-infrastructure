@@ -1,7 +1,6 @@
 """Run both Grafana releases with only a local webhook, VM and VL on an internal network."""
 
 import copy
-import hashlib
 import json
 import runpy
 import subprocess
@@ -17,26 +16,11 @@ def docker(*args):
 
 
 def plugin(tmp):
-    archive = Path.home() / ".cache/studio/logs-0.36.1.zip"
-    archive.parent.mkdir(parents=True, exist_ok=True)
-    if not archive.exists():
-        subprocess.run(
-            [
-                "curl",
-                "-fsSL",
-                "--retry",
-                "3",
-                "-o",
-                archive,
-                "https://grafana.com/api/plugins/victoriametrics-logs-datasource/versions/0.36.1/download?os=linux&arch=arm64",
-            ],
-            check=True,
-        )
-    if (
-        hashlib.sha256(archive.read_bytes()).hexdigest()
-        != "f2eb7cc22d034009448ea6a97e715391dabcbd54b146ebf110d3ba2322396bfa"
-    ):
-        raise ValueError("Unexpected VictoriaLogs plugin")
+    archive = proof["checked_archive"](
+        "logs-0.36.1.zip",
+        "https://grafana.com/api/plugins/victoriametrics-logs-datasource/versions/0.36.1/download?os=linux&arch=arm64",
+        "f2eb7cc22d034009448ea6a97e715391dabcbd54b146ebf110d3ba2322396bfa",
+    )
     subprocess.run(["unzip", "-q", archive, "-d", tmp / "plugins"], check=True)
 
 

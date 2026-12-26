@@ -29,6 +29,11 @@ run one part, name it:
 | `check-docs` | the layout, prose and links of these pages |
 | `check-specs` | the live tests compile |
 
+`make check-alerts` reads the vmutils archive in small blocks to verify its SHA-256 digest.
+`make test` does the same for the Grafana plugin. Both verify downloads before caching them
+and recheck cached files before use. If a cached file fails, remove the file named in the error
+and rerun the check.
+
 **Did you add a branch to the chart?** Add an example that reaches it, in
 `src/kubernetes/charts/manifest/ci/`. The chart renders nothing by default, so no test can notice
 a branch that no example uses. The examples are invented and named for a shape: a public site, an

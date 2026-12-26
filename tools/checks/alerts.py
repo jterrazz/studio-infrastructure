@@ -12,6 +12,33 @@ from pathlib import Path
 ROOT = Path("src/kubernetes")
 
 
+def checked_archive(name, url, expected):
+    cache = Path.home() / ".cache/studio" / name
+
+    def verify(path):
+        digest = hashlib.sha256()
+        with path.open("rb", buffering=0) as source:
+            while block := source.read(128 * 1024):
+                digest.update(block)
+        if digest.hexdigest() != expected:
+            raise ValueError(f"Bad checksum for {cache}")
+
+    if cache.exists():
+        verify(cache)
+        return cache
+
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache.parent) as work:
+        download = Path(work) / name
+        download.touch(mode=0o600)
+        subprocess.run(
+            ["curl", "-fsSL", "--retry", "3", "-o", download, url], check=True
+        )
+        verify(download)
+        download.replace(cache)
+    return cache
+
+
 def tool():
     pin = read("versions.yaml")["tools"]["vmutils"]
     version = pin["version"]
@@ -20,18 +47,8 @@ def tool():
     )
     target = f"{platform.system().lower()}-{arch}"
     name = f"vmutils-{target}-{version}.tar.gz"
-    cache = Path.home() / ".cache/studio" / name
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    if not cache.exists():
-        url = f"https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/{version}/{name}"
-        with tempfile.NamedTemporaryFile(dir=cache.parent, delete=False) as download:
-            subprocess.run(
-                ["curl", "-fsSL", "--retry", "3", "-o", download.name, url], check=True
-            )
-            Path(download.name).replace(cache)
-    if hashlib.sha256(cache.read_bytes()).hexdigest() != pin["sha256"][target]:
-        raise ValueError(f"Bad checksum for {cache}")
-    return cache
+    url = f"https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/{version}/{name}"
+    return checked_archive(name, url, pin["sha256"][target])
 
 
 def read(path):
