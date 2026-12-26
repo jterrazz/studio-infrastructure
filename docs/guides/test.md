@@ -101,9 +101,9 @@ shares the connection. An isolated copy tests it.
 To run one part, use `cd specs && npx vitest --run <path>`. It reaches the cluster with your own
 kubeconfig, or through the `CLUSTER_KUBECTL` command.
 
-`overrides` in `specs/package.json` lifts three check tools past versions with known flaws. Stryker
-asks for an old `minimatch` and an old `qs`, and `dependency-cruiser` for an old `semver`. Drop an
-entry once its tool asks for the fixed version itself, then run `npm audit`.
+`overrides` in `specs/package.json` lifts one check tool past versions with known flaws: Stryker asks
+for an old `minimatch` and an old `qs`. Drop an entry once Stryker asks for the fixed version itself,
+then run `npm audit`.
 
 ## Where a test lives
 
