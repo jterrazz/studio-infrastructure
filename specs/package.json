@@ -8,8 +8,8 @@
         "schema": "vitest --run specs/policy/schema"
     },
     "devDependencies": {
-        "@jterrazz/documentation": "1.2.0",
-        "@jterrazz/test": "19.4.0",
+        "@jterrazz/documentation": "1.2.1",
+        "@jterrazz/test": "19.5.0",
         "@jterrazz/typescript": "13.2.0",
         "@types/node": "24.19.5",
         "ajv": "8.20.0",
