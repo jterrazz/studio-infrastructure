@@ -120,4 +120,4 @@ collections:
   - repository: ansible-collections/ansible.posix
     version: "2.2.2"
   - repository: ansible-collections/community.docker
-    version: "5.4.1"
+    version: "5.4.2"
