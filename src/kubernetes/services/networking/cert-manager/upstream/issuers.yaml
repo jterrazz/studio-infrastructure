@@ -8,7 +8,7 @@ metadata:
 spec:
   acme:
     server: https://acme-v02.api.letsencrypt.org/directory
-    email: admin@jterrazz.com
+    email: owner@jterrazz.com
     privateKeySecretRef:
       name: letsencrypt-production-account-key
     solvers:
