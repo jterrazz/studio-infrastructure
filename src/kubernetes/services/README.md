@@ -19,6 +19,9 @@ The folders are grouped by what they bring, called a **capability**.
 | `agents` | two readers of the machine itself. Not AI agents | [node-exporter](agents/node-exporter/README.md), [node-logs](agents/node-logs/README.md) |
 
 `make -s generate VIEW=services` lists every tool with its workloads, volumes and hosts.
+The inventory reads the manifests together. Keep one YAML document per file and define each
+anchor in the file that uses it. If the batch fails, the reader checks the files in order so
+you see the first error.
 
 ## Add a service
 
