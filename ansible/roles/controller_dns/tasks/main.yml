@@ -1,0 +1,45 @@
+---
+# invariant: converged on every deploy, so a lost record or rule comes back: the private
+# wildcards (ADR-012). Tunnel management requires its own administration token.
+# Each public host's own record is external-dns's, read off its IngressRoute.
+# `solo` makes a changed target replace the record rather than join it.
+- name: Ensure the Tailscale facts are available
+  ansible.builtin.include_role:
+    name: node_tailnet
+    tasks_from: facts
+  when: node_tailnet_dns_hostname is not defined
+
+- name: Require the node's tailnet name, the private wildcards' target
+  ansible.builtin.assert:
+    that:
+      - node_tailnet_dns_hostname | default('') | length > 0
+    fail_msg: >-
+      No tailnet DNS name for this node, so the private wildcards would point at
+      nothing. Join the tailnet first: `make deploy` (the tailscale role).
+    quiet: true
+
+- name: Converge the DNS records
+  community.general.cloudflare_dns:
+    api_token: "{{ cloudflare_records_token }}"
+    zone: "{{ dns_zone }}"
+    record: "{{ item.record }}"
+    type: CNAME
+    value: "{{ item.value }}"
+    proxied: "{{ item.proxied }}"
+    ttl: 1
+    solo: true
+    comment: "Managed by studio-infrastructure: dns_records in ansible/inventories/group_vars/all/dns.yml"
+  loop: "{{ dns_records }}"
+  loop_control:
+    label: "{{ item.record }}"
+  # invariant: an API call, made from the controller; the node holds nothing of it.
+  delegate_to: localhost
+  become: false
+
+# hazard: the DNS token never authenticates a tunnel configuration request.
+- name: Maintain the tunnel only with its dedicated administration credential
+  ansible.builtin.include_tasks: tunnel.yml
+
+- name: Apply the edge policy
+  ansible.builtin.import_tasks: edge.yml
+  tags: [controller_edge]

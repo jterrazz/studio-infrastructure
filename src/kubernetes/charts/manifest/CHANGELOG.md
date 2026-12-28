@@ -1,5 +1,9 @@
 # Manifest chart
 
+## 8.4.1
+
+Check the full service identity inline in the chart tests. The templates and catalog are unchanged.
+
 ## 8.4.0
 
 The catalog lists the metrics external-dns and OpenPanel's worker offer to VictoriaMetrics.

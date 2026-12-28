@@ -12,7 +12,7 @@ for _ in {1..120}; do
     sleep 2
 done
 docker exec "$id" systemctl is-active basic.target
-cd src/ansible
+cd ansible
 export ANSIBLE_NOCOLOR=1
 for play in converge verify; do
     ansible-playbook -e ansible_connection=community.docker.docker -i "$name," "playbooks/$play.yml"

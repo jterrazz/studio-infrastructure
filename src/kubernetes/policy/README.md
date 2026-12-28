@@ -93,7 +93,7 @@ To change a rule:
 2. **Preview**, on a machine that holds the deploy's identity, and read every deletion:
 
    ```bash
-   cd src/ansible
+   cd ansible
    ansible-playbook playbooks/platform.yml --tags controller_edge --check --diff
    ```
 

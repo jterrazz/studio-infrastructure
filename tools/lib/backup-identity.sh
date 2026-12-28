@@ -4,16 +4,16 @@ set -o pipefail
 # the environment, else from Infisical with the studio-host credentials in ~/.config/studio-infrastructure/.env; it travels on stdin end to end,
 # never in argv where `ps` reads it.
 
-identity() {
+identity() (
+    set -e
     if [ -n "${BACKUP_AGE_IDENTITY:-}" ]; then
         printf '%s\n' "$BACKUP_AGE_IDENTITY"
         return
     fi
     local token
     if [[ -z ${INFISICAL_CLIENT_ID:-} || -z ${INFISICAL_CLIENT_SECRET:-} ]]; then
-        # shellcheck disable=SC1091
         source "$(dirname "${BASH_SOURCE[0]}")/studio-host.sh" || return 1
-        load_studio_host || return 1
+        load_studio_host
     fi
     export INFISICAL_CLIENT_ID INFISICAL_CLIENT_SECRET
     token=$(jq -n \
@@ -24,4 +24,4 @@ identity() {
         -H @- \
         --data-urlencode workspaceSlug=studio-infrastructure --data-urlencode environment=prod \
         --data-urlencode secretPath=/host <<<"Authorization: Bearer $token" | jq -er .secret.secretValue
-}
+)

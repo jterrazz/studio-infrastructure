@@ -52,7 +52,11 @@ def tool():
 
 
 def read(path):
-    return json.loads(subprocess.check_output(["yq", "-o=json", ".", path]))
+    return json.loads(
+        subprocess.check_output(
+            ["yq", "--yaml-fix-merge-anchor-to-spec=true", "-o=json", ".", path]
+        )
+    )
 
 
 def translate(rule):

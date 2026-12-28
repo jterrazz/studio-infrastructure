@@ -1,2 +1,0 @@
----
-studio_names: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/charts/manifest/files/names.yaml') | from_yaml }}"

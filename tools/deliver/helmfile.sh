@@ -10,7 +10,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# shellcheck disable=SC1091
 source "$SCRIPT_DIR/../lib/log.sh"
 
 : "${KUBECONFIG:?Supply a client configuration outside the repository}"

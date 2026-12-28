@@ -11,12 +11,9 @@ set -euo pipefail
 # outside: the Mac still ships Bash 3.2.
 if ((BASH_VERSINFO[0] >= 5)); then shopt -s inherit_errexit; fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck disable=SC1091
 source "$SCRIPT_DIR/../lib/log.sh"
-# shellcheck disable=SC1091
 source "$SCRIPT_DIR/../lib/backup-identity.sh"
-# shellcheck disable=SC1091
-source "$SCRIPT_DIR/../../src/ansible/roles/node_backup/files/export-counts.sh"
+source "$SCRIPT_DIR/../../ansible/roles/node_backup/files/export-counts.sh"
 
 MACHINE="${ORB_MACHINE:-studio-infrastructure}"
 EXPORTS_DIR="${EXPORTS_DIR:-$HOME/.local/share/studio-infrastructure/exports}"
@@ -116,7 +113,8 @@ drill_postgres() {
 
 drill_clickhouse() {
     local file=$1 image=$2
-    docker run -d --network none --name "$container" -e CLICKHOUSE_SKIP_USER_SETUP=1 -m 1536m "$image" >/dev/null
+    # outside: ClickHouse resolves its own hostname. Only loopback exists in this drill.
+    docker run -d --network none --hostname localhost --name "$container" -e CLICKHOUSE_SKIP_USER_SETUP=1 -m 1536m "$image" >/dev/null
     wait_for docker exec "$container" clickhouse-client --query "SELECT 1"
     decrypt "$source_dir/$file" >"$scratch/restore.tar"
     docker exec -u 0 "$container" mkdir -p /var/lib/clickhouse/backups

@@ -22,7 +22,7 @@
 - name: Bring Grafana's folders back to the tree
   ansible.builtin.command:
     argv: [kubectl, exec, -i, -n, "{{ studio_names.service.namespace | format('telemetry', 'grafana') }}", deploy/grafana, -c, grafana-sc-alerts, --, python3, "-", "{{ grafana_rule_ids | to_json }}"]
-    stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/services/telemetry/grafana/hooks/folders.py') }}"
+    stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../src/kubernetes/services/telemetry/grafana/hooks/folders.py') }}"
   vars:
     grafana_rule_ids: >-
       {{ (grafana_alert_maps.stdout | from_json)['items']

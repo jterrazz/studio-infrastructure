@@ -8,7 +8,7 @@ load_studio_host() {
     fi
     chmod 700 "${file%/*}" || return 1
     chmod 600 "$file" || return 1
-    # shellcheck disable=SC1090
+    # shellcheck source=../deliver/tests/fixtures/studio-host.env
     source "$file" || return 1
     : "${INFISICAL_CLIENT_ID:?}" "${INFISICAL_CLIENT_SECRET:?}"
     export INFISICAL_CLIENT_ID INFISICAL_CLIENT_SECRET

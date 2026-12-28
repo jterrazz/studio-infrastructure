@@ -39,20 +39,20 @@ fault, and store neither. The wider [policy suite](../../policy/) runs from the 
 
 The k3s assessment skips section 3, authentication and audit, so this repository covers them
 itself. The throwaway cluster tests who may deploy, with a temporary issuer in GitHub's place. The
-[audit policy](../../../../src/ansible/roles/node_k3s/templates/audit-policy.yaml.j2) records who
+[audit policy](../../../../ansible/roles/node_k3s/templates/audit-policy.yaml.j2) records who
 read a Secret and what admission decided, never the content. The Mac and VictoriaLogs keep a copy,
 and would be lost with the same machine.
 
-| Controls             | How this node answers                                                                                                                                                                                                                                 |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 4.1.1, 4.1.2         | Separate kubelet unit N/A. The k3s unit starts the embedded agent.                                                                                                                                                                                    |
-| 4.1.3 to 4.1.10      | Check proxy and kubelet credentials, agent CA and all kubelet configuration fragments for private modes and root ownership.                                                                                                                           |
-| 4.2.1 to 4.2.6       | Check anonymous access off, webhook authentication and authorization, client CA, closed read-only port, bounded idle time and iptables chains.                                                                                                        |
-| 4.2.7                | A ban on hostname override is N/A. k3s supplies the registered node name itself. The node check addresses that name through the authenticated proxy.                                                                                                  |
-| 4.2.8, 4.2.9, 4.2.12 | Check positive event throughput, serving certificate, key and strong kubelet ciphers.                                                                                                                                                                 |
-| 4.2.10, 4.2.11       | k3s manages renewal at startup. Check for explicit rotation opt-outs including the controller gate. This does not measure remaining certificate lifetime.                                                                                             |
-| 4.2.13, 4.2.14       | The [kubelet fragment](../../../../src/ansible/roles/node_k3s/files/10-studio.conf) bounds processes per pod and enables RuntimeDefault. Both k3d and the live node read back the effective values. The host also checks kernel defaults and sysctls. |
-| 4.3.1                | Check the proxy metrics listener on IPv4 loopback only.                                                                                                                                                                                               |
+| Controls             | How this node answers                                                                                                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4.1.1, 4.1.2         | Separate kubelet unit N/A. The k3s unit starts the embedded agent.                                                                                                                                                                                |
+| 4.1.3 to 4.1.10      | Check proxy and kubelet credentials, agent CA and all kubelet configuration fragments for private modes and root ownership.                                                                                                                       |
+| 4.2.1 to 4.2.6       | Check anonymous access off, webhook authentication and authorization, client CA, closed read-only port, bounded idle time and iptables chains.                                                                                                    |
+| 4.2.7                | A ban on hostname override is N/A. k3s supplies the registered node name itself. The node check addresses that name through the authenticated proxy.                                                                                              |
+| 4.2.8, 4.2.9, 4.2.12 | Check positive event throughput, serving certificate, key and strong kubelet ciphers.                                                                                                                                                             |
+| 4.2.10, 4.2.11       | k3s manages renewal at startup. Check for explicit rotation opt-outs including the controller gate. This does not measure remaining certificate lifetime.                                                                                         |
+| 4.2.13, 4.2.14       | The [kubelet fragment](../../../../ansible/roles/node_k3s/files/10-studio.conf) bounds processes per pod and enables RuntimeDefault. Both k3d and the live node read back the effective values. The host also checks kernel defaults and sysctls. |
+| 4.3.1                | Check the proxy metrics listener on IPv4 loopback only.                                                                                                                                                                                           |
 
 ## Workloads
 

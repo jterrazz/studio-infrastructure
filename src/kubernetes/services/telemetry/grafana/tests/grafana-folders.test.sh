@@ -166,7 +166,7 @@ run() {
 q() { python3 -c "import json,sys; s=json.load(open('$work/state.json')); print($1)"; }
 tree() { q '" ".join(sorted(f["title"] + "@" + str(next((p["title"] for p in s["folders"] if p["uid"] == f["parent"]), "")) for f in s["folders"]))'; }
 
-PROBER_RULES="contract-probe-check-failing contract-probe-prober-silent contract-probe-prober-blind contract-probe-prober-empty contract-probe-prober-refusing"
+PROBER_RULES=(contract-probe-check-failing contract-probe-prober-silent contract-probe-prober-blind contract-probe-prober-empty contract-probe-prober-refusing)
 
 echo "grafana-folders.py"
 # outside: 1. production, 2026-12-15, after infra#32's deploy moved platform and cli-proxy-api
@@ -192,8 +192,7 @@ state '{"folders": [
   {"uid": "contract-probe-check-failing", "folder": "ag7crwuimehvkb"}, {"uid": "contract-probe-prober-silent", "folder": "ag7crwuimehvkb"},
   {"uid": "contract-probe-prober-blind", "folder": "ag7crwuimehvkb"}, {"uid": "contract-probe-prober-empty", "folder": "ag7crwuimehvkb"},
   {"uid": "contract-probe-prober-refusing", "folder": "ag7crwuimehvkb"}]}'
-# shellcheck disable=SC2086
-provide host-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag $PROBER_RULES
+provide host-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag "${PROBER_RULES[@]}"
 printf 'contactPoints:\n  - uid: contact-only\n' >"$work/rules/contact.yaml"
 saved=$expected
 expected='["unrelated"]'
@@ -206,8 +205,7 @@ run stale
 check "an unprovisioned UID blocks cleanup even with extra rules" has "$work/stale.err" "missing or paused"
 observed=$(q 'len(s["log"])')
 check "a failed comparison did not delete anything" equals "${observed}" 0
-# shellcheck disable=SC2086
-provide host-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag $PROBER_RULES
+provide host-node-disk cli-proxy-api-refresh-failing contract-probe-api-eventloop-lag "${PROBER_RULES[@]}"
 printf 'contactPoints:\n  - uid: contact-only\n' >"$work/rules/contact.yaml"
 run prod
 observed=$(cat "$work/prod.code")
@@ -282,7 +280,7 @@ check "second run: exits 0, deletes nothing" equals "${observed} $(grep -c '^del
 
 # outside: 4. the platform unit moves to the host level (charts/manifest 2.3.0), from production's tree
 # of 2026-12-15 evening. The rules reload first; the dashboards follow at the sidecar's next write.
-PLATFORM_RULES="host-node-disk host-mac-disk host-node-memory host-pod-crashloop host-deployment-unavailable host-scrape-target-down host-certificate-expiring host-snapshot-stale host-export-stale"
+PLATFORM_RULES=(host-node-disk host-mac-disk host-node-memory host-pod-crashloop host-deployment-unavailable host-scrape-target-down host-certificate-expiring host-snapshot-stale host-export-stale)
 prod_evening() { # $1: the folder of the platform's rules, $2: the folder of its dashboards
     python3 -c '
 import json, sys
@@ -300,10 +298,9 @@ s = {"folders": [
  "rules": [{"uid": u, "folder": rules} for u in sys.argv[3].split()]
   + [{"uid": "cli-proxy-api-refresh-failing", "folder": "cp"}, {"uid": "contract-probe-check-failing", "folder": "apsp"}]}
 if "ho" in (rules, boards): s["folders"].append({"uid": "ho", "title": "Host", "parent": None})
-print(json.dumps(s))' "$1" "$2" "$PLATFORM_RULES"
+print(json.dumps(s))' "$1" "$2" "${PLATFORM_RULES[*]}"
 }
-# shellcheck disable=SC2086
-provide $PLATFORM_RULES cli-proxy-api-refresh-failing contract-probe-check-failing
+provide "${PLATFORM_RULES[@]}" cli-proxy-api-refresh-failing contract-probe-check-failing
 observed=$(prod_evening ho pl)
 state "${observed}"
 run host-mid

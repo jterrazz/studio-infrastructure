@@ -19,7 +19,7 @@ function declared(path: string, key: string): unknown {
 }
 
 function upstreams(): string[] {
-    const servers = declared('src/ansible/inventories/group_vars/all/dns.yml', 'dns_upstreams');
+    const servers = declared('ansible/inventories/group_vars/all/dns.yml', 'dns_upstreams');
     if (!Array.isArray(servers) || servers.length === 0) {
         throw new TypeError('group_vars/all/dns.yml declares no dns_upstreams');
     }
@@ -80,7 +80,7 @@ describe('resolvers', () => {
         }).toStrictEqual({
             code: 0,
             nameservers: upstreams(),
-            path: declared('src/ansible/roles/node_k3s/defaults/main.yml', 'node_k3s_resolv_conf'),
+            path: declared('ansible/roles/node_k3s/defaults/main.yml', 'node_k3s_resolv_conf'),
             search: [],
         });
     });

@@ -8,7 +8,7 @@ name: Images
 # the manifest's tag; an unchanged tag publishes nothing.
 # invariant: Deploy calls it before it applies the platform, so a release never names an image
 # the registry does not hold; a manual run publishes ahead of a deploy.
-on:
+"on":
   workflow_call:
   workflow_dispatch:
 
@@ -134,3 +134,14 @@ jobs:
           set -euo pipefail
           docker buildx imagetools create --tag "$IMAGE" "$SCANNED"
           echo "Published \`$IMAGE\` from \`$SCANNED\`." >> "$GITHUB_STEP_SUMMARY"
+
+  warn:
+    needs: [plan, publish]
+    if: >-
+      failure() && !cancelled() && github.ref == 'refs/heads/main' &&
+      github.workflow == 'Images' && github.event_name != 'pull_request'
+    permissions:
+      id-token: write # Fetch only the warning webhook.
+    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@de65021a9ac02ee9fc82d96f1138cac96c76928f
+    with:
+      failed: true

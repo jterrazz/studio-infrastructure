@@ -1,6 +1,6 @@
 name: Check
 
-on:
+"on":
   pull_request:
   workflow_call:
     outputs:
@@ -114,10 +114,10 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install Ansible
-        run: pip install -r src/ansible/generated/requirements.txt
+        run: pip install -r ansible/generated/requirements.txt
 
       - name: Install Ansible collections
-        working-directory: src/ansible
+        working-directory: ansible
         run: ansible-galaxy collection install -r generated/requirements.yml
 
       - run: tools/checks/gates.sh make check-ansible
@@ -133,6 +133,7 @@ jobs:
 
       - run: make ci-tools TOOLS="helm helmfile helm-unittest kubeconform trivy"
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age sqlite3 jq
+      - run: pip install "yamllint==$(yq -er .tools.yamllint.version versions.yaml)"
       - run: tools/checks/gates.sh make check-charts
       - run: tools/checks/gates.sh make check-alerts
       - run: tools/checks/gates.sh make test
@@ -173,8 +174,8 @@ jobs:
       # invariant: the play's k8s modules run here, on the node's python3-kubernetes version.
       - name: Install Ansible, its collections and the node's k8s client library
         run: |
-          pip install -r src/ansible/generated/requirements.txt "kubernetes==$(yq -er .tools.kubernetes.version versions.yaml)"
-          ansible-galaxy collection install -r src/ansible/generated/requirements.yml
+          pip install -r ansible/generated/requirements.txt "kubernetes==$(yq -er .tools.kubernetes.version versions.yaml)"
+          ansible-galaxy collection install -r ansible/generated/requirements.yml
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -205,3 +206,14 @@ jobs:
             and (($platform == "true" and .upgrade.result == "success")
               or ($platform == "false" and .upgrade.result == "skipped"))
           ' <<< "$RESULTS"
+
+  warn:
+    needs: [plan, scripts, docs, specs, ansible, kubernetes, secrets, upgrade, required]
+    if: >-
+      failure() && !cancelled() && github.ref == 'refs/heads/main' &&
+      github.workflow == 'Check' && github.event_name != 'pull_request'
+    permissions:
+      id-token: write # Fetch only the warning webhook.
+    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@de65021a9ac02ee9fc82d96f1138cac96c76928f
+    with:
+      failed: true

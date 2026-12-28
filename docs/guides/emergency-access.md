@@ -23,7 +23,7 @@ repository trusts:
 
 ```bash
 orb -m studio-infrastructure -u root ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
-ssh-keygen -lf src/ansible/inventories/known_hosts
+ssh-keygen -lf ansible/inventories/known_hosts
 ```
 
 | The two fingerprints | Do |
@@ -38,7 +38,7 @@ A new machine has a new SSH key and a new certificate authority. Until everythin
 connects to it knows them, no pipeline can deploy. Use reviewed commits, before any
 pipeline runs again:
 
-1. Update `src/ansible/inventories/known_hosts` here.
+1. Update `ansible/inventories/known_hosts` here.
 2. Update the cluster's certificate authority in the `studio-actions` repository, in
    `actions/connect-cluster/action.yaml`.
 3. **Move the version of studio-actions in every caller**: each application, and this

@@ -34,13 +34,30 @@ trap 'rm -rf "$work"' EXIT
 find "$tree/services" -mindepth 3 -maxdepth 3 -name manifest.yaml | LC_ALL=C sort >"$work/files"
 jq -r --arg tree "$tree" '.[]|$tree+"/services/"+.spec.capability+"/"+.metadata.name+"/manifest.yaml"' <<<"$catalog" | LC_ALL=C sort >"$work/declared"
 diff -u "$work/files" "$work/declared"
-# outside: Ansible requires snake_case role names and group_vars. Helm owns the catalog snapshot directory.
-for dir in src/ansible/roles/*; do
+# invariant: Ansible owns discovery and the prefix of each role's variables.
+git ls-files -z --cached --others --exclude-standard -- ansible >"$work/paths"
+while IFS= read -r -d '' path; do
+    dir=${path%/*}
+    while [[ $dir != ansible ]]; do
+        name=${dir##*/}
+        rule='^[a-z0-9]+(-[a-z0-9]+)*$'
+        if [[ ${dir%/*} == ansible/roles ]]; then
+            rule='^(controller|machine|node|platform)_[a-z][a-z0-9]*(_[a-z0-9]+)*$'
+        elif [[ ${dir%/*} == ansible/inventories ]]; then
+            rule='^(group_vars|host_vars|[a-z0-9]+(-[a-z0-9]+)*)$'
+        fi
+        if [[ ! $name =~ $rule ]]; then
+            echo "Invalid Ansible directory: $dir" >&2
+            exit 1
+        fi
+        dir=${dir%/*}
+    done
+done <"$work/paths"
+for dir in ansible/roles/*; do
     [[ -s "$dir/meta/argument_specs.yml" ]] || {
         echo "$dir has no role argument specification." >&2
         exit 1
     }
-    [[ ${dir##*/} =~ ^(controller|machine|node|platform)_[a-z][a-z0-9_]*$ ]] || exit 1
 done
 count=$(jq length <<<"$catalog")
 echo "Verified $count services."

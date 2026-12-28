@@ -1,8 +1,0 @@
----
-# hazard: callers MUST pass `-c src/ansible/.ansible-lint`: discovery walks up from the CWD and
-# silently falls back to the defaults.
-profile: production
-
-exclude_paths:
-  - .github/
-  - src/kubernetes/

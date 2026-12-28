@@ -26,7 +26,7 @@ In December 2026, most runs took 15 to 20 minutes. The rehearsal, which installs
 
 | You changed | What the merge does |
 | --- | --- |
-| Anything in `src/kubernetes/`, `src/ansible/`, `specs/` or `tools/`, the `Makefile`, `versions.yaml`, or a workflow that ships | deploys |
+| Anything in `src/kubernetes/`, `ansible/`, `specs/` or `tools/`, the `Makefile`, `versions.yaml`, or a workflow that ships | deploys |
 | A page in `docs/`, or a README | runs the tests, about five minutes, then stops |
 | A role of the machine itself | deploys the rest. **You** then run `make deploy` on the cluster's Mac, because it restarts the connection CI arrives by |
 | An application | nothing here. It [ships from its own repository](add-an-application.md#6-ship-it) |
@@ -167,7 +167,7 @@ Its tag, in the manifest, is `<upstream version>-<revision>`. A published tag is
 | **Main** | on a push to `main` | Check, then Deploy if needed |
 | **Deploy** | from Main, or by hand | images, platform, chart, Verify. By hand, it skips the tests |
 | **Watch** | every day at 07:17 UTC, and as Verify | asks the live platform the same questions again |
-| **Warn** | when a run on `main` fails | sends one message |
+| **Warn** | when the calling workflow fails on `main` | sends one message from the outermost run |
 
 Every morning, Watch also compares the machine and the platform with this repository. When all
 is well, it tells the outside monitor. If that sign stops coming, the monitor writes.

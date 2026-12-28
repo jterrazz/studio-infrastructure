@@ -10,8 +10,16 @@ validate() {
         -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' "$@"
 }
 
-# outside: the upgrade test installs the CRD itself, which no schema catalog describes.
-helm template cluster src/kubernetes/charts/cluster | validate -skip CustomResourceDefinition -
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# invariant: these are YAML only once Helm has rendered them.
+validate_chart() {
+    cat >"$work/chart.yaml"
+    yamllint --strict "$work/chart.yaml"
+    sed -n 's/^# Source: //p' "$work/chart.yaml" >>"$work/covered"
+    validate "$work/chart.yaml"
+}
+helm template cluster src/kubernetes/charts/cluster | validate_chart
 
 # invariant: each scenario without context exercises every environment it declares (ADR-042).
 chart=src/kubernetes/charts/manifest
@@ -20,7 +28,7 @@ render() {
     echo "== $* =="
     helm lint --strict "$chart" "$@"
     helm template ci-test "$chart" "$@" |
-        validate -
+        validate_chart
 }
 render -f "$chart/ci/test-values.yaml"
 render -f "$chart/ci/test-values.yaml" --set context.environment=staging
@@ -38,12 +46,24 @@ for application in "$chart"/ci/*-values.yaml; do
     done
 done
 
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
 NODE_NAME=ci-render \
     helmfile --file src/kubernetes/helmfile.yaml.gotmpl template --skip-tests \
     >"$work/rendered.yaml"
-validate -skip CustomResourceDefinition "$work/rendered.yaml"
+validate "$work/rendered.yaml"
+# invariant: run the repository's YAML rules on both local charts, including the
+# branches that only the full platform values exercise. All releases use kubeconform.
+awk '
+    /^---$/ { owned = 0 }
+    /^# Source: (cluster|manifest)\// { owned = 1; print "---" }
+    owned
+' "$work/rendered.yaml" >"$work/local.yaml"
+yamllint --strict "$work/local.yaml"
+sed -n 's/^# Source: //p' "$work/local.yaml" >>"$work/covered"
+git -C src/kubernetes/charts ls-files '*/templates/*.yaml' '*/templates/*.yml' |
+    LC_ALL=C sort >"$work/templates"
+LC_ALL=C sort -u "$work/covered" >"$work/rendered"
+diff -u "$work/templates" "$work/rendered"
+
 yq ea -o=json -I=0 'select(.kind == "ResourceQuota" or .kind == "Deployment" or .kind == "DaemonSet" or .kind == "StatefulSet" or .kind == "Record")' "$work/rendered.yaml" |
     python3 src/kubernetes/charts/tests/budgets.py
 yq ea -o=json -I=0 'select(.kind == "Deployment" or .kind == "DaemonSet" or .kind == "StatefulSet" or .kind == "NetworkPolicy" or .kind == "Record")' "$work/rendered.yaml" |

@@ -56,7 +56,7 @@ def live_keys(api, project, environment, folder):
 def main():
     grammar = names()
     folder = grammar["host"]["secrets"]
-    inventory = read(ROOT / "src/ansible/inventories/group_vars/all/deploy-secrets.yml")
+    inventory = read(ROOT / "ansible/inventories/group_vars/all/deploy-secrets.yml")
     allowed = set(inventory["infisical_host_keys"])
     host, owned = set(), set()
     for entry in inventory["infisical_secrets"]:

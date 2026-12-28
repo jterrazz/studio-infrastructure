@@ -8,7 +8,7 @@ import { onHost } from '../__setup__/shell.ts';
 // outside: the guard's settings, where roles/node_firewall reads them.
 function guardDefaults(): { interface: string; tailnetTcp: number[] } {
     const defaults: unknown = parse(
-        readFileSync(`${REPOSITORY_ROOT}src/ansible/roles/node_firewall/defaults/main.yml`, 'utf8'),
+        readFileSync(`${REPOSITORY_ROOT}ansible/roles/node_firewall/defaults/main.yml`, 'utf8'),
     );
     const read = (key: string): unknown =>
         typeof defaults === 'object' && defaults !== null ? Reflect.get(defaults, key) : undefined;

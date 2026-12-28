@@ -11,19 +11,17 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# shellcheck disable=SC1091
 source "$SCRIPT_DIR/../lib/log.sh"
 
 # hazard: one string, three identities: the OrbStack machine, the inventory host and the
 # Tailscale hostname the private wildcards resolve to.
 VM_NAME="studio-infrastructure"
 VM_DATA_DIR="$HOME/.local/share/studio-infrastructure/volumes"
-INVENTORY="$PROJECT_DIR/src/ansible/inventories/orbstack.yml"
+INVENTORY="$PROJECT_DIR/ansible/inventories/orbstack.yml"
 
-# shellcheck disable=SC1091
 source "$SCRIPT_DIR/../lib/studio-host.sh"
 if [[ -n ${CI_DEPLOY_KEY_FILE:-} ]]; then
-    INVENTORY="$PROJECT_DIR/src/ansible/inventories/tailnet.yml"
+    INVENTORY="$PROJECT_DIR/ansible/inventories/tailnet.yml"
     export ANSIBLE_PRIVATE_KEY_FILE="$CI_DEPLOY_KEY_FILE"
 else
     load_studio_host
@@ -48,8 +46,8 @@ vm_up() {
 }
 
 run_playbook() {
-    # invariant: from src/ansible, whose ansible.cfg has a relative roles_path.
-    cd "$PROJECT_DIR/src/ansible"
+    # invariant: from ansible, whose ansible.cfg has a relative roles_path.
+    cd "$PROJECT_DIR/ansible"
     if [[ -z ${CI_DEPLOY_KEY_FILE:-} ]]; then ansible-galaxy collection install -r requirements.yml; fi
     if [[ "$1" == --check ]]; then
         python3 "$PROJECT_DIR/tools/checks/drift.py" "$INVENTORY"

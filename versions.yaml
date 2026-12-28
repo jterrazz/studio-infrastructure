@@ -30,6 +30,7 @@ tools:
     version: "v1.37.1+k3s1"
     sha256:
       arm64: a1561ca4aef8b99f5588a840d4468ac39c8c1cd92470bbcb9634823fa221741a
+      crd_schema: 41d85b9f6f2757d35b6645086d5bcadf4904a8f0133b00d77e2576b3feb47d56
     installer:
       commit: 356c025475bbefaa09cf0d7e48e8e2adbbde57db
       sha256: ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b
@@ -89,12 +90,16 @@ tools:
     sha256:
       arm64: e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
   actionlint:
-    repository: rhysd/actionlint
-    version: "v1.7.12"
+    # outside: this distribution parses GitHub’s same-repository $/ references.
+    repository: kjanat/actionlint
+    version: "v1.17.1"
     sha256:
-      arm64: 325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6
+      arm64: 81fa498f30f5dfadcc87fff0ff073281703fc56e9b50bc523b415c69aef0cccc
 
   # value: runtime lines shared by Check, Watch and Deploy (ADR-020).
+  documentation:
+    package: "@jterrazz/documentation"
+    version: "1.3.0"
   node:
     version: "24"
   python:
@@ -110,7 +115,7 @@ tools:
     version: "30.1.0"
 
 # outside: Git sources resolve no dependencies. Pin library_inventory_filtering explicitly (ADR-020).
-collections:
+galaxy_collections:
   - repository: ansible-collections/kubernetes.core
     version: "7.0.0"
   - repository: ansible-collections/community.general

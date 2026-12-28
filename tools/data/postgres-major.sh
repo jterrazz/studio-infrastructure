@@ -18,12 +18,10 @@
 # the local socket.
 # KUBECTL and NODE_SH aim it elsewhere (the rehearsal: kubectl with its kubeconfig, and
 # `docker exec k3d-ci-server-0`).
-# shellcheck disable=SC2016 # the \$POSTGRES_USER of these commands is the pod's, expanded there
 set -euo pipefail
 # outside: the Mac still ships Bash 3.2.
 if ((BASH_VERSINFO[0] >= 5)); then shopt -s inherit_errexit; fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck disable=SC1091
 source "$SCRIPT_DIR/../lib/log.sh"
 
 MACHINE="${ORB_MACHINE:-studio-infrastructure}"
@@ -41,13 +39,13 @@ pg="${3:-}"
 shift 3
 writers=("$@")
 k() { "${KUBECTL[@]}" "$@"; }
-in_pg() { k exec -i -n "$ns" "deploy/$pg" -- sh -c "$1"; }
+in_pg=("${KUBECTL[@]}" exec -i -n "$ns" "deploy/$pg" -- sh -c)
 stem="$OUT_DIR/$ns-$pg"
 
 counts() { # every table of every database, `db|schema.table|rows`, sorted
     local db
-    for db in $(in_pg 'psql -X -U "$POSTGRES_USER" -d postgres -Atc "select datname from pg_database where not datistemplate and datname <> '\''postgres'\''"'); do
-        in_pg "psql -X -U \"\$POSTGRES_USER\" -d '$db' -Atc \"select format('select %L || ''|'' || count(*) from %I.%I;', '$db|' || schemaname || '.' || tablename, schemaname, tablename) from pg_tables where schemaname not in ('pg_catalog','information_schema')\" | psql -X -U \"\$POSTGRES_USER\" -d '$db' -At"
+    for db in $("${in_pg[@]}" "psql -X -U \"\$POSTGRES_USER\" -d postgres -Atc \"select datname from pg_database where not datistemplate and datname <> 'postgres'\""); do
+        "${in_pg[@]}" "psql -X -U \"\$POSTGRES_USER\" -d '$db' -Atc \"select format('select %L || ''|'' || count(*) from %I.%I;', '$db|' || schemaname || '.' || tablename, schemaname, tablename) from pg_tables where schemaname not in ('pg_catalog','information_schema')\" | psql -X -U \"\$POSTGRES_USER\" -d '$db' -At"
     done | sort
 }
 stop_writers() {
@@ -66,21 +64,25 @@ wait_stopped() {
     remaining=$(k get pods -n "$ns" -l "$1" -o name)
     [[ -z $remaining ]]
 }
+fk_failure() {
+    error "foreign-key verification failed; nothing was stopped"
+    exit 1
+}
 fk_check() { # every validated foreign key of every database still holds: else the load fails on it
     local db databases out bad=0
     # invariant: the transport returns the status of its only command.
-    # shellcheck disable=SC2310
-    databases=$(in_pg 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -Atc "select datname from pg_database where not datistemplate and datname <> current_database()"') ||
+    databases=$("${in_pg[@]}" "psql -X -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d postgres -Atc \"select datname from pg_database where not datistemplate and datname <> current_database()\"") ||
         {
-            error "cannot list databases"; return 1
+            error "cannot list databases"
+            fk_failure
         }
     [ -n "$databases" ] || {
-        error "no database to check"; return 1
+        error "no database to check"
+        fk_failure
     }
     for db in $databases; do
         # invariant: a failed query rejects this database explicitly.
-        # shellcheck disable=SC2310
-        out=$(in_pg "psql -X -q -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d '$db'" 2>&1 <<'SQL'
+        out=$("${in_pg[@]}" "psql -X -q -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d '$db'" 2>&1 <<'SQL'
 begin read only;
 do $$
 declare r record; cond text; nulls text; n bigint;
@@ -99,16 +101,17 @@ end $$;
 rollback;
 SQL
         ) || {
-            error "$db: the foreign-key check failed: $out"; return 1
+            error "$db: the foreign-key check failed: $out"
+            fk_failure
         }
         if grep -q 'violation' <<<"$out"; then
             grep 'violation' <<<"$out" | sed "s/^NOTICE: */  $db: /" >&2
             bad=1
         fi
     done
-    return "$bad"
+    if ((bad)); then fk_failure; fi
 }
-major() { in_pg 'postgres --version' | awk '{print $3}' | cut -d. -f1; }
+major() { "${in_pg[@]}" 'postgres --version' | awk '{print $3}' | cut -d. -f1; }
 data_dir() { # the node path of the volume PGDATA lives on, and PGDATA's name inside it
     local claim pv
     claim=$(k get deploy -n "$ns" "$pg" -o json | jq -r '.spec.template.spec.volumes[] | select(.persistentVolumeClaim) | .persistentVolumeClaim.claimName' | head -1)
@@ -132,15 +135,12 @@ case "$action" in
         # hazard: a row the server holds against a validated foreign key (rows written with triggers
         # off) dumps fine and fails the load's ADD CONSTRAINT: refused here, before anything stops
         # invariant: fk_check reports failures before the first scale operation.
-        # shellcheck disable=SC2310
-        fk_check || {
-            error "foreign-key verification failed; nothing was stopped"; exit 1
-        }
+        fk_check
         success "every foreign key holds"
         stop_writers
         success "writers stopped: ${writers[*]}"
         ts=$(date -u +%Y%m%dT%H%M%SZ)
-        in_pg 'exec pg_dumpall -U "$POSTGRES_USER" --quote-all-identifiers' >"$stem.sql"
+        "${in_pg[@]}" "exec pg_dumpall -U \"\$POSTGRES_USER\" --quote-all-identifiers" >"$stem.sql"
         chmod 600 "$stem.sql"
         tail -5 "$stem.sql" | grep 'PostgreSQL database cluster dump complete' >/dev/null || {
             error "the dump is truncated: $stem.sql"; exit 1
@@ -169,9 +169,9 @@ case "$action" in
         success "writers stopped: ${writers[*]}"
         # hazard: the deploy started the writers on an empty server: what they created goes before the load
         for db in $(grep -E '^CREATE DATABASE ' "$stem.sql" | awk '{print $3}' | tr -d '"'); do
-            in_pg "psql -X -q -U \"\$POSTGRES_USER\" -d template1 -c 'DROP DATABASE IF EXISTS \"$db\" WITH (FORCE)'"
+            "${in_pg[@]}" "psql -X -q -U \"\$POSTGRES_USER\" -d template1 -c 'DROP DATABASE IF EXISTS \"$db\" WITH (FORCE)'"
         done
-        in_pg 'psql -X -q -U "$POSTGRES_USER" -d template1' <"$stem.sql" >"$stem.load.log" 2>&1
+        "${in_pg[@]}" "psql -X -q -U \"\$POSTGRES_USER\" -d template1" <"$stem.sql" >"$stem.load.log" 2>&1
         grep 'ERROR' "$stem.load.log" | grep -v -E 'role "[^"]+" already exists|database "[^"]+" already exists|cannot drop the currently open database' >"$stem.errors" || true
         [ ! -s "$stem.errors" ] || {
             error "the load reported errors ($stem.errors); writers left stopped"; exit 1

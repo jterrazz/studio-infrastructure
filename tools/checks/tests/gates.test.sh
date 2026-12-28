@@ -8,8 +8,11 @@ if ./gates.sh true; then exit 1; fi
 rc=0
 ./gates.sh bash -c 'echo proof; exit 9' || rc=$?
 test "$rc" = 9
-# shellcheck disable=SC2016
-printf '#!/bin/bash\ncat >"$1"\nexit 8\n' >"$work/tee"
+cat >"$work/tee" <<'SHIM'
+#!/bin/bash
+cat >"$1"
+exit 8
+SHIM
 chmod +x "$work/tee"
 rc=0
 PATH="$work:$PATH" ./gates.sh echo proof || rc=$?

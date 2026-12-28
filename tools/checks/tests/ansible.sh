@@ -3,7 +3,7 @@
 set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cd src/ansible
+cd ansible
 echo "studio-infrastructure ansible_connection=local" >"$work/inventory"
 cat >"$work/play.yml" <<'EOF'
 - hosts: all
@@ -13,7 +13,7 @@ cat >"$work/play.yml" <<'EOF'
         msg: fixture-canary
       changed_when: false
 EOF
-PYTHONPATH=../../tools/checks python3 -B - "$work" <<'PY'
+PYTHONPATH=../tools/checks python3 -B - "$work" <<'PY'
 from drift import check
 from pathlib import Path
 import sys

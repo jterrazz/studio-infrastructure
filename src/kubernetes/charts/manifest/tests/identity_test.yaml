@@ -112,9 +112,54 @@ tests:
     asserts:
       - isKind: { of: Record }
       - equal: { path: spec.namespace, value: workspace-ci-unit }
-      - matchSnapshot: { path: spec.exposes }
-      - matchSnapshot: { path: spec.volumePaths }
-      - matchSnapshot: { path: spec.selector }
+      - equal:
+          path: spec.exposes
+          value:
+            - address: ci-api.workspace-ci-unit.svc.cluster.local:3000
+              host: ci-api.internal.jterrazz.com
+              internal: http://ci-api.workspace-ci-unit.svc.cluster.local:3000/
+              kind: http
+              name: api
+              port: 3000
+              selector:
+                app.kubernetes.io/name: ci-api
+                studio.jterrazz.com/unit: ci-unit
+              to:
+                - tailnet
+              url: https://ci-api.internal.jterrazz.com/
+            - address: ci-api.workspace-ci-unit.svc.cluster.local:3000
+              host: ci-ingest.jterrazz.com
+              internal: http://ci-api.workspace-ci-unit.svc.cluster.local:3000/track
+              kind: http
+              name: ingest
+              port: 3000
+              selector:
+                app.kubernetes.io/name: ci-api
+                studio.jterrazz.com/unit: ci-unit
+              to:
+                - internet
+              url: https://ci-ingest.jterrazz.com/api/track
+            - address: ci-objects.workspace-ci-unit.svc.cluster.local:9000
+              kind: tcp
+              name: objects
+              port: 9000
+              selector:
+                app.kubernetes.io/name: ci-objects
+                studio.jterrazz.com/unit: ci-unit
+              to:
+                - ci-scraper
+                - applications
+      - equal:
+          path: spec.volumePaths
+          value:
+            - /srv/studio/volumes/ci-unit/backups
+            - /srv/studio/volumes/services/registry/zot/data
+            - /srv/studio/volumes/ci-unit/objects
+            - /srv/studio/volumes/ci-unit/postgres
+      - equal:
+          path: spec.selector
+          value:
+            studio.jterrazz.com/unit: ci-unit
 
   - it: reads no catalog to render one, so a new unit never needs itself
     template: templates/records.yaml
@@ -137,8 +182,26 @@ tests:
     release: { namespace: kube-system }
     asserts:
       - equal: { path: spec.namespace, value: kube-system }
-      - matchSnapshot: { path: spec.exposes }
-      - matchSnapshot: { path: spec.selector }
+      - equal:
+          path: spec.exposes
+          value:
+            - certificate: '*.internal.jterrazz.com'
+              kind: http
+              name: internal
+              to:
+                - tailnet
+            - address: ci-door.kube-system.svc.cluster.local:8090
+              kind: tcp
+              name: tunnel
+              port: 8090
+              selector:
+                app.kubernetes.io/name: ci-door
+              to:
+                - ci-tunnel
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: ci-door
 
   - it: makes an entry that carries `capability` a name others consume
     template: templates/records.yaml

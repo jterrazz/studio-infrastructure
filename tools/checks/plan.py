@@ -16,10 +16,10 @@ def platform(base):
     if diff.returncode:
         return True
     for path in diff.stdout.split(b"\0"):
-        if re.fullmatch(rb"(src|specs)/([\w.-]+/)*README\.md", path):
+        if re.fullmatch(rb"(ansible|src|specs)/([\w.-]+/)*README\.md", path):
             continue
         if re.match(
-            rb"^(Makefile$|tools/|versions\.yaml$|src/ansible/|src/kubernetes/|specs/|\.github/actions/|\.github/workflows/(check|deploy|main|images|watch)\.yaml$)",
+            rb"^(Makefile$|tools/|versions\.yaml$|ansible/|src/kubernetes/|specs/|\.github/actions/|\.github/workflows/(check|deploy|main|images|watch)\.yaml$)",
             path,
         ):
             return True
