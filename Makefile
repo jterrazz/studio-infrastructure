@@ -74,7 +74,7 @@ test: ## Test in isolation or from VANTAGE=auto|internet|tailnet|node
 ifeq ($(VANTAGE),isolated)
 	src/kubernetes/services/ai/cli-proxy-api/tests/management.sh
 	python3 src/kubernetes/services/ai/agentgateway/tests/authorization.py
-	src/ansible/roles/node_backup/tests/export-roundtrip.test.sh
+	ansible/roles/node_backup/tests/export-roundtrip.test.sh
 	tools/data/tests/postgres-major.test.sh
 	python3 src/kubernetes/services/telemetry/grafana/tests/engine.py
 else
@@ -115,26 +115,28 @@ check-versions:
 # outside: the round trip needs Docker and runs under make test.
 check-scripts:
 	tools/checks/shell.sh
-	ruff check tools src specs/specs/node
-	ruff format --check tools src specs/specs/node
+	ruff check tools src ansible specs/specs/node
+	ruff format --check tools src ansible specs/specs/node
 	hadolint $$(git ls-files '*/Dockerfile')
-	@set -e; for proof in $$(find tools src/ansible -name '*.test.sh' ! -name export-roundtrip.test.sh ! -name postgres-major.test.sh | sort); do "$$proof"; done
+	@set -e; for proof in $$(find tools ansible -name '*.test.sh' ! -name export-roundtrip.test.sh ! -name postgres-major.test.sh | sort); do "$$proof"; done
 
 check-yaml:
-	yamllint --strict $$(git ls-files '*.yaml' '*.yml')
+	tools/checks/yaml.sh
 
 check-ansible:
 	tools/checks/tests/ansible.sh
-	ansible-lint --strict -c src/ansible/.ansible-lint src/ansible/
-	cd src/ansible && ansible-playbook -i localhost, roles/controller_secrets/tests/registry.yml
-	cd src/ansible && python3 roles/controller_dns/tests/check.py
-	cd src/ansible && ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
-	cd src/ansible && ansible-playbook playbooks/platform.yml -i inventories/tailnet.yml --syntax-check
+	ansible-lint --strict -c ansible/.ansible-lint ansible/
+	cd ansible && ansible-playbook -i localhost, roles/controller_secrets/tests/registry.yml
+	cd ansible && python3 roles/controller_dns/tests/check.py
+	cd ansible && ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
+	cd ansible && ansible-playbook playbooks/platform.yml -i inventories/tailnet.yml --syntax-check
 
 check-charts: check-generated check-names check-chart
 	helm lint --strict src/kubernetes/charts/cluster
 	helm unittest --strict src/kubernetes/charts/manifest src/kubernetes/charts/cluster
-	@if test -d src/kubernetes/charts/cluster/tests/__snapshot__; then rmdir src/kubernetes/charts/cluster/tests/__snapshot__; fi
+	@set -e; for dir in src/kubernetes/charts/*/tests/__snapshot__; do \
+	    if test -d "$$dir"; then rmdir "$$dir"; fi; \
+	done
 	@set -e; for proof in $$(find src/kubernetes -name '*.test.sh' | sort); do "$$proof"; done
 
 check-workflows:
@@ -143,14 +145,14 @@ check-workflows:
 
 # hazard: the history holds rotated credentials (ADR-020).
 check-secrets:
-	gitleaks detect --source . --no-git --no-banner --redact
+	tools/checks/secrets.sh
 
 # value: pinned, since `@latest` turns a green tree red the day a release adds rules.
 # hazard: `--package` plus the bin name: npm infers `typescript` from the short form, which
 # collides with a dependency (ADR-020).
 check-docs:
 	typescript=$$(jq -er '.devDependencies["@jterrazz/typescript"]' specs/package.json) && \
-	documentation=$$(jq -er '.devDependencies["@jterrazz/documentation"]' specs/package.json) && \
+	documentation=$$(yq -er '.tools.documentation.version' versions.yaml) && \
 		npx --yes --package="@jterrazz/typescript@$$typescript" --package="@jterrazz/documentation@$$documentation" -- typescript check
 
 check-specs: specs/node_modules/.install

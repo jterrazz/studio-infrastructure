@@ -1,7 +1,7 @@
 name: Deploy
 
 # invariant: main runs the checks before invoking this workflow. The manual path redeploys main.
-on:
+"on":
   workflow_dispatch:
   workflow_call:
     secrets:
@@ -25,7 +25,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # OIDC for the job’s infrastructure connection
-    uses: ./.github/workflows/images.yaml # zizmor: ignore[self-repository] -- retain the local workflow path understood by actionlint
+    uses: $/.github/workflows/images.yaml
 
   deploy:
     permissions:
@@ -46,7 +46,7 @@ jobs:
         with:
           registry-login: "false"
 
-      - uses: ./.github/actions/ansible # zizmor: ignore[self-repository] -- retain the local action path understood by actionlint
+      - uses: $/.github/actions/ansible
         with:
           key: ${{ secrets.CI_DEPLOY_SSH_PRIVATE }}
 
@@ -65,8 +65,8 @@ jobs:
       - name: Host contract
         run: |
           set -euo pipefail
-          node=$(awk '/ansible_host:/ {print $2; exit}' src/ansible/inventories/tailnet.yml)
-          export HOST_SHELL="ssh -i $CI_DEPLOY_KEY_FILE -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$GITHUB_WORKSPACE/src/ansible/inventories/known_hosts -o IdentitiesOnly=yes -o LogLevel=ERROR -o ControlMaster=auto -o ControlPath=$RUNNER_TEMP/ssh-%C -o ControlPersist=120 root@$node"
+          node=$(awk '/ansible_host:/ {print $2; exit}' ansible/inventories/tailnet.yml)
+          export HOST_SHELL="ssh -i $CI_DEPLOY_KEY_FILE -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$GITHUB_WORKSPACE/ansible/inventories/known_hosts -o IdentitiesOnly=yes -o LogLevel=ERROR -o ControlMaster=auto -o ControlPath=$RUNNER_TEMP/ssh-%C -o ControlPersist=120 root@$node"
           make test VANTAGE=node
 
       - name: Remove the SSH deploy key
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # invariant: this job pushes a verified manifest tag and uploads no workspace artifact.
         with:
-          persist-credentials: true # zizmor: ignore[artipacked]
+          persist-credentials: true
 
       - uses: jterrazz/studio-actions/actions/connect-infra@8fbf72330325f7355b9fe0bf18c8894b1d4e6e48
       - run: make ci-tools TOOLS="helm"
@@ -99,4 +99,15 @@ jobs:
     permissions:
       contents: read
       id-token: write # OIDC for the job’s infrastructure connection
-    uses: ./.github/workflows/watch.yaml # zizmor: ignore[self-repository] -- retain the local workflow path understood by actionlint
+    uses: $/.github/workflows/watch.yaml
+
+  warn:
+    needs: [images, deploy, publish, verify]
+    if: >-
+      failure() && !cancelled() && github.ref == 'refs/heads/main' &&
+      github.workflow == 'Deploy' && github.event_name != 'pull_request'
+    permissions:
+      id-token: write # Fetch only the warning webhook.
+    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@de65021a9ac02ee9fc82d96f1138cac96c76928f
+    with:
+      failed: true

@@ -11,7 +11,7 @@ cd "$work"
 tools/checks/toolchain.sh generate
 tools/checks/toolchain.sh --check
 
-for file in src/ansible/generated/requirements.{txt,yml}; do
+for file in ansible/generated/requirements.{txt,yml}; do
     echo '# drift' >>"$file"
     if tools/checks/toolchain.sh --check >/dev/null; then
         echo "Accepted drift in $file" >&2
@@ -26,5 +26,5 @@ if tools/checks/toolchain.sh --check >/dev/null; then
     exit 1
 fi
 tools/checks/toolchain.sh generate
-grep -qx 'ansible-core==0.0.0' src/ansible/generated/requirements.txt
+grep -qx 'ansible-core==0.0.0' ansible/generated/requirements.txt
 tools/checks/toolchain.sh --check

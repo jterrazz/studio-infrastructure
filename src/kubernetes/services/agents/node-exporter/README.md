@@ -41,7 +41,7 @@ the exporter publishes it. That avoids running one more service for a few number
 - **Two disks are easy to confuse.** `/` is the virtual machine's. `/mnt/mac` is the Mac's, the real limit
   behind every volume.
 - **The machine's address comes from OrbStack.** If that changes, check that it is still being read
-  ([what this position costs](../../../../ansible/README.md#what-this-position-costs)).
+  ([what this position costs](../../../../../ansible/README.md#what-this-position-costs)).
 - **It refuses an option given twice.** The chart already sets the disk filters: do not repeat them.
 
 ## Alerts

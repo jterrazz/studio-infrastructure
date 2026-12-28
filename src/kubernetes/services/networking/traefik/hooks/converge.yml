@@ -11,7 +11,7 @@
       - -f
       - "{{ kubernetes_dir }}/services/networking/traefik/{{ traefik_manifest.runtime.bundled.config }}"
   vars:
-    traefik_manifest: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../kubernetes/services/networking/traefik/manifest.yaml') | from_yaml }}"
+    traefik_manifest: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../src/kubernetes/services/networking/traefik/manifest.yaml') | from_yaml }}"
   register: traefik_config_apply
   changed_when: "'created' in traefik_config_apply.stdout or 'configured' in traefik_config_apply.stdout"
 

@@ -29,7 +29,7 @@ git worktree add --detach "$work/base" "$revision"
 version=$(yq -er '.tools.k3s.version' versions.yaml)
 k3d cluster create "$name" --image "rancher/k3s:${version//+/-}" \
     --api-port 127.0.0.1:0 --kubeconfig-update-default=false --kubeconfig-switch-context=false \
-    --volume "$PWD/src/ansible/roles/node_k3s/files/10-studio.conf:/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-studio.conf:ro@server:0" \
+    --volume "$PWD/ansible/roles/node_k3s/files/10-studio.conf:/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-studio.conf:ro@server:0" \
     --k3s-arg "--kube-apiserver-arg=anonymous-auth=false@server:0" \
     --k3s-arg "--kube-apiserver-arg=enable-admission-plugins=NodeRestriction,DenyServiceExternalIPs@server:0" \
     --k3s-arg "--disable=local-storage@server:0" --wait
@@ -48,7 +48,7 @@ kubectl config view --minify --flatten --raw -o jsonpath='{.clusters[0].cluster.
     openssl base64 -d -A >"$work/cluster-ca.pem"
 status=$(curl -sS --cacert "$work/cluster-ca.pem" -o /dev/null -w '%{http_code}' "https://$endpoint/api")
 [[ $status == 401 ]]
-sed "s/k3d-ci-server-0/k3d-$name-server-0/" src/ansible/inventories/k3d.yml >"$work/inventory"
+sed "s/k3d-ci-server-0/k3d-$name-server-0/" ansible/inventories/k3d.yml >"$work/inventory"
 cat >"$work/variables.yml" <<YAML
 kubeconfig: $KUBECONFIG
 platform_helm_wait: false
@@ -69,7 +69,12 @@ controller_secrets_infisical_client_secret: ci-dummy
 YAML
 deploy() (
     set -e
-    cd "$1/src/ansible"
+    # outside: upgrades from a revision before the move use its own Ansible root.
+    if [[ $1 == "$work/base" && ! -d $1/ansible ]]; then
+        cd "$1/src/ansible"
+    else
+        cd "$1/ansible"
+    fi
     shift
     cp "$work/inventory" inventories/rehearsal.yml
     trap 'rm -f inventories/rehearsal.yml' EXIT
@@ -155,7 +160,7 @@ while IFS=$'\t' read -r _ uid path; do
     test "$marker" = "$uid"
 done <"$inventory"
 safe_deploy . --skip-tags cluster,cloudflare,helm,releases --check
-(cd src/ansible && ansible-playbook -i localhost, playbooks/issuer.yml -e "output=$work")
+(cd ansible && ansible-playbook -i localhost, playbooks/issuer.yml -e "output=$work")
 (cd specs && STUDIO_REHEARSAL=k3d npx vitest --run --no-file-parallelism specs/policy specs/admission)
 tools/checks/isolation.sh "$name"
 tools/checks/cold-start.sh "$name"

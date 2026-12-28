@@ -126,8 +126,8 @@ Keep it to one line. History goes in a decision, cited as `(ADR-NNN)`.
 ### The node
 
 - **CI never applies a machine role.** After the merge, run `make deploy` on the cluster's Mac
-  ([why](../../src/ansible/README.md#two-playbooks-two-owners)).
-- **Settings** are in `src/ansible/inventories/group_vars/all/`. A role's defaults hold what nobody
+  ([why](../../ansible/README.md#two-playbooks-two-owners)).
+- **Settings** are in `ansible/inventories/group_vars/all/`. A role's defaults hold what nobody
   should touch.
 - **A comment in a file sent to the machine is part of that file.** Editing one in a k3s template
   restarts k3s.

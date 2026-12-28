@@ -9,7 +9,7 @@
 
 - name: Install the CI snapshot validator
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../kubernetes/host/hooks/receive.py"
+    src: "{{ playbook_dir }}/../../src/kubernetes/host/hooks/receive.py"
     dest: /usr/local/bin/studio-ci-metrics
     owner: root
     mode: "0755"

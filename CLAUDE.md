@@ -13,7 +13,7 @@ to change; [docs/README.md](docs/README.md) holds what crosses them.
 | add or change a tool | [Services](src/kubernetes/services/README.md), then the tool's README |
 | name something | [One name finds everything](src/kubernetes/README.md#one-name-finds-everything) |
 | give a right, or name an application here | [Policy](src/kubernetes/policy/README.md) |
-| change the machine or a role | [The machine](src/ansible/README.md) |
+| change the machine or a role | [The machine](ansible/README.md) |
 | put an application on the platform | [Add an application](docs/guides/add-an-application.md) |
 | add a check, a rule or a dashboard | [Add an alert](docs/guides/add-an-alert.md), the `studio-grafana` skill |
 | touch a secret, or a vendor's console | [Security](docs/concepts/security.md#secrets), [Outside the repository](docs/reference/outside.md) |

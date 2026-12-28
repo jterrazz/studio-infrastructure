@@ -21,11 +21,11 @@ run one part, name it:
 | `check-versions` | the tools in use match `versions.yaml` |
 | `check-alerts` | each metric rule stays quiet, fires and clears on invented data, and every alert says what to do |
 | `check-scripts` | the scripts pass ShellCheck and their own tests |
-| `check-yaml` | YAML style and structure |
+| `check-yaml` | every plain YAML file, including static chart templates |
 | `check-ansible` | lint, syntax, and some roles run on invented input |
-| `check-charts` | generated files are fresh, names follow the rules, every release renders |
+| `check-charts` | generated files are fresh, the rendered chart examples pass yamllint and every release has a schema |
 | `check-workflows` | the workflows are valid and safe |
-| `check-secrets` | no credential in the files |
+| `check-secrets` | no credential in the working copy of tracked files or new files visible to Git |
 | `check-docs` | the layout, prose and links of these pages |
 | `check-specs` | the live tests compile |
 
@@ -33,6 +33,10 @@ run one part, name it:
 `make test` does the same for the Grafana plugin. Both verify downloads before caching them
 and recheck cached files before use. If a cached file fails, remove the file named in the error
 and rerun the check.
+
+The Kubernetes version in `versions.yaml` selects the API server schema for
+`CustomResourceDefinition`. Update the SHA-256 of its v3 `apiextensions.k8s.io` document
+with each Kubernetes upgrade, then run `make generate`.
 
 **Did you add a branch to the chart?** Add an example that reaches it, in
 `src/kubernetes/charts/manifest/ci/`. The chart renders nothing by default, so no test can notice

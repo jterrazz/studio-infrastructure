@@ -15,7 +15,7 @@ runs:
         python-version: ${{ env.PYTHON_VERSION }}
 
     - name: Install Ansible + collections
-      working-directory: src/ansible
+      working-directory: ansible
       shell: bash
       run: |
         pip install -r generated/requirements.txt

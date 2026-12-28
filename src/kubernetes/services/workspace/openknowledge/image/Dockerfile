@@ -7,10 +7,13 @@ FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577
 
 # value: git for the clone and sync; gh, the credential source (GH_TOKEN from the environment);
 # ca-certificates for both; tini, the init. Nothing else: no compiler, no editor, no curl.
-# outside: Debian replaces security revisions in its live package indexes.
-# hadolint ignore=DL3008
+# invariant: refresh the four arm64 versions together from the signed Trixie indexes before a new image revision.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git gh ca-certificates tini \
+ && apt-get install -y --no-install-recommends \
+        git=1:2.47.3-0+deb13u1 \
+        gh=2.46.0-3 \
+        ca-certificates=20250419+deb13u1 \
+        tini=0.19.0-3+b8 \
  && rm -rf /var/lib/apt/lists/*
 
 # hazard: pin the version; an unpinned install reuses a cached layer and silently stays old.

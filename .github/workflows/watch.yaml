@@ -3,7 +3,7 @@ name: Watch
 # invariant: the platform contract against the live cluster from two vantages (ADR-022); the
 # daily run catches what no deploy triggers, beside the Grafana alerts (ADR-025), and Deploy calls
 # the same jobs as its Verify.
-on:
+"on":
   schedule:
     # value: daily, off the hour, when GitHub's scheduler queues every :00 job.
     - cron: "17 7 * * *"
@@ -126,7 +126,7 @@ jobs:
         with:
           registry-login: "false"
 
-      - uses: ./.github/actions/ansible # zizmor: ignore[self-repository] -- retain the local action path understood by actionlint
+      - uses: $/.github/actions/ansible
         with:
           key: ${{ secrets.CI_DEPLOY_SSH_PRIVATE }}
 
@@ -159,3 +159,14 @@ jobs:
           [[ "$URL" == https://* ]] || exit 1
           status=$(curl --silent --max-time 10 --retry 2 --output /dev/null --write-out '%{http_code}' "$URL")
           [[ "$status" == 2?? ]]
+
+  warn:
+    needs: [smoke-tailnet, smoke-internet, drift, heartbeat]
+    if: >-
+      failure() && !cancelled() && github.ref == 'refs/heads/main' &&
+      github.workflow == 'Watch' && github.event_name != 'pull_request'
+    permissions:
+      id-token: write # Fetch only the warning webhook.
+    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@de65021a9ac02ee9fc82d96f1138cac96c76928f
+    with:
+      failed: true

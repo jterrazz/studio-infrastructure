@@ -16,7 +16,7 @@ requirements() {
     } >"$out/requirements.txt"
     {
         echo "$header"
-        yq -e '{"collections": [.collections[] | {"name": ("https://github.com/" + .repository + ".git"), "type": "git", "version": .version}]}' versions.yaml
+        yq -e '{"collections": [.galaxy_collections[] | {"name": ("https://github.com/" + .repository + ".git"), "type": "git", "version": .version}]}' versions.yaml
     } >"$out/requirements.yml"
 }
 
@@ -74,11 +74,11 @@ install_tool() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 case "${1:-}" in
-    generate) requirements src/ansible/generated ;;
+    generate) requirements ansible/generated ;;
     --check)
-        yq -e '[(.tools[], .collections[]) | select(.version == null or .version == "")] | length == 0' versions.yaml >/dev/null
+        yq -e '[(.tools[], .galaxy_collections[]) | select(.version == null or .version == "")] | length == 0' versions.yaml >/dev/null
         requirements "$work"
-        diff -ru "$work" src/ansible/generated
+        diff -ru "$work" ansible/generated
         ;;
     runtimes)
         node=$(pin node)

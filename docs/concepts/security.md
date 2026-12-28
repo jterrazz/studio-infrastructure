@@ -77,7 +77,7 @@ through the operator:
 - **The deploy** reads a few before it changes anything, because some must exist before
   the operator does. It stops on a missing key
   ([ADR-015](../decisions/015-deploy-secrets-are-fetched-once-by-ansible.md)). The list is
-  [`deploy-secrets.yml`](../../src/ansible/inventories/group_vars/all/deploy-secrets.yml).
+  [`deploy-secrets.yml`](../../ansible/inventories/group_vars/all/deploy-secrets.yml).
 - **CI jobs** prove which repository they are, then read the registry accounts from
   `studio-ci`. It is a separate project because its reader comes from outside.
 

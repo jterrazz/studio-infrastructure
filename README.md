@@ -101,7 +101,7 @@ the ten Kubernetes objects it becomes, on your own computer.
 
 ## What is in this repository
 
-- **[The machine](src/ansible/README.md)**, `src/ansible/`: from a bare Mac to a running cluster.
+- **[The machine](ansible/README.md)**, `ansible/`: from a bare Mac to a running cluster.
 - **[What runs on it](src/kubernetes/README.md)**, `src/kubernetes/`:
   - [the engine](src/kubernetes/charts/manifest/README.md) that turns one file into all the rest;
   - [the policy](src/kubernetes/policy/README.md), who may do what;

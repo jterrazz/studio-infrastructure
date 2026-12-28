@@ -22,13 +22,16 @@ inventory=$(mktemp)
 trap 'rm -f "$inventory"' EXIT
 find "$SERVICES" -mindepth 3 -maxdepth 3 -name manifest.yaml | LC_ALL=C sort >"$inventory"
 render() {
-    local manifest capability namespace pattern
+    local manifest capability namespace pattern name
     pattern=$(yq -er '.service.namespace' "$CHART/files/names.yaml")
     while IFS= read -r manifest; do
         capability="$(basename "$(dirname "$(dirname "$manifest")")")"
         namespace="$(yq -r '.runtime.bundled.namespace // ""' "$manifest")"
-        # shellcheck disable=SC2059
-        [ -n "$namespace" ] || namespace=$(printf "$pattern" "$capability" "$(basename "$(dirname "$manifest")")")
+        if [[ -z $namespace ]]; then
+            name=$(basename "$(dirname "$manifest")")
+            namespace=${pattern/\%s/$capability}
+            namespace=${namespace/\%s/$name}
+        fi
         helm template catalog "$CHART" -f "$manifest" --namespace "$namespace" \
             --set "context.capability=$capability" --set context.emit=catalog
     done <"$inventory" |
@@ -81,7 +84,6 @@ targets=$(printf '%s\n' "$fresh" | yq -o=json '.' | jq -e \
    [$overrides[] | select((.mcp.host // .openapi.host) | strings | startswith("https://"))] |
    if ([$overrides[].name] - map(.name) | length) != 0 then error("gateway policy without a target") else . end end |
    if length == 0 or (map(.name) | unique | length) != length then error("empty or duplicate gateway target") else . end end')
-# shellcheck disable=SC2016
 generated=$(TARGETS="$targets" yq '(.mcp.endpoints[] | select(.path == "/studio/mcp")).targets = (strenv(TARGETS) | from_json)' "$policy")
 # invariant: deployment records and MCP targets use the full render. The package carries
 # only the selectors, ports, clients, environment and paths used to resolve connections.

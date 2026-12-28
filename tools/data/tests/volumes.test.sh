@@ -43,11 +43,10 @@ esac
 SHIM
 chmod +x "$tmp/orb"
 export HOME="$tmp" PATH="$tmp:$PATH"
-init() { python3 "$tmp/tools/data/volumes.py"; }
+init=(python3 "$tmp/tools/data/volumes.py")
 reject() {
     # invariant: this fixture asserts a refusal via the exit status.
-    # shellcheck disable=SC2310
-    if init >"$tmp/error" 2>&1; then
+    if "${init[@]}" >"$tmp/error" 2>&1; then
         echo "Unexpected success: $1"; exit 1
     fi
     grep -Fq "$1" "$tmp/error" || {
@@ -60,12 +59,12 @@ ENVIRONMENT=other reject 'Unknown environment'
 NS='{"metadata":{"name":"sample-staging"}}' reject 'No such file'
 PV='{"spec":{"hostPath":{"path":"/srv/studio/volumes/applications/sample/staging/db"}}}' reject 'No such file'
 test ! -e "$root"
-init
+"${init[@]}"
 test -d "$root/staging/uploads/raw"
 test ! -e "$root/prod"
 echo retained >"$root/staging/db/file"
 chmod 750 "$root/staging/db"
-init
+"${init[@]}"
 observed=$(cat "$root/staging/db/file")
 test "${observed}" = retained
 python3 -c 'import os,sys; assert [os.stat(p).st_mode & 0o777 for p in sys.argv[1:]] == [0o750,0o700]' "$root/staging/"{db,uploads/raw}
@@ -77,7 +76,7 @@ ln -s "$tmp" "$root/prod"
 ENVIRONMENT=prod reject 'Stop and inspect'
 test -d "$tmp/db"
 rm "$root/prod"
-ENVIRONMENT=prod init
+ENVIRONMENT=prod "${init[@]}"
 test -d "$root/prod/db"
 test ! -e "$root/prod/uploads"
 yq -i '.storage.db.path = "../escape"' "$MANIFEST"
