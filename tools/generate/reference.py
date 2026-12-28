@@ -41,20 +41,41 @@ def code(value):
     return f"`{value}`"
 
 
+def manifests(paths):
+    """Use a batch only if every file gave one document in order, without warnings."""
+    try:
+        # hazard: yq warns about merge keys once per process. Read those files separately.
+        files = [path for path in paths if b"<<" not in path.read_bytes()]
+        if not files:
+            return {}
+        result = subprocess.run(
+            ["yq", "-N", "-o=json", "-I=0", "[fileIndex, .]", *files],
+            capture_output=True,
+            check=True,
+        )
+        rows = [json.loads(line) for line in result.stdout.splitlines()]
+        indexes = [index for index, _ in rows]
+        if not result.stderr and indexes == list(range(len(files))):
+            return {files[index]: value for index, value in rows}
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        # invariant: read in order again so the first bad file gives its own diagnostic.
+        pass
+    return {}
+
+
 def units():
     """Every unit of this tree: the host first, then the services by capability and name."""
-    found = [
+    host = KUBERNETES / "host/manifest.yaml"
+    paths = [host, *sorted(KUBERNETES.glob("services/*/*/manifest.yaml"))]
+    shared = manifests(paths)
+    return [
         {
-            "capability": None,
-            "dir": KUBERNETES / "host",
-            **read(KUBERNETES / "host/manifest.yaml"),
+            "capability": None if path == host else path.parents[1].name,
+            "dir": path.parent,
+            **(shared[path] if path in shared else read(path)),
         }
+        for path in paths
     ]
-    for path in sorted(KUBERNETES.glob("services/*/*/manifest.yaml")):
-        found.append(
-            {"capability": path.parents[1].name, "dir": path.parent, **read(path)}
-        )
-    return found
 
 
 def fill(pattern, arguments):
