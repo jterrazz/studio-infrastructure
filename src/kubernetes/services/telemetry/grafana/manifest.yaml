@@ -14,7 +14,7 @@ runtime:
     repository: https://grafana-community.github.io/helm-charts
     name: grafana
     # hazard: grafana.db migrates on first boot, irreversibly; rollback is a data restore.
-    version: 15.1.0
+    version: 15.7.1
     values: upstream/values.yaml.gotmpl
     # invariant: the admin login and the contact point share the Secret the operator owns.
     secretTemplates:

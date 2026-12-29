@@ -37,7 +37,7 @@ server:
   extraContainers:
     - name: vmauth
       # value: the store's own release, v1.153.0 (chart 0.48.0's appVersion); multi-arch index digest.
-      image: docker.io/victoriametrics/vmauth:v1.158.0@sha256:40858d99ad669061db5ef48863f78d13e02edce45c53dcad0e4101ca8a7b3661
+      image: docker.io/victoriametrics/vmauth:v1.159.0@sha256:67f64c6321c1703cb9c0f80e65c5ba337ff620c2b995c9feb3ccf75281ae3666
       args:
         - -auth.config=/etc/vmauth/auth.yml
         - -httpListenAddr=:8427
