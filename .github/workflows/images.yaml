@@ -87,7 +87,7 @@ jobs:
           persist-credentials: false
 
       - name: Connect to infrastructure
-        uses: jterrazz/studio-actions/actions/connect-infra@2b9d5d2312428b3da883de3884e50286086e1f71
+        uses: jterrazz/studio-actions/actions/connect-infra@60e9acd3564b7a8575cfe9e148d2762d1b2faa55
 
       - name: Read whether the tag is published
         id: published
@@ -107,7 +107,7 @@ jobs:
       - name: Build image
         id: build
         if: steps.published.outputs.published == 'false'
-        uses: jterrazz/studio-actions/actions/build-image@2b9d5d2312428b3da883de3884e50286086e1f71
+        uses: jterrazz/studio-actions/actions/build-image@60e9acd3564b7a8575cfe9e148d2762d1b2faa55
         with:
           image-name: ${{ matrix.image.unit }}
           context: ${{ matrix.image.dir }}
@@ -118,7 +118,7 @@ jobs:
       # exceptions are the unit's own, each with a statement and an expiry.
       - name: Scan image
         if: steps.published.outputs.published == 'false'
-        uses: jterrazz/studio-actions/actions/scan-image@2b9d5d2312428b3da883de3884e50286086e1f71
+        uses: jterrazz/studio-actions/actions/scan-image@60e9acd3564b7a8575cfe9e148d2762d1b2faa55
         with:
           image: ${{ steps.build.outputs.image }}
           tag: ${{ steps.build.outputs.tag }}
@@ -142,6 +142,6 @@ jobs:
       github.workflow == 'Images' && github.event_name != 'pull_request'
     permissions:
       id-token: write # Fetch only the warning webhook.
-    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@2b9d5d2312428b3da883de3884e50286086e1f71
+    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@60e9acd3564b7a8575cfe9e148d2762d1b2faa55
     with:
       failed: true
