@@ -10,7 +10,7 @@ runtime:
   chart:
     repository: https://charts.jetstack.io
     name: cert-manager
-    version: v1.21.3
+    version: v1.22.0
     values: upstream/values.yaml
     # invariant: upstream/issuers.yaml is applied once the webhook answers, and reads the DNS-01
     # token from a Secret the deploy writes: this unit is installed before the operator that
