@@ -61,6 +61,6 @@ jobs:
       failure() && !cancelled() && github.ref == 'refs/heads/main'
     permissions:
       id-token: write # Fetch only the warning webhook.
-    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@2b9d5d2312428b3da883de3884e50286086e1f71
+    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@60e9acd3564b7a8575cfe9e148d2762d1b2faa55
     with:
       failed: true

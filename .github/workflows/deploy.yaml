@@ -42,7 +42,7 @@ jobs:
           persist-credentials: false
 
       - name: Join the tailnet
-        uses: jterrazz/studio-actions/actions/connect-infra@2b9d5d2312428b3da883de3884e50286086e1f71
+        uses: jterrazz/studio-actions/actions/connect-infra@60e9acd3564b7a8575cfe9e148d2762d1b2faa55
         with:
           registry-login: "false"
 
@@ -87,7 +87,7 @@ jobs:
         with:
           persist-credentials: true
 
-      - uses: jterrazz/studio-actions/actions/connect-infra@2b9d5d2312428b3da883de3884e50286086e1f71
+      - uses: jterrazz/studio-actions/actions/connect-infra@60e9acd3564b7a8575cfe9e148d2762d1b2faa55
       - run: make ci-tools TOOLS="helm"
       - run: make ci-publish
 
@@ -108,6 +108,6 @@ jobs:
       github.workflow == 'Deploy' && github.event_name != 'pull_request'
     permissions:
       id-token: write # Fetch only the warning webhook.
-    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@2b9d5d2312428b3da883de3884e50286086e1f71
+    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@60e9acd3564b7a8575cfe9e148d2762d1b2faa55
     with:
       failed: true
