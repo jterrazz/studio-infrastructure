@@ -14,15 +14,15 @@
         "@jterrazz/test": "19.5.1",
         "@jterrazz/typescript": "13.2.1",
         "@types/node": "24.19.5",
-        "ajv": "8.20.0",
+        "ajv": "8.21.0",
         "vitest": "5.1.2"
     },
     "overrides": {
         "@stryker-mutator/core": {
-            "minimatch": "^11.0.8"
+            "minimatch": "^11.0.30"
         },
         "typed-rest-client": {
-            "qs": "^6.16.1"
+            "qs": "^6.17.2"
         }
     },
     "engines": {
