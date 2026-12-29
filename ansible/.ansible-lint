@@ -1,4 +1,4 @@
 ---
-# hazard: callers MUST pass `-c ansible/.ansible-lint`: discovery walks up from the CWD and
-# silently falls back to the defaults.
+# invariant: run from ansible/ with `-c .ansible-lint` for discovery across the entire tree.
+# The linter installs the pinned collections in the same project home it searches.
 profile: production

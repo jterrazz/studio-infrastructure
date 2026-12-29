@@ -125,7 +125,7 @@ check-yaml:
 
 check-ansible:
 	tools/checks/tests/ansible.sh
-	ansible-lint --strict -c ansible/.ansible-lint ansible/
+	cd ansible && ANSIBLE_HOME="$$PWD/.ansible" ansible-lint --strict -c .ansible-lint
 	cd ansible && ansible-playbook -i localhost, roles/controller_secrets/tests/registry.yml
 	cd ansible && python3 roles/controller_dns/tests/check.py
 	cd ansible && ansible-playbook playbooks/site.yml -i inventories/orbstack.yml --syntax-check
