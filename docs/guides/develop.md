@@ -28,6 +28,8 @@ To add something new, start from its own guide:
    cluster. **Read its first section, the volumes**: a line that differs there is a database that
    would start empty.
 4. **`make check`** runs the same tests as CI. `make doctor` lists the tools you miss.
+   Ruff follows Git’s ignore rules. Store local data in `/data/` at the repository root so
+   the Python scripts under `tools/data/` stay in the check.
 5. **Open a pull request.** Once merged, it [goes online](release.md).
 
 ### Read a rename
