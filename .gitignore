@@ -14,8 +14,8 @@ kubeconfig.yaml
 src/kubernetes/charts/*/charts/
 src/kubernetes/charts/*/Chart.lock
 
-# Local data
-data/
+# Local data at the repository root. Keep the scripts under tools/data visible.
+/data/
 
 # Ansible
 *.retry
