@@ -19,7 +19,7 @@
     },
     "overrides": {
         "@stryker-mutator/core": {
-            "minimatch": "^11.0.30"
+            "minimatch": "^11.0.31"
         },
         "typed-rest-client": {
             "qs": "^6.17.2"
